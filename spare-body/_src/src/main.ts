@@ -5,7 +5,7 @@ import { defaultSkinTexture, isNewFemaleSkin, newFemaleSkinTexture, normalizeSki
 import { skinTexturePanel } from './ui/skinTexturePanel';
 import { normalizeFacePhoto, facePhotoGeometry, facePngBytes, type FacePhoto } from './model/facePhoto';
 import { facePhotoPanel } from './ui/facePhotoPanel';
-import { GROUPS, PRESETS, BODY_PRESETS, FIXED_BODY_PRESETS, clampParams, presetParams, type BodyParams, type BodyPresetName, type PresetName } from './model/params';
+import { GROUPS, PRESETS, BODY_PRESETS, clampParams, presetParams, type BodyParams, type BodyPresetName, type PresetName } from './model/params';
 import { buildBody, type BodyMesh } from './model/body';
 import { exportBodyGlb } from './export/exportBody';
 import { Viewer, type ViewName } from './viewer';
@@ -16,7 +16,6 @@ import { defaultPreviewPose, type PreviewPose } from './model/pose';
 import { FINGERS } from './model/handRig';
 import { exportHandGlb } from './export/exportHand';
 import { parseHandClip } from './model/handMotion';
-import { loadNewFemale } from './model/fixedBody';
 
 /** body settings file (保存 / 開く). Also used by `npm run shots --project`. */
 export const SETTINGS_FORMAT = 'spare-body-settings-v1';
@@ -51,33 +50,21 @@ const state: { name: string; preset: PresetName; bodyPreset: BodyPresetName; par
 };
 const viewer = new Viewer(document.getElementById('c') as HTMLCanvasElement);
 let current: BodyMesh | null = null;
-/** 新型女性: fixed mesh, loaded on first use */
-let fixedBody: BodyMesh | null = null;
-const isFixed = () => FIXED_BODY_PRESETS.includes(state.bodyPreset);
 let currentSoftness: SoftnessField | null = null;
 
 const warningsEl = document.getElementById('warnings') as HTMLDivElement;
 function rebuild(): void {
   // Generate the shoulder in the requested elevation instead of collapsing a
   // fixed sleeve with linear skinning. Other pose controls still use the rig.
-  const fixed = isFixed();
-  showFixedShape(fixed);
-  if (fixed && !fixedBody) {
-    heightInfo.textContent = '新型女性を読み込み中…';
-    loadNewFemale().then((b) => { fixedBody = b; if (isFixed()) rebuild(); })
-      .catch((e) => { warningsEl.hidden = false; warningsEl.textContent = e instanceof Error ? e.message : String(e); });
-    return;
-  }
   const params = previewPose.armElevation == null ? state.params : { ...state.params, armAngle: previewPose.armElevation };
-  current = fixed ? fixedBody! : buildBody(params, state.preset);
+  current = buildBody(params, state.preset);
   viewer.setBody(current);
-  // A fixed mesh cannot be regenerated with raised shoulders, so the rig raises the arm instead.
-  viewer.setPose(fixed ? previewPose : { ...previewPose, armElevation: null });
-  viewer.setFacePhoto(fixed ? null : state.facePhoto, state.params);
+  viewer.setPose({ ...previewPose, armElevation: null });
+  viewer.setFacePhoto(state.facePhoto, state.params);
   updateSoftness();
   warningsEl.hidden = current.warnings.length === 0;
   warningsEl.textContent = current.warnings.join(' ');
-  heightInfo.textContent = fixed ? `高さ（首の切り口まで・頭なし）：${(current.height * 100).toFixed(1)} cm` : `身長（頭のてっぺんまで）：${(current.height * 100).toFixed(1)} cm`;
+  heightInfo.textContent = `身長（頭のてっぺんまで）：${(current.height * 100).toFixed(1)} cm`;
   stats.textContent = `頂点 ${(current.positions.length / 3).toLocaleString()}・三角形 ${(current.indices.length / 3).toLocaleString()}・骨 ${current.bones.length}`;
   if (current.seams) stats.textContent += `・接合 ${current.seams.joints.length}か所（分離なし）`;
 }
@@ -155,9 +142,8 @@ glbBtn.title = '骨格と柔らかさのデータを GLB で書き出します�
 glbBtn.addEventListener('click', () => {
   // A shape slider may have queued a rebuild in the same frame as the click.
   if (pending) { pending = false; rebuild(); }
-  const fixed = isFixed();
-  const bindBody = fixed || previewPose.armElevation == null ? current : buildBody(state.params, state.preset);
-  const face = !fixed && state.facePhoto ? { ...facePhotoGeometry(bindBody!, state.params), png: facePngBytes(state.facePhoto) } : undefined;
+  const bindBody = previewPose.armElevation == null ? current : buildBody(state.params, state.preset);
+  const face = state.facePhoto ? { ...facePhotoGeometry(bindBody!, state.params), png: facePngBytes(state.facePhoto) } : undefined;
   if (bindBody) download(exportBodyGlb(bindBody, state.params, safeName(state.name), state.softness, face, { bodyPreset: state.bodyPreset }), `${safeName(state.name)}.glb`, 'model/gltf-binary');
 });
 fileLine.append(saveBtn, openLabel, glbBtn);
@@ -190,8 +176,8 @@ function showSoftness(on: boolean): void {
   mapInput.checked = on; legend.hidden = !on; viewer.setSoftnessVisible(on);
 }
 mapInput.addEventListener('change', () => showSoftness(mapInput.checked));
-const skinPanel = skinTexturePanel(panel, state.skinTexture, async next => {
-  state.skinTexture = next; await viewer.setSkinTexture(next);
+const skinPanel = skinTexturePanel(panel, state.skinTexture, async (next, unlocked) => {
+  state.skinTexture = next; viewer.setPaint(next, unlocked); await viewer.setSkinTexture(next);
 });
 void viewer.setSkinTexture(state.skinTexture).catch(() => { fileMsg.textContent = '肌テクスチャを開けませんでした。別の画像を選んでください。'; });
 const stats = document.createElement('div');
@@ -344,15 +330,6 @@ const controls: Record<string, ParamControl> = paramTree(
   },
   [],
 );
-const fixedNote = document.createElement('p');
-fixedNote.className = 'note'; fixedNote.id = 'fixedShapeNote'; fixedNote.hidden = true;
-fixedNote.textContent = '新型女性は Blender で作った決まった形です（頭なし・首の切り口まで）。スライダーでは形が変わりません。曲げの確認・柔らかさ・傀儡用の書き出しはそのまま使えます。';
-shapeHost.insertBefore(fixedNote, treeHost);
-function showFixedShape(fixed: boolean): void {
-  fixedNote.hidden = !fixed; treeHost.hidden = fixed;
-  const face = document.getElementById('facePhotoTools');
-  if (face) face.hidden = fixed;
-}
 const unitNote = document.createElement('p');
 unitNote.className = 'note';
 unitNote.textContent = '単位はメートル、+Y が上、+Z が体の前、床が y = 0 です。';
@@ -376,6 +353,7 @@ function applySettings(j: SettingsJson): void {
   state.facePhoto = facePhoto;
   state.skinTexture = skinTexture;
   skinPanel.set(skinTexture);
+  viewer.setPaint(skinTexture, skinPanel.isUnlocked());
   void viewer.setSkinTexture(skinTexture).catch(() => { fileMsg.textContent = '肌テクスチャを開けませんでした。'; });
   void facePanel.set(facePhoto);
   nameIn.value = state.name;

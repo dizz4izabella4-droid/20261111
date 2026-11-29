@@ -76,6 +76,8 @@ export interface BodyMesh {
   crotchY: number;
   footLength: number;
   warnings: string[];
+  /** nipple centers (world, rest pose) and the radius of the coloured area, for painting only */
+  nipples?: { pos: V3[]; radius: number };
   seams?: SeamReport;
   gluteShape?: { hipY: number; hipZ: number; height: number; width: number };
 }
@@ -126,8 +128,8 @@ export function buildBody(p: BodyParams, preset: PresetName): BodyMesh {
     const lowerX = s * Math.max(0.035, p.hipJointSpacing / 2 - (p.kneeInset ?? 0));
     head[`thigh_${sd}` as BoneName] = hj;
     head[`shin_${sd}` as BoneName] = [lowerX, hipJointY - p.thighLength, p.kneeForward ?? 0];
-    head[`foot_${sd}` as BoneName] = [lowerX, p.ankleHeight, 0];
-    head[`toe_${sd}` as BoneName] = [lowerX, 0, 0.75 * p.footLength]; // front end of the foot box, on the floor
+    head[`foot_${sd}` as BoneName] = [lowerX, p.ankleHeight, p.ankleForward ?? 0];
+    head[`toe_${sd}` as BoneName] = [lowerX, 0, (p.ankleForward ?? 0) + 0.75 * p.footLength]; // front end of the foot box, on the floor
   }
   const bones: BoneInfo[] = BONE_NAMES.map((n) => ({ name: n, parent: PARENT[n] ? idx(PARENT[n]!) : -1, head: head[n] }));
 
@@ -221,7 +223,7 @@ export function buildBody(p: BodyParams, preset: PresetName): BodyMesh {
       rigid(`shin_${sd}` as BoneName),
     );
     // foot: box on the floor, heel a little behind the ankle
-    const fc: V3 = [an[0], p.ankleHeight / 2, 0.5 * p.footLength - 0.25 * p.footLength];
+    const fc: V3 = [an[0], p.ankleHeight / 2, (p.ankleForward ?? 0) + 0.5 * p.footLength - 0.25 * p.footLength];
     addPart(`foot_${sd}`, box(fc, [1, 0, 0], [0, 1, 0], [0, 0, 1], p.footWidth / 2, p.ankleHeight / 2, p.footLength / 2), rigid(`foot_${sd}` as BoneName));
   }
 
@@ -243,9 +245,13 @@ export function buildBody(p: BodyParams, preset: PresetName): BodyMesh {
     footLength: p.footLength,
     warnings: torso.warnings.slice(),
   };
+  const nipLandmarks = ['LM_nipple_L', 'LM_nipple_R'].map((n) => tm.landmarks[n]).filter(Boolean);
+  body.nipples = { pos: nipLandmarks.map((l) => [l[0], l[1] + crotchY, l[2]] as V3), radius: Math.max(p.areolaDiameter, p.nippleDiameter) / 2 };
   if ((p.seamCorrection ?? 80) <= 0) return body;
   try {
-    return doubleCurves(shapeCrotchClearance(shapeBoneLandmarks(shapeBackMuscles(shapeGlutes(connectBody(body, tm, p, preset), p), p), p), p), p);
+    const out = doubleCurves(shapeCrotchClearance(shapeBoneLandmarks(shapeBackMuscles(shapeGlutes(connectBody(body, tm, p, preset), p), p), p), p), p);
+    out.nipples = body.nipples;
+    return out;
   } catch (error) {
     body.warnings.push(`つなぎ目を安全につなげなかったため、補正前の形を表示しています：${error instanceof Error ? error.message : String(error)}`);
     return body;
