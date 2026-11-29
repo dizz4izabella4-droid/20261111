@@ -4,6 +4,8 @@ import { defineConfig } from 'vite';
 // existing GitHub Pages site of this repository serves it at /photo-tex/.
 export default defineConfig({
   base: './',
+  // 新型女性 is a bundled GLB, imported with ?inline (src/model/fixedBody.ts)
+  assetsInclude: ['**/*.glb'],
   build: {
     outDir: '..',
     emptyOutDir: false,
