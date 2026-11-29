@@ -237,6 +237,17 @@ body.hit #main>.bar{background:#3a0f14}
 #menu .start{display:block;width:100%;margin-top:10px;padding:10px;background:#03100a;border:1px solid #2f6b43;color:var(--ok);font:15px var(--mono);letter-spacing:.3em;cursor:pointer}
 #menu .start.sel,#menu .start:hover{border-color:var(--accent);background:#0d3a1d;box-shadow:0 0 18px rgba(34,227,106,.35)}
 #menu .start.sel{animation:blink2 1.2s steps(1) infinite}
+#gPick{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(0,4,2,.78);padding:0 4%}
+#gPick[hidden]{display:none}
+#gPick .gbox{width:min(460px,100%);max-height:88%;overflow:auto;box-sizing:border-box;border:1px solid var(--accent);background:rgba(1,8,4,.97);padding:12px;box-shadow:0 0 30px rgba(34,227,106,.25);scrollbar-width:none}
+#gPick .gt{font-size:11px;letter-spacing:.22em;color:#4f7d5d;margin:0 0 8px}
+#gPick .gi{display:block;width:100%;text-align:left;margin:0 0 6px;padding:8px 10px;background:#03100a;border:1px solid var(--line);color:#7fa98a;font:13px var(--ja);cursor:pointer}
+#gPick .gi b{display:block;font:600 14px var(--ja);color:#c6f5d3;margin-bottom:2px}
+#gPick .gi small{display:block;font:10.5px/1.4 var(--ja);color:#4f7d5d}
+#gPick .gi.on{border-color:var(--accent);background:#0a2a16;box-shadow:0 0 10px rgba(34,227,106,.25)}
+#gPick .gi.on b{color:var(--ok)}
+#gPick .gx{display:block;width:100%;margin-top:4px;padding:8px;background:#020a05;border:1px solid #2f6b43;color:#7fa98a;font:12px var(--mono);letter-spacing:.2em;cursor:pointer}
+#menu #optGenre button.gsel{flex:1;text-align:left;padding:8px 12px;font-size:13px;letter-spacing:.04em}
 #menu .mh{margin-top:10px;font-size:10px;letter-spacing:.14em;color:#2f6b43;text-align:center}
 #menu button:focus-visible{outline:1px solid var(--gold)}
 /* audio deck (cyan / pink) */
@@ -475,7 +486,7 @@ body.kbhear .k{opacity:.45}
 #ov .hint{font-size:10px;margin-top:8px}
 #ov .fmsg{font-size:11px}
 /* フリックキーボード（スマホの標準キーボードは使わない） */
-.kb{flex:none;display:grid;grid-template-columns:.62fr repeat(3,1fr) .62fr;grid-template-rows:repeat(4,var(--kh,46px));gap:5px;
+.kb{flex:none;display:grid;grid-template-columns:.44fr repeat(3,1fr) .5fr;grid-template-rows:repeat(4,var(--kh,46px));gap:5px;
   touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:var(--mono)}
 body.nokb .kb{display:none}
 .k{position:relative;background:#03110a;border:1px solid #1b3a26;border-radius:7px;display:flex;align-items:center;justify-content:center;
@@ -537,6 +548,7 @@ body.lite .neon,body.lite .mqb .mq{filter:none!important}
 body.lite .area .win{box-shadow:0 0 0 1px rgba(var(--ncB),.2)!important}
 body.lite .desk::after{animation:none!important}
 body.lite .desk::before{display:none!important}
+body.lite .pb .f::after{display:none}
 #vo,#dVo{display:none!important}
 </style>
 <style>html,body{margin:0}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
@@ -761,6 +773,7 @@ body.lite .desk::before{display:none!important}
 <div id="impact"></div>
 <div id="hacked" hidden><div class="hk1" data-t="SYSTEM HACKED">SYSTEM HACKED</div><div class="hk2">Remote user 203.0.113.47 has taken control of NODE7.</div><div class="hk3">システムの制御を奪われました</div></div>
 <div id="idle" hidden></div>
+<div id="gPick" hidden><div class="gbox" role="dialog" aria-label="GENRE"><div class="gt">SELECT GENRE</div><div id="gList"></div><button type="button" class="gx" id="gClose">CLOSE</button></div></div>
 <div id="menu" hidden>
   <div class="mbox">
     <div class="mt">NODE7 DEFENSE SYSTEM</div>
@@ -895,11 +908,13 @@ const ATK='203.0.113.47';
 const hopIp=()=>'198.51.100.'+(R(250)+2);
 const lan=()=>'10.0.'+R(255)+'.'+(R(254)+1);
 
+const wnote=x=>x?(x[0]==='△'?'△'+x.slice(1)+'（慣用読み）':'×'+x):'';   // 語の3番目: ×=誤読 / △=慣用読み（誤りとは言えない）
 // ---- 問題: 重厚・禁忌・神話の語句（59語）。表示は漢字・カタカナ、入力は読みのひらがな。難易度に応じた語句から毎回ランダムに出題、直前と同じ組み合わせにはしない ----
 // 各要素は [読み, 表示]。words[wi][0] が入力する読み
 // ジャンルごとの語句。「読み 表示」を「|」で区切って並べる。読みはフリックで打てる文字だけにすること
 const mkW=t=>t.split('|').map(x=>x.split(' '));
 const WORDSETS={
+  miss:mkW('ちょうふく 重複 △じゅうふく|だいたい 代替 △だいがえ|ごようたし 御用達 ごようたつ|かんはつ 間髪 かんぱつ|かいり 乖離 げり|きんせん 琴線 ことせん|げんち 言質 げんしつ|たづな 手綱 てづな|かんぺき 完璧 かんへき|じゅんぷうまんぱん 順風満帆 じゅんぷうまんぽ|ごんごどうだん 言語道断 げんごどうだん|ろうにゃくなんにょ 老若男女|とうてん 読点 どくてん|くとうてん 句読点 くどくてん|けいだい 境内 きょうない|さっこん 昨今 さくこん|つきぎめ 月極 げっきょく|ほったん 発端 はったん|いちげんこじ 一言居士 ひとことこじ|じゅうとく 重篤|せっしょう 殺生 さっしょう|しょうじん 精進 せいしん|きっすい 生粋 せいすい|こんりゅう 建立 けんりつ|おかん 悪寒 あくかん|しにせ 老舗 ろうほ|ほっしん 発疹 はっしん|さんみいったい 三位一体 さんいいったい|しょうけい 憧憬 △どうけい|うんぬん 云々 でんでん|けう 稀有 きゆう|めど 目処 もくしょ|ばくろ 暴露 ぼうろ|もさ 猛者 もうじゃ|ふぜい 風情 △ふうじょう|かわせ 為替 ためかえ|けはい 気配 △きはい|しいる 強いる|たて 殺陣 △さつじん|しかん 弛緩 ちかん|せっけん 席巻 せきまき|にゅうわ 柔和 じゅうわ|いっつい 一対|なこうど 仲人|ちょうふ 貼付 △てんぷ|かいまみる 垣間見る かきまみる|えしゃく 会釈 かいしゃく|きゃたつ 脚立 きゃくりつ|ごはっと 御法度|しょくぼう 嘱望|ごびゅう 誤謬|したつづみ 舌鼓|てれんてくだ 手練手管|ちょうじょう 重畳|うちょうてん 有頂天 ゆうちょうてん|じかどうちゃく 自家撞着|じっちゅうはっく 十中八九 △じゅっちゅうはっく|ぜんだいみもん 前代未聞 ぜんだいびもん|こうとうむけい 荒唐無稽|いちごいちえ 一期一会 いっきいちえ|たりきほんがん 他力本願|いちねんほっき 一念発起 いちねんはっき|けんお 嫌悪 けんあく|つづきがら 続柄 ぞくがら|すいとう 出納 しゅつのう|ふんいき 雰囲気 ふいんき|おういん 押印 おしいん|せいきょ 逝去 いきょ|しんちょく 進捗 しんぽ'),
   chuni:mkW('こくえん 黒焔|しゅうえん 終焉|たそがれ 黄昏|れいめい 黎明|しんえん 深淵|きょむ 虚無|ならく 奈落|めいふ 冥府|れんごく 煉獄|てんけい 天啓|しんばつ 神罰|だんざい 断罪|めっきゃく 滅却|かくせい 覚醒|ぼうぎゃく 暴虐|ぜったいれいど 絶対零度|てんちかいびゃく 天地開闢|むげんりんね 無限輪廻|えいごうかいき 永劫回帰|しゅうまつせかい 終末世界|たぶー 禁忌|はいとく 背徳|くろれきし 黒歴史|きんだんりょういき 禁断領域|しんえんのもん 深淵の門|くろきけいやく 黒き契約|だてん 堕天|じゅばく 呪縛|じゅそ 呪詛|しんしょく 侵蝕|おせん 汚染|こっか 黒化|ふういん 封印|ふういんかいじょ 封印解除|きんしょ 禁書|ひとく 秘匿|いたん 異端|はんぎゃく 反逆|はいしん 背信|もくしろく 黙示録|あぽかりぷす アポカリプス|あるまげどん アルマゲドン|るしふぁー ルシファー|べりある ベリアル|めふぃすとふぇれす メフィストフェレス|あざぜる アザゼル|りゔぁいあさん リヴァイアサン|べひーもす ベヒーモス|けるべろす ケルベロス|ばはむーと バハムート|ねめしす ネメシス|あるかな アルカナ|せらふぃむ セラフィム|けるびむ ケルビム|ぐりもわーる グリモワール|かたすとろふぃ カタストロフィ|えでん エデン|のあ ノア|はるまげどん ハルマゲドン|ぜつぼう 絶望|きょうき 狂気|ぐれん 紅蓮|しっこく 漆黒|あんこく 暗黒|やみよ 闇夜|むげんじごく 無間地獄|あびきょうかん 阿鼻叫喚|ちみもうりょう 魑魅魍魎|ひゃっきやこう 百鬼夜行|あっきらせつ 悪鬼羅刹|いんがおうほう 因果応報|しょぎょうむじょう 諸行無常|りんねてんしょう 輪廻転生|しんらばんしょう 森羅万象|てんぺんちい 天変地異|あしゅら 阿修羅|えんま 閻魔|やしゃ 夜叉|きじん 鬼神|じゃしん 邪神|じゃがん 邪眼|まがん 魔眼|まおう 魔王|せいけん 聖剣|せいこん 聖痕|せいはい 聖杯|だてんし 堕天使|しにがみ 死神|あんこくきし 暗黒騎士|しんぱん 審判|しょくざい 贖罪|ごくえん 獄炎|ほうこう 咆哮|せんめつ 殲滅|じゅうりん 蹂躙|はめつ 破滅|ほうかい 崩壊|らせん 螺旋|こくいん 刻印|ゆうへい 幽閉|ふしちょう 不死鳥|せいりゅう 青龍|すざく 朱雀|びゃっこ 白虎|げんぶ 玄武|やまたのおろち 八岐大蛇|とこやみ 常闇|よみのくに 黄泉の国|さんずのかわ 三途の川|げっしょく 月蝕|らぐなろく ラグナロク|ゔぁるはら ヴァルハラ|わるきゅーれ ワルキューレ|ゆぐどらしる ユグドラシル|おーでぃん オーディン|みょるにる ミョルニル|えくすかりばー エクスカリバー|ぐんぐにる グングニル|さたん サタン|べるぜぶぶ ベルゼブブ|あすもでうす アスモデウス|ねくろのみこん ネクロノミコン|たるたろす タルタロス|うろぼろす ウロボロス|ふぇんりる フェンリル|ふぇにっくす フェニックス|めでゅーさ メデューサ|すふぃんくす スフィンクス|ゔぁんぱいあ ヴァンパイア'),
   easy:mkW('がっこう 学校|かいしゃ 会社|でんしゃ 電車|びょういん 病院|としょかん 図書館|てんき 天気|きせつ 季節|やさい 野菜|くだもの 果物|ともだち 友達|かぞく 家族|しごと 仕事|しゅみ 趣味|やくそく 約束|じゅんび 準備|れんしゅう 練習|べんきょう 勉強|しつもん 質問|せつめい 説明|そうだん 相談|れんらく 連絡|よてい 予定|かくにん 確認|ちゅうい 注意|あんぜん 安全|べんり 便利|たいせつ 大切|とくべつ 特別|けいけん 経験|せいこう 成功|しっぱい 失敗|うんどう 運動|りょこう 旅行|りょうり 料理|せんたく 洗濯|そうじ 掃除|ちょうしょく 朝食|ちゅうしょく 昼食|ゆうしょく 夕食|ゆうびん 郵便|ぎんこう 銀行|くうこう 空港|こうばん 交番|しんごう 信号|どうろ 道路|ちかてつ 地下鉄|しんかんせん 新幹線|ひこうき 飛行機|じてんしゃ 自転車|しやくしょ 市役所|しょうぼうしょ 消防署|ぜいきん 税金|ねんきん 年金|きゅうりょう 給料|たんじょうび 誕生日|けっこん 結婚|そつぎょう 卒業|にゅうがく 入学|しゅっぱつ 出発|とうちゃく 到着|ていねい 丁寧|しんせつ 親切|げんき 元気|じょうぶ 丈夫|ねっしん 熱心|まじめ 真面目|ふくしゅう 復習|よしゅう 予習|しゅくだい 宿題|しけん 試験|せいせき 成績|じかん 時間|ばしょ 場所|りゆう 理由|もくてき 目的|もんだい 問題|こたえ 答え|かんがえ 考え|じゅうしょ 住所|でんわ 電話|めいし 名刺|しゃしん 写真|おんがく 音楽|えいが 映画|どうぶつ 動物|しょくぶつ 植物|うみ 海|やま 山|かわ 川|そら 空|ほし 星|つき 月|たいよう 太陽|かぜ 風|あめ 雨|ゆき 雪|はる 春|なつ 夏|あき 秋|ふゆ 冬|まいにち 毎日|こんしゅう 今週|らいげつ 来月|きょねん 去年|ごぜん 午前|ごご 午後|きゅうじつ 休日|へいじつ 平日|しゅうまつ 週末|しょくどう 食堂|えきまえ 駅前|こうえん 公園|どうぶつえん 動物園|すいぞくかん 水族館|たいいくかん 体育館|びじゅつかん 美術館|びよういん 美容院|やっきょく 薬局|はいしゃ 歯医者|きゅうきゅうしゃ 救急車|けいさつ 警察|ゆうびんきょく 郵便局'),
   hard:mkW('ふんいき 雰囲気|ぜいじゃく 脆弱|かんすい 完遂|じゅんしゅ 遵守|こうそく 拘束|なついん 捺印|とうしゅう 踏襲|つづきがら 続柄|すいとう 出納|るふ 流布|そうさい 相殺|きそん 既存|おおむね 概ね|ひんぱん 頻繁|はんれい 凡例|せんじょう 洗浄|きゃくちゅう 脚注|おぼえがき 覚書|しゅし 趣旨|いしょく 委嘱|けねん 懸念|さっしん 刷新|だしん 打診|あっせん 斡旋|ひっぱく 逼迫|かんれい 慣例|ほてん 補填|りんぎ 稟議|こうてつ 更迭|ふっしょく 払拭|はたん 破綻|かし 瑕疵|きぞく 帰属|ふんきゅう 紛糾|しもん 諮問|とうしん 答申|かんあん 勘案|そご 齟齬|ねんしゅつ 捻出|ばっすい 抜粋|はんよう 汎用|けいちょう 傾聴|たまわる 賜る|うかがう 伺う|うけたまわる 承る|とどこおる 滞る|まかなう 賄う|ほどこす 施す|がいさん 概算|のうひん 納品|みつもり 見積もり|かどう 稼働|いっせい 一斉|はんにゅう 搬入|しゅうわい 収賄|わいろ 賄賂|そつう 疎通|べんしょう 弁償|はんぼう 繁忙|がいよう 概要|がいとう 該当|すいこう 遂行|ぼうちょう 傍聴|こうじ 公示|じゅうらん 縦覧|けいそう 係争|てんぷ 添付|しょうだく 承諾|せいやく 誓約|けつじょ 欠如|しゅうち 周知|すうせい 趨勢|こうけん 貢献|せいさん 精算|ぎぎ 疑義|そくおう 即応|ちょうぼ 帳簿|しょうきゃく 償却|たなおろし 棚卸し|さいけん 債権|さいむ 債務|たんぽ 担保|ていとう 抵当|たいしゃく 貸借|くりこし 繰越|ふりかえ 振替|とくそく 督促|たいのう 滞納|のうふ 納付|かんぷ 還付|こうじょ 控除|ふよう 扶養|ふか 賦課|ちょうしゅう 徴収|げんせんちょうしゅう 源泉徴収|とくべつちょうしゅう 特別徴収|ふつうちょうしゅう 普通徴収|かくていしんこく 確定申告|かぜいひょうじゅん 課税標準|げんかしょうきゃく 減価償却|こくみんけんこうほけん 国民健康保険|こうきこうれいしゃ 後期高齢者|かいごほけん 介護保険|じゅうみんきほんだいちょう 住民基本台帳|ちほうこうきょうだんたい 地方公共団体'),
@@ -923,6 +938,7 @@ const DIFF={
   expert:{label:'EXPERT',desc:'最も長い語句（8打以上）・読みを隠す（打てた字とミスした字だけ表示）・攻撃が最も速い',pool:w=>strokesOf(w)>=8,grow:1.6,missUp:.2,drain:24,hide:true}};
 // ジャンル（開始前の画面で選ぶ）。読み学習：どのジャンルも、表示される漢字の読みを打つ
 const GENRES={
+  miss:{label:'じゅうふく',desc:'多くの人が読み間違えている語句。正しい読みを覚える（誤読・慣用読みも表示）'},
   chuni:{label:'厨二',desc:'重厚・闇／禁忌・神話系の語句（漢字・カタカナ）'},
   easy:{label:'実用 易',desc:'日常でよく使う語句。確実に読めるようにする'},
   hard:{label:'実用 難',desc:'仕事・行政・税務で使う語句。誤読しやすい読みを含む'},
@@ -938,7 +954,22 @@ setCount(14);
 try{ const sv=JSON.parse(localStorage.getItem('cmdTypingMobile')||'{}'); if(DIFF[sv.diff]) diff=sv.diff; if(GENRES[sv.genre]) genre=sv.genre; readHide=!!sv.rh; voiceOn=false; if(COUNTS.includes(sv.n)) setCount(sv.n); }catch(e){}
 function saveOpt(){ try{ localStorage.setItem('cmdTypingMobile',JSON.stringify({diff,genre,rh:readHide,vo:voiceOn,rv:revealMs,n:TOTAL})); }catch(e){} }
 let lastSet='';
+// じゅうふく: 1問目は「ちょうふく 重複」で固定。残りは、直近に出した語を避けてランダムに選ぶ（毎回違う顔ぶれになる）
+function pickMiss(){
+  const all=WORDSETS.miss, first=all.find(x=>x[0]==='ちょうふく');
+  let hist=[]; try{ hist=JSON.parse(localStorage.getItem('cmdTypingMissHist')||'[]'); }catch(e){}
+  const shuf=a=>{ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=R(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+  let pool=all.filter(x=>x!==first&&DIFF[diff].pool(x[0]));
+  if(pool.length<TOTAL-1){ const long=diff==='hard'||diff==='expert', rest=all.filter(x=>x!==first&&!pool.includes(x)).sort((a,b)=>(long?strokesOf(b[0])-strokesOf(a[0]):strokesOf(a[0])-strokesOf(b[0]))||Math.random()-.5);
+    pool=pool.concat(rest.slice(0,TOTAL-1-pool.length)); }
+  const fresh=shuf(pool.filter(x=>!hist.includes(x[0]))), old=shuf(pool.filter(x=>hist.includes(x[0])));
+  const pick=[first,...shuf(fresh.concat(old).slice(0,TOTAL-1))];
+  pick.splice(1,pick.length,...shuf(pick.slice(1)));
+  try{ localStorage.setItem('cmdTypingMissHist',JSON.stringify(hist.concat(pick.map(x=>x[0])).slice(-Math.max(40,TOTAL*2)))); }catch(e){}
+  return pick;
+}
 function pickWords(){
+  if(genre==='miss') return pickMiss();
   let pick,key;
   const all=WORDSETS[genre];
   let pool=all.filter(x=>DIFF[diff].pool(x[0]));
@@ -1396,6 +1427,7 @@ function monFrame(ts){
     cpu.push(load+R(4)); cpu.shift(); net.push(netv); net.shift(); errs.push(0); errs.shift();
     $('mCpu').textContent=Math.round(load)+'%'; $('mNet').textContent=Math.round(netv*12.8)+' KB/s';
     $('mPkt').textContent=pkts; $('mErr').textContent=errN;
+    if($('wMon').hidden){ requestAnimationFrame(monFrame); return; }   // 窓が閉じている間は描かない
     const W=cv.width,H=cv.height,d=CVD;
     cx.clearRect(0,0,W,H); cx.strokeStyle='#0c2414'; cx.lineWidth=1;
     for(let y=1;y<4;y++){ cx.beginPath(); cx.moveTo(0,H*y/4); cx.lineTo(W,H*y/4); cx.stroke(); }
@@ -1439,6 +1471,7 @@ function waveFrame(ts){
   wRed=Math.max(0,wRed-dt*1.6);
   const live=fin&&front>=1?0:aAmp;
   wPhase+=dt*(2.5+live*9);
+  if($('wWave').hidden){ requestAnimationFrame(waveFrame); return; }   // 窓が閉じている間は描かない（上の進行計算は続ける）
   const W=wv.width,H=wv.height,d=CVD, mid=H/2, full=H/2-6*d;
   wx.clearRect(0,0,W,H); wx.strokeStyle='rgba(40,110,60,'+(.18+beat*.4).toFixed(2)+')'; wx.lineWidth=1;
   for(let x=0;x<W;x+=32*d){ wx.beginPath(); wx.moveTo(x,0); wx.lineTo(x,H); wx.stroke(); }
@@ -1615,14 +1648,16 @@ try{ new ResizeObserver(sizeNoise).observe(nz); }catch(e){ window.addEventListen
 // ---- 低音に連動する演出: 曲の低音の強さを --beat (0〜1) にして、ネオン・画面の光・掲示板・窓の枠・波形を脈打たせる ----
 let beat=0, beatAvg=.2, beatQ=-1, beatT=0;
 const vizBars=[];
-function beatFrame(){
+let beatF=0;
+function beatFrame(ts){
   requestAnimationFrame(beatFrame);
   if(!analyser){ return; }
+  const bdt=Math.min(100,ts-beatF); if(bdt<33) return; beatF=ts;
   analyser.getByteFrequencyData(fdata);
   let lo=0; for(let i=1;i<5;i++) lo+=fdata[i]; lo/=4*255;
-  beatAvg+=(lo-beatAvg)*.02;
+  beatAvg+=(lo-beatAvg)*(1-Math.pow(.98,bdt/16.7));
   const v=Math.max(0,Math.min(1,(lo-beatAvg*.96)/.16));
-  beat=Math.max(v,beat*.86);
+  beat=Math.max(v,beat*Math.pow(.86,bdt/16.7));
   if(!RM){ const n=performance.now(), q=Math.round(beat*20)/20; if(n-beatT>=80&&q!==beatQ){ beatT=n; beatQ=q; document.documentElement.style.setProperty('--beat',q.toFixed(2)); } }   /* 変わったときだけ・約80ms間隔で書く（毎フレーム書くと画面全体の影を描き直して重くなる） */
   if(state==='menu'){ if(!vizBars.length) vizBars.push(...document.querySelectorAll('#viz i'));
     vizBars.forEach((b,i)=>{ const x=fdata[2+i*3]/255; b.style.height=(4+x*16).toFixed(1)+'px'; b.style.opacity=(.3+x*.7).toFixed(2); }); }
@@ -1642,7 +1677,9 @@ const B_STOPS=[[57,255,136],[40,220,255],[200,235,255]];
 let lastLight=0, lightT=0, deskT=0; const lightC={};
 function lightFrame(now){
   requestAnimationFrame(lightFrame);
-  const dt=Math.min(.05,(now-(lastLight||now))/1000); lastLight=now;
+  if(now-lightT<80) return;   // 約80ms間隔で更新（計算ごと間引く）
+  lightT=now;
+  const dt=Math.min(.12,(now-(lastLight||now))/1000); lastLight=now;
   kickB=Math.max(0,kickB-dt*5); missB=Math.max(0,missB-dt*3); missA=Math.max(0,missA-dt*2);
   let cA, brA, cB, brB;
   if(state==='play'||state==='boot'||state==='ending'){
@@ -1657,8 +1694,6 @@ function lightFrame(now){
   else { cA=[57,255,136]; brA=.7; cB=[57,255,136]; brB=.7; }
   const rs=document.documentElement.style, j=c=>c.map(Math.round).join(',');
   /* 値を粗く丸め、前回と同じなら書かない（毎フレーム書くと、ぼかし付きの影を全部描き直して重くなる） */
-  if(now-lightT<80) return;   // 約80ms間隔で更新
-  lightT=now;
   const q=(k,v)=>{ if(lightC[k]!==v){ lightC[k]=v; rs.setProperty(k,v); } };
   q('--ncA',j(cA)); q('--coreA',j(lerp3(cA,[255,255,255],.82)));
   q('--ncB',j(cB)); q('--coreB',j(lerp3(cB,[255,255,255],.82)));
@@ -1783,8 +1818,8 @@ window.addEventListener('resize',()=>setTimeout(fitMenu,50));
 try{ new ResizeObserver(()=>fitMenu()).observe($('menu')); }catch(e){}
 function renderMenu(){
   const og=$('optGenre'); og.textContent='';
-  Object.keys(GENRES).forEach(k=>{ const b=document.createElement('button'); b.type='button'; b.textContent=GENRES[k].label; if(k===genre) b.className='on';
-    b.addEventListener('click',()=>{ genre=k; mRow=0; playTick(); renderMenu(); }); og.appendChild(b); });
+  { const b=document.createElement('button'); b.type='button'; b.className='on gsel'; b.textContent=GENRES[genre].label+'  ▼';
+    b.addEventListener('click',()=>{ mRow=0; playTick(); openPick(); }); og.appendChild(b); }
   $('genreDesc').textContent=GENRES[genre].desc+'（'+WORDSETS[genre].length+'語）';
   const od=$('optDiff'); od.textContent='';
   Object.keys(DIFF).forEach(k=>{ const b=document.createElement('button'); b.type='button'; b.textContent=DIFF[k].label; if(k===diff) b.className='on';
@@ -1802,13 +1837,24 @@ function renderMenu(){
   document.querySelectorAll('#menu [data-row]').forEach(el=>el.classList.toggle('sel',+el.dataset.row===mRow));
   saveOpt(); fitMenu();
 }
+// ジャンル選択のフレーム: GENRE のボタンで開き、選ぶと閉じる
+function openPick(){ const gl=$('gList'); gl.textContent='';
+  Object.keys(GENRES).forEach(k=>{ const b=document.createElement('button'); b.type='button'; b.className='gi'+(k===genre?' on':'');
+    const t=document.createElement('b'); t.textContent=GENRES[k].label+'（'+WORDSETS[k].length+'語）'; const d=document.createElement('small'); d.textContent=GENRES[k].desc; b.append(t,d);
+    b.addEventListener('click',()=>{ genre=k; playTick(); closePick(); renderMenu(); }); gl.appendChild(b); });
+  $('gPick').hidden=false; renderMenu(); }
+function closePick(){ $('gPick').hidden=true; }
+$('gClose').addEventListener('click',()=>{ playTick(); closePick(); });
+$('gPick').addEventListener('click',e=>{ if(e.target===$('gPick')) closePick(); });
 function toMenu(){
+  closePick();
   if(naming) finishNaming(); clearOver(); setTension(0); mqList=''; token++; state='menu'; sirenStop(); bgmStop(); clockStop(); mqClear();
   WINS.forEach(id=>$(id).hidden=true); $('alert').hidden=true; $('ov').hidden=true; $('power').hidden=true; $('idle').hidden=true;
   document.body.classList.remove('alert'); kbShow(false); $('menu').hidden=false; mRow=4; renderMenu(); menuMusicStart();
 }
 function menuKey(e){
   const k=e.key;
+  if(!$('gPick').hidden){ if(k==='Escape'||k==='Enter'){ e.preventDefault(); closePick(); } return; }
   if(k==='ArrowUp'||k==='ArrowDown'){ e.preventDefault(); mRow=(mRow+(k==='ArrowUp'?4:1))%5; playTick(); renderMenu(); return; }
   if(k==='ArrowLeft'||k==='ArrowRight'){ e.preventDefault(); const d=k==='ArrowLeft'?-1:1;
     if(mRow===0){ const ks=Object.keys(GENRES); genre=ks[(ks.indexOf(genre)+d+ks.length)%ks.length]; }
@@ -1816,11 +1862,11 @@ function menuKey(e){
     else if(mRow===2){ const i=COUNTS.indexOf(TOTAL); setCount(COUNTS[(i+d+COUNTS.length)%COUNTS.length]); }
     else if(mRow===3){ readHide=!readHide; }
     playTick(); renderMenu(); return; }
-  if(k==='Enter'){ e.preventDefault(); startMission(); }
+  if(k==='Enter'){ e.preventDefault(); if(mRow===0) openPick(); else startMission(); }
 }
 function startMission(){
   if(state!=='menu') return; audio(); playEnter(); if(ok()){ boom(0,.6,120,.5); voice({f0:220,f1:880,dur:.4,vol:.08,lp0:400,lp1:6000,q:6}); }
-  menuMusicStop(); $('menu').hidden=true; toIdle();
+  closePick(); menuMusicStop(); $('menu').hidden=true; toIdle();
 }
 $('mStart').addEventListener('click',startMission);
 (()=>{ const v=$('viz'); for(let i=0;i<24;i++){ const b=document.createElement('i'); b.style.animationDelay=(Math.random()).toFixed(2)+'s'; v.appendChild(b); } })();
@@ -1980,7 +2026,7 @@ function phaseBreak(){
 function wordDone(){
   const [w,disp]=words[wi]; playChord([...w].length);
   if(newWord.hide) speakWord(w,false);   // 読みを隠している間は、打ち終えたあとに読んで答えを知らせる
-  mqTop('<span class="kj">'+esc(disp)+'</span>'+esc(w));
+  mqTop('<span class="kj">'+esc(disp)+'</span>'+esc(w)+(words[wi][2]?' <span class="en">'+esc(wnote(words[wi][2]))+'</span>':''));
   wi++;
   if(wi>=TOTAL){ ending(); return; }
   if(wi===BOUNDS[phase+1]){ phaseBreak(); return; }
@@ -2055,8 +2101,8 @@ function finish(){
  MAX COMBO: ${maxStreak}
  SCORE    : ${score} pts  RANK ${gradeOf(score)}
 -------------------------------------
-${words.map(([w,disp],i)=>(missW.has(i)?'*':' ')+disp+'（'+w+'）').join('\n')}
--------------------------------------${missW.size?'\n * ミスした語（'+missW.size+'語）を復習：\n'+[...missW].sort((a,b)=>a-b).map(i=>'   '+words[i][1]+'＝'+words[i][0]).join('\n')+'\n-------------------------------------':''}`;
+${words.map(([w,disp],i)=>(missW.has(i)?'*':' ')+disp+'（'+w+'）'+(words[i][2]?' '+wnote(words[i][2]):'')).join('\n')}
+-------------------------------------${missW.size?'\n * ミスした語（'+missW.size+'語）を復習：\n'+[...missW].sort((a,b)=>a-b).map(i=>'   '+words[i][1]+'＝'+words[i][0]+(words[i][2]?'（'+wnote(words[i][2])+'）':'')).join('\n')+'\n-------------------------------------':''}`;
   body.scrollTop=body.scrollHeight;
   const rec={id:SCORES.length,board:genre+'|'+diff+'|'+TOTAL+'|'+(readHide?1:0),name:'',cpm,time:+s.toFixed(1),miss,acc:+acc.toFixed(1),score,combo:maxStreak};
   SCORES.push(rec); naming=rec; nameBuf=''; rankTab='total';
@@ -2174,7 +2220,7 @@ function klLine(){
   else { d.className=Math.random()<.5?'hi':'wr'; d.textContent=Math.random()<.5?'0x'+kh(65536)+'FF':'OK '+kh(256)+kh(256); }
   return d;
 }
-function klTick(){ if(document.body.classList.contains('nokb')) return; klog.appendChild(klLine()); while(klog.childElementCount>26) klog.firstChild.remove(); }
+function klTick(){ if(document.hidden||document.body.classList.contains('nokb')) return; klog.appendChild(klLine()); while(klog.childElementCount>26) klog.firstChild.remove(); }
 setInterval(klTick,RM?900:130);
 function renderKB(){
   kbEl.textContent='';
