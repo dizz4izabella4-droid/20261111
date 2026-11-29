@@ -23,11 +23,11 @@ const UP=[0,1,0];
 /* ---------------- 既定値・プリセット ---------------- */
 const PDEF={
  amt:['後ろ髪の束数',30,140,1,78],blen:['後ろ髪の長さ（下ろす髪型）',.9,5.2,.05,3.6],flare:['毛先の広がり',0,1,.01,.35],curl:['毛先（−外ハネ／＋内巻き）',-1,1,.01,.25],vol:['頭のふくらみ',0,1,.01,.45],
- tieH:['結び目の高さ（上↔下）',.55,2,.01,1.2],step:['段の深さ（表の層を短く）',0,1,.01,.25],inner:['内側の層の暗さ',0,.8,.01,.35],line:['束の線（髪の内側の線）',0,1,.01,.6],loose:['後れ毛',0,8,1,0],tlift:['テールの跳ね上がり',0,1,.01,.5],hsplit:['上で結ぶ範囲（ハーフアップ）',.8,1.6,.01,1.2],ornS:['髪飾りの大きさ',.5,2,.01,1],sdw:['触覚の幅',.5,1.8,.01,1],tieW:['結び目の左右（ツインは間隔）',-1.4,1.4,.01,0],tlen:['テールの長さ',.8,5.5,.05,3.4],tamt:['テールの束数',12,80,1,42],tflare:['テールの広がり',0,1,.01,.45],tcurl:['テールの反り・カール',0,1,.01,.35],tieR:['結び目の太さ',.06,.3,.005,.13],
+ tieH:['結び目の高さ（上↔下）',.55,2,.01,1.2],step:['段の深さ（表の層を短く）',0,1,.01,.25],inner:['内側の層の暗さ',0,.8,.01,.35],line:['束の線（髪の内側の線）',0,1,.01,.6],split:['毛先の割れ',0,1,.01,.45],edge:['影の境目の色帯',0,1,.01,.6],ring2:['2本目の天使の輪',0,1,.01,.45],fsh:['前髪の落ち影（長さ）',0,.2,.005,.07],loose:['後れ毛',0,8,1,0],tlift:['テールの跳ね上がり',0,1,.01,.5],hsplit:['上で結ぶ範囲（ハーフアップ）',.8,1.6,.01,1.2],ornS:['髪飾りの大きさ',.5,2,.01,1],sdw:['触覚の幅',.5,1.8,.01,1],tieW:['結び目の左右（ツインは間隔）',-1.4,1.4,.01,0],tlen:['テールの長さ',.8,5.5,.05,3.4],tamt:['テールの束数',12,80,1,42],tflare:['テールの広がり',0,1,.01,.45],tcurl:['テールの反り・カール',0,1,.01,.35],tieR:['結び目の太さ',.06,.3,.005,.13],
  bglen:['前髪の長さ',1.05,1.65,.01,1.36],bgn:['前髪の束数',5,19,1,11],bgpart:['分け目',-.7,.7,.01,.12],bgflow:['流れ',0,1,.01,.35],bgjag:['ギザギザ（長短の差）',0,1,.01,.55],bgw:['前髪の幅',.6,1.6,.01,1],
  sdlen:['触覚（顔横の毛）の長さ',0,3.2,.05,1.9],sdn:['触覚の束数',0,4,1,2],aho:['アホ毛',0,3,1,1],
  lw:['束の太さ',.6,1.7,.01,1],lt:['束の厚み（平たさ）',.2,.9,.01,.42],twist:['ねじれ',0,1,.01,.3],
- tipA:['毛先グラデーション',0,1,.01,.35],sh1:['影の濃さ',0,1,.01,.5],shCool:['影の色味（暖↔寒）',0,1,.01,.6],soft:['影の境目のやわらかさ',0,.2,.005,.03],sh2:['2段目の影',0,1,.01,.6],
+ tipA:['毛先グラデーション',0,1,.01,.35],sh1:['影の濃さ',0,1,.01,.5],shCool:['影の色味（暖↔寒）',0,1,.01,.6],soft:['影の境目のやわらかさ',0,.2,.005,.03],sh2:['2段目の影（光に関係なく奥に固定）',0,1,.01,.6],
  grp:['影のまとまり（大きい塊で塗る）',1,7,.1,3.6],det:['束ごとの立体感',0,.8,.01,.2],aok:['奥の髪の暗さ',0,1,.01,.55],
  rs:['天使の輪の強さ',0,1,.01,.85],rp:['天使の輪の位置',.05,.85,.01,.42],rw:['天使の輪の幅',.02,.3,.005,.09],rj:['天使の輪のギザギザ',0,1,.01,.6],
  rim:['リム光（縁の明かり）',0,1,.01,.35],ow:['輪郭線の太さ',0,5,.1,1.8],lh:['光の向き（左右）',-1.5,1.5,.01,-.45],lv:['光の高さ',-.3,1.3,.01,.6]};
@@ -71,43 +71,48 @@ function makeSurf(TAB){return d=>{if(!TAB)return[d[0]*H[0],d[1]*H[1],d[2]*H[2]];
 /* ---------------- シェーダー ---------------- */
 function materials(){
 const U={uBase:{value:new THREE.Color()},uTip:{value:new THREE.Color()},uS1:{value:new THREE.Color()},uS2:{value:new THREE.Color()},uRingC:{value:new THREE.Color()},uRimC:{value:new THREE.Color()},
- uL:{value:new THREE.Vector3(.4,.7,.6)},uLr:{value:new THREE.Vector3(-.6,.3,-.6)},uTipA:{value:.35},uSoft:{value:.03},uT1:{value:.5},uT2:{value:.3},uAOk:{value:.5},uDet:{value:.28},uInner:{value:.35},uLine:{value:.6},
+ uL:{value:new THREE.Vector3(.4,.7,.6)},uLr:{value:new THREE.Vector3(-.6,.3,-.6)},uTipA:{value:.35},uSoft:{value:.03},uT1:{value:.5},uT2:{value:.3},uAOk:{value:.5},uDet:{value:.28},uInner:{value:.35},uLine:{value:.6},uEdge:{value:.6},uEdgeC:{value:new THREE.Color()},uR2:{value:.45},
  uRS:{value:.85},uRP:{value:.42},uRW:{value:.09},uRJ:{value:.6},uRim:{value:.35},uOW:{value:1.8},uRes:{value:new THREE.Vector2(1,1)},uOC:{value:new THREE.Color()}};
 const hairVS=`attribute vec3 sn;attribute vec3 aux;uniform float uDet;varying vec3 vN,vW,vA;varying vec2 vU;
 void main(){vec4 wp=modelMatrix*vec4(position,1.);vW=wp.xyz;vN=normalize(mat3(modelMatrix)*normalize(mix(sn,normal,uDet)));vU=uv;vA=aux;gl_Position=projectionMatrix*viewMatrix*wp;}`;
-const hairFS=`uniform vec3 uOC,uBase,uTip,uS1,uS2,uRingC,uRimC,uL,uLr;uniform float uLine,uInner,uTipA,uSoft,uT1,uT2,uAOk,uRS,uRP,uRW,uRJ,uRim;varying vec3 vN,vW,vA;varying vec2 vU;
+const hairFS=`uniform vec3 uEdgeC,uOC,uBase,uTip,uS1,uS2,uRingC,uRimC,uL,uLr;uniform float uEdge,uR2,uLine,uInner,uTipA,uSoft,uT1,uT2,uAOk,uRS,uRP,uRW,uRJ,uRim;varying vec3 vN,vW,vA;varying vec2 vU;
 void main(){vec3 n=normalize(vN),V=normalize(cameraPosition-vW);
  float ao=vA.y*(1.-uInner*vA.z);
  float v=dot(n,normalize(uL))*.5+.5-(1.-ao)*uAOk;
  vec3 base=mix(uBase,uTip,uTipA*smoothstep(.4,1.,vU.x));
- vec3 c=mix(base*uS2,base*uS1,smoothstep(uT2-uSoft,uT2+uSoft,v));
- c=mix(c,base,smoothstep(uT1-uSoft,uT1+uSoft,v));
+ float lit=smoothstep(uT1-uSoft,uT1+uSoft,v);
+ vec3 c=mix(base*uS1,base,lit);
+ float band=smoothstep(uT1-.07-uSoft,uT1-.07+uSoft,v)*(1.-lit);c=mix(c,base*uEdgeC,band*uEdge);
+ float fixd=1.-smoothstep(.3,.55,ao-.25*vA.z);c=mix(c,base*uS2,fixd*(.35+.65*(1.-lit)));
  vec3 nv=normalize((viewMatrix*vec4(n,0.)).xyz);
  float ac=1.-abs(vU.y),off=(fract(vA.x*7.31)-.5)*uRJ*.12,rr=nv.y-(uRP+off);
  float top=uRW*.45,bot=-uRW*(.45+uRJ*2.2*ac*ac*(.6+.8*fract(vA.x*3.7))),e=.012;
  float ring=smoothstep(top+e,top,rr)*smoothstep(bot-e,bot,rr)*smoothstep(.05,.3,nv.z)*smoothstep(uT2,uT1+.1,v)*(1.-smoothstep(.7,.9,vU.x))*uRS;
  c=mix(c,uRingC,ring);
+ float r2=nv.y-(uRP+.14+off*.6),h2=uRW*.3;float ring2=smoothstep(h2+e,h2,abs(r2))*smoothstep(.05,.3,nv.z)*lit*(1.-smoothstep(.6,.85,vU.x))*uR2*uRS;
+ c=mix(c,mix(c,uRingC,.6),ring2);
  float ln=smoothstep(.8,.97,abs(vU.y))*(1.-smoothstep(.88,1.,vU.x))*step(.001,vU.x);c=mix(c,uOC,ln*uLine*.85);
  float fr=1.-max(0.,dot(n,V));c+=uRimC*smoothstep(.6,.85,fr)*smoothstep(-.1,.5,dot(n,normalize(uLr)))*uRim*ao;
  gl_FragColor=vec4(c,1.);}`;
 const hairMat=new THREE.ShaderMaterial({uniforms:U,vertexShader:hairVS,fragmentShader:hairFS});
 /* 輪郭線：束ごとの法線で画面上に一定幅だけ押し出した裏面 */
-const olVS=`uniform float uOW;uniform vec2 uRes;void main(){vec4 wp=modelMatrix*vec4(position,1.);vec4 c=projectionMatrix*viewMatrix*wp;
+const olVS=`attribute vec3 aux;uniform float uOW;uniform vec2 uRes;void main(){vec4 wp=modelMatrix*vec4(position,1.);vec4 c=projectionMatrix*viewMatrix*wp;
  vec4 c2=projectionMatrix*viewMatrix*(wp+vec4(normalize(mat3(modelMatrix)*normal)*.05,0.));vec2 d=c2.xy/c2.w-c.xy/c.w;float l=length(d);d=l>1e-6?d/l:vec2(0.);
- float k=1.-.55*smoothstep(.75,1.,uv.x);c.xy+=d*uOW*k*2./uRes*c.w;c.z+=.0004*c.w;gl_Position=c;}`;
+ float k=(1.-.55*smoothstep(.75,1.,uv.x))*(1.-.55*aux.z);c.xy+=d*uOW*k*2./uRes*c.w;c.z+=.0004*c.w;gl_Position=c;}`;
 const olMat=new THREE.ShaderMaterial({uniforms:U,vertexShader:olVS,fragmentShader:`uniform vec3 uOC;void main(){gl_FragColor=vec4(uOC,1.);}`,side:THREE.BackSide});
 const headOlMat=new THREE.ShaderMaterial({uniforms:{uOW:U.uOW,uRes:U.uRes,uOC:{value:new THREE.Color(.25,.13,.12)}},vertexShader:olVS,fragmentShader:`uniform vec3 uOC;void main(){gl_FragColor=vec4(uOC,1.);}`,side:THREE.BackSide});
 const GM=new THREE.DataTexture(new Uint8Array([150,150,150,255,205,205,205,255,235,235,235,255]),3,1,THREE.RGBAFormat);GM.minFilter=GM.magFilter=THREE.NearestFilter;GM.needsUpdate=true;
 const GMF=new THREE.DataTexture(new Uint8Array([200,200,200,255,228,228,228,255,245,245,245,255]),3,1,THREE.RGBAFormat);GMF.minFilter=GMF.magFilter=THREE.NearestFilter;GMF.needsUpdate=true;
- return{U,hairMat,olMat,headOlMat,GM,GMF}}
+ const fsMat=new THREE.MeshBasicMaterial({color:new THREE.Color(.94,.84,.86),blending:THREE.MultiplyBlending,transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+ return{U,hairMat,olMat,headOlMat,GM,GMF,fsMat}}
 function updateColors(U,P,COL){const b=new THREE.Color(COL.col),t=new THREE.Color(COL.tip),hsl={};b.getHSL(hsl);
  U.uBase.value.copy(b);U.uTip.value.copy(t);
  const cool=P.shCool,k1=1-.42*P.sh1,k2=k1*(1-.38*P.sh2);
  const tint=(k,amt)=>new THREE.Color(k*(1-.12*amt*cool+.06*(1-cool)),k*(1-.16*amt*cool),k*(1+.2*amt*cool-.08*(1-cool)));
- U.uS1.value.copy(tint(k1,1));U.uS2.value.copy(tint(k2,1.6));
+ U.uS1.value.copy(tint(k1,1));U.uS2.value.copy(tint(k2,1.6));U.uEdgeC.value.setRGB(k1*1.28,k1*.98,k1*(1.02+.12*cool));
  const rh={};b.getHSL(rh);U.uRingC.value.setHSL(rh.h,Math.min(1,rh.s*1.05+.08),Math.min(.93,rh.l+.32+.15*(1-rh.l)));U.uRimC.value.copy(b).lerp(new THREE.Color(1,.95,1),.6).multiplyScalar(.6);
  U.uOC.value.copy(new THREE.Color(COL.olc))}
-function applyUniforms(M,P,COL){const U=M.U;U.uTipA.value=P.tipA;U.uSoft.value=P.soft;U.uT1.value=.5;U.uT2.value=.5-.22*(.4+P.sh2);U.uAOk.value=P.aok*.6;U.uDet.value=P.det;U.uInner.value=P.inner;U.uLine.value=P.line;
+function applyUniforms(M,P,COL){const U=M.U;U.uTipA.value=P.tipA;U.uSoft.value=P.soft;U.uT1.value=.5;U.uT2.value=.5-.22*(.4+P.sh2);U.uAOk.value=P.aok*.6;U.uDet.value=P.det;U.uInner.value=P.inner;U.uLine.value=P.line;U.uEdge.value=P.edge;U.uR2.value=P.ring2;
  U.uRS.value=P.rs;U.uRP.value=P.rp;U.uRW.value=P.rw;U.uRJ.value=P.rj;U.uRim.value=P.rim;U.uOW.value=P.ow;updateColors(U,P,COL)}
 
 
@@ -222,6 +227,21 @@ function ribbonAt(pos,Z,S,col){const X=nrm(cross(UP,Z)),G=framed(X,cross(Z,X),Z,
 function hairpins(){const s=-(Math.sign(P.bgpart)||1),d=dirA(.9,Math.PI/2+s*.78),Z=d,X0=nrm(cross(UP,Z)),Y0=cross(Z,X0),G=framed(X0,Y0,Z,madd(surf(d),d,.1));
  for(const a of[-.55,.55]){const b=new THREE.BoxGeometry(.03,.34,.022);b.rotateZ(a);G.add(oMesh(b,COL.orn))}}
 
+/* 毛先の割れ：束の後半から細い枝を分けて、毛先を2つに割る */
+function splitEnds(L,r){const add=[];for(const lk of L){if(lk.tip!=='point'||!['back','tail','bangs','side'].includes(lk.part)||lk.w<.06)continue;const r0=r();if(r()>P.split)continue;
+ const pts=lk.pts,n=pts.length;if(n<6)continue;const i0=Math.floor(n*(lk.part==='bangs'?.55:.58+.12*r())),sgn=r()<.5?-1:1,main=[],child=[];
+ for(let i=0;i<n;i++){const p=pts[i],T=nrm(sub(pts[Math.min(n-1,i+1)],pts[Math.max(0,i-1)])),O=sub(p,lk.ctr(i,p)),S=nrm(cross(T,O)),u=i<i0?0:(i-i0)/Math.max(1,n-1-i0),sp=lk.w*(1+.7*r0)*u*u;
+  main.push(madd(p,S,-sgn*sp*.35));if(i>=i0-1)child.push(madd(p,S,sgn*sp))}
+ const cut=Math.floor(child.length*.15*r());lk.pts=main;const off=i0-1,pc=lk.ctr;
+ add.push(Object.assign({},lk,{pts:child.slice(0,child.length-cut),w:lk.w*.55,rnd:(lk.rnd*7.13)%1,ctr:(j,p)=>pc(j+off,p)}))}
+ L.push(...add)}
+/* 前髪の落ち影：前髪・触覚の形を少し下にずらして顔に写す（乗算で暗くする。表示用） */
+function faceShadow(L){if(P.fsh<=0)return null;const pos=[],idx=[];
+ for(const lk of L){if(lk.part!=='bangs'&&lk.part!=='side')continue;const pts=lk.pts,n=pts.length;let prev=-1;
+  for(let i=0;i<n;i++){const u=i/(n-1),q=[pts[i][0],pts[i][1]-P.fsh,pts[i][2]];if(q[1]<-.8||q[2]<-.1){prev=-1;continue}
+   const d=nrm(q),c=madd(surf(d),d,.006),sd=nrm(cross(UP,d)),w=lk.w*(lk.tip==='point'?1-.85*sm(.4,1,u):1)*.95,b=pos.length/3;
+   pos.push(...madd(c,sd,-w),...madd(c,sd,w));if(prev>=0)idx.push(prev,b,prev+1,prev+1,b,b+1);prev=b}}
+ if(!idx.length)return null;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);return g}
 const K=8;
 function resample(pts,step){const d=[0];for(let i=1;i<pts.length;i++)d.push(d[i-1]+len(sub(pts[i],pts[i-1])));
  const Lt=d[d.length-1],M=Math.max(10,Math.min(44,Math.round(Lt/step))),out=[],src=[];let j=0;
@@ -278,7 +298,7 @@ function volumeField(groups,grp){const h=.07;let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,
  TP.forEach((T,i)=>{const ax=genTail(L,T,r,i),t=nrm(sub(ax.AX[2],ax.AX[0]));
   if(OPT.orn==='ribbon')ribbonAt(madd(T.p,ax.o,P.tieR+.04),ax.o,P.ornS,COL.orn);else if(OPT.orn!=='none')ornAtTie(T,t,ax.o)});
  if(OPT.pin)hairpins();
- genBangs(L,r);genSide(L,r);genAhoge(L,r);genLoose(L,r);
+ genBangs(L,r);genSide(L,r);genAhoge(L,r);genLoose(L,r);splitEnds(L,r);
  const G={};PARTS.forEach(p=>G[p]={pos:[],nor:[],uv:[],aux:[],idx:[]});
  buildShell(G.shell);L.forEach(lk=>buildLock(lk,G[lk.part]));
  volumeField(PARTS.map(p=>G[p]).filter(B=>B.pos.length),P.grp);
@@ -287,12 +307,13 @@ function volumeField(groups,grp){const h=.07;let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,
   g.setAttribute('position',new THREE.Float32BufferAttribute(B.pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(B.nor,3));g.setAttribute('sn',new THREE.BufferAttribute(B.sn,3));
   g.setAttribute('uv',new THREE.Float32BufferAttribute(B.uv,2));g.setAttribute('aux',new THREE.Float32BufferAttribute(B.aux,3));g.setIndex(B.idx);g.computeBoundingSphere();
   geos.push({name:'hair_'+p,part:p,geo:g});tris+=B.idx.length/3}
- return{geos,orn:ornGroup,locks:L.length,tris,style,P,OPT,COL}}
+ return{geos,orn:ornGroup,fshadow:faceShadow(L),locks:L.length,tris,style,P,OPT,COL}}
 const PARTS=['shell','bangs','side','back','tail','ahoge'];
 
 /* 表示用メッシュ（髪＋輪郭線）を作る */
 function meshes(res,M){const hair=new THREE.Group(),ol=new THREE.Group();
  res.geos.forEach(({name,part,geo})=>{const m=new THREE.Mesh(geo,M.hairMat);m.name=name;m.frustumCulled=false;hair.add(m);if(part!=='shell'){const o=new THREE.Mesh(geo,M.olMat);o.frustumCulled=false;ol.add(o)}});
+ if(res.fshadow){const f=new THREE.Mesh(res.fshadow,M.fsMat);f.name='hair_face_shadow';f.frustumCulled=false;f.renderOrder=2;hair.add(f)}
  return{hair,ol}}
 
 /* ---------------- GLB用に焼き込む（色は頂点カラー、法線はセル塗り用のなめらかな法線） ---------------- */
