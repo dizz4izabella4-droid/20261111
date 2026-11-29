@@ -9,14 +9,14 @@ import { handMapping, HAND_JOINTS, HAND_PARENTS } from '../model/handRig';
 
 export const BODY_GLB_FORMAT = 'spare-body-glb-v1';
 
-export function exportBodyGlb(b: BodyMesh, params: BodyParams, name = 'spare_body', input: SoftnessSettings = defaultSoftness(), faceDecal?: FaceDecal): ArrayBuffer {
+export function exportBodyGlb(b: BodyMesh, params: BodyParams, name = 'spare_body', input: SoftnessSettings = defaultSoftness(), faceDecal?: FaceDecal, extras: Record<string, unknown> = {}): ArrayBuffer {
   const settings = normalizeSoftness(input);
   const field = bakeSoftness(b, settings);
   return writeSkinnedGlb(
     { name, faceDecal, positions: b.positions, normals: b.normals, indices: b.indices, joints: b.skinIndex, weights: b.skinWeight, color: BODY_COLOR, materialName: 'body_blue',
       scalars: { _SOFTNESS: field.softness, _MAX_OFFSET: field.maxOffset, _DAMPING: field.damping } },
     b.bones.map((x) => ({ name: x.name, parent: x.parent, head: x.head })),
-    { format: BODY_GLB_FORMAT, units: 'meters', up: '+Y', front: '+Z', left: '+X', heightMeters: b.height, params,
+    { format: BODY_GLB_FORMAT, units: 'meters', up: '+Y', front: '+Z', left: '+X', heightMeters: b.height, params, ...extras,
       handRig: { format: 'spare-body-hand-v1', motionFormat: 'hand-mocap-v1', joints: [...HAND_JOINTS], parents: [...HAND_PARENTS],
         maps: { Left: handMapping('l'), Right: handMapping('r') } },
       ...(b.seams ? { seams: { format: b.seams.format, components: b.seams.components, boundaryEdges: b.seams.boundaryEdges, joints: b.seams.joints.map((j) => j.name) } } : {}),

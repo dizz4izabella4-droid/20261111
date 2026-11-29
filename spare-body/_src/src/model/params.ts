@@ -263,16 +263,19 @@ export const PRESETS: Record<PresetName, { label: string; segments: number; ring
 };
 
 // ---------------- body-type presets ----------------
-export type BodyPresetName = 'female' | 'male';
+export type BodyPresetName = 'female' | 'male' | 'newFemale';
+/** body types whose shape is a fixed mesh (src/model/fixedBody.ts); the sliders do not change it */
+export const FIXED_BODY_PRESETS: readonly BodyPresetName[] = ['newFemale'];
 
 /**
  * 女性 = the torso and breasts the user tuned in photo-tex (2026-11-26), with the heights moved
  * from photo-tex's bottom cut to the crotch (+14 cm), and rough limb / head proportions of an adult
  * woman; the limbs, neck and head were fitted to the size of the tuned torso (2026-11-26, user
  * feedback: the tuned parts looked too small for the limbs). 男性 = a clearly rugged build.
+ * 新型女性 = a fixed body made in Blender (tools/body-pick, 2026-11-29); its params are the 女性 ones and
+ * only matter if the user switches back to a generated body.
  */
-export const BODY_PRESETS: Record<BodyPresetName, { label: string; params: BodyParams }> = {
-  female: { label: '女性', params: {
+const FEMALE_PARAMS: BodyParams = {
     ...defaultParams(),
     areolaDiameter: 0.035, areolaProjection: 0, breastLateralVolume: -18, breastLowerCurve: 32, breastRootBlend: 87, breastUpperSlope: 49, coccyxSmooth: 100, gluteCleftWidth: 0.01, gluteHeightScale: 100, glutePositionY: 0, gluteProjectionScale: 4, gluteSeparation: 100, gluteWidthScale: 100, nippleDiameter: 0.01, nippleOffsetX: 0.012, nippleOffsetY: -0.004, nippleProjection: 0, outwardAngle: 3,
     armAngle: 4,
@@ -301,7 +304,10 @@ export const BODY_PRESETS: Record<BodyPresetName, { label: string; params: BodyP
     pelvisRootLift: 0.035, pelvisBack: 0.02, lumbarForward: 0.008,
     chestJointLift: 0.10, chestBack: 0.035, neckBack: 0.012,
     hipJointForward: 0.005, kneeInset: 0.03, kneeForward: 0.012,
-  } },
+};
+
+export const BODY_PRESETS: Record<BodyPresetName, { label: string; params: BodyParams }> = {
+  female: { label: '女性', params: FEMALE_PARAMS },
   male: {
     label: '男性',
     params: {
@@ -323,6 +329,7 @@ export const BODY_PRESETS: Record<BodyPresetName, { label: string; params: BodyP
       footLength: 0.285, footWidth: 0.112, ankleHeight: 0.045,
     },
   },
+  newFemale: { label: '新型女性', params: FEMALE_PARAMS },
 };
 
 export function presetParams(name: BodyPresetName): BodyParams {
