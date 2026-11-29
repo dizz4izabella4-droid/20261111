@@ -19,7 +19,8 @@
   var STATUS = {
     stable: null,
     wip:    { ja: '未完', cls: 'st' },
-    paused: { ja: '開発停止', cls: 'stop' }
+    paused: { ja: '開発停止', cls: 'stop' },
+    merged: { ja: '統合', cls: 'stop' }   // ほかの作品にまとめた（枠を灰色にする）
   };
 
   /* アイコン（旧おもちゃ箱・実験室・実用の部屋のものを流用。色は currentColor） */
