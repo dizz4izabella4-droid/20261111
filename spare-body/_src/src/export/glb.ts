@@ -152,6 +152,8 @@ export interface SkinnedPart {
   materialName: string;
   /** Custom SCALAR vertex attributes, e.g. _SOFTNESS. */
   scalars?: Record<string, Float32Array>;
+  /** Skin texture on the body: TEXCOORD_0 (2 per vertex) and the image, tiled with REPEAT. */
+  skinTexture?: { uvs: Float32Array; image: Uint8Array; mimeType: 'image/png' | 'image/jpeg'; name: string };
 }
 
 export interface SkinBone {
@@ -211,6 +213,18 @@ export function writeSkinnedGlb(part: SkinnedPart, bones: SkinBone[], extras: Re
     accessors.push({ bufferView: addView(values, 34962), componentType: 5126, count: n, type: 'SCALAR' });
     attributes[name] = accessors.length - 1;
   }
+  const images: object[] = [], samplers: object[] = [], textures: object[] = [];
+  let skinTextureIndex = -1;
+  if (part.skinTexture) {
+    const st = part.skinTexture;
+    if (st.uvs.length !== n * 2 || !st.uvs.every(Number.isFinite)) throw new Error('肌テクスチャのUVが不正です。');
+    accessors.push({ bufferView: addView(st.uvs, 34962), componentType: 5126, count: n, type: 'VEC2' });
+    attributes.TEXCOORD_0 = accessors.length - 1;
+    images.push({ name: st.name, bufferView: addView(st.image), mimeType: st.mimeType });
+    samplers.push({ magFilter: 9729, minFilter: 9987, wrapS: 10497, wrapT: 10497 });
+    textures.push({ source: images.length - 1, sampler: samplers.length - 1 });
+    skinTextureIndex = textures.length - 1;
+  }
   const primitives: object[] = [{ attributes, indices: 4, material: 0, mode: 4 }];
   let faceImageView: number | undefined;
   if (part.faceDecal) {
@@ -231,6 +245,13 @@ export function writeSkinnedGlb(part: SkinnedPart, bones: SkinBone[], extras: Re
     primitives.push({ attributes: attrs, indices: accessors.length - 1, material: 1, mode: 4 });
     faceImageView = addView(f.png);
   }
+  let faceTextureIndex = -1;
+  if (faceImageView !== undefined) {
+    images.push({ bufferView: faceImageView, mimeType: 'image/png' });
+    samplers.push({ magFilter: 9729, minFilter: 9729, wrapS: 33071, wrapT: 33071 });
+    textures.push({ source: images.length - 1, sampler: samplers.length - 1 });
+    faceTextureIndex = textures.length - 1;
+  }
   const c = hexToLinear(part.color);
   // nodes: 0 = mesh, 1.. = bones
   const nodes: object[] = [{ name: part.name, mesh: 0, skin: 0 }];
@@ -247,9 +268,12 @@ export function writeSkinnedGlb(part: SkinnedPart, bones: SkinBone[], extras: Re
     scenes: [{ name: 'body', nodes: [0, rootJoint], extras }],
     nodes,
     meshes: [{ name: part.name, primitives }],
-    materials: [{ name: part.materialName, pbrMetallicRoughness: { baseColorFactor: [c[0], c[1], c[2], 1], metallicFactor: 0, roughnessFactor: 1 } },
-      ...(part.faceDecal ? [{ name: 'face_photo', pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 1 }, extensions: { KHR_materials_unlit: {} } }] : [])],
-    ...(part.faceDecal ? { images: [{ bufferView: faceImageView, mimeType: 'image/png' }], samplers: [{ magFilter: 9729, minFilter: 9729, wrapS: 33071, wrapT: 33071 }], textures: [{ source: 0, sampler: 0 }], extensionsUsed: ['KHR_materials_unlit'] } : {}),
+    materials: [skinTextureIndex >= 0
+      ? { name: 'body_skin', pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], baseColorTexture: { index: skinTextureIndex }, metallicFactor: 0, roughnessFactor: 1 } }
+      : { name: part.materialName, pbrMetallicRoughness: { baseColorFactor: [c[0], c[1], c[2], 1], metallicFactor: 0, roughnessFactor: 1 } },
+      ...(part.faceDecal ? [{ name: 'face_photo', pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], baseColorTexture: { index: faceTextureIndex }, metallicFactor: 0, roughnessFactor: 1 }, extensions: { KHR_materials_unlit: {} } }] : [])],
+    ...(textures.length ? { images, samplers, textures } : {}),
+    ...(part.faceDecal ? { extensionsUsed: ['KHR_materials_unlit'] } : {}),
     skins: [{ name: 'skeleton', joints: bones.map((_, i) => i + 1), inverseBindMatrices: 5, skeleton: rootJoint }],
     accessors,
     bufferViews,
