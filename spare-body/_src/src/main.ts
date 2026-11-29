@@ -7,7 +7,19 @@ import { normalizeFacePhoto, facePhotoGeometry, facePngBytes, type FacePhoto } f
 import { facePhotoPanel } from './ui/facePhotoPanel';
 import { GROUPS, PRESETS, BODY_PRESETS, FIXED_BODY_PRESETS, clampParams, presetParams, type BodyParams, type BodyPresetName, type PresetName } from './model/params';
 import { buildBody, type BodyMesh } from './model/body';
-import { exportBodyGlb } from './export/exportBody';
+import { exportBodyGlb, type ExportSkin } from './export/exportBody';
+
+/** glTF takes PNG or JPEG: keep those as they are, convert anything else (WebP) to PNG */
+async function skinImageBytes(dataUrl: string): Promise<{ image: Uint8Array; mimeType: 'image/png' | 'image/jpeg' }> {
+  const m = /^data:(image\/(png|jpeg|webp));base64,(.*)$/.exec(dataUrl);
+  if (!m) throw new Error('bad skin image');
+  if (m[1] === 'image/png' || m[1] === 'image/jpeg') return { image: Uint8Array.from(atob(m[3]), (c) => c.charCodeAt(0)), mimeType: m[1] };
+  const img = new Image(); img.src = dataUrl; await img.decode();
+  const canvas = document.createElement('canvas'); canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+  canvas.getContext('2d')!.drawImage(img, 0, 0);
+  const blob = await new Promise<Blob>((ok, ng) => canvas.toBlob((b) => (b ? ok(b) : ng(new Error('toBlob'))), 'image/png'));
+  return { image: new Uint8Array(await blob.arrayBuffer()), mimeType: 'image/png' };
+}
 import { Viewer, type ViewName } from './viewer';
 import { heading, paramRow, paramTree, type ParamControl } from './ui/panel';
 import { bakeSoftness, defaultSoftness, normalizeSoftness, type SoftnessField, type SoftnessSettings } from './model/softness';
@@ -152,13 +164,20 @@ const glbBtn = document.createElement('button');
 glbBtn.className = 'btn primary';
 glbBtn.textContent = '傀儡用に書き出す（GLB）';
 glbBtn.title = '骨格と柔らかさのデータを GLB で書き出します。揺れを使うには読み込み先の対応が必要です。';
-glbBtn.addEventListener('click', () => {
+glbBtn.addEventListener('click', async () => {
   // A shape slider may have queued a rebuild in the same frame as the click.
   if (pending) { pending = false; rebuild(); }
   const fixed = isFixed();
   const bindBody = fixed || previewPose.armElevation == null ? current : buildBody(state.params, state.preset);
   const face = !fixed && state.facePhoto ? { ...facePhotoGeometry(bindBody!, state.params), png: facePngBytes(state.facePhoto) } : undefined;
-  if (bindBody) download(exportBodyGlb(bindBody, state.params, safeName(state.name), state.softness, face, { bodyPreset: state.bodyPreset }), `${safeName(state.name)}.glb`, 'model/gltf-binary');
+  if (!bindBody) return;
+  // The skin goes into the GLB when it is shown (サンプル・新型女性の肌・選んだ画像のどれでも).
+  let skin: ExportSkin | undefined;
+  if (state.skinTexture.enabled && state.skinTexture.source) {
+    try { skin = { ...(await skinImageBytes(state.skinTexture.source)), name: state.skinTexture.name || '肌テクスチャ', repeat: state.skinTexture.repeat }; }
+    catch { fileMsg.textContent = '肌テクスチャを変換できなかったため、肌なしで書き出しました。'; }
+  }
+  download(exportBodyGlb(bindBody, state.params, safeName(state.name), state.softness, face, { bodyPreset: state.bodyPreset }, skin), `${safeName(state.name)}.glb`, 'model/gltf-binary');
 });
 fileLine.append(saveBtn, openLabel, glbBtn);
 const fileMsg = document.createElement('div');

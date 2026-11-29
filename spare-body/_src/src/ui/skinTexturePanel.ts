@@ -14,7 +14,7 @@ export function skinTexturePanel(parent: HTMLElement, initial: SkinTextureSettin
   const value = document.createElement('output'); value.setAttribute('for', repeat.id); host.append(repeatLabel, repeat, value);
   const preview = document.createElement('img'); preview.alt = '肌テクスチャの見本'; preview.width = 64; preview.height = 64; preview.style.cssText = 'display:block;border-radius:6px;margin-top:8px'; host.appendChild(preview);
   const status = document.createElement('p'); status.className = 'note'; status.setAttribute('role', 'status'); host.appendChild(status);
-  const note = document.createElement('p'); note.className = 'note'; note.textContent = '表示用のテクスチャです。画像は体の設定と一緒に保存できます。GLBには含まれません。'; host.appendChild(note);
+  const note = document.createElement('p'); note.className = 'note'; note.textContent = '画像は体の設定と一緒に保存できます。表示しているときは、GLBにも肌の画像と貼り方（UV）を入れて書き出します。'; host.appendChild(note);
   let settings = { ...initial }, version = 0;
   const sync = () => {
     enabled.checked = settings.enabled; enabled.disabled = !settings.source;
@@ -25,7 +25,7 @@ export function skinTexturePanel(parent: HTMLElement, initial: SkinTextureSettin
   const apply = async () => { sync(); try { await change({ ...settings }); } catch (error) { status.textContent = error instanceof Error ? error.message : String(error); } };
   enabled.addEventListener('change', () => { settings.enabled = enabled.checked; void apply(); });
   repeat.addEventListener('input', () => { settings.repeat = Number(repeat.value); void apply(); });
-  sample.addEventListener('click', () => { version++; settings = defaultSkinTexture(); void apply(); });
+  sample.addEventListener('click', () => { version++; settings = { ...defaultSkinTexture(), enabled: true, repeat: settings.repeat }; void apply(); });
   remove.addEventListener('click', () => { version++; settings = { ...settings, source: null, enabled: false, name: '' }; void apply(); });
   input.addEventListener('change', async () => {
     const file = input.files?.[0]; input.value = ''; if (!file) return;
