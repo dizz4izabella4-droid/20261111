@@ -3939,7 +3939,7 @@ G.define('fx', [], function (ctx) {
  * @file    src/11_photo.js
  * @author  テッサ (Claude Opus 5.5, claude.ai) — dizz の指示で作成（追跡 第二次改修：フォトリアル独自描画層「PHOTO」）
  * @date    2026-11-29
- * @revision 1
+ * @revision 2
  *
  * three.js r128 の上に載せる独自描画層。画質「高」「最高」で有効（PC / Apple M4 基準）。
  *   1. 室内の映り込みと照り返し：部屋を一度だけキューブ撮影し、PMREM で全マテリアルの環境光・反射にする。
@@ -3947,6 +3947,9 @@ G.define('fx', [], function (ctx) {
  *   2. 接地影（SSAO）：法線と深度の事前描画 → 半球サンプリング 16 点 → 深度を見たぼかし → 合成。
  *   3. 仕上げ：軽いシャープ、S 字の階調、AO の掛け合わせ（ブルームより前に入る）。
  *   4. 舞う埃：懐中電灯の光の円錐と電球の近くだけで光る（既存の fx_dust の材質を差し替える）。
+ *   5. 懐中電灯（rev.2）：光のむら（中心の明るい芯・暗い輪・外側のリング・細かな波紋）を全マテリアルの
+ *      スポットライト計算に組み込む。空気中の光の筋は、深度を見ながら視線上を 24 歩たどる体積光で描く。
+ *   6. 露出（rev.2）：dizz の指示で画面全体を暗めにする（params.exposure）。
  * 操作：P キーで PHOTO の入／切（見比べ用）。URL: ?photo=0 で無効、?photo=ao で AO だけを表示。
  * 調整：コンソールで G.mod('photo').params を書き換えると即時に反映される。
  */
@@ -3955,7 +3958,8 @@ G.define('photo', ['world', 'player', 'fx'], function (ctx) {
   var THREE = ctx.THREE, renderer = ctx.renderer, scene = ctx.scene, camera = ctx.camera;
   var Q = G.quality || {};
   var params = {
-    env: 0.9,          // 環境光・映り込みの強さ（電球の明るさに比例してさらに掛かる）
+    exposure: 0.8,     // rev.2: 画面全体を暗めに（PHOTO 切では 1.0 に戻る）
+    env: 0.7,          // 環境光・映り込みの強さ（電球の明るさに比例してさらに掛かる）
     envSpecular: 1.0,  // 金属・ガラスの映り込みの上乗せ
     aoRadius: 0.42,    // m
     aoBias: 0.015,
@@ -3963,7 +3967,9 @@ G.define('photo', ['world', 'player', 'fx'], function (ctx) {
     aoPower: 1.6,
     sharpen: 0.35,
     contrast: 0.22,
-    dust: 1.0
+    dust: 1.0,
+    vol: 0.07,         // 光の筋の濃さ
+    volDist: 9.0       // 光の筋をたどる最大距離（m）
   };
   var api = { params: params, enabled: false, update: function () {}, stats: function () { return { enabled: false }; } };
   if (!Q.photo) return api;
@@ -4015,6 +4021,27 @@ G.define('photo', ['world', 'player', 'fx'], function (ctx) {
     for (var i = 0; i < mats.length; i++) mats[i].needsUpdate = true;
   }
 
+  // ---------------------------------------------------------------- 5. 懐中電灯の光のむら（全マテリアル共通）
+  // r128 の lights_pars_begin のスポット計算に掛け合わせる。この場面のスポットライトは懐中電灯だけ。
+  var COOKIE_GLSL = [
+    'float photoCookie(float angleCos, float coneCos){',
+    '  float r = sqrt(clamp((1.0 - angleCos) / max(1e-4, 1.0 - coneCos), 0.0, 1.0));',
+    '  float c = 0.62 + 0.85 * exp(-r * r * 22.0);',            // 明るい芯
+    '  c -= 0.16 * exp(-pow((r - 0.42) / 0.07, 2.0));',         // 芯のまわりの暗い輪
+    '  c += 0.30 * exp(-pow((r - 0.66) / 0.045, 2.0));',        // 反射鏡のリング
+    '  c += 0.05 * sin(r * 61.0) * (1.0 - r);',                 // 細かな波紋
+    '  c *= mix(1.0, 0.5, smoothstep(0.72, 1.0, r));',          // 外側のこぼれ光
+    '  return max(c, 0.0);',
+    '}'
+  ].join('\n');
+  (function patchSpot() {
+    var ch = THREE.ShaderChunk.lights_pars_begin;
+    var a = 'float spotEffect = smoothstep( spotLight.coneCos, spotLight.penumbraCos, angleCos );';
+    if (ch.indexOf('photoCookie') >= 0 || ch.indexOf(a) < 0) return;
+    ch = ch.replace(a, a + '\n\t\t\tspotEffect *= photoCookie( angleCos, spotLight.coneCos );');
+    THREE.ShaderChunk.lights_pars_begin = COOKIE_GLSL + '\n' + ch;
+  })();
+
   // ---------------------------------------------------------------- 2. SSAO + 3. 仕上げ
   var VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
   var AO_FS = [
@@ -4060,8 +4087,37 @@ G.define('photo', ['world', 'player', 'fx'], function (ctx) {
     '  gl_FragColor = vec4(vec3(s / max(w, 1e-4)), 1.0);',
     '}'
   ].join('\n');
+  var VOL_FS = [
+    '#include <packing>',
+    'uniform sampler2D tDepth; uniform mat4 projInv; uniform mat4 camWorld;',
+    'uniform vec3 spotPos; uniform vec3 spotDir; uniform float coneCos; uniform float spotOn;',
+    'uniform vec3 bulbPos; uniform float bulbLevel; uniform float time; uniform float maxDist;',
+    'varying vec2 vUv;',
+    COOKIE_GLSL,
+    'float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }',
+    'float vnoise(vec3 x){ vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);',
+    '  return mix(mix(mix(hash(i), hash(i + vec3(1.0,0.0,0.0)), f.x), mix(hash(i + vec3(0.0,1.0,0.0)), hash(i + vec3(1.0,1.0,0.0)), f.x), f.y),',
+    '             mix(mix(hash(i + vec3(0.0,0.0,1.0)), hash(i + vec3(1.0,0.0,1.0)), f.x), mix(hash(i + vec3(0.0,1.0,1.0)), hash(i + vec3(1.0,1.0,1.0)), f.x), f.y), f.z); }',
+    'void main(){',
+    '  float d = texture2D(tDepth, vUv).x;',
+    '  vec4 v = projInv * vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); vec3 P = v.xyz / v.w;',
+    '  float len = min(length(P), maxDist); vec3 dir = normalize(P);',
+    '  vec2 f = mod(gl_FragCoord.xy, 4.0); float jit = (f.x * 4.0 + f.y) / 16.0;',
+    '  float st = len / 24.0; float acc = 0.0;',
+    '  for (int i = 0; i < 24; i++) {',
+    '    vec3 s = dir * (st * (float(i) + jit));',
+    '    vec3 L = s - spotPos; float dl = length(L); float ac = dot(L / max(dl, 1e-4), spotDir);',
+    '    float cone = smoothstep(coneCos, mix(coneCos, 1.0, 0.12), ac) * photoCookie(ac, coneCos);',
+    '    vec3 w = (camWorld * vec4(s, 1.0)).xyz;',
+    '    float n = 0.45 + 1.1 * vnoise(w * 2.3 + vec3(0.0, time * 0.06, time * 0.04)) * vnoise(w * 0.6 - vec3(time * 0.025, 0.0, 0.0));',
+    '    acc += spotOn * cone * n / (1.0 + dl * dl * 0.45);',
+    '    float db = length(w - bulbPos); acc += bulbLevel * 0.1 / (1.0 + db * db * 5.0);',
+    '  }',
+    '  gl_FragColor = vec4(vec3(acc * st), 1.0);',
+    '}'
+  ].join('\n');
   var COMP_FS = [
-    'uniform sampler2D tDiffuse; uniform sampler2D tAO; uniform vec2 texel;',
+    'uniform sampler2D tDiffuse; uniform sampler2D tAO; uniform sampler2D tVol; uniform vec2 texel; uniform float vol; uniform vec3 volColor;',
     'uniform float aoStrength; uniform float aoPower; uniform float sharpen; uniform float contrast; uniform float mode;',
     'varying vec2 vUv;',
     'void main(){',
@@ -4071,6 +4127,7 @@ G.define('photo', ['world', 'player', 'fx'], function (ctx) {
     '  c = clamp(c + sharpen * (c - n * 0.25), 0.0, 1.0);',
     '  float ao = pow(texture2D(tAO, vUv).r, aoPower);',
     '  c *= mix(1.0, ao, aoStrength);',
+    '  c += volColor * texture2D(tVol, vUv).r * vol;',
     '  c = mix(c, c * c * (3.0 - 2.0 * c), contrast);',
     '  if (mode > 0.5) c = vec3(ao);',
     '  gl_FragColor = vec4(c, 1.0);',
@@ -4097,6 +4154,12 @@ G.define('photo', ['world', 'player', 'fx'], function (ctx) {
     this.prepRT = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: this.depthTex, depthBuffer: true });
     this.aoRT = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
     this.blurRT = this.aoRT.clone();
+    this.volRT = this.aoRT.clone(); this.volBlurRT = this.aoRT.clone();
+    this.volMat = new THREE.ShaderMaterial({
+      uniforms: { tDepth: { value: this.depthTex }, projInv: { value: new THREE.Matrix4() }, camWorld: { value: new THREE.Matrix4() },
+        spotPos: { value: new THREE.Vector3() }, spotDir: { value: new THREE.Vector3(0, 0, -1) }, coneCos: { value: 0.9 }, spotOn: { value: 1 },
+        bulbPos: { value: new THREE.Vector3(0, 2.6, -1) }, bulbLevel: { value: 1 }, time: { value: 0 }, maxDist: { value: params.volDist } },
+      vertexShader: VS, fragmentShader: VOL_FS, depthTest: false, depthWrite: false });
     this.normalMat = new THREE.MeshNormalMaterial(); this.normalMat.toneMapped = false; this.normalMat.blending = THREE.NoBlending;
     this.aoMat = new THREE.ShaderMaterial({
       uniforms: { tDepth: { value: this.depthTex }, tNormal: { value: this.prepRT.texture }, proj: { value: new THREE.Matrix4() }, projInv: { value: new THREE.Matrix4() },
@@ -4106,7 +4169,8 @@ G.define('photo', ['world', 'player', 'fx'], function (ctx) {
       uniforms: { tAO: { value: this.aoRT.texture }, tDepth: { value: this.depthTex }, texel: { value: new THREE.Vector2() }, cameraNear: { value: camera.near }, cameraFar: { value: camera.far } },
       vertexShader: VS, fragmentShader: BLUR_FS, depthTest: false, depthWrite: false });
     this.compMat = new THREE.ShaderMaterial({
-      uniforms: { tDiffuse: { value: null }, tAO: { value: this.blurRT.texture }, texel: { value: new THREE.Vector2() },
+      uniforms: { tDiffuse: { value: null }, tAO: { value: this.blurRT.texture }, tVol: { value: this.volBlurRT.texture }, vol: { value: params.vol }, volColor: { value: new THREE.Color(1.0, 0.93, 0.8) },
+        texel: { value: new THREE.Vector2() },
         aoStrength: { value: params.aoStrength }, aoPower: { value: params.aoPower }, sharpen: { value: params.sharpen }, contrast: { value: params.contrast }, mode: { value: debugAO ? 1 : 0 } },
       vertexShader: VS, fragmentShader: COMP_FS, depthTest: false, depthWrite: false });
     this.quad = new THREE.FullScreenQuad(this.aoMat);
@@ -4118,7 +4182,7 @@ G.define('photo', ['world', 'player', 'fx'], function (ctx) {
     setSize: function (w, h) {
       this.prepRT.setSize(w, h);
       var aw = Math.max(1, Math.round(w * this.aoScale)), ah = Math.max(1, Math.round(h * this.aoScale));
-      this.aoRT.setSize(aw, ah); this.blurRT.setSize(aw, ah);
+      this.aoRT.setSize(aw, ah); this.blurRT.setSize(aw, ah); this.volRT.setSize(aw, ah); this.volBlurRT.setSize(aw, ah);
       this.blurMat.uniforms.texel.value.set(1 / aw, 1 / ah);
       this.compMat.uniforms.texel.value.set(1 / w, 1 / h);
     },
@@ -4144,12 +4208,19 @@ G.define('photo', ['world', 'player', 'fx'], function (ctx) {
       au.cameraNear.value = this.blurMat.uniforms.cameraNear.value = camera.near;
       au.cameraFar.value = this.blurMat.uniforms.cameraFar.value = camera.far;
       this.quad.material = this.aoMat; r.setRenderTarget(this.aoRT); this.quad.render(r);
-      this.quad.material = this.blurMat; r.setRenderTarget(this.blurRT); this.quad.render(r);
+      this.quad.material = this.blurMat; this.blurMat.uniforms.tAO.value = this.aoRT.texture; r.setRenderTarget(this.blurRT); this.quad.render(r);
+      // 光の筋：視点から深度までを 24 歩たどる → 同じぼかしで均す
+      var vu = this.volMat.uniforms;
+      vu.projInv.value.copy(camera.projectionMatrixInverse); vu.camWorld.value.copy(camera.matrixWorld);
+      vu.spotPos.value.copy(vol.pos); vu.spotDir.value.copy(vol.dir); vu.coneCos.value = vol.cos; vu.spotOn.value = vol.on;
+      vu.bulbPos.value.copy(vol.bulb); vu.bulbLevel.value = vol.level; vu.time.value = vol.time; vu.maxDist.value = params.volDist;
+      this.quad.material = this.volMat; r.setRenderTarget(this.volRT); this.quad.render(r);
+      this.quad.material = this.blurMat; this.blurMat.uniforms.tAO.value = this.volRT.texture; r.setRenderTarget(this.volBlurRT); this.quad.render(r);
 
       var cu = this.compMat.uniforms;
       cu.tDiffuse.value = readBuffer.texture;
       cu.aoStrength.value = params.aoStrength; cu.aoPower.value = params.aoPower;
-      cu.sharpen.value = params.sharpen; cu.contrast.value = params.contrast; cu.mode.value = debugAO ? 1 : 0;
+      cu.vol.value = params.vol; cu.sharpen.value = params.sharpen; cu.contrast.value = params.contrast; cu.mode.value = debugAO ? 1 : 0;
       this.quad.material = this.compMat;
       r.setRenderTarget(this.renderToScreen ? null : writeBuffer);
       this.quad.render(r);
@@ -4180,6 +4251,8 @@ G.define('photo', ['world', 'player', 'fx'], function (ctx) {
     '  gl_FragColor = vec4(vec3(1.0, 0.95, 0.86) * vLit * strength * a, 1.0); }'
   ].join('\n');
   var tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
+  var vol = { pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, -1), cos: 0.9, on: 0, bulb: new THREE.Vector3(0, 2.6, -1), level: 1, time: 0 };
+  var bulbWorld = new THREE.Vector3(0, 2.6, -1), beamObj = null, beamOpacity = 0;
   function setupDust() {
     dust = scene.getObjectByName('fx_dust');
     if (!dust) return;
@@ -4194,6 +4267,8 @@ G.define('photo', ['world', 'player', 'fx'], function (ctx) {
   // ---------------------------------------------------------------- 入／切
   function setEnabled(on) {
     api.enabled = on;
+    renderer.toneMappingExposure = on ? params.exposure : 1.0;
+    if (beamObj) beamObj.material.opacity = on ? 0 : beamOpacity; // 旧来の薄い円錐は体積光に置き換える
     if (pass) pass.enabled = on;
     if (envTex) applyEnv(on);
     if (dust && dustMat) dust.material = on ? dustMat : dustOld;
@@ -4205,6 +4280,7 @@ G.define('photo', ['world', 'player', 'fx'], function (ctx) {
   }
 
   api.init = function () {
+    scene.traverse(function (o) { if (o.isPointLight && o.castShadow && o.parent && o.parent.name === 'world') bulbWorld.copy(o.position); });
     try { envTex = captureEnv(); } catch (e) { console.warn('[photo] 環境の撮影に失敗', e); envTex = null; }
     collectMaterials();
     if (fx && fx.composer) {
@@ -4219,7 +4295,9 @@ G.define('photo', ['world', 'player', 'fx'], function (ctx) {
   };
 
   api.update = function (dt, t) {
+    if (!beamObj) { beamObj = scene.getObjectByName('fx_flashlight_beam'); if (beamObj) { beamOpacity = beamObj.material.opacity; if (api.enabled) beamObj.material.opacity = 0; } }
     if (!api.enabled) return;
+    renderer.toneMappingExposure = params.exposure;
     var level = world && world.getLightLevel ? world.getLightLevel() : 1;
     for (var i = 0; i < mats.length; i++) mats[i].envMapIntensity = params.env * mats[i].userData.envBase * (0.25 + 0.75 * level);
     if (dustMat) {
@@ -4232,6 +4310,15 @@ G.define('photo', ['world', 'player', 'fx'], function (ctx) {
         u.spotCos.value = Math.cos(fl.angle); u.spotOn.value = (fl.visible !== false ? 1 : 0) * Math.min(1, fl.intensity);
       }
     }
+    var fl2 = player && player.flashlight;
+    camera.updateMatrixWorld();
+    if (fl2) {
+      fl2.getWorldPosition(tmpA); fl2.target.getWorldPosition(tmpB);
+      vol.dir.subVectors(tmpB, tmpA).normalize().transformDirection(camera.matrixWorldInverse);
+      vol.pos.copy(tmpA).applyMatrix4(camera.matrixWorldInverse);
+      vol.cos = Math.cos(fl2.angle); vol.on = (fl2.visible !== false ? 1 : 0) * Math.min(1, fl2.intensity);
+    } else vol.on = 0;
+    vol.bulb.copy(bulbWorld); vol.level = level; vol.time = t || 0;
   };
   api.stats = function () { return { enabled: api.enabled, env: !!envTex, ssao: !!pass, dust: !!dustMat, materials: mats.length }; };
   api.setEnabled = setEnabled;
