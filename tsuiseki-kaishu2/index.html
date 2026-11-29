@@ -59,6 +59,7 @@
     room: { xMin: -4, xMax: 4, zMin: -7, zMax: 5, height: 3 },
     // テッサ (2026-11-29): dizz の指示で配置を変更。殺人犯は主人公の真後ろの壁際（約 3m 後ろ）。主人公は奥を向いたまま始まる。
     eyeStart: [0, 1.65, 1.5],
+    killerEnabled: false, // テッサ (2026-11-29): dizz の指示で殺人犯を一旦消す（姿・動き・声・当たり判定）。true で戻る。URL ?killer=1 でも出せる
     killerStart: [0, 0, 4.5],
     introSilence: 5.8, // 元のセリフ 2 本の長さ（3.4 + 2.4 秒）
     introLines: [
@@ -563,6 +564,7 @@
     const q = new URLSearchParams(global.location.search);
     if (q.get('debug')) G.cfg.debug = true;
     if (q.get('skipintro')) G.cfg.skipIntro = true;
+    if (q.get('killer')) G.cfg.killerEnabled = q.get('killer') !== '0';
 
     buildUI();
     installTouchGuards();
@@ -2336,6 +2338,7 @@ G.define('killer', ['killer_model', 'player'], function (ctx) {
   'use strict';
   var THREE=ctx.THREE, E=G.E, KS=G.KS, model=ctx.mod('killer_model'), player=ctx.mod('player');
   var root=model.root, tState=0, unaimed=0, vocalTime=0, stepDistance=0, swung=false;
+  if(G.cfg.killerEnabled===false && root)root.visible=false;
   var chest=new THREE.Vector3(), hitDir=new THREE.Vector3(0,0,-1);
   var vocalPos=new THREE.Vector3(),stepPos=new THREE.Vector3(),swingPos=new THREE.Vector3();
   var transition={from:KS.IDLE,to:KS.IDLE},vocal={type:'breath',pos:vocalPos};
@@ -2345,7 +2348,7 @@ G.define('killer', ['killer_model', 'player'], function (ctx) {
   var RUN_SPEED=3.2,RUN_STRIDE=RUN_SPEED*0.55/2,ATTACK_RANGE=1.9,SWING_AT=0.6,STRIKE_AT=0.8,ATTACK_END=1.65,LUNGE=0.3,HIT_REACH=1.5;
   var runSpeed=0,carryV=0,gaitDist=0,lunged=0,struck=false,blocked=0;
   var api={root:root,state:KS.IDLE,headPos:function(out){return model.headPos(out);},update:update,reset:reset};
-  Object.defineProperty(api,'hittables',{enumerable:true,get:function(){return model.hittables;}});
+  Object.defineProperty(api,'hittables',{enumerable:true,get:function(){return G.cfg.killerEnabled===false?[]:model.hittables;}});
   function emitVocal(type) {
     vocal.type=type;model.headPos(vocalPos);G.bus.emit(E.KILLER_VOCAL,vocal);
   }
@@ -2382,6 +2385,7 @@ G.define('killer', ['killer_model', 'player'], function (ctx) {
     while(vocalTime+1e-9>=period){vocalTime-=period;emitVocal('breath');}
   }
   function update(dt) {
+    if(G.cfg.killerEnabled===false){root.visible=false;return;} // 殺人犯なし：姿を消し、何もしない
     if(G.state.phase!=='play')return;
     tState+=dt;vocalTime+=dt;
     chest.set(root.position.x,1.3,root.position.z);
@@ -3958,7 +3962,7 @@ G.define('fx', [], function (ctx) {
       var ph = G.state.phase, live = (ph === 'play' || ph === 'intro') && !G.state.playerDead;
       if (!live || state === KS.DEATH) target = 0;
       else target = Math.min(1, (ph === 'intro' ? BASE[KS.IDLE] : (BASE[state] || 0)) + 0.25 * (ph === 'play' ? closeness() : 0));
-      if (ph === 'play' && !sighted && state !== KS.DEATH && checkSight()) {
+      if (ph === 'play' && !sighted && G.cfg.killerEnabled !== false && state !== KS.DEATH && checkSight()) {
         sighted = true; sightBoost = 1; sightHold = 2.5; tension = Math.max(tension, 0.95); beatT = 0;
         cluster(HIT_CLUSTER, 'sawtooth', 0.05, 0.02, 1.8);
       }
