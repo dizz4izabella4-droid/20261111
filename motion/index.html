@@ -160,8 +160,13 @@ pre{background:#0d0f12;border:1px solid var(--line);border-radius:6px;padding:8p
         <option value="rightArm">右腕（本人から見て）</option><option value="head">頭部</option>
       </select>
       <p class="help">選択範囲外・画面外・検出の確度が低い部位は、直前の向きを保ちます。最初から見えない部位は標準姿勢に固定します。固定部位は付け根の移動には追従します。片腕は肩〜手先が映るように撮影してください。変更は次の取り込みから適用されます。腰と肩が見えない収録では全体の移動量を付けません。足先を検出できないときは体の向きに合わせます。検出できた向きは約0.12秒の安定を確認して使い、切り替えは滑らかにつなぎます。</p>
+      <label for="camFacing" data-help="スマホでどちらのカメラを使うかです。アウトカメラは背面のカメラで、ほかの人に撮ってもらうときに使います。インカメラは画面側のカメラで、自分で画面を見ながら撮るときに使います。カメラが1つしかないパソコンでは、選択にかかわらずそのカメラを使います。">使うカメラ</label>
+      <select id="camFacing" style="width:100%">
+        <option value="environment" selected>アウトカメラ（背面）</option>
+        <option value="user">インカメラ（画面側）</option>
+      </select>
       <div class="row">
-        <button id="bCam" data-help="パソコンやスマホのカメラで、いま動いている自分を撮ります。許可を求められたら許可してください。">カメラを使う</button>
+        <button id="bCam"data-help="パソコンやスマホのカメラで、いま動いている自分を撮ります。許可を求められたら許可してください。">カメラを使う</button>
         <label class="btn" id="videoPicker" data-help="撮影済みの動画ファイル（MOV・MP4など）を選びます。長い動画は解析に時間がかかります。">動画を選ぶ<input id="fVid" type="file" accept="video/*,video/quicktime,video/x-m4v,.mov,.mp4,.m4v"></label>
         <button id="bPauseVideo" hidden>一時停止</button>
         <button id="bCancelVideo" hidden>解析を取り消す</button>
@@ -955,7 +960,7 @@ async function useCam() {
   try {
     await ensurePose();
     if (epoch !== cameraEpoch) return;
-    const active = await navigator.mediaDevices.getUserMedia({audio:false,video:{width:{ideal:640},height:{ideal:480}}});
+    const active = await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:$("camFacing").value},width:{ideal:640},height:{ideal:480}}});
     if (epoch !== cameraEpoch) { active.getTracks().forEach(track => track.stop()); return; }
     stream = active; releaseVideoFile(); vid.srcObject = stream; vid.style.display = "block"; await vid.play();
     if (epoch !== cameraEpoch) return;
@@ -1836,6 +1841,7 @@ $("bLight").onclick = () => {
   $("selModel").onchange(); saveSet(); setStatus("軽量設定にしました（15回/秒・長辺640px・軽量モデル・反転解析オフ）");
 };
 $("bCam").onclick = useCam; $("bRec").onclick = startRec; $("bStop").onclick = stopRec;
+$("camFacing").onchange = () => { if (stream && !recording && !countdown && !videoLoading) useCam(); };
 $("fJson").onchange = e => e.target.files[0] && loadJson(e.target.files[0]);
 ["sSmooth", "sStart", "sEnd", "sFov"].forEach(id => $(id).oninput = rebuild);
 ["cGround", "cMirror", "cLoop", "cLock", "cKeep", "cMed","filterMode","cMicro"].forEach(id => $(id).onchange = rebuild);
