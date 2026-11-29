@@ -1,4 +1,5 @@
-// monster-core.js  ゲーム組み込み用モンスター生成コア
+// monster-core.js  ゲーム組み込み用モンスター生成コア（制作: dizz）
+// 実在の動物用の任意項目: prof(胴の太さ変化)/thigh/shank/foot/footS(脚の形), neck/neckStart/neckThin/headR/cap/ears/earLen/earRound/earDark/snout/snoutTip/snoutSegs/snoutDrop/snoutCol/tusks/tuskY/noseHorn/mane/shell/hump/humpAt/legW/legSplay/legBody/light/darkL/bandL/spotL/belly/eyeScale/wingSpan/slither/moveRef
 // 規約: Y-up / 1unit=1m / 前方=+Z / 左右=±X / 単一 SkinnedMesh + 単一 Skeleton
 // ボーン名: wing_L / wingtip_L, wing_R / wingtip_R（翼がある場合）, root, spine_0(尾)…spine_N-1(頭), hip_L0/knee_L0, hip_R0/knee_R0 …
 // クリップ名: Idle, Walk, Attack, Hit, Die
@@ -56,6 +57,10 @@ export function makeSpec(seed, genre = 'beast', tier = 1, over = {}) {
 // ---- メッシュ・骨格生成 ----
 export function buildMonster(spec) {
   const N = spec.spineN, L = spec.length, rand = rng(spec.seed + 99);
+  const sm01 = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  const neckS = spec.neckStart ?? 0.65;
+  const prof = (t) => { const P = spec.prof; if (!P) return 1; const f = Math.min(1, Math.max(0, t)) * (P.length - 1), i = Math.min(P.length - 2, Math.floor(f)); return P[i] + (P[i + 1] - P[i]) * (f - i); }; // 胴の太さの変化（尻→頭）
+  const liftAt = (t) => (spec.neck ? spec.neck * sm01((t - neckS) / (1 - neckS)) : 0); // 首が持ち上がる高さ
   // 足先が地面に付く高さに胴体を置く（最も太い位置の脚基準）
   const pairsN = Math.floor(spec.legs / 2);
   const legK = (p) => Math.min(N - 2, Math.max(1, Math.round((pairsN === 1 ? 0.5 : 0.18 + (0.55 * p) / (pairsN - 1)) * (N - 1))));
@@ -105,7 +110,7 @@ export function buildMonster(spec) {
     for (const side of [-1, 1]) {
       const b = new THREE.Bone(); b.name = `wing_${side < 0 ? 'L' : 'R'}`;
       b.position.set(side * rr * 0.5, rr * 0.8, 0);
-      const span = Math.max(spec.thick * 3, L * 0.5);
+      const span = spec.wingSpan ?? Math.max(spec.thick * 3, L * 0.5);
       const tip = new THREE.Bone(); tip.name = `wingtip_${side < 0 ? 'L' : 'R'}`;
       tip.position.set(side * span * 0.5, 0, 0); b.add(tip);
       spine[k].add(b); bones.push(b, tip);
@@ -116,12 +121,15 @@ export function buildMonster(spec) {
   // 半径プロファイル（尾 細い → 胴 太い → 頭 やや細い）
   function radiusAt(t) {
     const body = Math.sin(Math.PI * Math.min(1, Math.max(0, 0.08 + t * 0.84)));
-    return spec.thick * (0.25 + 0.75 * Math.pow(body, 0.7)) * (t > 0.82 ? 0.85 : 1);
+    const nt = spec.neckThin ? 1 - spec.neckThin * sm01((t - neckS) / (1 - neckS)) : 1;
+    return spec.thick * (0.25 + 0.75 * Math.pow(body, 0.7)) * (t > 0.82 ? (spec.headR ?? 0.85) : 1) * nt * prof(t);
   }
-  const color = new THREE.Color().setHSL(spec.hue, spec.sat, 0.45);
-  const dark = new THREE.Color().setHSL(spec.hue, spec.sat, 0.28);
-  const spotCol = new THREE.Color().setHSL(spec.hue + 0.08, spec.sat, 0.62);
-  const band = new THREE.Color().setHSL(spec.hue + 0.04, spec.sat, 0.33);
+  const Lc = spec.light ?? 0.45, hasL = spec.light != null;
+  const color = new THREE.Color().setHSL(spec.hue, spec.sat, Lc);
+  const dark = new THREE.Color().setHSL(spec.hue, spec.sat, spec.darkL ?? (hasL ? Lc * 0.62 : 0.28));
+  const spotCol = new THREE.Color().setHSL(spec.hue + 0.08, spec.sat, spec.spotL ?? (hasL ? Math.min(0.9, Lc + 0.17) : 0.62));
+  const band = new THREE.Color().setHSL(spec.hue + 0.04, spec.sat, spec.bandL ?? (hasL ? Lc * 0.73 : 0.33));
+  const belly = spec.belly === 'same' ? color : spec.belly === 'light' ? new THREE.Color().setHSL(spec.hue, spec.sat * 0.5, Math.min(0.92, Lc + 0.25)) : dark;
   const geos = [];
   const bindPart = (geo, boneIdx, col) => {
     let g = geo.index ? geo.toNonIndexed() : geo;
@@ -144,10 +152,10 @@ export function buildMonster(spec) {
       const z = -L / 2 + L * t, r = radiusAt(t);
       for (let s = 0; s <= S; s++) {
         const a = (s / S) * Math.PI * 2;
-        pos.push(Math.cos(a) * r, bodyY + Math.sin(a) * r * 0.9, z);
+        pos.push(Math.cos(a) * r, bodyY + liftAt(t) + Math.sin(a) * r * 0.9, z);
         si.push(idx(spine[i0]), idx(spine[i0 + 1]), 0, 0); sw.push(1 - w1, w1, 0, 0);
         const spot = spec.spots && !spec.stripe && Math.sin(m * 1.7 + s * 0.9) * Math.sin(s * 2.3 - m * 0.6) > 0.75;
-        const c = Math.sin(a) < -0.2 ? dark : spot ? spotCol : (spec.stripe && m % 4 < 2 ? band : color); col.push(c.r, c.g, c.b);
+        const c = Math.sin(a) < -0.2 ? belly : spot ? spotCol : (spec.stripe && m % 4 < 2 ? band : color); col.push(c.r, c.g, c.b);
       }
     }
     for (let m = 0; m < M; m++) for (let s = 0; s < S; s++) {
@@ -173,7 +181,7 @@ export function buildMonster(spec) {
         const a = (k / S) * Math.PI * 2;
         pos.push(Math.cos(a) * rad, bodyY + Math.sin(a) * rad * 0.9, z);
         si.push(idx(tailBones[i0]), idx(tailBones[i0 + 1]), 0, 0); sw.push(1 - w1, w1, 0, 0);
-        const c = Math.sin(a) < -0.2 ? dark : color; col.push(c.r, c.g, c.b);
+        const c = Math.sin(a) < -0.2 ? belly : color; col.push(c.r, c.g, c.b);
       }
     }
     for (let r = 0; r < R; r++) for (let k = 0; k < S; k++) { const a = r * (S + 1) + k, b = a + S + 1; ind.push(a, b, a + 1, a + 1, b, b + 1); }
@@ -187,41 +195,94 @@ export function buildMonster(spec) {
 
   // 脚（上腿＋下腿を円錐台で）
   for (const lb of legBones) {
-    const w = spec.thick * 0.28, h = spec.legLen * 0.5;
-    const mk = (y0, r0, r1, bone) => {
-      const g = new THREE.CylinderGeometry(r1, r0, h, sg, 1, false);
-      g.translate(lb.x, y0 - h / 2, lb.z); bindPart(g, idx(bone), dark);
+    const w = spec.thick * 0.28 * (spec.legW ?? 1), h = spec.legLen * 0.5, spl = spec.legSplay || 0, legC = spec.legBody ? color : dark;
+    const shear = (g) => { if (!spl) return; const P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setX(i, P.getX(i) + lb.side * spl * (lb.y - P.getY(i))); }; // 脚を外側へ開く（トカゲ・クモ用）
+    const mk = (y0, rTop, rBot, bone) => {
+      const g = new THREE.CylinderGeometry(rTop, rBot, h, sg, 1, false);
+      g.translate(lb.x, y0 - h / 2, lb.z); shear(g); bindPart(g, idx(bone), legC);
     };
-    mk(lb.y, w, w * 0.75, lb.hip);
-    mk(lb.y - h, w * 0.75, w * 0.5, lb.knee);
-    const foot = new THREE.SphereGeometry(w * 0.7, sg, Math.max(4, sg - 2)); foot.translate(lb.x, lb.y - h * 2 + w * 0.2, lb.z);
+    const yc = lb.y - h * 2 + w * 0.2; // 足先の中心（地面から 0.7w 上）
+    if (spec.animal) { // 動物: 太もも・すね・足先の形を変えられる
+      const th = spec.thigh ?? 1, sh = spec.shank ?? 1, fs = spec.footS ?? 1, ft = spec.foot || 'sphere';
+      mk(lb.y, w * th, w * 0.75 * sh, lb.hip);
+      mk(lb.y - h, w * 0.75 * sh, w * 0.5 * sh, lb.knee);
+      let foot;
+      if (ft === 'hoof') { foot = new THREE.CylinderGeometry(w * 0.55 * fs, w * 0.7 * fs, w * 1.4, sg, 1, false); foot.translate(lb.x, yc, lb.z); }
+      else if (ft === 'paw') { foot = new THREE.SphereGeometry(w * 0.7, sg, Math.max(4, sg - 2)); foot.scale(1.1, 1, 1.8 * fs); foot.translate(lb.x, yc, lb.z + w * 0.5 * fs); }
+      else if (ft === 'claw') { foot = new THREE.SphereGeometry(w * 0.7, sg, Math.max(4, sg - 2)); foot.scale(1.3 * fs, 0.45, 2.6 * fs); foot.translate(lb.x, yc - w * 0.385, lb.z + w * 0.9 * fs); }
+      else { foot = new THREE.SphereGeometry(w * 0.7 * fs, sg, Math.max(4, sg - 2)); foot.translate(lb.x, yc, lb.z); }
+      shear(foot); bindPart(foot, idx(lb.knee), ft === 'hoof' ? dark : color);
+      continue;
+    }
+    mk(lb.y, w * 0.75, w, lb.hip);
+    mk(lb.y - h, w * 0.5, w * 0.75, lb.knee);
+    const foot = new THREE.SphereGeometry(w * 0.7, sg, Math.max(4, sg - 2)); foot.translate(lb.x, lb.y - h * 2 + w * 0.2, lb.z); shear(foot);
     bindPart(foot, idx(lb.knee), color);
   }
 
   // 頭部パーツ（目・角）と背中のトゲ
   const head = spine[N - 1], headZ = zs[N - 1], hr = radiusAt(1);
+  const hl = liftAt(1), es = spec.eyeScale ?? 1, ef = (spec.cap ? hr * 0.4 : 0) + (spec.snout ? hr * 0.1 : 0); // 首の持ち上がり・目の大きさ・目の前寄せ
   for (let e = 0; e < spec.eyes; e++) {
     const side = e % 2 ? 1 : -1, row = Math.floor(e / 2);
-    const x = side * hr * 0.55, y = bodyY + hr * (0.35 + row * 0.25), z = headZ - hr * (0.2 + row * 0.35);
-    const w = new THREE.SphereGeometry(hr * 0.22, sg, Math.max(4, sg - 2)); w.translate(x, y, z + hr * 0.3);
+    const x = side * hr * 0.55, y = bodyY + hl + hr * (0.35 + row * 0.25), z = headZ + ef - hr * (0.2 + row * 0.35);
+    const w = new THREE.SphereGeometry(hr * 0.22 * es, sg, Math.max(4, sg - 2)); w.translate(x, y, z + hr * 0.3);
     bindPart(w, idx(head), new THREE.Color(0xf4f0e0));
-    const p = new THREE.SphereGeometry(hr * 0.11, Math.max(5, sg - 2), 4); p.translate(x * 1.02, y, z + hr * 0.46);
+    const p = new THREE.SphereGeometry(hr * 0.11 * es, Math.max(5, sg - 2), 4); p.translate(x * 1.02, y, z + hr * 0.46);
     bindPart(p, idx(head), new THREE.Color(EYE[spec.stats.element] ?? 0x120a14));
   }
   for (let h = 0; h < spec.horns; h++) {
     const side = h % 2 ? 1 : -1, row = Math.floor(h / 2), len = hr * (1.1 + rand() * 0.8);
     const g = new THREE.ConeGeometry(hr * 0.16, len, 6);
-    g.rotateZ(-side * 0.5); g.translate(side * hr * 0.55, bodyY + hr * 1.0 + len * 0.3, headZ - hr * 0.6 - row * hr * 0.5);
+    g.rotateZ(-side * 0.5); g.translate(side * hr * 0.55, bodyY + hl + hr * 1.0 + len * 0.3, headZ - hr * 0.6 - row * hr * 0.5);
     bindPart(g, idx(head), new THREE.Color(0xe8dcc0));
   }
   for (let s = 0; s < spec.spikes; s++) {
     const t = 0.25 + (0.6 * s) / Math.max(1, spec.spikes - 1), k = Math.min(N - 2, Math.round(t * (N - 1))), r = radiusAt(t);
-    const g = new THREE.ConeGeometry(r * 0.22, r * 0.8, 5); g.translate(0, bodyY + r * 1.1, zs[k]);
+    const g = new THREE.ConeGeometry(r * 0.22, r * 0.8, 5); g.translate(0, bodyY + liftAt(t) + r * 1.1, zs[k]);
     bindPart(g, idx(spine[k]), dark);
   }
 
+  // ---- 動物用パーツ（すべて任意。指定が無ければ何も足さない）----
+  const Yv = new THREE.Vector3(0, 1, 0), ivory = new THREE.Color(0xe8dcc0), sphereAt = (r, sx, sy, sz, x, y, z, bone, col) => {
+    const g = new THREE.SphereGeometry(r, sg, Math.max(4, sg - 2)); g.scale(sx, sy, sz); g.translate(x, y, z); bindPart(g, idx(bone), col);
+  };
+  const coneAt = (r, len, bx, by, bz, dir, col, bone, segs = 6) => { // 根元(bx,by,bz)から dir の向きへ伸びる円錐
+    const g = new THREE.ConeGeometry(r, len, segs); g.translate(0, len / 2, 0);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(Yv, dir.clone().normalize())); g.translate(bx, by, bz); bindPart(g, idx(bone), col);
+  };
+  if (spec.cap) { // 頭と尻の穴をふさぐ
+    sphereAt(hr, 1, 0.9, 0.45, 0, bodyY + hl, headZ, head, color);
+    sphereAt(radiusAt(0), 1, 0.9, 0.5, 0, bodyY, zs[0], spine[0], color);
+  }
+  if (spec.ears) {
+    const el = hr * (spec.earLen ?? 1), ec = spec.earDark ? dark : color;
+    for (const side of [-1, 1]) {
+      const bx = side * hr * 0.5, by = bodyY + hl + hr * 0.7, bz = headZ - hr * 0.35;
+      if (spec.earRound) sphereAt(el * 0.42, 1, 1, 0.4, bx + side * el * 0.2, by + el * 0.25, bz, head, ec);
+      else coneAt(hr * 0.28, el, bx, by, bz, new THREE.Vector3(side * 0.25, 1, -0.15), ec, head, 5);
+    }
+  }
+  let snoutTipY = bodyY + hl - hr * 0.1, snoutTipZ = headZ - hr * 0.1;
+  if (spec.snout) { // 鼻先・くちばし・ゾウの鼻（snoutSegs で曲げられる）
+    const sl = hr * spec.snout, n = spec.snoutSegs || 1, tipR = hr * (spec.snoutTip ?? 0.45), baseR = hr * 0.7;
+    const sc = spec.snoutCol != null ? new THREE.Color(spec.snoutCol) : color;
+    for (let i = 0; i < n; i++) {
+      const r0 = baseR + (tipR - baseR) * (i / n), r1 = baseR + (tipR - baseR) * ((i + 1) / n), seg = sl / n, ang = (spec.snoutDrop || 0) * ((i + 0.5) / n);
+      const g = new THREE.CylinderGeometry(r1, r0, seg, sg, 1, false);
+      g.translate(0, seg / 2, 0); g.rotateX(Math.PI / 2 + ang); g.translate(0, snoutTipY, snoutTipZ); bindPart(g, idx(head), sc);
+      snoutTipY -= Math.sin(ang) * seg; snoutTipZ += Math.cos(ang) * seg;
+    }
+    if (spec.snoutCol == null) sphereAt(tipR * 0.5, 1, 0.8, 0.8, 0, snoutTipY, snoutTipZ, head, new THREE.Color(0x15100f)); // 鼻
+  }
+  if (spec.tusks) for (const side of [-1, 1]) coneAt(hr * 0.12, hr * spec.tusks, side * hr * 0.45, bodyY + hl - hr * 0.35, headZ + hr * 0.2, new THREE.Vector3(side * 0.15, spec.tuskY ?? -0.25, 1), ivory, head, 6);
+  if (spec.noseHorn) coneAt(hr * 0.22, hr * spec.noseHorn, 0, bodyY + hl + hr * (spec.snout ? 0.45 : 0.55), headZ + hr * (spec.snout ? Math.min(spec.snout, 1) * 0.55 : 0.2), new THREE.Vector3(0, 1, 0.7), ivory, head, 7);
+  if (spec.mane) sphereAt(hr * 1.3, 1, 1.05, 1, 0, bodyY + hl + hr * 0.1, headZ - hr * 1.3, head, new THREE.Color().setHSL(spec.hue, spec.sat, Lc * 0.5));
+  if (spec.shell) { const k = Math.floor((N - 1) / 2), r = radiusAt(0.5); sphereAt(1, r * spec.shell * 1.1, r * spec.shell * 0.75, L * 0.42, 0, bodyY + r * 0.25, 0, spine[k], new THREE.Color().setHSL(spec.hue - 0.02, spec.sat, Lc * 0.7)); }
+  if (spec.hump) { const ta = spec.humpAt ?? 0.45, k = Math.min(N - 2, Math.round(ta * (N - 1))), r = radiusAt(ta); sphereAt(spec.thick * spec.hump, 1, 1, 1.1, 0, bodyY + r * 0.8, -L / 2 + L * ta, spine[k], color); }
+
   for (const w of wings) { // 翼膜（両面・1ボーンで羽ばたき）
-    const span = Math.max(spec.thick * 3, L * 0.5), a = w.side;
+    const span = spec.wingSpan ?? Math.max(spec.thick * 3, L * 0.5), a = w.side;
     const P = (x, y, z) => [w.x + a * x, w.y + y, w.z + z];
     const v = [P(0, 0, hr * 0.5), P(0, 0, -hr * 1.2), P(span, 0.05, -hr * 0.2), P(span * 0.62, 0, -hr * 1.9), P(span * 0.3, 0.02, -hr * 1.5)];
     const tri = [[0, 2, 3], [0, 3, 4], [0, 4, 1]], pos = [];
@@ -287,7 +348,7 @@ export function buildClips(m) {
     const a = Math.acos(d / (2 * h)), dir = Math.atan2(-dz, -dy);
     o.rot(l.hip, X, dir - a); o.rot(l.knee, X, 2 * a);
   };
-  const kmax = Math.max(...legs.map((l) => l.k)); // 脚の付け根より前の骨だけ前傾させる（足が浮かないように）
+  const kmax = legs.length ? Math.max(...legs.map((l) => l.k)) : 0; // 脚が無い（ヘビ）ときは付け根の骨が無い // 脚の付け根より前の骨だけ前傾させる（足が浮かないように）
   const pitchFree = (o, total) => { const n = N - 1 - kmax; spine.forEach((b, i) => o.rot(b, X, i > kmax ? total / n : 0)); };
   const spineE = (o, fn) => spine.forEach((b, i) => o.rot(b, 'e', fn(i, i > kmax, N - 1 - kmax))); // 骨ごとにオイラー角 [x,y,z]
   const tailE = (o, f) => m.tail.forEach((b, i) => o.rot(b, 'e', f(i, m.tail.length))); // 尻尾の各関節 [x(ピッチ),y(ヨー),z]
@@ -311,14 +372,14 @@ export function buildClips(m) {
   // 歩行・走行: 2ボーンIKで足を接地させ、胴の上下・背骨のうねり・前傾を重ねる
   const gaitClip = (name, dur, P) => {
     // 接地中の足が地面に対して止まる移動速度 (m/s)。ゲーム側の移動速度にそのまま使える
-    const ud = m.group.userData; ud.locomotion = { ...(ud.locomotion || {}), [name]: +((2 * P.stride * m.group.userData.spec.legLen) / (P.duty * dur)).toFixed(3) };
+    const ud = m.group.userData; ud.locomotion = { ...(ud.locomotion || {}), [name]: +((2 * P.stride * (m.group.userData.spec.moveRef ?? m.group.userData.spec.legLen)) / (P.duty * dur)).toFixed(3) };
     return gaitClip2(name, dur, P);
   };
   const gaitClip2 = (name, dur, P) => clip(name, dur, (u, t, o) => {
     const sp = m.group.userData.spec;
     const bob = CR - (P.crouch || 0) * sp.legLen - P.bob * sp.legLen * (0.5 - 0.5 * Math.cos(u * TAU * 2));
     wingsDo(o, 0.1 + Math.sin(u * TAU * P.wf) * P.wa, 0.05 + Math.sin(u * TAU * P.wf - 0.9) * P.wa * 1.3);
-    spineE(o, (i, free, n) => [free ? P.lean / n : 0, free ? Math.sin(u * TAU - i * 0.5) * P.sw * 2 / n : 0, 0]); // 首振りは脚より前の骨だけ（付け根が横に振れて足が滑るのを防ぐ）
+    spineE(o, (i, free, n) => [free ? P.lean / n : 0, free ? Math.sin(u * TAU - i * (sp.slither ? 0.9 : 0.5)) * P.sw * 2 * (sp.slither || 1) / n : 0, 0]); // 首振りは脚より前の骨だけ（付け根が横に振れて足が滑るのを防ぐ）
     legs.forEach((l) => {
       const v = (u + gait(l) / TAU) % 1, stride = sp.legLen * P.stride;
       const dz = v < P.duty ? stride * (1 - (2 * v) / P.duty) : stride * (-1 + (2 * (v - P.duty)) / (1 - P.duty));
