@@ -4078,6 +4078,9 @@ G.define('photo', ['world', 'player', 'fx'], function (ctx) {
     contrast: 0.22,
     dust: 1.0,
     vol: 0.07,         // 光の筋の濃さ
+    toneMap: 'agx',    // rev.3（r187）: 色調の変換。T キーで aces → agx → neutral を切り替え
+    shadowSpot: 3,     // rev.3: 懐中電灯の影のぼかし（テクセル）
+    shadowPoint: 4,    // rev.3: 電球の影のぼかし（電球は懐中電灯より大きいので柔らかめ）
     volDist: 9.0       // 光の筋をたどる最大距離（m）
   };
   var api = { params: params, enabled: false, update: function () {}, stats: function () { return { enabled: false }; } };
@@ -4381,8 +4384,22 @@ G.define('photo', ['world', 'player', 'fx'], function (ctx) {
     if (pass) pass.enabled = on;
     if (envTex) applyEnv(on);
     if (dust && dustMat) dust.material = on ? dustMat : dustOld;
+    applyTone(); applyShadows();
+  }
+  var TONE = { aces: 'ACESFilmicToneMapping', agx: 'AgXToneMapping', neutral: 'NeutralToneMapping' }, TONE_ORDER = ['aces', 'agx', 'neutral'];
+  function applyTone() { var k = THREE[TONE[api.enabled ? params.toneMap : 'aces']]; if (k !== undefined) renderer.toneMapping = k; }
+  function applyShadows() {
+    scene.traverse(function (o) {
+      if (!o.isLight || !o.castShadow || !o.shadow) return;
+      o.shadow.radius = api.enabled ? (o.isSpotLight ? params.shadowSpot : params.shadowPoint) : 1;
+    });
   }
   function onKey(e) {
+    if (e.code === 'KeyT' && !e.repeat && api.enabled) {
+      params.toneMap = TONE_ORDER[(TONE_ORDER.indexOf(params.toneMap) + 1) % TONE_ORDER.length]; applyTone();
+      try { G.bus.emit(G.E.SUBTITLE, { text: 'TONE ' + params.toneMap.toUpperCase(), ms: 900 }); } catch (err) { /* 字幕なしでも切り替わる */ }
+      return;
+    }
     if (e.code !== 'KeyP' || e.repeat) return;
     setEnabled(!api.enabled);
     try { G.bus.emit(G.E.SUBTITLE, { text: 'PHOTO ' + (api.enabled ? 'ON' : 'OFF'), ms: 900 }); } catch (err) { /* 字幕が無くても切り替えは効く */ }
