@@ -1,5 +1,5 @@
 // monster-core.js  ゲーム組み込み用モンスター生成コア（制作: dizz）
-// 実在の動物用の任意項目: prof(胴の太さ変化)/thigh/shank/foot/footS(脚の形), neck/neckStart/neckThin/headR/cap/ears/earLen/earRound/earDark/snout/snoutTip/snoutSegs/snoutDrop/snoutCol/tusks/tuskY/noseHorn/mane/shell/hump/humpAt/legW/legSplay/legBody/light/darkL/bandL/spotL/belly/eyeScale/wingSpan/slither/moveRef
+// 実在の動物用の任意項目: feathers/featherSweep/featherLight/featherCol(羽根の翼), wingAmp(羽ばたき倍率), tailWag(尻尾の振り倍率), parts(飾りパーツ), prof(胴の太さ変化)/thigh/shank/foot/footS(脚の形), neck/neckStart/neckThin/headR/cap/ears/earLen/earRound/earDark/snout/snoutTip/snoutSegs/snoutDrop/snoutCol/tusks/tuskY/noseHorn/mane/shell/hump/humpAt/legW/legSplay/legBody/light/darkL/bandL/spotL/belly/eyeScale/wingSpan/slither/moveRef
 // 規約: Y-up / 1unit=1m / 前方=+Z / 左右=±X / 単一 SkinnedMesh + 単一 Skeleton
 // ボーン名: wing_L / wingtip_L, wing_R / wingtip_R（翼がある場合）, root, spine_0(尾)…spine_N-1(頭), hip_L0/knee_L0, hip_R0/knee_R0 …
 // クリップ名: Idle, Walk, Attack, Hit, Die
@@ -279,9 +279,55 @@ export function buildMonster(spec) {
   if (spec.noseHorn) coneAt(hr * 0.22, hr * spec.noseHorn, 0, bodyY + hl + hr * (spec.snout ? 0.45 : 0.55), headZ + hr * (spec.snout ? Math.min(spec.snout, 1) * 0.55 : 0.2), new THREE.Vector3(0, 1, 0.7), ivory, head, 7);
   if (spec.mane) sphereAt(hr * 1.3, 1, 1.05, 1, 0, bodyY + hl + hr * 0.1, headZ - hr * 1.3, head, new THREE.Color().setHSL(spec.hue, spec.sat, Lc * 0.5));
   if (spec.shell) { const k = Math.floor((N - 1) / 2), r = radiusAt(0.5); sphereAt(1, r * spec.shell * 1.1, r * spec.shell * 0.75, L * 0.42, 0, bodyY + r * 0.25, 0, spine[k], new THREE.Color().setHSL(spec.hue - 0.02, spec.sat, Lc * 0.7)); }
+  const wingize = (w) => { // 直前に足したパーツを、羽の付け根→先端のボーンへ段階的に振り分ける（しなり）
+    const gg = geos[geos.length - 1], P3 = gg.attributes.position, SI = gg.attributes.skinIndex, SW = gg.attributes.skinWeight;
+    for (let i = 0; i < P3.count; i++) {
+      const r = Math.min(1, Math.abs(P3.getX(i) - w.x) / w.span), t = Math.min(1, Math.max(0, (r - 0.3) / 0.6)), wt = t * t * (3 - 2 * t);
+      SI.setXYZW(i, idx(w.bone), idx(w.tip), 0, 0); SW.setXYZW(i, 1 - wt, wt, 0, 0);
+    }
+  };
+  if (spec.feathers) { // 羽根の翼（鳥）: 風切り羽の扇＋雨覆い。羽ばたきで動く
+    const n = spec.feathers, fc = spec.featherCol != null ? new THREE.Color(spec.featherCol) : spec.featherLight ? color : dark, sw0 = spec.featherSweep ?? 0.05;
+    for (const w of wings) {
+      const a = w.side, sp = w.span;
+      for (let i = 0; i < n; i++) {
+        const u = n > 1 ? i / (n - 1) : 0, ang = sw0 + u * 0.6, len = sp * (0.95 - 0.4 * u);
+        coneAt(sp * 0.07, len, w.x + a * sp * 0.1, w.y, w.z + hr * 0.2 - u * hr * 0.2, new THREE.Vector3(a * Math.cos(ang), 0.04, -Math.sin(ang)), fc, w.bone, 5);
+        wingize(w);
+      }
+      sphereAt(sp * 0.24, 1, 0.3, 1.5, w.x + a * sp * 0.28, w.y, w.z - hr * 0.2, w.bone, color); wingize(w);
+    }
+  }
+  if (spec.parts) { // 動物ごとの飾りパーツ（ヒゲ・たてがみ・触角・尾の房など）。座標は「そのパーツを付ける場所の半径」を 1 とした相対値
+    const pcol = (c) => (c === 'body' ? color : c === 'dark' ? dark : c === 'belly' ? belly : c === 'ivory' ? ivory : c === 'light' ? new THREE.Color().setHSL(spec.hue, spec.sat * 0.4, Math.min(0.93, Lc + 0.32))
+      : c === 'white' ? new THREE.Color(0xf4f2ee) : c === 'black' ? new THREE.Color(0x141012) : c === 'red' ? new THREE.Color(0xc02424) : c === 'pink' ? new THREE.Color(0xe8a0a8) : typeof c === 'number' ? new THREE.Color(c) : color);
+    for (const pt of spec.parts) {
+      if (pt.at === 'wing') { // 羽ボーンに付く（羽ばたきと一緒に動く）。座標は翼幅を 1 とした相対値
+        for (const w of wings) {
+          const a = w.side, x = w.x + a * (pt.x || 0) * w.span, y = w.y + (pt.y || 0) * w.span, z = w.z + (pt.z || 0) * w.span, col = pcol(pt.col), d = pt.d || [1, 0, 0];
+          if (pt.k === 'cone') coneAt(pt.r * w.span, pt.len * w.span, x, y, z, new THREE.Vector3(a * d[0], d[1], d[2]), col, w.bone, 5);
+          else { const sc = pt.sc || [1, 1, 1]; sphereAt(pt.r * w.span, sc[0], sc[1], sc[2], x, y, z, w.bone, col); }
+          wingize(w);
+        }
+        continue;
+      }
+      let rr, bx = 0, by, bz, bone;
+      if (pt.at === 'head') { rr = hr; by = bodyY + hl; bz = headZ; bone = head; }
+      else if (pt.at === 'snout') { rr = hr; by = snoutTipY; bz = snoutTipZ; bone = head; }
+      else if (pt.at === 'tail') { const tt = pt.tt ?? 1; rr = Math.max(0.01, radiusAt(0) * 0.6); by = bodyY; bz = zs[0] - tailLen * tt; bone = tailBones.length ? tailBones[Math.min(tailBones.length - 1, Math.round((pt.bt ?? tt) * (tailBones.length - 1)))] : spine[0]; }
+      else { const t = pt.at; rr = radiusAt(t); by = bodyY + liftAt(t); bz = -L / 2 + L * t; bone = spine[Math.min(N - 1, Math.round(t * (N - 1)))]; }
+      const col = pcol(pt.col), d = pt.d || [0, 1, 0];
+      for (const side of pt.m ? [-1, 1] : [1]) {
+        const x = bx + side * (pt.x || 0) * rr, y = by + (pt.y || 0) * rr, z = bz + (pt.z || 0) * rr;
+        if (pt.k === 'cone') coneAt(pt.r * rr, pt.len * rr, x, y, z, new THREE.Vector3(side * d[0], d[1], d[2]), col, bone, 5);
+        else { const sc = pt.sc || [1, 1, 1]; sphereAt(pt.r * rr, sc[0], sc[1], sc[2], x, y, z, bone, col); }
+      }
+    }
+  }
   if (spec.hump) { const ta = spec.humpAt ?? 0.45, k = Math.min(N - 2, Math.round(ta * (N - 1))), r = radiusAt(ta); sphereAt(spec.thick * spec.hump, 1, 1, 1.1, 0, bodyY + r * 0.8, -L / 2 + L * ta, spine[k], color); }
 
   for (const w of wings) { // 翼膜（両面・1ボーンで羽ばたき）
+    if (spec.feathers) continue; // 羽根の翼のときは膜を張らない
     const span = spec.wingSpan ?? Math.max(spec.thick * 3, L * 0.5), a = w.side;
     const P = (x, y, z) => [w.x + a * x, w.y + y, w.z + z];
     const v = [P(0, 0, hr * 0.5), P(0, 0, -hr * 1.2), P(span, 0.05, -hr * 0.2), P(span * 0.62, 0, -hr * 1.9), P(span * 0.3, 0.02, -hr * 1.5)];
@@ -338,7 +384,7 @@ export function buildClips(m) {
     c.userData = { loop };
     return c;
   };
-  const wingsDo = (o, f, tf = f * 0.5) => m.wings.forEach((w) => { o.rot(w.bone, Z, w.side * f); o.rot(w.tip, Z, w.side * tf); });
+  const wingsDo = (o, f, tf = f * 0.5) => { const am = m.group.userData.spec.wingAmp || 1; m.wings.forEach((w) => { o.rot(w.bone, Z, w.side * f * am); o.rot(w.tip, Z, w.side * tf * am); }); };
   const legs = m.legBones, spine = m.spine, root = m.bones[0], base = root.position.clone();
   const gait = (leg) => ((leg.p % 2) + (leg.side > 0 ? 1 : 0)) % 2 * Math.PI; // 対角歩容
 
@@ -351,7 +397,7 @@ export function buildClips(m) {
   const kmax = legs.length ? Math.max(...legs.map((l) => l.k)) : 0; // 脚が無い（ヘビ）ときは付け根の骨が無い // 脚の付け根より前の骨だけ前傾させる（足が浮かないように）
   const pitchFree = (o, total) => { const n = N - 1 - kmax; spine.forEach((b, i) => o.rot(b, X, i > kmax ? total / n : 0)); };
   const spineE = (o, fn) => spine.forEach((b, i) => o.rot(b, 'e', fn(i, i > kmax, N - 1 - kmax))); // 骨ごとにオイラー角 [x,y,z]
-  const tailE = (o, f) => m.tail.forEach((b, i) => o.rot(b, 'e', f(i, m.tail.length))); // 尻尾の各関節 [x(ピッチ),y(ヨー),z]
+  const tailE = (o, f) => { const wag = m.group.userData.spec.tailWag || 1; m.tail.forEach((b, i) => { const v = f(i, m.tail.length); o.rot(b, 'e', [v[0], v[1] * wag, v[2]]); }); }; // 尻尾の各関節 [x(ピッチ),y(ヨー),z]
   const sm = (x) => Math.sin(Math.min(1, Math.max(0, x)) * Math.PI / 2), mix = (a, b, x) => a + (b - a) * Math.min(1, Math.max(0, x));
   const plant = (o, rdy, rdz) => { // 足を地面に付けたまま、胴体を (rdy, rdz) だけ動かす
     const sp = m.group.userData.spec;

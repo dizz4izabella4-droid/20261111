@@ -51,21 +51,17 @@ main{position:relative;min-height:100vh}
 <body>
 <aside>
   <h1>モンスタースミス</h1>
-  <p class="lead">敵キャラを作って、動き付きの GLB で書き出します。</p>
+  <p class="lead">実在の動物をモチーフに、動き付きの GLB で書き出します。</p>
 
-  <fieldset>
-    <legend>種類</legend>
-    <label>タイプ<select id="genre"></select><span></span></label>
-    <label>強さ<select id="tier"></select><span></span></label>
-    <label>シード<input type="number" id="seed" min="1" max="999999"><span></span></label>
-    <div class="row"><button id="rand" style="flex:1">ランダムに作る</button></div>
-  </fieldset>
+  <div hidden><select id="genre"></select><select id="tier"></select></div>
 
   <fieldset>
     <legend>実在の動物から作る</legend>
     <label>動物<select id="animal"></select><span></span></label>
-    <div class="row" style="margin:4px 0"><button id="aprev" style="flex:1" aria-label="前の動物">‹ 前へ</button><button id="anext" style="flex:1" aria-label="次の動物">次へ ›</button><button id="arand" style="flex:1" title="動物をランダムに選びます">ランダム</button></div>
+    <div class="row" style="margin:4px 0"><button id="aprev" style="flex:1" aria-label="前の動物">‹ 前へ</button><button id="anext" style="flex:1" aria-label="次の動物">次へ ›</button><button id="arand" style="flex:1" title="動物をランダムに選びます">動物ランダム</button></div>
     <label>大きさ<select id="mult"><option value="1">実寸</option><option value="3">×3</option><option value="10">×10</option><option value="30">×30</option></select><span></span></label>
+    <label>シード<input type="number" id="seed" min="1" max="999999"><span></span></label>
+    <div class="row" style="margin-top:4px"><button id="rand" style="flex:1" title="同じ動物の別の個体（大きさ・色が少し変わります）">別の個体にする</button></div>
     <div class="row" style="margin-top:6px"><button id="zoo" style="flex:1" title="全ての動物を同じ見た目の大きさで並べます。クリックで選択">動物図鑑（全部並べる）</button></div>
   </fieldset>
 
@@ -178,7 +174,7 @@ function makeZip(files) { // files: [{ name, data: Uint8Array }]
 
 // ===== monster-core.js（制作: dizz）=====
 // monster-core.js  ゲーム組み込み用モンスター生成コア（制作: dizz）
-// 実在の動物用の任意項目: prof(胴の太さ変化)/thigh/shank/foot/footS(脚の形), neck/neckStart/neckThin/headR/cap/ears/earLen/earRound/earDark/snout/snoutTip/snoutSegs/snoutDrop/snoutCol/tusks/tuskY/noseHorn/mane/shell/hump/humpAt/legW/legSplay/legBody/light/darkL/bandL/spotL/belly/eyeScale/wingSpan/slither/moveRef
+// 実在の動物用の任意項目: feathers/featherSweep/featherLight/featherCol(羽根の翼), wingAmp(羽ばたき倍率), tailWag(尻尾の振り倍率), parts(飾りパーツ), prof(胴の太さ変化)/thigh/shank/foot/footS(脚の形), neck/neckStart/neckThin/headR/cap/ears/earLen/earRound/earDark/snout/snoutTip/snoutSegs/snoutDrop/snoutCol/tusks/tuskY/noseHorn/mane/shell/hump/humpAt/legW/legSplay/legBody/light/darkL/bandL/spotL/belly/eyeScale/wingSpan/slither/moveRef
 // 規約: Y-up / 1unit=1m / 前方=+Z / 左右=±X / 単一 SkinnedMesh + 単一 Skeleton
 // ボーン名: wing_L / wingtip_L, wing_R / wingtip_R（翼がある場合）, root, spine_0(尾)…spine_N-1(頭), hip_L0/knee_L0, hip_R0/knee_R0 …
 // クリップ名: Idle, Walk, Attack, Hit, Die
@@ -457,9 +453,55 @@ function buildMonster(spec) {
   if (spec.noseHorn) coneAt(hr * 0.22, hr * spec.noseHorn, 0, bodyY + hl + hr * (spec.snout ? 0.45 : 0.55), headZ + hr * (spec.snout ? Math.min(spec.snout, 1) * 0.55 : 0.2), new THREE.Vector3(0, 1, 0.7), ivory, head, 7);
   if (spec.mane) sphereAt(hr * 1.3, 1, 1.05, 1, 0, bodyY + hl + hr * 0.1, headZ - hr * 1.3, head, new THREE.Color().setHSL(spec.hue, spec.sat, Lc * 0.5));
   if (spec.shell) { const k = Math.floor((N - 1) / 2), r = radiusAt(0.5); sphereAt(1, r * spec.shell * 1.1, r * spec.shell * 0.75, L * 0.42, 0, bodyY + r * 0.25, 0, spine[k], new THREE.Color().setHSL(spec.hue - 0.02, spec.sat, Lc * 0.7)); }
+  const wingize = (w) => { // 直前に足したパーツを、羽の付け根→先端のボーンへ段階的に振り分ける（しなり）
+    const gg = geos[geos.length - 1], P3 = gg.attributes.position, SI = gg.attributes.skinIndex, SW = gg.attributes.skinWeight;
+    for (let i = 0; i < P3.count; i++) {
+      const r = Math.min(1, Math.abs(P3.getX(i) - w.x) / w.span), t = Math.min(1, Math.max(0, (r - 0.3) / 0.6)), wt = t * t * (3 - 2 * t);
+      SI.setXYZW(i, idx(w.bone), idx(w.tip), 0, 0); SW.setXYZW(i, 1 - wt, wt, 0, 0);
+    }
+  };
+  if (spec.feathers) { // 羽根の翼（鳥）: 風切り羽の扇＋雨覆い。羽ばたきで動く
+    const n = spec.feathers, fc = spec.featherCol != null ? new THREE.Color(spec.featherCol) : spec.featherLight ? color : dark, sw0 = spec.featherSweep ?? 0.05;
+    for (const w of wings) {
+      const a = w.side, sp = w.span;
+      for (let i = 0; i < n; i++) {
+        const u = n > 1 ? i / (n - 1) : 0, ang = sw0 + u * 0.6, len = sp * (0.95 - 0.4 * u);
+        coneAt(sp * 0.07, len, w.x + a * sp * 0.1, w.y, w.z + hr * 0.2 - u * hr * 0.2, new THREE.Vector3(a * Math.cos(ang), 0.04, -Math.sin(ang)), fc, w.bone, 5);
+        wingize(w);
+      }
+      sphereAt(sp * 0.24, 1, 0.3, 1.5, w.x + a * sp * 0.28, w.y, w.z - hr * 0.2, w.bone, color); wingize(w);
+    }
+  }
+  if (spec.parts) { // 動物ごとの飾りパーツ（ヒゲ・たてがみ・触角・尾の房など）。座標は「そのパーツを付ける場所の半径」を 1 とした相対値
+    const pcol = (c) => (c === 'body' ? color : c === 'dark' ? dark : c === 'belly' ? belly : c === 'ivory' ? ivory : c === 'light' ? new THREE.Color().setHSL(spec.hue, spec.sat * 0.4, Math.min(0.93, Lc + 0.32))
+      : c === 'white' ? new THREE.Color(0xf4f2ee) : c === 'black' ? new THREE.Color(0x141012) : c === 'red' ? new THREE.Color(0xc02424) : c === 'pink' ? new THREE.Color(0xe8a0a8) : typeof c === 'number' ? new THREE.Color(c) : color);
+    for (const pt of spec.parts) {
+      if (pt.at === 'wing') { // 羽ボーンに付く（羽ばたきと一緒に動く）。座標は翼幅を 1 とした相対値
+        for (const w of wings) {
+          const a = w.side, x = w.x + a * (pt.x || 0) * w.span, y = w.y + (pt.y || 0) * w.span, z = w.z + (pt.z || 0) * w.span, col = pcol(pt.col), d = pt.d || [1, 0, 0];
+          if (pt.k === 'cone') coneAt(pt.r * w.span, pt.len * w.span, x, y, z, new THREE.Vector3(a * d[0], d[1], d[2]), col, w.bone, 5);
+          else { const sc = pt.sc || [1, 1, 1]; sphereAt(pt.r * w.span, sc[0], sc[1], sc[2], x, y, z, w.bone, col); }
+          wingize(w);
+        }
+        continue;
+      }
+      let rr, bx = 0, by, bz, bone;
+      if (pt.at === 'head') { rr = hr; by = bodyY + hl; bz = headZ; bone = head; }
+      else if (pt.at === 'snout') { rr = hr; by = snoutTipY; bz = snoutTipZ; bone = head; }
+      else if (pt.at === 'tail') { const tt = pt.tt ?? 1; rr = Math.max(0.01, radiusAt(0) * 0.6); by = bodyY; bz = zs[0] - tailLen * tt; bone = tailBones.length ? tailBones[Math.min(tailBones.length - 1, Math.round((pt.bt ?? tt) * (tailBones.length - 1)))] : spine[0]; }
+      else { const t = pt.at; rr = radiusAt(t); by = bodyY + liftAt(t); bz = -L / 2 + L * t; bone = spine[Math.min(N - 1, Math.round(t * (N - 1)))]; }
+      const col = pcol(pt.col), d = pt.d || [0, 1, 0];
+      for (const side of pt.m ? [-1, 1] : [1]) {
+        const x = bx + side * (pt.x || 0) * rr, y = by + (pt.y || 0) * rr, z = bz + (pt.z || 0) * rr;
+        if (pt.k === 'cone') coneAt(pt.r * rr, pt.len * rr, x, y, z, new THREE.Vector3(side * d[0], d[1], d[2]), col, bone, 5);
+        else { const sc = pt.sc || [1, 1, 1]; sphereAt(pt.r * rr, sc[0], sc[1], sc[2], x, y, z, bone, col); }
+      }
+    }
+  }
   if (spec.hump) { const ta = spec.humpAt ?? 0.45, k = Math.min(N - 2, Math.round(ta * (N - 1))), r = radiusAt(ta); sphereAt(spec.thick * spec.hump, 1, 1, 1.1, 0, bodyY + r * 0.8, -L / 2 + L * ta, spine[k], color); }
 
   for (const w of wings) { // 翼膜（両面・1ボーンで羽ばたき）
+    if (spec.feathers) continue; // 羽根の翼のときは膜を張らない
     const span = spec.wingSpan ?? Math.max(spec.thick * 3, L * 0.5), a = w.side;
     const P = (x, y, z) => [w.x + a * x, w.y + y, w.z + z];
     const v = [P(0, 0, hr * 0.5), P(0, 0, -hr * 1.2), P(span, 0.05, -hr * 0.2), P(span * 0.62, 0, -hr * 1.9), P(span * 0.3, 0.02, -hr * 1.5)];
@@ -516,7 +558,7 @@ function buildClips(m) {
     c.userData = { loop };
     return c;
   };
-  const wingsDo = (o, f, tf = f * 0.5) => m.wings.forEach((w) => { o.rot(w.bone, Z, w.side * f); o.rot(w.tip, Z, w.side * tf); });
+  const wingsDo = (o, f, tf = f * 0.5) => { const am = m.group.userData.spec.wingAmp || 1; m.wings.forEach((w) => { o.rot(w.bone, Z, w.side * f * am); o.rot(w.tip, Z, w.side * tf * am); }); };
   const legs = m.legBones, spine = m.spine, root = m.bones[0], base = root.position.clone();
   const gait = (leg) => ((leg.p % 2) + (leg.side > 0 ? 1 : 0)) % 2 * Math.PI; // 対角歩容
 
@@ -529,7 +571,7 @@ function buildClips(m) {
   const kmax = legs.length ? Math.max(...legs.map((l) => l.k)) : 0; // 脚が無い（ヘビ）ときは付け根の骨が無い // 脚の付け根より前の骨だけ前傾させる（足が浮かないように）
   const pitchFree = (o, total) => { const n = N - 1 - kmax; spine.forEach((b, i) => o.rot(b, X, i > kmax ? total / n : 0)); };
   const spineE = (o, fn) => spine.forEach((b, i) => o.rot(b, 'e', fn(i, i > kmax, N - 1 - kmax))); // 骨ごとにオイラー角 [x,y,z]
-  const tailE = (o, f) => m.tail.forEach((b, i) => o.rot(b, 'e', f(i, m.tail.length))); // 尻尾の各関節 [x(ピッチ),y(ヨー),z]
+  const tailE = (o, f) => { const wag = m.group.userData.spec.tailWag || 1; m.tail.forEach((b, i) => { const v = f(i, m.tail.length); o.rot(b, 'e', [v[0], v[1] * wag, v[2]]); }); }; // 尻尾の各関節 [x(ピッチ),y(ヨー),z]
   const sm = (x) => Math.sin(Math.min(1, Math.max(0, x)) * Math.PI / 2), mix = (a, b, x) => a + (b - a) * Math.min(1, Math.max(0, x));
   const plant = (o, rdy, rdz) => { // 足を地面に付けたまま、胴体を (rdy, rdz) だけ動かす
     const sp = m.group.userData.spec;
@@ -670,7 +712,7 @@ const ANIMALS = [
   { id: 'deer', name: 'シカ', group: M, o: { length: 1.4, thick: 0.22, legLen: 0.9, tail: 0.12, hue: 0.07, sat: 0.6, light: 0.42, spots: true, spotL: 0.8, belly: 'light', legBody: true, neck: 0.35, neckStart: 0.7, neckThin: 0.3, headR: 1.2, horns: 4, ears: 1, earLen: 1.3, snout: 0.8, snoutTip: 0.5 } },
   { id: 'sheep', name: 'ヒツジ', group: M, o: { length: 1.1, thick: 0.35, legLen: 0.4, tail: 0.15, hue: 0.12, sat: 0.05, light: 0.93, darkL: 0.14, belly: 'same', ears: 1, earLen: 0.9, snout: 0.5, snoutTip: 0.6, headR: 0.55 } },
   { id: 'goat', name: 'ヤギ', group: M, o: { length: 1.0, thick: 0.2, legLen: 0.45, tail: 0.15, hue: 0.1, sat: 0.1, light: 0.8, darkL: 0.2, belly: 'same', legBody: true, horns: 2, ears: 1, earLen: 1.0, snout: 0.6, snoutTip: 0.5 } },
-  { id: 'camel', name: 'ラクダ', group: M, o: { length: 2.2, thick: 0.35, spineN: 7, legLen: 1.1, tail: 0.5, hue: 0.1, sat: 0.5, light: 0.5, belly: 'same', legBody: true, hump: 0.75, humpAt: 0.5, neck: 0.6, neckStart: 0.68, neckThin: 0.45, headR: 1.3, ears: 1, earRound: true, earLen: 0.5, snout: 0.6, snoutTip: 0.6 } },
+  { id: 'camel', name: 'ラクダ', group: M, o: { length: 2.2, thick: 0.35, spineN: 7, legLen: 1.1, tail: 0.5, hue: 0.1, sat: 0.5, light: 0.5, belly: 'same', legBody: true, neck: 0.6, neckStart: 0.68, neckThin: 0.45, headR: 1.3, ears: 1, earRound: true, earLen: 0.5, snout: 0.6, snoutTip: 0.6 } },
   { id: 'kangaroo', name: 'カンガルー', group: M, o: { length: 1.2, thick: 0.28, legs: 2, legLen: 0.8, tail: 1.1, hue: 0.07, sat: 0.4, light: 0.45, belly: 'light', legBody: true, attack: 'slam', ears: 1, earLen: 1.5, snout: 0.8, snoutTip: 0.45 } },
   { id: 'gorilla', name: 'ゴリラ', group: M, o: { length: 1.4, thick: 0.5, legLen: 0.6, legW: 1.5, tail: 0, hue: 0, sat: 0.05, light: 0.17, belly: 'same', legBody: true, attack: 'slam', headR: 1.1, snout: 0.25, snoutTip: 0.9 } },
   { id: 'rabbit', name: 'ウサギ', group: M, o: { length: 0.4, thick: 0.1, legLen: 0.12, tail: 0.06, hue: 0.09, sat: 0.15, light: 0.78, belly: 'same', legBody: true, ears: 1, earLen: 3.2, snout: 0.25, snoutTip: 0.7 } },
@@ -698,7 +740,7 @@ const ANIMALS = [
   // ---- 鳥・飛ぶもの ----
   { id: 'eagle', name: 'ワシ', group: B, o: { length: 0.6, thick: 0.1, legs: 2, legLen: 0.25, tail: 0.25, hue: 0.08, sat: 0.5, light: 0.25, belly: 'light', legBody: false, wings: 1, wingSpan: 1.0, attack: 'rush', snout: 0.5, snoutTip: 0.05, snoutCol: 0xe8b830, eyeScale: 0.8 } },
   { id: 'owl', name: 'フクロウ', group: B, o: { length: 0.35, thick: 0.1, legs: 2, legLen: 0.15, tail: 0.1, hue: 0.08, sat: 0.3, light: 0.4, belly: 'light', wings: 1, wingSpan: 0.45, attack: 'rush', headR: 1.15, snout: 0.3, snoutTip: 0.05, snoutCol: 0xd8a830, eyeScale: 1.8, ears: 1, earLen: 0.6 } },
-  { id: 'chicken', name: 'ニワトリ', group: B, o: { length: 0.4, thick: 0.12, legs: 2, legLen: 0.2, tail: 0.15, hue: 0.1, sat: 0.05, light: 0.9, belly: 'same', legBody: false, darkL: 0.6, snout: 0.35, snoutTip: 0.05, snoutCol: 0xe8a020, spikes: 3 } },
+  { id: 'chicken', name: 'ニワトリ', group: B, o: { length: 0.4, thick: 0.12, legs: 2, legLen: 0.2, tail: 0.15, hue: 0.1, sat: 0.05, light: 0.9, belly: 'same', legBody: false, darkL: 0.6, snout: 0.35, snoutTip: 0.05, snoutCol: 0xe8a020, spikes: 0 } },
   { id: 'ostrich', name: 'ダチョウ', group: B, o: { length: 1.0, thick: 0.3, spineN: 7, legs: 2, legLen: 1.2, legW: 0.7, tail: 0.2, hue: 0.08, sat: 0.05, light: 0.15, belly: 'same', legBody: false, darkL: 0.6, neck: 1.1, neckStart: 0.6, neckThin: 0.75, headR: 1.6, snout: 0.5, snoutTip: 0.35, snoutCol: 0xcfa06a, eyeScale: 1.2 } },
   { id: 'duck', name: 'アヒル', group: B, o: { length: 0.4, thick: 0.1, legs: 2, legLen: 0.1, tail: 0.1, hue: 0.12, sat: 0.2, light: 0.92, belly: 'same', darkL: 0.6, neck: 0.1, neckStart: 0.7, snout: 0.45, snoutTip: 0.95, snoutCol: 0xf08a1a } },
   { id: 'bat', name: 'コウモリ', group: B, o: { length: 0.1, thick: 0.03, legs: 2, legLen: 0.05, tail: 0.04, hue: 0.05, sat: 0.2, light: 0.2, belly: 'same', wings: 1, wingSpan: 0.25, attack: 'bite', ears: 1, earLen: 1.6, snout: 0.25, snoutTip: 0.5 } },
@@ -727,14 +769,83 @@ const SHAPE = {
   beetle: ['bug', 'bug'], ant: ['bug', 'bug'], spider: ['spider', 'bug'], scorpion: ['croc', 'bug'], mantis: ['mantis', 'bug'], grasshopper: ['mantis', 'bug'], centipede: [null, 'bug'], dragonfly: ['mantis', 'bug'],
   eagle: ['bird', 'bird'], owl: ['bird', 'bird'], chicken: ['bird', 'bird'], ostrich: ['bird', 'bird'], duck: ['bird', 'bird'], bat: ['bird', 'bird'],
 };
+// ---- 羽根の翼（羽ばたく）と尻尾の振り ----
+const WINGY = { feathers: 5, featherSweep: 0.7, wingAmp: 2 }; // 飛ばない鳥: 後ろへ流した小さな翼
+const EXTRA = {
+  eagle: { feathers: 9, wingAmp: 1 }, owl: { feathers: 8, wingAmp: 1 }, bat: { wingAmp: 1.5 }, dragonfly: { wingAmp: 2 },
+  chicken: { ...WINGY, wings: 1, wingSpan: 0.18, featherLight: true }, duck: { ...WINGY, wings: 1, wingSpan: 0.2, featherLight: true },
+  ostrich: { ...WINGY, wings: 1, wingSpan: 0.45, featherCol: 0xf2efe8, feathers: 7 },
+};
+const TAILWAG = { dog: 3, wolf: 1.8, fox: 1.8, cat: 1.6, calico: 1.6, lion: 1.5, tiger: 1.5, leopard: 1.5, cheetah: 1.5, cow: 1.6, horse: 1.8, zebra: 1.8, donkey: 1.6, deer: 1.5, giraffe: 1.5, elephant: 1.5, pig: 2, squirrel: 1.8, mouse: 2, anteater: 1.5, crocodile: 1.8, komodo: 1.8, kangaroo: 1.2, scorpion: 2.5 };
 const ANIMAL_MAP = Object.fromEntries(ANIMALS.map((a) => [a.id, a]));
+
+
+// ---- 動物ごとの特徴パーツ（モンスター側の monster-core の parts で描く）----
+const C = (at, x, y, z, r, len, d, col, m = 1, tt, bt) => ({ k: 'cone', at, x, y, z, r, len, d, col, m, tt, bt });
+const S = (at, x, y, z, r, sc, col, m = 0, tt, bt) => ({ k: 'sphere', at, x, y, z, r, sc, col, m, tt, bt });
+const whisk = [0.15, 0, -0.15].map((y) => C('snout', 0.25, 0.1, -0.3, 0.035, 1.2, [1, y, 0.35], 'white'));
+const mane = (n, t0, t1, col = 'dark', len = 0.8) => Array.from({ length: n }, (_, i) => C(t0 + ((t1 - t0) * i) / (n - 1), 0, 0.95, 0, 0.22, len, [0, 1, -0.45], col, 0));
+const feel = [C('head', 0.3, 0.7, 0.6, 0.07, 2.6, [0.35, 0.8, 0.9], 'dark')]; // 触角
+const tuft = (col, r = 2, k = 2) => S('tail', 0, 0, 0, r, [1, 1, k], col, 0, 1);
+const teeth = Array.from({ length: 6 }, (_, i) => C('snout', 0.62, -0.05, -0.3 - i * 0.35, 0.09, 0.4, [0, -1, 0], 'white'));
+const PARTS = {
+  dog: [S(0, 0, 0.9, -0.7, 0.5, [1, 1, 1], 'body'), S('head', 0.62, -0.2, 0.3, 0.35, [0.5, 1, 1], 'white', 1)],
+  wolf: [S('head', 0.8, -0.3, -0.9, 0.8, [0.6, 1, 1], 'light', 1), tuft('dark', 1.5)],
+  fox: [tuft('white', 2.2), ...whisk, S('head', 0.62, -0.25, 0.25, 0.4, [0.5, 1, 1], 'white', 1)],
+  hyena: mane(6, 0.45, 0.9),
+  cat: whisk, calico: whisk, tiger: whisk, leopard: whisk, cheetah: whisk, lion: [...whisk, tuft('dark', 2)],
+  panda: [S('head', 0.5, 0.32, 0.38, 0.42, [1, 1.3, 0.4], 'black', 1)],
+  elephant: [S('head', 0, 0.7, -0.4, 1.0, [1, 0.8, 1], 'body'), tuft('dark', 2)],
+  rhino: [C('head', 0, 0.85, -0.3, 0.17, 0.6, [0, 1, 0.5], 'ivory', 0)],
+  hippo: [S('head', 0.35, 0.75, 0.55, 0.2, [1, 1, 1], 'body', 1), S('head', 0.55, 0.65, 0.1, 0.3, [1, 1, 1], 'body', 1)],
+  giraffe: [...mane(5, 0.7, 1.0), tuft('dark', 2)],
+  zebra: [...mane(7, 0.6, 1, 'dark'), tuft('dark', 2)],
+  horse: [...mane(7, 0.62, 1, 'dark'), C('head', 0, 0.9, 0.5, 0.2, 0.8, [0, 0.6, 0.8], 'dark', 0), tuft('dark', 2, 3)],
+  donkey: [...mane(5, 0.7, 1, 'dark', 0.5), tuft('dark', 2)],
+  cow: [S(0.25, 0, -0.9, 0, 0.45, [1, 0.8, 1], 'pink'), tuft('dark', 2)],
+  bison: [S('head', 0, -0.8, -0.2, 0.7, [0.8, 1, 0.8], 'dark')],
+  pig: [S('tail', 0, 0.4, 0, 1.6, [1, 1, 1], 'body', 0, 1)],
+  boar: mane(6, 0.3, 0.95),
+  deer: [S(0, 0, 0.3, -0.6, 0.7, [1, 1, 1], 'white')],
+  sheep: [S('head', 0, 0, 0.1, 0.95, [1, 1, 0.8], 'dark'), S('head', 0, 0.8, -0.4, 0.8, [1, 0.7, 1], 'white')],
+  goat: [C('head', 0, -0.7, 0.7, 0.15, 1.1, [0, -1, 0.2], 'light', 0)],
+  camel: [S(0.36, 0, 0.9, 0, 0.75, [1, 1.1, 1], 'body'), S(0.62, 0, 0.9, 0, 0.75, [1, 1.1, 1], 'body')],
+  kangaroo: [C(0.78, 0.5, -0.2, 0.5, 0.3, 1.6, [0.1, -0.8, 0.6], 'body'), S(0.5, 0, -0.6, 0.3, 0.5, [1, 1, 1], 'light')],
+  gorilla: [S('head', 0, 0.7, 0.5, 0.5, [1.4, 0.5, 0.6], 'dark'), S(0.45, 0, 0.8, 0, 0.9, [1, 0.3, 1.4], 'light')],
+  rabbit: [S(0, 0, 0.3, -0.9, 0.6, [1, 1, 1], 'white'), ...whisk],
+  mouse: whisk, capybara: whisk,
+  squirrel: [S('tail', 0, 0, 0, 5, [1, 1.5, 3], 'body', 0, 0.5), S('tail', 0, 0, 0, 5.5, [1, 1.5, 3], 'body', 0, 1), ...whisk],
+  hedgehog: [S('head', 0, -0.2, 0.5, 0.6, [1, 0.8, 1], 'light')],
+  anteater: [S('tail', 0, 0, 0, 6, [1, 1.4, 3], 'dark', 0, 0.5), S('tail', 0, 0, 0, 6, [1, 1.4, 3], 'dark', 0, 0.9)],
+  armadillo: [0.3, 0.5, 0.7].map((t) => S(t, 0, 0.9, 0, 0.35, [1, 0.5, 1], 'light')),
+  crocodile: [...teeth, S('head', 0.5, 0.7, 0.1, 0.3, [1, 1, 1], 'body', 1)],
+  komodo: [C('snout', 0, -0.1, 0, 0.05, 1.5, [0, 0, 1], 'red', 0)],
+  turtle: [0.35, 0.5, 0.65].map((t) => S(t, 0, 0.95, 0, 0.4, [1, 0.5, 1], 'light')),
+  snake: [C('snout', 0.05, -0.1, 0, 0.04, 1.2, [0.15, 0, 1], 'red'), ],
+  frog: [S('head', 0, -0.6, 0.3, 0.7, [1, 0.7, 1], 'light')],
+  beetle: [S(0.5, 0.45, 0.75, 0, 0.75, [0.9, 0.7, 1.7], 'dark', 1), ...feel],
+  ant: [...feel, C('head', 0.3, -0.4, 0.9, 0.15, 0.9, [-0.4, 0, 1], 'dark')],
+  spider: [C('head', 0.25, -0.5, 0.9, 0.15, 1.0, [0, -1, 0.3], 'dark'), C('head', 0.5, -0.2, 0.9, 0.12, 1.2, [0.2, -0.3, 1], 'body')],
+  scorpion: [...[1, 2, 3, 4, 5].map((k) => S('tail', 0, (0.2 + 0.9 * k) / 0.6, (-1.6 * k) / 0.6, (0.8 * (1 - 0.08 * k)) / 0.6, [1, 1, 1], 'body', 0, 0, k / 5)), C('tail', 0, 5.6 / 0.6, -9.6 / 0.6, 0.25 / 0.6, 1.0 / 0.6, [0, 0.5, 0.8], 'dark', 0, 0, 1),
+    C('head', 0.9, -0.1, 0.8, 0.3, 2.0, [0.5, 0, 1], 'body'), S('head', 1.7, -0.1, 2.3, 0.5, [1, 0.6, 1.4], 'body', 1)],
+  mantis: [C(0.85, 0.6, -0.2, 0.5, 0.25, 3.0, [0.1, -0.4, 1], 'body'), ...feel],
+  grasshopper: [...feel, S(0.2, 0.9, 0.2, 0, 0.9, [0.5, 1, 2], 'body', 1)],
+  centipede: [...feel, C(0, 0.3, 0, -0.5, 0.1, 2.0, [0.3, 0, -1], 'dark')],
+  dragonfly: [S('wing', 0.5, 0, -0.5, 0.5, [1, 0.04, 0.3], 0xbfe6f5)],
+  eagle: [S('head', 0, 0, -0.1, 1.05, [1, 1, 0.5], 'white'), ...[[0, 0], [0.35, 0], [-0.35, 0]].map(([dx]) => C('tail', 0, 0, 0, 1.6, 4, [dx, 0, -1], 'dark', 0, 1))],
+  owl: [S('head', 0, 0, 0.4, 0.85, [1, 1, 0.3], 'light')],
+  chicken: [-0.4, 0, 0.4].map((z) => S('head', 0, 0.95, z, 0.3, [0.4, 1, 1.2], 'red')).concat([S('snout', 0, -0.4, -0.3, 0.25, [0.7, 1.2, 0.7], 'red'), C('tail', 0, 0.2, 0, 1.2, 5, [0, 1.1, -0.7], 'dark', 0, 0.2), C('tail', 0.3, 0.2, 0, 1.2, 5, [0.4, 1, -0.5], 'dark', 1, 0.2)]),
+  ostrich: [S('tail', 0, 0.4, 0, 3, [1, 1.3, 1.5], 'white', 0, 0)],
+  duck: [C(0, 0, 0.3, -0.9, 0.4, 0.8, [0, 0.6, -0.6], 'body', 0)],
+  bat: [C('snout', 0.15, -0.3, -0.2, 0.05, 0.4, [0, -1, 0], 'white')],
+};
 
 // 実在の動物の仕様を作る。mult は大きさ倍率（実寸では小さすぎる虫などをゲーム用に拡大する）
 function makeAnimal(id, seed = 1, mult = 1, tier = 1) {
   const a = ANIMAL_MAP[id]; if (!a) throw new Error('未知の動物: ' + id);
   const r = rng(seed * 104729 + 17), v = 0.92 + r() * 0.16, v2 = 0.92 + r() * 0.16, dh = (r() - 0.5) * 0.04; // 個体差
   const [pf, lg] = SHAPE[id] || [];
-  const o = { ...BASE, ...(pf ? { prof: PROF[pf] } : {}), ...(lg ? LEG[lg] : {}), ...a.o, animal: id };
+  const o = { ...BASE, ...(pf ? { prof: PROF[pf] } : {}), ...(lg ? LEG[lg] : {}), ...(PARTS[id] ? { parts: PARTS[id] } : {}), ...(TAILWAG[id] ? { tailWag: TAILWAG[id] } : {}), ...a.o, ...(EXTRA[id] || {}), animal: id };
   for (const k of ['length', 'thick', 'legLen', 'tail', 'wingSpan', 'moveRef']) if (o[k] != null) o[k] *= mult * (k === 'thick' ? v2 : v);
   o.hue = (o.hue + dh + 1) % 1;
   const spec = makeSpec(seed, 'beast', tier, o);
@@ -791,7 +902,6 @@ let spec, built, clips, mixer, current = 'Idle', actions = {};
 const clock = new THREE.Clock();
 const genreSel = $('genre'), tierSel = $('tier'), animalSel = $('animal'), multSel = $('mult');
 let animalId = '';
-animalSel.add(new Option('（架空のモンスター）', ''));
 for (const g of ANIMAL_GROUPS) { const og = document.createElement('optgroup'); og.label = g; for (const a of ANIMALS.filter((x) => x.group === g)) og.appendChild(new Option(a.name, a.id)); animalSel.appendChild(og); }
 const mult = () => +multSel.value || 1;
 const newSpec = (seed, genre, tier, over = {}) => animalId ? makeAnimal(animalId, seed, mult(), tier) : makeSpec(seed, genre, tier, over);
@@ -964,7 +1074,7 @@ for (const c of CLIPS) {
 }
 $('rand').onclick = () => fresh(1 + Math.floor(Math.random() * 999999));
 $('seed').onchange = () => fresh(Math.max(1, Math.floor(+$('seed').value || 1)));
-genreSel.onchange = () => { animalId = ''; fresh(); };
+genreSel.onchange = () => fresh();
 tierSel.onchange = multSel.onchange = () => fresh();
 animalSel.onchange = () => { animalId = animalSel.value; fresh(); };
 const stepAnimal = (d) => { const i = ANIMALS.findIndex((a) => a.id === animalId); animalId = ANIMALS[(i + d + ANIMALS.length * 2) % ANIMALS.length].id; fresh(); };
@@ -1046,7 +1156,7 @@ $('file').onchange = async () => {
 const h = new URLSearchParams(location.hash.slice(1));
 genreSel.value = GENRES[h.get('g')] ? h.get('g') : 'beast';
 tierSel.value = [1, 2, 3, 4, 5].includes(+h.get('t')) ? h.get('t') : 1;
-animalId = ANIMAL_MAP[h.get('a')] ? h.get('a') : '';
+animalId = ANIMAL_MAP[h.get('a')] ? h.get('a') : ANIMALS[0].id;
 fresh(+h.get('s') > 0 ? Math.floor(+h.get('s')) : 1 + Math.floor(Math.random() * 999999));
 renderer.setAnimationLoop(() => { const dt = clock.getDelta(); mixer.update(dt);
   if (demo && !gal) { const R = demoR(), v = (built.group.userData.locomotion || {})[current] || 0; phi += (v / R) * dt; built.group.position.set(R * Math.sin(phi), 0, R * Math.cos(phi)); built.group.rotation.y = phi + Math.PI / 2; } gal && gal.forEach((g) => g.mixer.update(dt)); controls.update(); renderer.render(scene, camera); });

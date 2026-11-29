@@ -51,21 +51,17 @@ main{position:relative;min-height:100vh}
 <body>
 <aside>
   <h1>モンスタースミス</h1>
-  <p class="lead">敵キャラを作って、動き付きの GLB で書き出します。</p>
+  <p class="lead">実在の動物をモチーフに、動き付きの GLB で書き出します。</p>
 
-  <fieldset>
-    <legend>種類</legend>
-    <label>タイプ<select id="genre"></select><span></span></label>
-    <label>強さ<select id="tier"></select><span></span></label>
-    <label>シード<input type="number" id="seed" min="1" max="999999"><span></span></label>
-    <div class="row"><button id="rand" style="flex:1">ランダムに作る</button></div>
-  </fieldset>
+  <div hidden><select id="genre"></select><select id="tier"></select></div>
 
   <fieldset>
     <legend>実在の動物から作る</legend>
     <label>動物<select id="animal"></select><span></span></label>
-    <div class="row" style="margin:4px 0"><button id="aprev" style="flex:1" aria-label="前の動物">‹ 前へ</button><button id="anext" style="flex:1" aria-label="次の動物">次へ ›</button><button id="arand" style="flex:1" title="動物をランダムに選びます">ランダム</button></div>
+    <div class="row" style="margin:4px 0"><button id="aprev" style="flex:1" aria-label="前の動物">‹ 前へ</button><button id="anext" style="flex:1" aria-label="次の動物">次へ ›</button><button id="arand" style="flex:1" title="動物をランダムに選びます">動物ランダム</button></div>
     <label>大きさ<select id="mult"><option value="1">実寸</option><option value="3">×3</option><option value="10">×10</option><option value="30">×30</option></select><span></span></label>
+    <label>シード<input type="number" id="seed" min="1" max="999999"><span></span></label>
+    <div class="row" style="margin-top:4px"><button id="rand" style="flex:1" title="同じ動物の別の個体（大きさ・色が少し変わります）">別の個体にする</button></div>
     <div class="row" style="margin-top:6px"><button id="zoo" style="flex:1" title="全ての動物を同じ見た目の大きさで並べます。クリックで選択">動物図鑑（全部並べる）</button></div>
   </fieldset>
 
@@ -190,7 +186,6 @@ let spec, built, clips, mixer, current = 'Idle', actions = {};
 const clock = new THREE.Clock();
 const genreSel = $('genre'), tierSel = $('tier'), animalSel = $('animal'), multSel = $('mult');
 let animalId = '';
-animalSel.add(new Option('（架空のモンスター）', ''));
 for (const g of ANIMAL_GROUPS) { const og = document.createElement('optgroup'); og.label = g; for (const a of ANIMALS.filter((x) => x.group === g)) og.appendChild(new Option(a.name, a.id)); animalSel.appendChild(og); }
 const mult = () => +multSel.value || 1;
 const newSpec = (seed, genre, tier, over = {}) => animalId ? makeAnimal(animalId, seed, mult(), tier) : makeSpec(seed, genre, tier, over);
@@ -363,7 +358,7 @@ for (const c of CLIPS) {
 }
 $('rand').onclick = () => fresh(1 + Math.floor(Math.random() * 999999));
 $('seed').onchange = () => fresh(Math.max(1, Math.floor(+$('seed').value || 1)));
-genreSel.onchange = () => { animalId = ''; fresh(); };
+genreSel.onchange = () => fresh();
 tierSel.onchange = multSel.onchange = () => fresh();
 animalSel.onchange = () => { animalId = animalSel.value; fresh(); };
 const stepAnimal = (d) => { const i = ANIMALS.findIndex((a) => a.id === animalId); animalId = ANIMALS[(i + d + ANIMALS.length * 2) % ANIMALS.length].id; fresh(); };
@@ -445,7 +440,7 @@ $('file').onchange = async () => {
 const h = new URLSearchParams(location.hash.slice(1));
 genreSel.value = GENRES[h.get('g')] ? h.get('g') : 'beast';
 tierSel.value = [1, 2, 3, 4, 5].includes(+h.get('t')) ? h.get('t') : 1;
-animalId = ANIMAL_MAP[h.get('a')] ? h.get('a') : '';
+animalId = ANIMAL_MAP[h.get('a')] ? h.get('a') : ANIMALS[0].id;
 fresh(+h.get('s') > 0 ? Math.floor(+h.get('s')) : 1 + Math.floor(Math.random() * 999999));
 renderer.setAnimationLoop(() => { const dt = clock.getDelta(); mixer.update(dt);
   if (demo && !gal) { const R = demoR(), v = (built.group.userData.locomotion || {})[current] || 0; phi += (v / R) * dt; built.group.position.set(R * Math.sin(phi), 0, R * Math.cos(phi)); built.group.rotation.y = phi + Math.PI / 2; } gal && gal.forEach((g) => g.mixer.update(dt)); controls.update(); renderer.render(scene, camera); });

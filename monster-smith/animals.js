@@ -37,7 +37,7 @@ export const ANIMALS = [
   { id: 'deer', name: 'シカ', group: M, o: { length: 1.4, thick: 0.22, legLen: 0.9, tail: 0.12, hue: 0.07, sat: 0.6, light: 0.42, spots: true, spotL: 0.8, belly: 'light', legBody: true, neck: 0.35, neckStart: 0.7, neckThin: 0.3, headR: 1.2, horns: 4, ears: 1, earLen: 1.3, snout: 0.8, snoutTip: 0.5 } },
   { id: 'sheep', name: 'ヒツジ', group: M, o: { length: 1.1, thick: 0.35, legLen: 0.4, tail: 0.15, hue: 0.12, sat: 0.05, light: 0.93, darkL: 0.14, belly: 'same', ears: 1, earLen: 0.9, snout: 0.5, snoutTip: 0.6, headR: 0.55 } },
   { id: 'goat', name: 'ヤギ', group: M, o: { length: 1.0, thick: 0.2, legLen: 0.45, tail: 0.15, hue: 0.1, sat: 0.1, light: 0.8, darkL: 0.2, belly: 'same', legBody: true, horns: 2, ears: 1, earLen: 1.0, snout: 0.6, snoutTip: 0.5 } },
-  { id: 'camel', name: 'ラクダ', group: M, o: { length: 2.2, thick: 0.35, spineN: 7, legLen: 1.1, tail: 0.5, hue: 0.1, sat: 0.5, light: 0.5, belly: 'same', legBody: true, hump: 0.75, humpAt: 0.5, neck: 0.6, neckStart: 0.68, neckThin: 0.45, headR: 1.3, ears: 1, earRound: true, earLen: 0.5, snout: 0.6, snoutTip: 0.6 } },
+  { id: 'camel', name: 'ラクダ', group: M, o: { length: 2.2, thick: 0.35, spineN: 7, legLen: 1.1, tail: 0.5, hue: 0.1, sat: 0.5, light: 0.5, belly: 'same', legBody: true, neck: 0.6, neckStart: 0.68, neckThin: 0.45, headR: 1.3, ears: 1, earRound: true, earLen: 0.5, snout: 0.6, snoutTip: 0.6 } },
   { id: 'kangaroo', name: 'カンガルー', group: M, o: { length: 1.2, thick: 0.28, legs: 2, legLen: 0.8, tail: 1.1, hue: 0.07, sat: 0.4, light: 0.45, belly: 'light', legBody: true, attack: 'slam', ears: 1, earLen: 1.5, snout: 0.8, snoutTip: 0.45 } },
   { id: 'gorilla', name: 'ゴリラ', group: M, o: { length: 1.4, thick: 0.5, legLen: 0.6, legW: 1.5, tail: 0, hue: 0, sat: 0.05, light: 0.17, belly: 'same', legBody: true, attack: 'slam', headR: 1.1, snout: 0.25, snoutTip: 0.9 } },
   { id: 'rabbit', name: 'ウサギ', group: M, o: { length: 0.4, thick: 0.1, legLen: 0.12, tail: 0.06, hue: 0.09, sat: 0.15, light: 0.78, belly: 'same', legBody: true, ears: 1, earLen: 3.2, snout: 0.25, snoutTip: 0.7 } },
@@ -65,7 +65,7 @@ export const ANIMALS = [
   // ---- 鳥・飛ぶもの ----
   { id: 'eagle', name: 'ワシ', group: B, o: { length: 0.6, thick: 0.1, legs: 2, legLen: 0.25, tail: 0.25, hue: 0.08, sat: 0.5, light: 0.25, belly: 'light', legBody: false, wings: 1, wingSpan: 1.0, attack: 'rush', snout: 0.5, snoutTip: 0.05, snoutCol: 0xe8b830, eyeScale: 0.8 } },
   { id: 'owl', name: 'フクロウ', group: B, o: { length: 0.35, thick: 0.1, legs: 2, legLen: 0.15, tail: 0.1, hue: 0.08, sat: 0.3, light: 0.4, belly: 'light', wings: 1, wingSpan: 0.45, attack: 'rush', headR: 1.15, snout: 0.3, snoutTip: 0.05, snoutCol: 0xd8a830, eyeScale: 1.8, ears: 1, earLen: 0.6 } },
-  { id: 'chicken', name: 'ニワトリ', group: B, o: { length: 0.4, thick: 0.12, legs: 2, legLen: 0.2, tail: 0.15, hue: 0.1, sat: 0.05, light: 0.9, belly: 'same', legBody: false, darkL: 0.6, snout: 0.35, snoutTip: 0.05, snoutCol: 0xe8a020, spikes: 3 } },
+  { id: 'chicken', name: 'ニワトリ', group: B, o: { length: 0.4, thick: 0.12, legs: 2, legLen: 0.2, tail: 0.15, hue: 0.1, sat: 0.05, light: 0.9, belly: 'same', legBody: false, darkL: 0.6, snout: 0.35, snoutTip: 0.05, snoutCol: 0xe8a020, spikes: 0 } },
   { id: 'ostrich', name: 'ダチョウ', group: B, o: { length: 1.0, thick: 0.3, spineN: 7, legs: 2, legLen: 1.2, legW: 0.7, tail: 0.2, hue: 0.08, sat: 0.05, light: 0.15, belly: 'same', legBody: false, darkL: 0.6, neck: 1.1, neckStart: 0.6, neckThin: 0.75, headR: 1.6, snout: 0.5, snoutTip: 0.35, snoutCol: 0xcfa06a, eyeScale: 1.2 } },
   { id: 'duck', name: 'アヒル', group: B, o: { length: 0.4, thick: 0.1, legs: 2, legLen: 0.1, tail: 0.1, hue: 0.12, sat: 0.2, light: 0.92, belly: 'same', darkL: 0.6, neck: 0.1, neckStart: 0.7, snout: 0.45, snoutTip: 0.95, snoutCol: 0xf08a1a } },
   { id: 'bat', name: 'コウモリ', group: B, o: { length: 0.1, thick: 0.03, legs: 2, legLen: 0.05, tail: 0.04, hue: 0.05, sat: 0.2, light: 0.2, belly: 'same', wings: 1, wingSpan: 0.25, attack: 'bite', ears: 1, earLen: 1.6, snout: 0.25, snoutTip: 0.5 } },
@@ -94,14 +94,83 @@ const SHAPE = {
   beetle: ['bug', 'bug'], ant: ['bug', 'bug'], spider: ['spider', 'bug'], scorpion: ['croc', 'bug'], mantis: ['mantis', 'bug'], grasshopper: ['mantis', 'bug'], centipede: [null, 'bug'], dragonfly: ['mantis', 'bug'],
   eagle: ['bird', 'bird'], owl: ['bird', 'bird'], chicken: ['bird', 'bird'], ostrich: ['bird', 'bird'], duck: ['bird', 'bird'], bat: ['bird', 'bird'],
 };
+// ---- 羽根の翼（羽ばたく）と尻尾の振り ----
+const WINGY = { feathers: 5, featherSweep: 0.7, wingAmp: 2 }; // 飛ばない鳥: 後ろへ流した小さな翼
+const EXTRA = {
+  eagle: { feathers: 9, wingAmp: 1 }, owl: { feathers: 8, wingAmp: 1 }, bat: { wingAmp: 1.5 }, dragonfly: { wingAmp: 2 },
+  chicken: { ...WINGY, wings: 1, wingSpan: 0.18, featherLight: true }, duck: { ...WINGY, wings: 1, wingSpan: 0.2, featherLight: true },
+  ostrich: { ...WINGY, wings: 1, wingSpan: 0.45, featherCol: 0xf2efe8, feathers: 7 },
+};
+const TAILWAG = { dog: 3, wolf: 1.8, fox: 1.8, cat: 1.6, calico: 1.6, lion: 1.5, tiger: 1.5, leopard: 1.5, cheetah: 1.5, cow: 1.6, horse: 1.8, zebra: 1.8, donkey: 1.6, deer: 1.5, giraffe: 1.5, elephant: 1.5, pig: 2, squirrel: 1.8, mouse: 2, anteater: 1.5, crocodile: 1.8, komodo: 1.8, kangaroo: 1.2, scorpion: 2.5 };
 export const ANIMAL_MAP = Object.fromEntries(ANIMALS.map((a) => [a.id, a]));
+
+
+// ---- 動物ごとの特徴パーツ（モンスター側の monster-core の parts で描く）----
+const C = (at, x, y, z, r, len, d, col, m = 1, tt, bt) => ({ k: 'cone', at, x, y, z, r, len, d, col, m, tt, bt });
+const S = (at, x, y, z, r, sc, col, m = 0, tt, bt) => ({ k: 'sphere', at, x, y, z, r, sc, col, m, tt, bt });
+const whisk = [0.15, 0, -0.15].map((y) => C('snout', 0.25, 0.1, -0.3, 0.035, 1.2, [1, y, 0.35], 'white'));
+const mane = (n, t0, t1, col = 'dark', len = 0.8) => Array.from({ length: n }, (_, i) => C(t0 + ((t1 - t0) * i) / (n - 1), 0, 0.95, 0, 0.22, len, [0, 1, -0.45], col, 0));
+const feel = [C('head', 0.3, 0.7, 0.6, 0.07, 2.6, [0.35, 0.8, 0.9], 'dark')]; // 触角
+const tuft = (col, r = 2, k = 2) => S('tail', 0, 0, 0, r, [1, 1, k], col, 0, 1);
+const teeth = Array.from({ length: 6 }, (_, i) => C('snout', 0.62, -0.05, -0.3 - i * 0.35, 0.09, 0.4, [0, -1, 0], 'white'));
+const PARTS = {
+  dog: [S(0, 0, 0.9, -0.7, 0.5, [1, 1, 1], 'body'), S('head', 0.62, -0.2, 0.3, 0.35, [0.5, 1, 1], 'white', 1)],
+  wolf: [S('head', 0.8, -0.3, -0.9, 0.8, [0.6, 1, 1], 'light', 1), tuft('dark', 1.5)],
+  fox: [tuft('white', 2.2), ...whisk, S('head', 0.62, -0.25, 0.25, 0.4, [0.5, 1, 1], 'white', 1)],
+  hyena: mane(6, 0.45, 0.9),
+  cat: whisk, calico: whisk, tiger: whisk, leopard: whisk, cheetah: whisk, lion: [...whisk, tuft('dark', 2)],
+  panda: [S('head', 0.5, 0.32, 0.38, 0.42, [1, 1.3, 0.4], 'black', 1)],
+  elephant: [S('head', 0, 0.7, -0.4, 1.0, [1, 0.8, 1], 'body'), tuft('dark', 2)],
+  rhino: [C('head', 0, 0.85, -0.3, 0.17, 0.6, [0, 1, 0.5], 'ivory', 0)],
+  hippo: [S('head', 0.35, 0.75, 0.55, 0.2, [1, 1, 1], 'body', 1), S('head', 0.55, 0.65, 0.1, 0.3, [1, 1, 1], 'body', 1)],
+  giraffe: [...mane(5, 0.7, 1.0), tuft('dark', 2)],
+  zebra: [...mane(7, 0.6, 1, 'dark'), tuft('dark', 2)],
+  horse: [...mane(7, 0.62, 1, 'dark'), C('head', 0, 0.9, 0.5, 0.2, 0.8, [0, 0.6, 0.8], 'dark', 0), tuft('dark', 2, 3)],
+  donkey: [...mane(5, 0.7, 1, 'dark', 0.5), tuft('dark', 2)],
+  cow: [S(0.25, 0, -0.9, 0, 0.45, [1, 0.8, 1], 'pink'), tuft('dark', 2)],
+  bison: [S('head', 0, -0.8, -0.2, 0.7, [0.8, 1, 0.8], 'dark')],
+  pig: [S('tail', 0, 0.4, 0, 1.6, [1, 1, 1], 'body', 0, 1)],
+  boar: mane(6, 0.3, 0.95),
+  deer: [S(0, 0, 0.3, -0.6, 0.7, [1, 1, 1], 'white')],
+  sheep: [S('head', 0, 0, 0.1, 0.95, [1, 1, 0.8], 'dark'), S('head', 0, 0.8, -0.4, 0.8, [1, 0.7, 1], 'white')],
+  goat: [C('head', 0, -0.7, 0.7, 0.15, 1.1, [0, -1, 0.2], 'light', 0)],
+  camel: [S(0.36, 0, 0.9, 0, 0.75, [1, 1.1, 1], 'body'), S(0.62, 0, 0.9, 0, 0.75, [1, 1.1, 1], 'body')],
+  kangaroo: [C(0.78, 0.5, -0.2, 0.5, 0.3, 1.6, [0.1, -0.8, 0.6], 'body'), S(0.5, 0, -0.6, 0.3, 0.5, [1, 1, 1], 'light')],
+  gorilla: [S('head', 0, 0.7, 0.5, 0.5, [1.4, 0.5, 0.6], 'dark'), S(0.45, 0, 0.8, 0, 0.9, [1, 0.3, 1.4], 'light')],
+  rabbit: [S(0, 0, 0.3, -0.9, 0.6, [1, 1, 1], 'white'), ...whisk],
+  mouse: whisk, capybara: whisk,
+  squirrel: [S('tail', 0, 0, 0, 5, [1, 1.5, 3], 'body', 0, 0.5), S('tail', 0, 0, 0, 5.5, [1, 1.5, 3], 'body', 0, 1), ...whisk],
+  hedgehog: [S('head', 0, -0.2, 0.5, 0.6, [1, 0.8, 1], 'light')],
+  anteater: [S('tail', 0, 0, 0, 6, [1, 1.4, 3], 'dark', 0, 0.5), S('tail', 0, 0, 0, 6, [1, 1.4, 3], 'dark', 0, 0.9)],
+  armadillo: [0.3, 0.5, 0.7].map((t) => S(t, 0, 0.9, 0, 0.35, [1, 0.5, 1], 'light')),
+  crocodile: [...teeth, S('head', 0.5, 0.7, 0.1, 0.3, [1, 1, 1], 'body', 1)],
+  komodo: [C('snout', 0, -0.1, 0, 0.05, 1.5, [0, 0, 1], 'red', 0)],
+  turtle: [0.35, 0.5, 0.65].map((t) => S(t, 0, 0.95, 0, 0.4, [1, 0.5, 1], 'light')),
+  snake: [C('snout', 0.05, -0.1, 0, 0.04, 1.2, [0.15, 0, 1], 'red'), ],
+  frog: [S('head', 0, -0.6, 0.3, 0.7, [1, 0.7, 1], 'light')],
+  beetle: [S(0.5, 0.45, 0.75, 0, 0.75, [0.9, 0.7, 1.7], 'dark', 1), ...feel],
+  ant: [...feel, C('head', 0.3, -0.4, 0.9, 0.15, 0.9, [-0.4, 0, 1], 'dark')],
+  spider: [C('head', 0.25, -0.5, 0.9, 0.15, 1.0, [0, -1, 0.3], 'dark'), C('head', 0.5, -0.2, 0.9, 0.12, 1.2, [0.2, -0.3, 1], 'body')],
+  scorpion: [...[1, 2, 3, 4, 5].map((k) => S('tail', 0, (0.2 + 0.9 * k) / 0.6, (-1.6 * k) / 0.6, (0.8 * (1 - 0.08 * k)) / 0.6, [1, 1, 1], 'body', 0, 0, k / 5)), C('tail', 0, 5.6 / 0.6, -9.6 / 0.6, 0.25 / 0.6, 1.0 / 0.6, [0, 0.5, 0.8], 'dark', 0, 0, 1),
+    C('head', 0.9, -0.1, 0.8, 0.3, 2.0, [0.5, 0, 1], 'body'), S('head', 1.7, -0.1, 2.3, 0.5, [1, 0.6, 1.4], 'body', 1)],
+  mantis: [C(0.85, 0.6, -0.2, 0.5, 0.25, 3.0, [0.1, -0.4, 1], 'body'), ...feel],
+  grasshopper: [...feel, S(0.2, 0.9, 0.2, 0, 0.9, [0.5, 1, 2], 'body', 1)],
+  centipede: [...feel, C(0, 0.3, 0, -0.5, 0.1, 2.0, [0.3, 0, -1], 'dark')],
+  dragonfly: [S('wing', 0.5, 0, -0.5, 0.5, [1, 0.04, 0.3], 0xbfe6f5)],
+  eagle: [S('head', 0, 0, -0.1, 1.05, [1, 1, 0.5], 'white'), ...[[0, 0], [0.35, 0], [-0.35, 0]].map(([dx]) => C('tail', 0, 0, 0, 1.6, 4, [dx, 0, -1], 'dark', 0, 1))],
+  owl: [S('head', 0, 0, 0.4, 0.85, [1, 1, 0.3], 'light')],
+  chicken: [-0.4, 0, 0.4].map((z) => S('head', 0, 0.95, z, 0.3, [0.4, 1, 1.2], 'red')).concat([S('snout', 0, -0.4, -0.3, 0.25, [0.7, 1.2, 0.7], 'red'), C('tail', 0, 0.2, 0, 1.2, 5, [0, 1.1, -0.7], 'dark', 0, 0.2), C('tail', 0.3, 0.2, 0, 1.2, 5, [0.4, 1, -0.5], 'dark', 1, 0.2)]),
+  ostrich: [S('tail', 0, 0.4, 0, 3, [1, 1.3, 1.5], 'white', 0, 0)],
+  duck: [C(0, 0, 0.3, -0.9, 0.4, 0.8, [0, 0.6, -0.6], 'body', 0)],
+  bat: [C('snout', 0.15, -0.3, -0.2, 0.05, 0.4, [0, -1, 0], 'white')],
+};
 
 // 実在の動物の仕様を作る。mult は大きさ倍率（実寸では小さすぎる虫などをゲーム用に拡大する）
 export function makeAnimal(id, seed = 1, mult = 1, tier = 1) {
   const a = ANIMAL_MAP[id]; if (!a) throw new Error('未知の動物: ' + id);
   const r = rng(seed * 104729 + 17), v = 0.92 + r() * 0.16, v2 = 0.92 + r() * 0.16, dh = (r() - 0.5) * 0.04; // 個体差
   const [pf, lg] = SHAPE[id] || [];
-  const o = { ...BASE, ...(pf ? { prof: PROF[pf] } : {}), ...(lg ? LEG[lg] : {}), ...a.o, animal: id };
+  const o = { ...BASE, ...(pf ? { prof: PROF[pf] } : {}), ...(lg ? LEG[lg] : {}), ...(PARTS[id] ? { parts: PARTS[id] } : {}), ...(TAILWAG[id] ? { tailWag: TAILWAG[id] } : {}), ...a.o, ...(EXTRA[id] || {}), animal: id };
   for (const k of ['length', 'thick', 'legLen', 'tail', 'wingSpan', 'moveRef']) if (o[k] != null) o[k] *= mult * (k === 'thick' ? v2 : v);
   o.hue = (o.hue + dh + 1) % 1;
   const spec = makeSpec(seed, 'beast', tier, o);
