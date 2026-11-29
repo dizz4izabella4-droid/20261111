@@ -55,6 +55,17 @@ const STYLES={
  midi:{name:'さらっとストレートミディアム（流し前髪）',short:'ストレートミディアム',mode:'hang',tails:0,o:{bang:'side',orn:'none'},col:{col:'#5a3b2e',tip:'#8d6450',orn:'#2b3a6e'},
   v:{blen:2.0,amt:120,flare:.25,curl:0,vol:1,puff:1,rlift:.75,hts:.4,messy:.1,stray:0,step:.3,split:.2,bglen:1.62,bgn:12,bgpart:.45,bgflow:.95,bgjag:.45,bgvol:.55,bgin:.3,bggap:.3,bgsub:2,sdlen:2.45,sdn:2,sdw:1.2,sdin:.3,aho:0,loose:0}}};
 
+/* ドーム方式のサンプル20種（髪型・長さ・前髪・色を変えたもの） */
+{const C=[['#2b2230','#5a4a70'],['#7a5442','#a87c66'],['#c8c9d4','#eef0f6'],['#3b2a22','#6e5042'],['#a86a3c','#d9a06a'],['#e2c9a0','#f6e8c8'],['#1d2a3c','#46628a'],['#8a3b45','#c4707a'],['#5a4a3a','#8a7460'],['#b9a0d6','#e4d6f4']];
+ const V=[
+ ['ミニボブ',{blen:.75,bell:.4,tuck:.3,bglen:1.58}],['ベーシックボブ',{blen:1.05,bell:.6,tuck:.45}],['ロングボブ',{blen:1.7,bell:.7,tuck:.4}],['ふんわりボブ',{blen:1.1,bell:1,tuck:.7,vol:1}],['内巻きボブ',{blen:1.1,bell:.5,tuck:1,hts:.3}],
+ ['外ハネボブ',{blen:1.1,bell:.6,tuck:-.4,hts:.6}],['ぱっつんボブ',{blen:1.05,bell:.6,tuck:.45},{bang:'pattsun'}],['流し前髪ボブ',{blen:1.1,bell:.6,tuck:.45,bgflow:.9,bgpart:.4},{bang:'side'}],['センター分けボブ',{blen:1.15,bell:.65,tuck:.4,bgpart:0},{bang:'center'}],['シースルーボブ',{blen:1.05,bell:.6,tuck:.45},{bang:'see'}],
+ ['細束ボブ',{blen:1.05,bell:.6,tuck:.45,amt:300,lw:.55,bgn:22}],['太束ボブ',{blen:1.05,bell:.6,tuck:.45,amt:150,lw:1.2,bgn:12}],['毛筋ボブ',{blen:1.05,bell:.6,tuck:.45,strand:.5}],['ストレートロング',{blen:3.4,bell:.25,tuck:.1,hts:.8,front:.2}],['肩丈ストレート',{blen:2.1,bell:.35,tuck:.2,hts:.7}],
+ ['肩丈ゆるふわ',{blen:2.1,bell:.9,tuck:.2,vol:1,puff:.8,messy:.3}],['あごラインボブ',{blen:.95,bell:.5,tuck:.6,front:.45}],['前下がりボブ',{blen:1.0,bell:.6,tuck:.45,front:.8}],['ひし形ボブ',{blen:1.2,bell:1,tuck:.9,vol:.8}],['タイトボブ',{blen:1.1,bell:.15,tuck:.1,vol:.2,sdlen:1.6}]];
+ V.forEach((v,i)=>{const c=C[i%C.length],id='dome'+String(i+1).padStart(2,'0');
+  STYLES[id]={name:'ドーム'+String(i+1).padStart(2,'0')+'：'+v[0],short:'ド'+String(i+1).padStart(2,'0')+v[0],mode:'hang',tails:0,dome:1,front:.22,o:Object.assign({bang:'std',orn:'none'},v[2]||{}),col:{col:c[0],tip:c[1],orn:'#c43b55'},
+   v:Object.assign({blen:1.05,amt:230,vol:.6,bell:.6,tuck:.45,hts:.9,split:0,lw:.72,lt:.38,det:.6,line:.8,blade:1,inner:.6,aok:.9,rs:.55,bglen:1.6,bgn:19,bgw:1.3,bgjag:.5,bgflow:.08,bgvol:.2,bgin:.3,bggap:.3,bgsub:2,sdlen:1.4,sdn:2,sdw:1.3,sdin:.35,aho:0,loose:0},v[1])}})}
+
 /* 設定JSON → {style, seed, P, OPT, COL}（足りない値は既定値とプリセットで補う） */
 function normCfg(o){o=o||{};const style=STYLES[o.style]?o.style:'pony',st=STYLES[style],P={},OPT={},COL={};
  for(const k in PDEF)P[k]=PDEF[k][4];Object.assign(P,st.v);for(const k in (o.params||{}))if(k in PDEF&&Number.isFinite(+o.params[k]))P[k]=+o.params[k];
@@ -192,7 +203,11 @@ function bellLock(L,th0,ph0,hl,r,front,ly){const Y=LY[ly||'mid'],rnd=r(),dd=((ph
  L.push({part:'back',pts,w:(ly==='out'?.21:.18)*P.lw,t:P.lt,tip:'point',ts:.95-.5*P.hts,ctr:headCtr,layer:Y.dark,rnd,bulge:.05,cres:.9})}
 const LAYERS=[['in',.45,1.3,0],['mid',.75,0,0],['out',.3,2.1,1.3]];
 function genScalpTie(L,st,ties,r){for(const[ly,k,salt,tm]of LAYERS)for(const[th0,ph0,hl]of scalpRoots(P.amt*k,r,salt,tm)){let T=ties[0];if(ties.length>1)T=ties[(dirA(th0,ph0)[0]>0)===(ties[1].p[0]>0)?1:0];tieLock(L,th0,ph0,hl,T,r,0,ly)}}
-function genScalpHang(L,st,r){for(const[ly,k,salt,tm]of LAYERS)for(const[th0,ph0,hl]of scalpRoots(P.amt*k,r,salt,tm)){const fz=th0>.22&&dFront(ph0)<.62;if(fz&&ly==='out')continue;(st.bell?bellLock:hangLock)(L,th0,ph0,hl,r,st.front||0,fz?'in':ly)}}
+/* 頭頂から全部伸ばす方式（ドーム）：根元はすべて頭頂付近。経線に沿って降り、生え際の段差が出ない */
+function genDome(L,st,r){for(const[ly,k,salt]of LAYERS){const n=Math.max(8,Math.round(P.amt*k*.9));
+  for(let i=0;i<n;i++){const ph=((i+.5)/n*TAU+salt*.37+(r()-.5)*.5/n*TAU)%TAU;if(ly!=='in'&&dFront(ph)<.5)continue;
+   bellLock(L,.05+.14*r(),ph,hairline(ph),r,st.front||0,ly)}}}
+function genScalpHang(L,st,r){if(st.dome)return genDome(L,st,r);for(const[ly,k,salt,tm]of LAYERS)for(const[th0,ph0,hl]of scalpRoots(P.amt*k,r,salt,tm)){const fz=th0>.22&&dFront(ph0)<.62;if(fz&&ly==='out')continue;(st.bell?bellLock:hangLock)(L,th0,ph0,hl,r,st.front||0,fz?'in':ly)}}
 /* ハーフアップ：上の範囲は結び目へ、下は下ろす。結ぶ束は下ろす束の上に重ねる */
 function genScalpHalf(L,st,ties,r){for(const[ly,k,salt]of LAYERS)for(const[th0,ph0,hl]of scalpRoots(P.amt*k,r,salt)){if(th0<P.hsplit)tieLock(L,th0,ph0,hl,ties[0],r,.03,ly);else hangLock(L,th0,ph0,hl,r,0,ly==='out'?'mid':ly)}}
 /* テール：結び目から出る束。中心軸（3次ベジェ）に沿って、断面内の位置を広げてから毛先でまとめる */
