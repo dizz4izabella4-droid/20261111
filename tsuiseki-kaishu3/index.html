@@ -15,8 +15,9 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 T.ColorManagement.enabled = false;
-const NS = Object.assign({}, T, { EffectComposer, RenderPass, ShaderPass, UnrealBloomPass, OutputPass, Pass, FullScreenQuad, FXAAShader });
+const NS = Object.assign({}, T, { EffectComposer, RenderPass, ShaderPass, UnrealBloomPass, OutputPass, Pass, FullScreenQuad, FXAAShader, GTAOPass });
 function legacyUnits(Base) {
   return class extends Base {
     get intensity() { return (this._legacyIntensity || 0) * Math.PI; }
@@ -4080,13 +4081,16 @@ G.define('photo', ['world', 'player', 'fx'], function (ctx) {
     vol: 0.07,         // 光の筋の濃さ
     toneMap: 'agx',    // rev.3（r187）: 色調の変換。T キーで aces → agx → neutral を切り替え
     shadowSpot: 3,     // rev.3: 懐中電灯の影のぼかし（テクセル）
-    shadowPoint: 4,    // rev.3: 電球の影のぼかし（電球は懐中電灯より大きいので柔らかめ）
+    shadowPoint: 4,
+    aoMode: 'gtao',    // rev.3: 接地影の方式。O キーで gtao（three.js 標準）⇄ own（自作 SSAO）を切り替え
+    gtaoRadius: 0.45,    // rev.3: 電球の影のぼかし（電球は懐中電灯より大きいので柔らかめ）
     volDist: 9.0       // 光の筋をたどる最大距離（m）
   };
   var api = { params: params, enabled: false, update: function () {}, stats: function () { return { enabled: false }; } };
   if (!Q.photo) return api;
 
   var world = ctx.mod('world'), player = ctx.mod('player'), fx = ctx.mod('fx');
+  var gtao = null;
   var mats = [], hemi = null, hemiBase = 0, envTex = null, pass = null, dustMat = null, dustOld = null, dust = null;
   var debugAO = Q.photoMode === 'ao';
 
@@ -4331,8 +4335,8 @@ G.define('photo', ['world', 'player', 'fx'], function (ctx) {
 
       var cu = this.compMat.uniforms;
       cu.tDiffuse.value = readBuffer.texture;
-      cu.aoStrength.value = params.aoStrength; cu.aoPower.value = params.aoPower;
-      cu.vol.value = params.vol; cu.sharpen.value = params.sharpen; cu.contrast.value = params.contrast; cu.mode.value = debugAO ? 1 : 0;
+      cu.aoStrength.value = (gtao && params.aoMode === 'gtao') ? 0 : params.aoStrength; cu.aoPower.value = params.aoPower;
+      cu.vol.value = params.vol; cu.sharpen.value = params.sharpen; cu.contrast.value = params.contrast; cu.mode.value = (debugAO && !(gtao && params.aoMode === 'gtao')) ? 1 : 0; // GTAO のときは GTAO 側の表示をそのまま通す
       this.quad.material = this.compMat;
       r.setRenderTarget(this.renderToScreen ? null : writeBuffer);
       this.quad.render(r);
@@ -4382,6 +4386,7 @@ G.define('photo', ['world', 'player', 'fx'], function (ctx) {
     renderer.toneMappingExposure = on ? params.exposure : 1.0;
     if (beamObj) beamObj.material.opacity = on ? 0 : beamOpacity; // 旧来の薄い円錐は体積光に置き換える
     if (pass) pass.enabled = on;
+    if (gtao) gtao.enabled = on && params.aoMode === 'gtao';
     if (envTex) applyEnv(on);
     if (dust && dustMat) dust.material = on ? dustMat : dustOld;
     applyTone(); applyShadows();
@@ -4395,6 +4400,11 @@ G.define('photo', ['world', 'player', 'fx'], function (ctx) {
     });
   }
   function onKey(e) {
+    if (e.code === 'KeyO' && !e.repeat && api.enabled && gtao) {
+      params.aoMode = params.aoMode === 'gtao' ? 'own' : 'gtao'; gtao.enabled = params.aoMode === 'gtao';
+      try { G.bus.emit(G.E.SUBTITLE, { text: 'AO ' + params.aoMode.toUpperCase(), ms: 900 }); } catch (err) { /* 字幕なしでも切り替わる */ }
+      return;
+    }
     if (e.code === 'KeyT' && !e.repeat && api.enabled) {
       params.toneMap = TONE_ORDER[(TONE_ORDER.indexOf(params.toneMap) + 1) % TONE_ORDER.length]; applyTone();
       try { G.bus.emit(G.E.SUBTITLE, { text: 'TONE ' + params.toneMap.toUpperCase(), ms: 900 }); } catch (err) { /* 字幕なしでも切り替わる */ }
@@ -4414,6 +4424,17 @@ G.define('photo', ['world', 'player', 'fx'], function (ctx) {
       fx.composer.insertPass(pass, fx.outputPass ? fx.composer.passes.indexOf(fx.outputPass) + 1 : 1); // 色調の変換の直後、ブルームより前
       var sz = new THREE.Vector2(); renderer.getSize(sz);
       pass.setSize(sz.x * renderer.getPixelRatio(), sz.y * renderer.getPixelRatio());
+    }
+    if (fx && fx.composer && THREE.GTAOPass) {
+      try {
+        var gs = new THREE.Vector2(); renderer.getSize(gs); var pr = renderer.getPixelRatio();
+        gtao = new THREE.GTAOPass(scene, camera, gs.x * pr, gs.y * pr);
+        gtao.updateGtaoMaterial({ radius: params.gtaoRadius, distanceExponent: 1, thickness: 1, scale: 1, samples: 16 });
+        gtao.blendIntensity = params.aoStrength;
+        if (debugAO) gtao.output = THREE.GTAOPass.OUTPUT.Denoise;
+        if (debugAO) fx.composer.passes.forEach(function (ps) { if (ps instanceof THREE.UnrealBloomPass) ps.enabled = false; }); // 確認表示ではにじみを切る
+        fx.composer.insertPass(gtao, 1); // RenderPass の直後（色調の変換の前＝光の値のまま掛ける）
+      } catch (e) { console.warn('[photo] GTAO を使えない', e); gtao = null; }
     }
     setupDust();
     window.addEventListener('keydown', onKey);
@@ -4446,7 +4467,8 @@ G.define('photo', ['world', 'player', 'fx'], function (ctx) {
     } else vol.on = 0;
     vol.bulb.copy(bulbWorld); vol.level = level; vol.time = t || 0;
   };
-  api.stats = function () { return { enabled: api.enabled, env: !!envTex, ssao: !!pass, dust: !!dustMat, materials: mats.length }; };
+  api._debug = function () { return { pass: pass, gtao: gtao }; }; // 検証用
+  api.stats = function () { return { enabled: api.enabled, gtao: !!(gtao && gtao.enabled), env: !!envTex, ssao: !!pass, dust: !!dustMat, materials: mats.length }; };
   api.setEnabled = setEnabled;
   return api;
 });
