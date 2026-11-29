@@ -28,6 +28,7 @@ export class Viewer {
   private needsRender = true;
   /** called every animation frame before rendering (motion playback); return true if something changed */
   onFrame: ((dt: number) => boolean) | null = null;
+  onBackground: ((background: BackgroundName) => void) | null = null;
   private last = performance.now();
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -85,7 +86,10 @@ export class Viewer {
     this.needsRender = true;
   }
 
+  background: BackgroundName = 'white';
   setBackground(background: BackgroundName): void {
+    this.background = background;
+    this.onBackground?.(background);
     this.scene.background = new THREE.Color(background === 'black' ? 0x000000 : 0xffffff);
     for (const grid of this.grids) {
       for (const material of Array.isArray(grid.material) ? grid.material : [grid.material]) {

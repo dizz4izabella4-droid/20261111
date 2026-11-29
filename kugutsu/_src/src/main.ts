@@ -10,6 +10,10 @@ import { exportAnimatedGlb } from './motion/export';
 import { createSoftness, type SoftnessController } from '../../integration/softness.js';
 import { applyHandTracks, handCompatibility, parseHandClip, type HandSide, type HandTracks } from './motion/hand';
 import { getTimeline } from './motion/timeline';
+import { GROUPS, HANDLES, HANDLE_GROUPS, HANDLE_LABEL, HANDLE_STRINGS, clampParam, handlePoint, moveHips, poseFromScene, puppetPose, restState, solveHandle, stringPoints, type HandleId, type PuppetPose, type PuppetState } from './pose/puppet';
+import { Handles } from './pose/handles';
+import { PuppetStrings } from './pose/strings';
+import { Quaternion, Vector3 } from 'three';
 
 if (new URLSearchParams(location.search).has('shots')) document.body.classList.add('shots');
 
@@ -18,6 +22,16 @@ let rig: Rig | null = null;
 let softness: SoftnessController | null = null;
 const player = { clip: null as MotionClip | null, t: 0, playing: false, speed: 1, loop: true };
 const hands: HandTracks = {};
+/** 'puppet' = 「あやつる」 (pose by hand), 'motion' = play a motion file */
+let mode: 'puppet' | 'motion' = 'puppet';
+let puppet: PuppetState | null = null;
+let puppetNow: PuppetPose | null = null;
+let selected: HandleId | null = null;
+let motionDelta = new Map<string, Quaternion>();
+const strings = new PuppetStrings();
+viewer.scene.add(strings.object);
+viewer.onBackground = (b) => strings.setBackground(b === 'black');
+strings.setBackground(viewer.background === 'black');
 
 // ---------------- panel helpers ----------------
 const panel = document.getElementById('panel') as HTMLElement;
@@ -66,7 +80,7 @@ const filePicker = (text: string, accept: string, fn: (f: File) => void) => {
 };
 
 heading('傀儡', 'h1');
-note('スペアボディで作った体（GLB）に、「モーション」で撮った動き（JSON）を付けて動かします。ファイルは画面にドラッグしても開けます。');
+note('体の印をドラッグして、操り人形のように自由に動かせます。スペアボディの体（GLB）や「モーション」の動き（JSON）も読み込めます。ファイルは画面にドラッグしても開けます。');
 
 // ---------------- body ----------------
 heading('体（スペアボディの GLB）');
@@ -94,17 +108,106 @@ softToggle.addEventListener('change', () => {
   viewer.requestRender();
 });
 
+// ---------------- puppet (pose by hand) ----------------
+heading('あやつる（自由に動かす）');
+const modeLine = line();
+const modeBtns = {
+  puppet: button('あやつる', () => setMode('puppet')),
+  motion: button('動きを再生', () => setMode('motion')),
+};
+modeLine.append(modeBtns.puppet, modeBtns.motion);
+note('体の青い印をドラッグすると、その部分が動きます。手・足を引くと腕・脚がついてきます。腰を引くと体ごと動き、下げるとしゃがみます。印をタップすると、下に角度の調整が出ます。どの関節も人の可動域の中でしか曲がりません。');
+const optLine = line();
+const optGround = Object.assign(document.createElement('input'), { type: 'checkbox', checked: true });
+const optPin = Object.assign(document.createElement('input'), { type: 'checkbox', checked: true });
+const optStrings = Object.assign(document.createElement('input'), { type: 'checkbox', checked: true });
+const optMarks = Object.assign(document.createElement('input'), { type: 'checkbox', checked: true });
+const labelOf = (input: HTMLInputElement, text: string) => { const l = document.createElement('label'); l.append(input, ` ${text}`); return l; };
+optLine.append(labelOf(optGround, '足を床につける'), labelOf(optPin, '腰を動かすとき足を残す'));
+const optLine2 = line();
+optLine2.append(labelOf(optMarks, '印を表示'), labelOf(optStrings, '操り糸の演出'));
+optGround.addEventListener('change', () => showPuppet(false));
+optMarks.addEventListener('change', () => { handles.setVisible(mode === 'puppet' && optMarks.checked); viewer.requestRender(); });
+optStrings.addEventListener('change', () => { strings.enabled = optStrings.checked; viewer.requestRender(); });
+const puppetBtns = line();
+puppetBtns.append(
+  button('立ち姿に戻す', () => { if (rig) { puppet = restState(rig); softness?.reset(); showPuppet(); } }),
+  button('左右をそろえる（左→右）', () => mirrorPose('l')),
+  button('（右→左）', () => mirrorPose('r')),
+);
+const jointTitle = note('印をタップすると、その関節の角度を調整できます。');
+const jointBox = document.createElement('div');
+jointBox.className = 'joints';
+panel.appendChild(jointBox);
+const sliderRefs = new Map<string, { range: HTMLInputElement; num: HTMLInputElement }>();
+
+function buildSliders(): void {
+  jointBox.textContent = '';
+  sliderRefs.clear();
+  if (!selected || !puppet) {
+    jointTitle.textContent = '印をタップすると、その関節の角度を調整できます。';
+    return;
+  }
+  jointTitle.textContent = `選択中：${HANDLE_LABEL[selected]}`;
+  for (const gid of HANDLE_GROUPS[selected]) {
+    const g = GROUPS.find((x) => x.id === gid)!;
+    const h = document.createElement('div');
+    h.className = 'g2label';
+    h.textContent = g.label;
+    jointBox.appendChild(h);
+    for (const p of g.params) {
+      const row = document.createElement('div');
+      row.className = 'row';
+      const label = document.createElement('label');
+      label.innerHTML = `${p.label}<small>${p.min}°〜${p.max}°</small>`;
+      const range = Object.assign(document.createElement('input'), { type: 'range', min: String(p.min), max: String(p.max), step: '1' });
+      const num = Object.assign(document.createElement('input'), { type: 'number', min: String(p.min), max: String(p.max), step: '1' });
+      const unit = Object.assign(document.createElement('span'), { className: 'unit', textContent: '°' });
+      const reset = Object.assign(document.createElement('button'), { type: 'button', className: 'reset', textContent: '↺', title: '立ち姿の角度に戻す' });
+      const set = (v: number) => {
+        if (!puppet) return;
+        puppet.angles[p.key] = clampParam(p.key, v);
+        showPuppet(false);
+      };
+      range.addEventListener('input', () => set(Number(range.value)));
+      num.addEventListener('change', () => set(Number(num.value)));
+      reset.addEventListener('click', () => { if (rig) set(restState(rig).angles[p.key]); });
+      row.append(label, range, num, unit, reset);
+      jointBox.appendChild(row);
+      sliderRefs.set(p.key, { range, num });
+    }
+  }
+  syncSliders();
+}
+function syncSliders(): void {
+  if (!puppet) return;
+  for (const [k, r] of sliderRefs) {
+    const v = Math.round(puppet.angles[k]);
+    r.range.value = String(v);
+    if (document.activeElement !== r.num) r.num.value = String(v);
+  }
+}
+function mirrorPose(from: 'l' | 'r'): void {
+  if (!puppet) return;
+  const to = from === 'l' ? 'r' : 'l';
+  for (const k of Object.keys(puppet.angles)) {
+    const m = k.match(/^(arm|hand|leg|foot)_([lr])\.(.+)$/);
+    if (m && m[2] === from) puppet.angles[`${m[1]}_${to}.${m[3]}`] = puppet.angles[k];
+  }
+  showPuppet();
+}
+
 // ---------------- motion ----------------
 heading('動き（「モーション」の JSON）');
 let sampleFamily: SampleFamily = 'male';
-function loadRandomSample(): void {
+function loadRandomSample(play = true): void {
   player.loop = sampleFamily !== 'female';
   (loopLabel.querySelector('input') as HTMLInputElement).checked = player.loop;
-  loadMotion(randomSample(sampleFamily), 'サンプル');
+  loadMotion(randomSample(sampleFamily), 'サンプル', play);
 }
 const mLine1 = line();
 mLine1.append(
-  button('サンプル', loadRandomSample),
+  button('サンプル', () => loadRandomSample()),
   filePicker('動き（JSON）を開く', '.json,application/json', (f) => loadMotionFile(f)),
 );
 const motionInfo = note('動きを開くと再生が始まります。');
@@ -135,7 +238,9 @@ const prevBtn = button('◀ 1コマ', () => step(-1));
 const nextBtn = button('1コマ ▶', () => step(1));
 const restBtn = button('立ち姿に戻す', () => {
   setPlaying(false);
+  if (mode === 'puppet') setMode('motion');
   if (rig) resetRig(rig);
+  motionDelta = new Map();
   softness?.reset();
   viewer.requestRender();
 });
@@ -225,8 +330,64 @@ async function saveAnimatedBody(): Promise<void> {
 
 document.querySelectorAll<HTMLButtonElement>('#viewButtons button').forEach((b) => b.addEventListener('click', () => viewer.setView(b.dataset.view as ViewName)));
 
+// ---------------- puppet logic ----------------
+const handles = new Handles(viewer.camera, viewer.renderer.domElement, viewer.controls, {
+  select(id) { selected = id; handles.setSelected(id); buildSliders(); },
+  dragStart(id) {
+    if (!puppet || !puppetNow) return;
+    strings.setFocus(HANDLE_STRINGS[id]);
+    drag = { start: handlePoint(rig!, puppetNow, id) ?? new Vector3(), offset: puppet.offset.clone() };
+  },
+  drag(id, target) {
+    if (!rig || !puppet || !drag) return;
+    const opt = { grounded: optGround.checked };
+    if (id === 'hips') moveHips(rig, puppet, drag.offset.clone().add(target.clone().sub(drag.start)), optPin.checked, opt);
+    else solveHandle(rig, puppet, id, target, opt);
+    showPuppet(false);
+  },
+  dragEnd() { drag = null; strings.setFocus([]); syncSliders(); },
+}, () => viewer.requestRender());
+let drag: { start: Vector3; offset: Vector3 } | null = null;
+viewer.scene.add(handles.group);
+
+function setMode(next: 'puppet' | 'motion'): void {
+  mode = next;
+  modeBtns.puppet.className = next === 'puppet' ? 'btn primary' : 'btn';
+  modeBtns.motion.className = next === 'motion' ? 'btn primary' : 'btn';
+  handles.setVisible(next === 'puppet' && optMarks.checked);
+  if (next === 'puppet') {
+    setPlaying(false);
+    showPuppet();
+  } else {
+    strings.setFocus([]);
+    if (getTimeline(player.clip, hands)) showFrame();
+    else if (rig) { resetRig(rig); motionDelta = new Map(); viewer.requestRender(); }
+  }
+}
+
+/** apply the hand-made pose to the body (`resetSoft`: start the jiggle from rest) */
+function showPuppet(resetSoft = true): void {
+  if (!rig || mode !== 'puppet') return;
+  if (!puppet) puppet = restState(rig);
+  puppetNow = puppetPose(rig, puppet, { grounded: optGround.checked });
+  applyPose(rig, puppetNow);
+  const pts = new Map<HandleId, Vector3 | null>();
+  for (const id of HANDLES) pts.set(id, handlePoint(rig, puppetNow, id));
+  handles.update(pts);
+  if (resetSoft) softness?.reset();
+  syncSliders();
+  viewer.requestRender();
+}
+
+function stringAttach(): Vector3[] {
+  if (!rig) return [];
+  if (mode === 'puppet' && puppetNow) return stringPoints(rig, puppetNow);
+  return stringPoints(rig, poseFromScene(rig, motionDelta));
+}
+
 // ---------------- logic ----------------
 function setPlaying(on: boolean): void {
+  if (on && mode !== 'motion') setMode('motion');
   const timeline = getTimeline(player.clip, hands);
   if (on && timeline && player.t >= timeline.lastTime) { player.t = 0; showFrame(); }
   player.playing = on;
@@ -234,12 +395,15 @@ function setPlaying(on: boolean): void {
 }
 
 function showFrame(resetSoftness = true): void {
+  if (mode === 'puppet') return showPuppet(resetSoftness);
   const c = player.clip, timeline = getTimeline(c, hands);
   if (rig) {
     if (c) {
       const s = sampleJoints(c, player.t, player.loop);
-      applyPose(rig, computePose(rig, s.joints, s.root, c.root ? c.root[0] : null));
-    } else resetRig(rig);
+      const pose = computePose(rig, s.joints, s.root, c.root ? c.root[0] : null);
+      motionDelta = pose.delta;
+      applyPose(rig, pose);
+    } else { resetRig(rig); motionDelta = new Map(); }
     applyHandTracks(rig, hands, player.t, player.loop);
   }
   if (resetSoftness) softness?.reset();
@@ -267,8 +431,12 @@ timeRange.addEventListener('input', () => {
 });
 
 viewer.onFrame = (dt) => {
+  const stringsMoving = rig ? strings.update(dt, stringAttach()) : false;
+  return motionFrame(dt) || stringsMoving;
+};
+function motionFrame(dt: number): boolean {
   const c = getTimeline(player.clip, hands);
-  if (!c || !player.playing) return softness?.update(dt) ?? false;
+  if (mode === 'puppet' || !c || !player.playing) return softness?.update(dt) ?? false;
   player.t += dt * player.speed;
   if (player.loop) player.t = ((player.t % c.duration) + c.duration) % c.duration;
   else if (player.t >= c.lastTime) {
@@ -278,7 +446,7 @@ viewer.onFrame = (dt) => {
   showFrame(false);
   softness?.update(dt);
   return true;
-};
+}
 
 async function loadBody(data: ArrayBuffer, name: string, background?: BackgroundName, family?: SampleFamily): Promise<void> {
   try {
@@ -289,6 +457,7 @@ async function loadBody(data: ArrayBuffer, name: string, background?: Background
     softness?.dispose();
     softness = nextSoftness;
     rig = r;
+    puppet = restState(r);
     updateHandInfo();
     softToggle.disabled = !softness;
     const hasSoftnessData = r.mesh.geometry.hasAttribute('_softness') || r.mesh.geometry.hasAttribute('_SOFTNESS');
@@ -308,9 +477,10 @@ async function loadBody(data: ArrayBuffer, name: string, background?: Background
     if (family) {
       const previous = sampleFamily;
       sampleFamily = family;
-      if (family === 'female' || previous !== family) loadRandomSample();
-      else if (getTimeline(player.clip, hands)) showFrame();
-    } else if (getTimeline(player.clip, hands)) showFrame();
+      // in 「あやつる」 the sample dance is only prepared; it plays when switching to 「動きを再生」
+      if (family === 'female' || previous !== family) loadRandomSample(mode === 'motion');
+      else showFrame();
+    } else showFrame();
   } catch (e) {
     bodyInfo.textContent = `体を開けませんでした：${e instanceof Error ? e.message : String(e)}`;
   }
@@ -328,7 +498,7 @@ async function loadBodyFile(f: File): Promise<void> {
   await loadBody(await f.arrayBuffer(), f.name);
 }
 
-function loadMotion(json: unknown, name: string): void {
+function loadMotion(json: unknown, name: string, play = true): void {
   try {
     const c = parseClip(json, name);
     player.clip = c;
@@ -336,8 +506,11 @@ function loadMotion(json: unknown, name: string): void {
     syncTimeline();
     motionInfo.textContent = `${name}：${c.frames.length} コマ・${c.fps} fps・${c.duration.toFixed(1)} 秒${c.root ? '・移動あり' : ''}`;
     setControlsEnabled(true);
+    if (play) {
+      setMode('motion');
+      setPlaying(true);
+    }
     showFrame();
-    setPlaying(true);
   } catch (e) {
     motionInfo.textContent = `動きを開けませんでした：${e instanceof Error ? e.message : String(e)}`;
   }
@@ -348,7 +521,7 @@ async function loadMotionFile(f: File): Promise<void> {
     if (json?.format === 'hand-mocap-v1') {
       const clip = parseHandClip(json, f.name), row = handRows[clip.side];
       hands[clip.side] = { clip, offset: Number(row.offset.value) || 0, wrist: row.wrist.checked };
-      updateHandInfo(); syncTimeline(); showFrame(); setPlaying(true);
+      updateHandInfo(); syncTimeline(); setMode('motion'); showFrame(); setPlaying(true);
     } else loadMotion(json, f.name);
   } catch (e) {
     handInfo.textContent = `動きを開けませんでした：${e instanceof Error ? e.message : String(e)}`;
@@ -392,6 +565,7 @@ window.addEventListener('drop', async (e) => {
   }
 });
 
+setMode('puppet');
 await loadBodyUrl('samples/spare_body_male.glb', 'サンプル（男性）');
 
 // automation hook used by `npm run shots`
@@ -405,9 +579,18 @@ declare global {
       loadDemoMotion(kind?: keyof typeof sampleClips): void;
       setTime(t: number): Promise<void>;
       loadBody(url: string): Promise<void>;
+      puppet: {
+        set(angles: Record<string, number>): Promise<void>;
+        drag(id: HandleId, to: [number, number, number]): Promise<number>;
+        point(id: HandleId): [number, number, number] | null;
+        angles(): Record<string, number>;
+        flashStrings(): Promise<void>;
+        mode(m: 'puppet' | 'motion'): void;
+      };
     };
   }
 }
+(window as unknown as { __dbgCamera: unknown }).__dbgCamera = viewer.camera;
 window.__bust = {
   loadProject: async () => {},
   setView: async (v) => {
@@ -425,4 +608,33 @@ window.__bust = {
     await viewer.renderNow();
   },
   loadBody: (url) => loadBodyUrl(url, url),
+  puppet: {
+    set: async (angles) => {
+      setMode('puppet');
+      if (!rig) return;
+      puppet = restState(rig);
+      for (const [k, v] of Object.entries(angles)) puppet.angles[k] = clampParam(k, v);
+      showPuppet();
+      await viewer.renderNow();
+    },
+    drag: async (id, to) => {
+      if (!rig || !puppet || !puppetNow) return NaN;
+      const target = new Vector3(...to);
+      handles.setSelected(id); selected = id; buildSliders();
+      const start = handlePoint(rig, puppetNow, id)!;
+      // move in small steps like a pointer would
+      for (let i = 1; i <= 12; i++) {
+        const t = start.clone().lerp(target, i / 12);
+        if (id === 'hips') moveHips(rig, puppet, puppet.offset.clone().add(t.clone().sub(handlePoint(rig, puppetNow!, 'hips')!)), optPin.checked, { grounded: optGround.checked });
+        else solveHandle(rig, puppet, id, t, { grounded: optGround.checked });
+        showPuppet(false);
+      }
+      await viewer.renderNow();
+      return handlePoint(rig, puppetNow!, id)!.distanceTo(target);
+    },
+    point: (id) => { const p = rig && puppetNow ? handlePoint(rig, puppetNow, id) : null; return p ? [p.x, p.y, p.z] : null; },
+    angles: () => ({ ...(puppet?.angles ?? {}) }),
+    flashStrings: async () => { strings.flash(); strings.update(0.4, stringAttach()); await viewer.renderNow(); },
+    mode: (m) => setMode(m),
+  },
 };
