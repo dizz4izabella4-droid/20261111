@@ -23,12 +23,12 @@ const UP=[0,1,0];
 /* ---------------- 既定値・プリセット ---------------- */
 const PDEF={
  amt:['後ろ髪の束数',30,140,1,78],blen:['後ろ髪の長さ（下ろす髪型）',.9,5.2,.05,3.6],flare:['毛先の広がり',0,1,.01,.35],curl:['毛先（−外ハネ／＋内巻き）',-1,1,.01,.25],vol:['頭のふくらみ',0,1,.01,.45],
- tieH:['結び目の高さ（上↔下）',.55,2,.01,1.2],step:['段の深さ（表の層を短く）',0,1,.01,.25],inner:['内側の層の暗さ',0,.8,.01,.35],line:['束の線（髪の内側の線）',0,1,.01,.6],split:['毛先の割れ',0,1,.01,.45],hts:['裾の毛先のとがり（長く細く）',0,1,.01,.46],puff:['ふんわり感（束が途中でふくらむ）',0,1,.01,.45],rlift:['根元の立ち上がり',0,1,.01,.4],messy:['毛先の散り（向きのばらつき）',0,1,.01,.15],stray:['はみ出す束',0,1,.01,0],bgsub:['前髪のまとまり（1つの束の毛先の数）',1,3,1,2],bgvol:['前髪の浮き・ふくらみ',0,1,.01,.45],bgin:['前髪の毛先の向き（−外／＋内）',-1,1,.01,.35],bggap:['前髪のすき間',0,1,.01,.3],sdin:['触覚の内巻き（頬を囲む）',0,1,.01,.2],edge:['影の境目の色帯',0,1,.01,.6],ring2:['2本目の天使の輪',0,1,.01,.45],fsh:['前髪の落ち影（長さ）',0,.2,.005,.07],loose:['後れ毛',0,8,1,0],tlift:['テールの跳ね上がり',0,1,.01,.5],hsplit:['上で結ぶ範囲（ハーフアップ）',.8,1.6,.01,1.2],ornS:['髪飾りの大きさ',.5,2,.01,1],sdw:['触覚の幅',.5,1.8,.01,1],tieW:['結び目の左右（ツインは間隔）',-1.4,1.4,.01,0],tlen:['テールの長さ',.8,5.5,.05,3.4],tamt:['テールの束数',12,80,1,42],tflare:['テールの広がり',0,1,.01,.45],tcurl:['テールの反り・カール',0,1,.01,.35],tieR:['結び目の太さ',.06,.3,.005,.13],
+ tieH:['結び目の高さ（上↔下）',.55,2,.01,1.2],step:['段の深さ（表の層を短く）',0,1,.01,.25],inner:['内側の層の暗さ',0,.8,.01,.35],line:['束の線（髪の内側の線）',0,1,.01,.6],split:['毛先の割れ',0,1,.01,.45],hts:['裾の毛先のとがり（長く細く）',0,1,.01,.46],bell:['下のふくらみ（頬〜あご）',0,1,.01,.5],tuck:['裾の内入れ',0,1,.01,.4],puff:['ふんわり感（束が途中でふくらむ）',0,1,.01,.45],rlift:['根元の立ち上がり',0,1,.01,.4],messy:['毛先の散り（向きのばらつき）',0,1,.01,.15],stray:['はみ出す束',0,1,.01,0],bgsub:['前髪のまとまり（1つの束の毛先の数）',1,3,1,2],bgvol:['前髪の浮き・ふくらみ',0,1,.01,.45],bgin:['前髪の毛先の向き（−外／＋内）',-1,1,.01,.35],bggap:['前髪のすき間',0,1,.01,.3],sdin:['触覚の内巻き（頬を囲む）',0,1,.01,.2],edge:['影の境目の色帯',0,1,.01,.6],ring2:['2本目の天使の輪',0,1,.01,.45],fsh:['前髪の落ち影（長さ）',0,.2,.005,.07],loose:['後れ毛',0,8,1,0],tlift:['テールの跳ね上がり',0,1,.01,.5],hsplit:['上で結ぶ範囲（ハーフアップ）',.8,1.6,.01,1.2],ornS:['髪飾りの大きさ',.5,2,.01,1],sdw:['触覚の幅',.5,1.8,.01,1],tieW:['結び目の左右（ツインは間隔）',-1.4,1.4,.01,0],tlen:['テールの長さ',.8,5.5,.05,3.4],tamt:['テールの束数',12,80,1,42],tflare:['テールの広がり',0,1,.01,.45],tcurl:['テールの反り・カール',0,1,.01,.35],tieR:['結び目の太さ',.06,.3,.005,.13],
  bglen:['前髪の長さ',1.05,1.65,.01,1.36],bgn:['前髪の束数',5,19,1,11],bgpart:['分け目',-.7,.7,.01,.12],bgflow:['流れ',0,1,.01,.35],bgjag:['ギザギザ（長短の差）',0,1,.01,.55],bgw:['前髪の幅',.6,1.6,.01,1],
  sdlen:['触覚（顔横の毛）の長さ',0,3.2,.05,1.9],sdn:['触覚の束数',0,4,1,2],aho:['アホ毛',0,3,1,1],
  lw:['束の太さ',.6,1.7,.01,1],lt:['束の厚み（平たさ）',.2,.9,.01,.42],twist:['ねじれ',0,1,.01,.3],
  tipA:['毛先グラデーション',0,1,.01,.35],sh1:['影の濃さ',0,1,.01,.5],shCool:['影の色味（暖↔寒）',0,1,.01,.6],soft:['影の境目のやわらかさ',0,.2,.005,.03],sh2:['2段目の影（光に関係なく奥に固定）',0,1,.01,.6],
- grp:['影のまとまり（大きい塊で塗る）',1,7,.1,3.6],det:['束ごとの立体感',0,.8,.01,.2],blade:['束のふちの影（刃のような束）',0,1,.01,.3],aok:['奥の髪の暗さ',0,1,.01,.55],
+ grp:['影のまとまり（大きい塊で塗る）',1,7,.1,3.6],det:['束ごとの立体感',0,.8,.01,.2],blade:['束のふちの影（刃のような束）',0,1,.01,.3],strand:['毛筋（細い線）',0,1,.01,0],aok:['奥の髪の暗さ',0,1,.01,.55],
  rs:['天使の輪の強さ',0,1,.01,.85],rp:['天使の輪の位置',.05,.85,.01,.42],rw:['天使の輪の幅',.02,.3,.005,.09],rj:['天使の輪のギザギザ',0,1,.01,.6],
  rim:['リム光（縁の明かり）',0,1,.01,.35],ow:['輪郭線の太さ',0,5,.1,1.8],lh:['光の向き（左右）',-1.5,1.5,.01,-.45],lv:['光の高さ',-.3,1.3,.01,.6]};
 const COL0={col:'#7a4a3a',tip:'#d9a07e',olc:'#3a1c1c',orn:'#2a2a33'};
@@ -46,8 +46,12 @@ const STYLES={
   v:{blen:2.05,amt:92,flare:.4,curl:-.45,vol:.5,step:.55,split:.6,bglen:1.4,bgn:11,bgpart:.35,bgflow:.7,bgjag:.5,bgvol:.5,bgin:.2,bggap:.25,bgsub:2,sdlen:1.7,sdn:2,sdw:1.15,sdin:.3,aho:1,loose:0}},
  halfup:{name:'ハーフアップ',short:'ハーフアップ',mode:'half',tails:1,o:{bang:'std',orn:'ribbon'},col:{col:'#8a5a44',tip:'#d8a886',orn:'#c43b55'},
   v:{tieH:1.15,tieW:0,tieR:.08,tlen:1.7,tamt:16,tflare:.3,tcurl:.3,tlift:.35,hsplit:1.2,blen:3.6,amt:96,flare:.22,curl:.3,vol:.45,bglen:1.36,bgn:11,bgjag:.45,sdlen:1.7,sdn:1,sdw:1,aho:1,ornS:1.15,loose:2,step:.3}},
- sbob:{name:'さらっとストレートボブ',short:'ストレートボブ',mode:'hang',tails:0,front:.22,o:{bang:'std',orn:'none'},col:{col:'#7a5442',tip:'#a87c66',orn:'#c43b55'},
+ sbob:{name:'ドームボブ',short:'ドームボブ',mode:'hang',tails:0,front:.22,o:{bang:'std',orn:'none'},col:{col:'#7a5442',tip:'#a87c66',orn:'#c43b55'},
   v:{blen:1.05,amt:130,flare:0,curl:.22,vol:1,puff:.45,rlift:.2,messy:.05,stray:0,step:.15,split:.25,hts:1,lw:1.2,det:.6,line:.8,blade:.75,rs:.55,aok:.75,bglen:1.6,bgn:14,bgw:1.3,bgjag:.5,bgflow:.08,bgvol:.2,bgin:.3,bggap:.3,bgsub:2,sdlen:1.4,sdn:2,sdw:1.3,sdin:.35,aho:0,loose:0}},
+ bob2:{name:'ストレートボブ',short:'ストレートボブ',mode:'hang',tails:0,bell:1,front:.22,o:{bang:'std',orn:'none'},col:{col:'#7a5442',tip:'#a87c66',orn:'#c43b55'},
+  v:{blen:1.05,amt:230,vol:.6,bell:.6,tuck:.45,hts:.9,split:0,lw:.72,lt:.38,det:.6,line:.8,blade:1,inner:.6,aok:.9,rs:.55,bglen:1.6,bgn:19,bgw:1.3,bgjag:.5,bgflow:.08,bgvol:.2,bgin:.3,bggap:.3,bgsub:2,sdlen:1.4,sdn:2,sdw:1.3,sdin:.35,aho:0,loose:0}},
+ bob2s:{name:'ストレートボブ（毛筋入り）',short:'ボブ毛筋',mode:'hang',tails:0,bell:1,front:.22,o:{bang:'std',orn:'none'},col:{col:'#7a5442',tip:'#a87c66',orn:'#c43b55'},
+  v:{strand:.45,blen:1.05,amt:230,vol:.6,bell:.6,tuck:.45,hts:.9,split:0,lw:.72,lt:.38,det:.6,line:.8,blade:1,inner:.6,aok:.9,rs:.55,bglen:1.6,bgn:19,bgw:1.3,bgjag:.5,bgflow:.08,bgvol:.2,bgin:.3,bggap:.3,bgsub:2,sdlen:1.4,sdn:2,sdw:1.3,sdin:.35,aho:0,loose:0}},
  midi:{name:'さらっとストレートミディアム（流し前髪）',short:'ストレートミディアム',mode:'hang',tails:0,o:{bang:'side',orn:'none'},col:{col:'#5a3b2e',tip:'#8d6450',orn:'#2b3a6e'},
   v:{blen:2.0,amt:120,flare:.25,curl:0,vol:1,puff:1,rlift:.75,hts:.4,messy:.1,stray:0,step:.3,split:.2,bglen:1.62,bgn:12,bgpart:.45,bgflow:.95,bgjag:.45,bgvol:.55,bgin:.3,bggap:.3,bgsub:2,sdlen:2.45,sdn:2,sdw:1.2,sdin:.3,aho:0,loose:0}}};
 
@@ -172,9 +176,23 @@ function hangLock(L,th0,ph0,hl,r,front,ly){const Y=LY[ly||'mid'],rnd=r(),cut=!!O
   const tip=sm(.75,1,u),o2=out+mo*.06*tip,lt=md*.07*tip,back=sk*sm(0,.5,u)*.55,inw=sk*.2*sm(0,.6,u),up=P.curl>0?P.curl*.08*sm(.8,1,u)*Lc:0;
   pts.push(pushOut([E[0]+hd[0]*o2-sx*inw+tg[0]*lt,E[1]-Ls*u+up,E[2]+hd[2]*o2-back+tg[2]*lt],.03+offAt(1.6)*.6))}
  L.push({part:'back',pts,w:.17*Y.w*P.lw,t:P.lt*.85,tip:cut?'cut':'point',ts:cut?1:.95-.5*P.hts,ctr:headCtr,layer:Y.dark,rnd,bulge:.06,cres:.8})}
+/* ベル形の下ろし髪（新ボブ）：髪全体の外形（高さごとの半径）を決め、全束がその面に沿って落ちる。
+   頬〜あごの高さで外へふくらみ（bell）、裾で内へ入る（tuck） */
+function bellLock(L,th0,ph0,hl,r,front,ly){const Y=LY[ly||'mid'],rnd=r(),dd=((ph0-Math.PI/2+3*Math.PI)%TAU)-Math.PI,sg=dd>=0?1:-1,ad=Math.abs(dd);
+ const lv=ly==='in'?.8:ly==='out'?1.04:.93,o0=(.03+.16*P.vol)*lv;
+ const phE=ad<1.3?Math.PI/2+sg*(1.06+.2*rnd):ph0,thE=Math.max(1.3,th0+.08),PA=12,pts=[];
+ for(let i=0;i<=PA;i++){const q=i/PA,th=lerp(th0,thE,q);pts.push(headPt(th,lerp(ph0,phE,sm(0,1,q)),.012+o0*(.5+.5*sm(0,1.1,th))*(.3+.7*sm(0,.2,th-th0))))}
+ const E=pts[PA],hd=nrm([E[0],0,E[2]]),rE=Math.hypot(E[0],E[2]),wF=1-dFront(phE)/Math.PI;
+ const hem=-(P.blen+front*(wF-.5)*2)-(.05+.18*P.hts)*rnd-(ly==='in'?.04:0);
+ const Ls=Math.max(.3,E[1]-hem),PT=Math.max(10,Math.round(Ls/.08)),side=nrm(cross(UP,hd)),la=(r()-.5)*.06;
+ /* 半径の上乗せ：ふくらみ（頬〜あご）− 裾の内入れ */
+ const add=y=>{const t=Math.min(1,Math.max(0,(E[1]-y)/(Ls*.6))),k=Math.min(1,Math.max(0,(y-hem)/(Ls*.4)));return P.bell*.42*lv*(1-.55*sm(.5,.7,wF))*(1-(1-t)*(1-t))-P.tuck*.3*(1-k)*(1-k)*(.85+.3*rnd)};
+ for(let j=1;j<=PT;j++){const u=j/PT,y=E[1]-Ls*u,R=rE+add(y),b=la*sm(0,.4,u);
+  pts.push(pushOut([hd[0]*R+side[0]*b,y+P.tuck*.06*sm(.85,1,u),hd[2]*R+side[2]*b+(E[2]-hd[2]*rE)],.03))}
+ L.push({part:'back',pts,w:(ly==='out'?.21:.18)*P.lw,t:P.lt,tip:'point',ts:.95-.5*P.hts,ctr:headCtr,layer:Y.dark,rnd,bulge:.05,cres:.9})}
 const LAYERS=[['in',.45,1.3,0],['mid',.75,0,0],['out',.3,2.1,1.3]];
 function genScalpTie(L,st,ties,r){for(const[ly,k,salt,tm]of LAYERS)for(const[th0,ph0,hl]of scalpRoots(P.amt*k,r,salt,tm)){let T=ties[0];if(ties.length>1)T=ties[(dirA(th0,ph0)[0]>0)===(ties[1].p[0]>0)?1:0];tieLock(L,th0,ph0,hl,T,r,0,ly)}}
-function genScalpHang(L,st,r){for(const[ly,k,salt,tm]of LAYERS)for(const[th0,ph0,hl]of scalpRoots(P.amt*k,r,salt,tm)){const fz=th0>.22&&dFront(ph0)<.62;if(fz&&ly==='out')continue;hangLock(L,th0,ph0,hl,r,st.front||0,fz?'in':ly)}}
+function genScalpHang(L,st,r){for(const[ly,k,salt,tm]of LAYERS)for(const[th0,ph0,hl]of scalpRoots(P.amt*k,r,salt,tm)){const fz=th0>.22&&dFront(ph0)<.62;if(fz&&ly==='out')continue;(st.bell?bellLock:hangLock)(L,th0,ph0,hl,r,st.front||0,fz?'in':ly)}}
 /* ハーフアップ：上の範囲は結び目へ、下は下ろす。結ぶ束は下ろす束の上に重ねる */
 function genScalpHalf(L,st,ties,r){for(const[ly,k,salt]of LAYERS)for(const[th0,ph0,hl]of scalpRoots(P.amt*k,r,salt)){if(th0<P.hsplit)tieLock(L,th0,ph0,hl,ties[0],r,.03,ly);else hangLock(L,th0,ph0,hl,r,0,ly==='out'?'mid':ly)}}
 /* テール：結び目から出る束。中心軸（3次ベジェ）に沿って、断面内の位置を広げてから毛先でまとめる */
@@ -270,14 +288,14 @@ function resample(pts,step){const d=[0];for(let i=1;i<pts.length;i++)d.push(d[i-
  for(let i=0;i<=M;i++){const s=Lt*i/M;while(j<pts.length-2&&d[j+1]<s)j++;const k=(s-d[j])/((d[j+1]-d[j])||1);out.push(vmix(pts[j],pts[j+1],k));src.push(j+k)}return{out,src,Lt}}
 function wprof(lk,u){const root=.72+.28*sm(0,.12,u),body=1+lk.bulge*Math.sin(Math.PI*Math.min(1,u/.85));
  if(lk.tip==='gather')return root*body*(1-.55*sm(.45,1,u));if(lk.tip==='cut')return root*body;const ts=lk.ts||.5;return root*body*(u<ts?1:Math.pow(Math.max(0,1-(u-ts)/(1-ts)),.9))}
-function buildLock(lk,B){const{out:P0,src}=resample(lk.pts,.1),M=P0.length-1,base=B.pos.length/3;
+function buildLock(lk,B){const{out:P0,src}=resample(lk.pts,.1),M=P0.length-1,base=B.pos.length/3,FR=[];
  let Nprev=null;
  for(let i=0;i<=M;i++){const u=i/M,p=P0[i],T=nrm(sub(P0[Math.min(M,i+1)],P0[Math.max(0,i-1)]));
   const c=lk.ctr(Math.round(src[i]),p);let O=sub(p,c);O=sub(O,mul(T,dot(O,T)));if(len(O)<1e-5)O=Nprev||[0,0,1];O=nrm(O);
   if(Nprev&&dot(O,Nprev)<0)O=mul(O,-1);Nprev=O;
   const tw=(lk.rnd-.5)*P.twist*1.2*u,ct=Math.cos(tw),st=Math.sin(tw);let N=O,Bn=cross(T,O);
   N=nrm(add(mul(O,ct),mul(Bn,st)));Bn=cross(T,N);
-  const w=lk.w*wprof(lk,u),t=w*lk.t;
+  const w=lk.w*wprof(lk,u),t=w*lk.t;FR.push([p,N,Bn,w,t]);
   for(let k=0;k<K;k++){const a=k/K*TAU,x=Math.cos(a),y=Math.sin(a),ys=Math.sign(y)*Math.pow(Math.abs(y),.85);
    const q=madd(madd(madd(p,Bn,x*w),N,ys*t),N,-.35*w*x*x*(lk.cres===undefined?.5:lk.cres));
    B.pos.push(...q);const ln=nrm(add(mul(Bn,x/(w||1)),mul(N,y/(t||1))));B.nor.push(...ln);B.uv.push(u,x);B.aux.push(lk.rnd,1,lk.layer)}
@@ -285,9 +303,17 @@ function buildLock(lk,B){const{out:P0,src}=resample(lk.pts,.1),M=P0.length-1,bas
  {const T=nrm(sub(P0[0],P0[1])),c=B.pos.length/3;B.pos.push(...P0[0]);B.nor.push(...T);B.uv.push(0,0);B.aux.push(lk.rnd,1,lk.layer);
   const v=k=>B.pos.slice((base+k)*3,(base+k)*3+3),nn=cross(sub(v(1),v(0)),sub(P0[0],v(0))),fl=dot(nn,T)<0;
   for(let k=0;k<K;k++){const a=base+k,b=base+(k+1)%K;fl?B.idx.push(b,a,c):B.idx.push(a,b,c)}}
+ if(P.strand>0&&G.strand&&['back','bangs','side','tail'].includes(lk.part))strandsOn(lk,FR,G.strand);
  if(lk.tip==='cut'){const T=nrm(sub(P0[M],P0[M-1])),c=B.pos.length/3,lr=base+M*K;B.pos.push(...P0[M]);B.nor.push(...T);B.uv.push(1,0);B.aux.push(lk.rnd,1,lk.layer);
   const v=k=>B.pos.slice((lr+k)*3,(lr+k)*3+3),nn=cross(sub(v(1),v(0)),sub(P0[M],v(0))),fl=dot(nn,T)<0;
   for(let k=0;k<K;k++){const a=lr+k,b=lr+(k+1)%K;fl?B.idx.push(b,a,c):B.idx.push(a,b,c)}}}
+/* 毛筋：束の表面に細い線を何本か乗せる（イラストの髪の線。リアル系の毛の描写を取り入れたもの） */
+function strandsOn(lk,FR,B){const M=FR.length-1,n=Math.max(1,Math.round(P.strand*5*Math.min(1.6,lk.w/.17))),cr=lk.cres===undefined?.5:lk.cres;let sd=(lk.rnd*9301+49297)%233280;
+ const rr=()=>(sd=(sd*9301+49297)%233280)/233280;
+ for(let k=0;k<n;k++){const f=(rr()*2-1)*.75,s0=rr()*.35,e0=.55+.45*rr(),h=.004+.005*rr(),lv=.86+.1*rr(),base=B.pos.length/3;let cnt=0;
+  for(let i=0;i<=M;i++){const u=i/M;if(u<s0||u>e0)continue;const[p,N,Bn,w,t]=FR[i],ys=Math.pow(Math.max(0,1-f*f),.425),o=ys*t-.35*w*f*f*cr+.003,hh=h*Math.min(1,w/.05);
+   const c=madd(madd(p,Bn,f*w),N,o);B.pos.push(...madd(c,Bn,hh),...madd(c,Bn,-hh));B.nor.push(...N,...N);const uu=(u-s0)/Math.max(.01,e0-s0);B.uv.push(.4*uu,lv,.4*uu,-lv);B.aux.push(lk.rnd,1,lk.layer,lk.rnd,1,lk.layer);
+   if(cnt>0){const a=base+(cnt-1)*2,b=a+1,c2=a+2,d=a+3;B.idx.push(a,c2,b,b,c2,d)}cnt++}}}
 /* 頭皮を覆う下地（すき間から地肌が見えないように） */
 /* 頭頂のふた：束の根元が集まる頭頂をなめらかに覆い、へこみと根元の飛び出しを隠す（下ろす髪型のみ） */
 function buildCrown(B){const NT=10,NP=64,base=B.pos.length/3,oc=.012+(.025+.2*P.vol)*.85*.55;
@@ -337,11 +363,11 @@ function volumeField(groups,grp){const h=.07;let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,
   g.setAttribute('uv',new THREE.Float32BufferAttribute(B.uv,2));g.setAttribute('aux',new THREE.Float32BufferAttribute(B.aux,3));g.setIndex(B.idx);g.computeBoundingSphere();
   geos.push({name:'hair_'+p,part:p,geo:g});tris+=B.idx.length/3}
  return{geos,orn:ornGroup,fshadow:faceShadow(L),locks:L.length,tris,style,P,OPT,COL}}
-const PARTS=['shell','bangs','side','back','tail','ahoge'];
+const PARTS=['shell','bangs','side','back','tail','ahoge','strand'];
 
 /* 表示用メッシュ（髪＋輪郭線）を作る */
 function meshes(res,M){const hair=new THREE.Group(),ol=new THREE.Group();
- res.geos.forEach(({name,part,geo})=>{const m=new THREE.Mesh(geo,M.hairMat);m.name=name;m.frustumCulled=false;hair.add(m);if(part!=='shell'){const o=new THREE.Mesh(geo,M.olMat);o.frustumCulled=false;ol.add(o)}});
+ res.geos.forEach(({name,part,geo})=>{const m=new THREE.Mesh(geo,M.hairMat);m.name=name;m.frustumCulled=false;hair.add(m);if(part!=='shell'&&part!=='strand'){const o=new THREE.Mesh(geo,M.olMat);o.frustumCulled=false;ol.add(o)}});
  if(res.fshadow){const f=new THREE.Mesh(res.fshadow,M.fsMat);f.name='hair_face_shadow';f.frustumCulled=false;f.renderOrder=2;hair.add(f)}
  return{hair,ol}}
 
@@ -352,9 +378,9 @@ function bake(res,M,xf,withOutline){const{C,s}=xf,P=res.P,b=M.U.uBase.value,tp=M
   const pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=new Uint8Array(n*3),uv=new Float32Array(UV),c=new THREE.Color();
   for(let i=0;i<n;i++){const k=i*3,nn=nrm(vmix([S0[k],S0[k+1],S0[k+2]],[N0[k],N0[k+1],N0[k+2]],P.det));
    pos[k]=P0[k]/s+C[0];pos[k+1]=P0[k+1]/s+C[1];pos[k+2]=P0[k+2]/s+C[2];nor[k]=nn[0];nor[k+1]=nn[1];nor[k+2]=nn[2];
-   c.copy(b).lerp(tp,P.tipA*sm(.4,1,UV[i*2])).multiplyScalar(1-(1-A[k+1])*P.aok*.45);col[k]=Math.round(255*lin(Math.min(1,c.r)));col[k+1]=Math.round(255*lin(Math.min(1,c.g)));col[k+2]=Math.round(255*lin(Math.min(1,c.b)))}
+   c.copy(b).lerp(tp,P.tipA*sm(.4,1,UV[i*2])).multiplyScalar((1-(1-A[k+1])*P.aok*.45)*(part==='strand'?1-.5*P.line:1));col[k]=Math.round(255*lin(Math.min(1,c.r)));col[k+1]=Math.round(255*lin(Math.min(1,c.g)));col[k+2]=Math.round(255*lin(Math.min(1,c.b)))}
   const I=new Uint32Array(geo.index.array);out.push({name,P:pos,N:nor,C:col,UV:uv,I,mat:'hair'});
-  if(withOutline&&part!=='shell'){const op=new Float32Array(n*3),w=.0025,fl=new Uint32Array(I.length);
+  if(withOutline&&part!=='shell'&&part!=='strand'){const op=new Float32Array(n*3),w=.0025,fl=new Uint32Array(I.length);
    for(let i=0;i<n*3;i+=3){op[i]=pos[i]+N0[i]*w;op[i+1]=pos[i+1]+N0[i+1]*w;op[i+2]=pos[i+2]+N0[i+2]*w}
    for(let i=0;i<I.length;i+=3){fl[i]=I[i];fl[i+1]=I[i+2];fl[i+2]=I[i+1]}
    const on=new Float32Array(n*3);for(let i=0;i<n*3;i++)on[i]=-N0[i];
