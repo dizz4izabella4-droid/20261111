@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>取り調べ — 州間高速八十号（試作）</title>
+<style>
+  :root { --u: 1vw; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #000; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center;
+    font-family: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif; color: #e8e4da;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  #stage { position: relative; overflow: hidden; background: #000; }
+  .cam { position: absolute; inset: 0; animation: flicker 6s infinite; }
+  .layer { position: absolute; inset: -12%; will-change: transform; transform-origin: 50% 50%; }
+  .layer svg { width: 100%; height: 100%; display: block; }
+  .fx-swing { transform-origin: 50% 0%; animation: swing 5.5s ease-in-out infinite; }
+  .tap { animation: tap .45s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+  .tap.t2 { animation-delay: .15s } .tap.t3 { animation-delay: .3s }
+  .shake .cam { animation: shake .18s linear infinite, flicker 6s infinite; }
+  @keyframes swing { 0%,100% { transform: rotate(-1.6deg) } 50% { transform: rotate(1.6deg) } }
+  @keyframes tap { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-9px) } }
+  @keyframes shake { 0% { transform: translate(0,0) } 25% { transform: translate(.15%,-.1%) } 50% { transform: translate(-.1%,.12%) } 75% { transform: translate(.08%,.1%) } }
+  @keyframes flicker { 0%,100% { filter: brightness(1) } 47% { filter: brightness(1) } 48% { filter: brightness(.86) } 49% { filter: brightness(1.04) } 50% { filter: brightness(.95) } 80% { filter: brightness(1.02) } }
+
+  #grain { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .14; mix-blend-mode: overlay; pointer-events: none; image-rendering: pixelated; }
+  #vignette { position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 48%, transparent 45%, rgba(0,0,0,.55) 80%, rgba(0,0,0,.9) 100%); }
+  #veil { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .5s; }
+  #veil.white { background: #fff; }
+  .bar { position: absolute; left: 0; right: 0; height: 11%; background: #000; z-index: 5; transition: height 1.2s ease; }
+  .bar.top { top: 0 } .bar.bot { bottom: 0 }
+  #stage.wide .bar { height: 14%; }
+
+  #caption { position: absolute; z-index: 7; left: 0; right: 0; top: 2.6%; text-align: center;
+    font-size: calc(var(--u) * 1.35); letter-spacing: .25em; color: #b9b2a3; opacity: 0; transition: opacity .8s; }
+  #sub { position: absolute; z-index: 7; left: 10%; right: 10%; bottom: 2.2%; min-height: 8%;
+    text-align: center; pointer-events: none; }
+  #who { font-size: calc(var(--u) * 1.05); letter-spacing: .3em; color: #8d8676; margin-bottom: .35em; min-height: 1.2em; }
+  #line { font-size: calc(var(--u) * 2.0); line-height: 1.55; text-shadow: 0 0 .4em #000, 0 0 .1em #000; }
+  #line.inner { font-style: italic; color: #c9c0aa; }
+  #line.inner::before { content: "〈"; } #line.inner::after { content: "〉"; }
+  #next { position: absolute; right: -3%; bottom: .2em; font-size: calc(var(--u) * 1.1); color: #6c665a; opacity: 0; animation: blink 1.2s infinite; }
+  #next.on { opacity: 1; }
+  @keyframes blink { 50% { opacity: .2 } }
+
+  #choices { position: absolute; z-index: 8; left: 0; right: 0; bottom: 14%; display: flex; justify-content: center; gap: 2.4%; opacity: 0; pointer-events: none; transition: opacity .5s; }
+  #choices.on { opacity: 1; pointer-events: auto; }
+  .btn { font: inherit; font-size: calc(var(--u) * 1.45); letter-spacing: .15em; color: #e8e4da; background: rgba(10,10,10,.78);
+    border: 1px solid #5d574c; padding: .6em 1.4em; cursor: pointer; transition: background .2s, border-color .2s; }
+  .btn:hover, .btn:focus-visible { background: rgba(60,52,40,.85); border-color: #c4b48f; outline: none; }
+
+  #evi { position: absolute; z-index: 9; inset: 0; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity .35s; }
+  #evi.on { opacity: 1; pointer-events: auto; }
+  .folder { width: 66%; background: #b9a57c; color: #2a2318; padding: 2.2% 2.8% 2.4%; position: relative;
+    box-shadow: 0 1.2em 3em rgba(0,0,0,.8); background-image: linear-gradient(180deg, rgba(255,255,255,.08), rgba(0,0,0,.12)); }
+  .folder::before { content: ""; position: absolute; top: -6%; left: 4%; width: 22%; height: 7%; background: #b9a57c; }
+  .folder h2 { font-size: calc(var(--u) * 1.5); letter-spacing: .3em; margin-bottom: 2%; font-weight: normal; }
+  .stamp { position: absolute; right: 4%; top: 6%; border: 2px solid #8a1f17; color: #8a1f17; font-family: "Courier New", monospace;
+    font-size: calc(var(--u) * 1.1); padding: .1em .5em; transform: rotate(-8deg); letter-spacing: .2em; opacity: .8; }
+  .items { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6%; }
+  .item { font: inherit; text-align: left; background: #efe7d4; color: #2a2318; border: 1px solid #8f7e5b; padding: 3% 4%; cursor: pointer; }
+  .item:hover, .item:focus-visible { background: #fff8e6; outline: 2px solid #5b4a2b; }
+  .item b { display: block; font-size: calc(var(--u) * 1.3); margin-bottom: .25em; }
+  .item span { font-size: calc(var(--u) * 1.0); color: #5b4f3c; line-height: 1.5; }
+  .item.new b::after { content: " NEW"; font-family: monospace; color: #8a1f17; font-size: .7em; }
+  .cancel { margin-top: 2%; font: inherit; font-size: calc(var(--u) * 1.1); background: none; border: none; color: #3b3122; cursor: pointer; text-decoration: underline; }
+
+  #title, #end { position: absolute; z-index: 10; inset: 0; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.2%; text-align: center; transition: opacity 1s; }
+  #end { opacity: 0; pointer-events: none; }
+  #end.on { opacity: 1; pointer-events: auto; }
+  .t-small { font-family: "Courier New", monospace; font-size: calc(var(--u) * 1.1); letter-spacing: .4em; color: #7d776b; }
+  .t-big { font-size: calc(var(--u) * 3.4); letter-spacing: .35em; }
+  .t-mid { font-size: calc(var(--u) * 1.4); letter-spacing: .25em; color: #a59e8f; }
+  #mute { position: absolute; z-index: 11; right: 1.2%; top: 1.4%; font: inherit; font-size: calc(var(--u) * 1.0); color: #6c665a; background: none; border: 1px solid #333; padding: .2em .6em; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="cam" id="cam"></div>
+  <canvas id="grain" width="320" height="180"></canvas>
+  <div id="vignette"></div>
+  <div id="veil"></div>
+  <div class="bar top"></div><div class="bar bot"></div>
+  <div id="caption"></div>
+  <div id="sub"><div id="who"></div><div id="line"></div><div id="next">▼</div></div>
+  <div id="choices"></div>
+  <div id="evi"><div class="folder"><div class="stamp">EVIDENCE</div><h2>証拠を提示する</h2><div class="items" id="items"></div><button class="cancel" id="cancel">やめる</button></div></div>
+  <div id="title">
+    <div class="t-small">FEDERAL BUREAU OF INVESTIGATION — OMAHA FIELD OFFICE</div>
+    <div class="t-big">州間高速八十号</div>
+    <div class="t-mid">CASE 07 ／ 試作シーン「取調室」</div>
+    <button class="btn" id="start" style="margin-top:3%">▶ 取調べを始める</button>
+    <div class="t-small" style="margin-top:2%;letter-spacing:.2em">クリック／タップ・Space で進む　音が出ます</div>
+  </div>
+  <div id="end">
+    <div class="t-small">END OF SCENE 1</div>
+    <div class="t-big">つづく</div>
+    <div class="t-mid" id="endnote"></div>
+    <button class="btn" id="replay" style="margin-top:3%">もう一度見る</button>
+  </div>
+  <button id="mute">音 ON</button>
+</div>
+
+<script>
+/* =========================================================
+   1. ショット（仮の絵）
+   各ショットは bg / mid / fg / fx のレイヤーを持つ。
+   後で ChatGPT の画像に差し替えるときは、
+   { img: "assets/room_bg.png" } のように指定できる。
+   ========================================================= */
+const DEFS = `
+<defs>
+  <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1b1a"/><stop offset="1" stop-color="#060606"/></linearGradient>
+  <radialGradient id="pool" cx="50%" cy="40%" r="55%"><stop offset="0" stop-color="#fff6dc" stop-opacity=".30"/><stop offset=".55" stop-color="#fff6dc" stop-opacity=".07"/><stop offset="1" stop-color="#fff6dc" stop-opacity="0"/></radialGradient>
+  <linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3cf" stop-opacity=".26"/><stop offset="1" stop-color="#fff3cf" stop-opacity="0"/></linearGradient>
+  <linearGradient id="headTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a655c"/><stop offset=".35" stop-color="#26241f"/><stop offset="1" stop-color="#070707"/></linearGradient>
+  <linearGradient id="table" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4740"/><stop offset="1" stop-color="#121110"/></linearGradient>
+  <linearGradient id="mirror" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1d2224"/><stop offset=".5" stop-color="#0b0d0e"/><stop offset=".55" stop-color="#20272a"/><stop offset="1" stop-color="#090a0b"/></linearGradient>
+  <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2ead6"/><stop offset="1" stop-color="#c9bea3"/></linearGradient>
+  <radialGradient id="bulb"><stop offset="0" stop-color="#fffbe9"/><stop offset=".3" stop-color="#ffe9a8" stop-opacity=".8"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>
+  <filter id="soft"><feGaussianBlur stdDeviation="6"/></filter>
+  <filter id="blur18"><feGaussianBlur stdDeviation="18"/></filter>
+</defs>`;
+const svg = (body, extra = '') => `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" ${extra}>${DEFS}${body}</svg>`;
+
+// 人物シルエット（座っている上半身）
+function figure(cx, cy, r, lit = true) {
+  const w = r * 3.1;
+  return `
+  <path d="M${cx - w} ${cy + r * 4.2} C${cx - w} ${cy + r * 1.9}, ${cx - r * 1.2} ${cy + r * 1.35}, ${cx} ${cy + r * 1.3} C${cx + r * 1.2} ${cy + r * 1.35}, ${cx + w} ${cy + r * 1.9}, ${cx + w} ${cy + r * 4.2} Z" fill="#0b0b0a"/>
+  <rect x="${cx - r * .38}" y="${cy + r * .6}" width="${r * .76}" height="${r * .9}" fill="#0d0d0c"/>
+  <ellipse cx="${cx}" cy="${cy}" rx="${r * .86}" ry="${r}" fill="${lit ? 'url(#headTop)' : '#0a0a0a'}"/>
+  ${lit ? `<path d="M${cx - w * .92} ${cy + r * 2.4} C${cx - r * 1.4} ${cy + r * 1.55}, ${cx + r * 1.4} ${cy + r * 1.55}, ${cx + w * .92} ${cy + r * 2.4}" stroke="#7d776b" stroke-opacity=".45" stroke-width="${r * .06}" fill="none"/>` : ''}`;
+}
+
+const SHOTS = {
+  room: {
+    bg: () => svg(`
+      <rect width="1600" height="900" fill="url(#wall)"/>
+      ${[200, 420, 640, 960, 1180, 1400].map(x => `<line x1="${x}" y1="0" x2="${x}" y2="900" stroke="#000" stroke-opacity=".5" stroke-width="3"/>`).join('')}
+      <rect x="1050" y="170" width="430" height="300" fill="url(#mirror)" stroke="#2a2a28" stroke-width="10"/>
+      <rect x="1060" y="180" width="410" height="280" fill="#fff" fill-opacity=".03"/>
+      <ellipse cx="800" cy="420" rx="620" ry="380" fill="url(#pool)"/>
+      <text x="140" y="140" font-family="Courier New, monospace" font-size="26" fill="#3b3a36" letter-spacing="6">INTERVIEW 2</text>`),
+    fx: () => svg(`
+      <g class="fx-swing"><line x1="800" y1="0" x2="800" y2="170" stroke="#111" stroke-width="4"/>
+      <path d="M730 170 L870 170 L900 215 L700 215 Z" fill="#1a1916"/>
+      <ellipse cx="800" cy="220" rx="70" ry="30" fill="url(#bulb)"/>
+      <path d="M705 215 L895 215 L1240 900 L360 900 Z" fill="url(#cone)"/></g>`),
+    mid: () => svg(`${figure(800, 420, 78)}
+      <rect x="0" y="640" width="1600" height="260" fill="url(#table)"/>
+      <path d="M0 640 L1600 640" stroke="#8a8476" stroke-opacity=".5" stroke-width="3"/>
+      <path d="M930 600 h70 v62 a10 10 0 0 1 -10 10 h-50 a10 10 0 0 1 -10 -10 Z" fill="#d8d2c4" fill-opacity=".8"/>
+      <path d="M1000 615 a20 20 0 0 1 0 40" stroke="#d8d2c4" stroke-opacity=".7" stroke-width="7" fill="none"/>
+      <rect x="560" y="672" width="230" height="40" fill="#a89870" transform="rotate(-4 675 692)"/>`),
+    fg: () => svg(`${figure(300, 640, 150, false)}
+      <path d="M200 520 C230 470, 380 470, 410 520" stroke="#6f695d" stroke-opacity=".35" stroke-width="5" fill="none"/>`)
+  },
+  suspect: {
+    bg: () => svg(`<rect width="1600" height="900" fill="url(#wall)"/><ellipse cx="700" cy="250" rx="600" ry="420" fill="url(#pool)"/>`),
+    mid: () => svg(`${figure(800, 400, 210)}
+      <ellipse cx="725" cy="420" rx="34" ry="10" fill="#000" fill-opacity=".6"/><ellipse cx="875" cy="420" rx="34" ry="10" fill="#000" fill-opacity=".6"/>
+      <circle cx="733" cy="418" r="3.5" fill="#d9d2c0" fill-opacity=".7"/><circle cx="883" cy="418" r="3.5" fill="#d9d2c0" fill-opacity=".7"/>`),
+    fg: () => svg(`<rect x="-40" y="0" width="260" height="900" fill="#000" filter="url(#blur18)"/>`)
+  },
+  eyes: {
+    bg: () => svg(`<rect width="1600" height="900" fill="#050505"/>
+      <rect x="0" y="330" width="1600" height="230" fill="#3a362f"/>
+      <rect x="0" y="330" width="1600" height="230" fill="#fff4d6" fill-opacity=".10" filter="url(#soft)"/>`),
+    mid: () => svg(`
+      ${[520, 1080].map(x => `<path d="M${x - 150} 445 Q${x} 360 ${x + 150} 445 Q${x} 505 ${x - 150} 445 Z" fill="#c9c1ae"/>
+        <circle cx="${x + 10}" cy="440" r="58" fill="#1d1a16"/><circle cx="${x + 10}" cy="440" r="26" fill="#000"/>
+        <circle cx="${x + 30}" cy="420" r="10" fill="#fff" fill-opacity=".85"/>
+        <path d="M${x - 170} 395 Q${x} 330 ${x + 170} 395" stroke="#14120f" stroke-width="26" fill="none"/>`).join('')}
+      <rect x="0" y="0" width="1600" height="345" fill="#050505"/><rect x="0" y="545" width="1600" height="355" fill="#050505"/>`)
+  },
+  hands: {
+    bg: () => svg(`<rect width="1600" height="900" fill="url(#table)"/><ellipse cx="800" cy="380" rx="760" ry="420" fill="url(#pool)"/>`),
+    mid: () => {
+      const hand = (x, flip, tap) => {
+        const s = flip ? -1 : 1, f = [0, 1, 2, 3].map(i => {
+          const fx = x + s * (i * 46 - 70), cls = tap && i > 0 ? `class="tap t${i}"` : '';
+          return `<rect ${cls} x="${fx - 18}" y="${380 + Math.abs(i - 1.5) * 18}" width="36" height="${150 - Math.abs(i - 1.5) * 20}" rx="18" fill="#2a2723"/>`;
+        }).join('');
+        return `<path d="M${x - 130} 520 Q${x} 470 ${x + 130} 520 L${x + 170} 900 L${x - 170} 900 Z" fill="#1c1a17"/>${f}
+          <rect x="${x - s * 150 - 22}" y="470" width="44" height="110" rx="22" fill="#25221e" transform="rotate(${s * 35} ${x - s * 150} 520)"/>`;
+      };
+      return svg(`${hand(560, false, false)}${hand(1040, true, true)}
+        <rect x="532" y="440" width="12" height="40" fill="#b79b55" rx="3"/>`);
+    },
+    fg: () => svg(`<rect x="1300" y="-50" width="400" height="1000" fill="#000" filter="url(#blur18)" fill-opacity=".9"/>`)
+  },
+  agent: {
+    bg: () => svg(`<rect width="1600" height="900" fill="url(#wall)"/><ellipse cx="1050" cy="380" rx="520" ry="380" fill="url(#pool)"/>`),
+    mid: () => svg(`<g filter="url(#soft)">${figure(1080, 420, 90)}</g><rect x="0" y="690" width="1600" height="210" fill="url(#table)" filter="url(#soft)"/>`),
+    fg: () => svg(`${figure(420, 520, 260, false)}
+      <path d="M180 280 C240 200, 600 200, 660 290" stroke="#7a7466" stroke-opacity=".4" stroke-width="8" fill="none"/>`)
+  },
+  lamp: {
+    bg: () => svg(`<rect width="1600" height="900" fill="#070707"/>`),
+    fx: () => svg(`<g class="fx-swing" style="transform-origin:800px 0px">
+      <line x1="800" y1="0" x2="800" y2="300" stroke="#1d1c1a" stroke-width="10"/>
+      <path d="M600 300 L1000 300 L1110 470 L490 470 Z" fill="#1f1e1a" stroke="#3a3832" stroke-width="4"/>
+      <ellipse cx="800" cy="480" rx="230" ry="80" fill="url(#bulb)"/>
+      <path d="M500 470 L1100 470 L1700 1000 L-100 1000 Z" fill="url(#cone)"/></g>`)
+  },
+  receipt: {
+    bg: () => svg(`<rect width="1600" height="900" fill="url(#table)"/><ellipse cx="800" cy="400" rx="700" ry="430" fill="url(#pool)"/>`),
+    mid: () => svg(`<g transform="rotate(-5 800 450)">
+      <rect x="560" y="80" width="480" height="760" fill="url(#paper)"/>
+      <path d="M560 840 l20 -12 l20 12 l20 -12 l20 12 l20 -12 l20 12 l20 -12 l20 12 l20 -12 l20 12 l20 -12 l20 12 l20 -12 l20 12 l20 -12 l20 12 l20 -12 l20 12 l20 -12 l20 12 l20 -12 l20 12 l20 -12 l20 12 V840Z" fill="#c9bea3"/>
+      <g font-family="Courier New, monospace" fill="#2d2820" font-size="30">
+        <text x="800" y="160" text-anchor="middle" font-size="38" font-weight="bold">PRAIRIE FUEL STOP</text>
+        <text x="800" y="205" text-anchor="middle">I-80 EXIT 142</text>
+        <text x="800" y="245" text-anchor="middle">ALTOONA, IA</text>
+        <text x="600" y="320">--------------------------</text>
+        <text x="600" y="380">DATE  03/11</text>
+        <text x="600" y="430" font-weight="bold" font-size="40" fill="#5a1410">TIME  23:42</text>
+        <text x="600" y="490">PUMP 6  DIESEL</text>
+        <text x="600" y="535">41.2 GAL    $162.74</text>
+        <text x="600" y="600">--------------------------</text>
+        <text x="600" y="660">CARD  XXXX-4417</text>
+        <text x="600" y="705">NAME  D MURRAY</text>
+        <text x="800" y="790" text-anchor="middle" font-size="24">THANK YOU - DRIVE SAFE</text>
+      </g>
+      <rect x="560" y="80" width="480" height="760" fill="#000" fill-opacity=".08"/></g>`),
+    fg: () => svg(`<rect x="0" y="-60" width="1600" height="200" fill="#000" filter="url(#blur18)" fill-opacity=".8"/>`)
+  },
+  black: { bg: () => svg(`<rect width="1600" height="900" fill="#000"/>`) }
+};
+const DEPTH = { bg: .45, fx: .65, mid: .85, fg: 1.25 };
+
+/* =========================================================
+   2. 台本（カットの並び）
+   shot / cam {from,to,dur} / trans: cut|fade|flash / lines / wait / fx
+   ========================================================= */
+const CAST = { rowe: 'ロウ特別捜査官', murray: 'デール・マーレイ' };
+const EVIDENCE = [
+  { id: 'receipt', name: 'ガソリンスタンドのレシート', desc: 'アイオワ州アルトゥーナ、I-80沿い。3月11日 23:42。マーレイ名義のカード。' },
+  { id: 'log', name: '運行記録', desc: '勤務先の運送会社の記録。3月11日は「休み」。' },
+  { id: 'photo', name: '現場写真（第3の被害者）', desc: '3月12日未明に発見。場所は報道に伏せてある。※ぼかし処理済み' },
+  { id: 'slip', name: '失言「あのモーテル」', desc: 'モーテルの話はまだ一度もしていない。', need: 'slip' }
+];
+
+const SCRIPT = {
+  open: { steps: [
+    { shot: 'black', caption: 'ネブラスカ州オマハ　FBI支局　取調室2　／　午前2時14分', wait: 2600 },
+    { shot: 'room', trans: 'fade', cam: { from: { x: 0, y: 2, s: 1.0 }, to: { x: 0, y: 0, s: 1.12 }, dur: 7000 }, wide: true, wait: 4200, sfx: 'lampOn' },
+    { shot: 'hands', trans: 'cut', cam: { from: { x: 3, y: 0, s: 1.05 }, to: { x: -2, y: 0, s: 1.1 }, dur: 5000 }, tap: true, wait: 2600 },
+    { shot: 'agent', trans: 'cut', cam: { from: { x: -2, y: 0, s: 1.02 }, to: { x: 1, y: 0, s: 1.06 }, dur: 6000 },
+      lines: [{ who: 'rowe', text: '三月十一日の夜だ。どこにいた。' }] },
+    { shot: 'suspect', trans: 'cut', cam: { from: { x: 0, y: 1, s: 1.05 }, to: { x: 0, y: 0, s: 1.1 }, dur: 6000 },
+      lines: [{ who: 'murray', text: '家だよ。オマハの家。……何度も言った。' }] },
+    { shot: 'room', trans: 'cut', cam: { from: { x: -3, y: 0, s: 1.1 }, to: { x: 3, y: 0, s: 1.1 }, dur: 8000 },
+      lines: [{ who: 'rowe', text: '一晩中か。' }, { who: 'murray', text: '一晩中だ。テレビ見て、寝た。' }] },
+    { shot: 'lamp', trans: 'cut', cam: { from: { x: 0, y: 0, s: 1.0 }, to: { x: 0, y: 1, s: 1.06 }, dur: 4000 }, wait: 2200, sfx: 'buzz' }
+  ], next: 'hub' },
+
+  hub: { choice: [
+    { label: '問い詰める', go: 'press' },
+    { label: '証拠を出す', go: '@evidence' },
+    { label: '黙って見る', go: 'silence', once: 'slip' }
+  ] },
+
+  press: { steps: [
+    { shot: 'suspect', trans: 'cut', shake: true, cam: { from: { x: 0, y: 0, s: 1.2 }, to: { x: 0, y: 0, s: 1.28 }, dur: 3000 },
+      lines: [{ who: 'rowe', text: '嘘をつけば、それだけ長くなるぞ、デール。' }, { who: 'murray', text: '弁護士を呼んだっていいんだぜ。' }] },
+    { shot: 'agent', trans: 'cut', cam: { from: { x: 0, y: 0, s: 1.04 }, to: { x: 0, y: 0, s: 1.04 }, dur: 2000 },
+      lines: [{ who: 'rowe', text: '（押すだけでは崩れない。何か、突きつけるものが要る）', inner: true }] }
+  ], next: 'hub' },
+
+  silence: { steps: [
+    { shot: 'room', trans: 'fade', cam: { from: { x: 0, y: 0, s: 1.08 }, to: { x: 0, y: 0, s: 1.16 }, dur: 9000 }, wide: true, wait: 3800 },
+    { shot: 'hands', trans: 'cut', cam: { from: { x: 0, y: 0, s: 1.1 }, to: { x: 0, y: 0, s: 1.14 }, dur: 3000 }, tap: true, wait: 1800 },
+    { shot: 'hands', trans: 'cut', cam: { from: { x: 0, y: 0, s: 1.14 }, to: { x: 0, y: 0, s: 1.14 }, dur: 1500 }, tap: false, wait: 1500 },
+    { shot: 'suspect', trans: 'cut', cam: { from: { x: 1, y: 0, s: 1.12 }, to: { x: -1, y: 0, s: 1.15 }, dur: 6000 },
+      lines: [{ who: 'murray', text: '……なんだよ。黙ってりゃ吐くとでも思ってんのか。' },
+              { who: 'murray', text: 'あのモーテルの件なら、俺は何も知らねえぞ。' }] },
+    { shot: 'agent', trans: 'cut', cam: { from: { x: 0, y: 0, s: 1.04 }, to: { x: 1, y: 0, s: 1.08 }, dur: 4000 }, flag: 'slip', sfx: 'tick',
+      lines: [{ who: 'rowe', text: 'モーテルの話は、まだ一度もしていない。', inner: true }] }
+  ], next: 'hub' },
+
+  ev_log: { steps: [
+    { shot: 'suspect', trans: 'cut', cam: { from: { x: 0, y: 0, s: 1.08 }, to: { x: 0, y: 0, s: 1.1 }, dur: 3000 },
+      lines: [{ who: 'murray', text: '休みの日に家にいて、何が悪い。' }] }
+  ], next: 'hub' },
+
+  ev_photo: { steps: [
+    { shot: 'suspect', trans: 'cut', cam: { from: { x: 0, y: 0, s: 1.15 }, to: { x: 2, y: 0, s: 1.18 }, dur: 3000 },
+      lines: [{ who: 'murray', text: 'やめろ。……そんなもん、見せるな。' }] },
+    { shot: 'agent', trans: 'cut', cam: { from: { x: 0, y: 0, s: 1.04 }, to: { x: 0, y: 0, s: 1.06 }, dur: 2500 },
+      lines: [{ who: 'rowe', text: '目を逸らした。怯えている。……殺した人間の目ではない。', inner: true }] }
+  ], next: 'hub' },
+
+  ev_slip: { steps: [
+    { shot: 'agent', trans: 'cut', cam: { from: { x: 0, y: 0, s: 1.04 }, to: { x: 0, y: 0, s: 1.1 }, dur: 3000 },
+      lines: [{ who: 'rowe', text: 'モーテル？　誰がモーテルの話をした。' }] },
+    { shot: 'suspect', trans: 'cut', cam: { from: { x: 0, y: 0, s: 1.12 }, to: { x: 0, y: 0, s: 1.16 }, dur: 3000 },
+      lines: [{ who: 'murray', text: '……新聞だよ。新聞で読んだんだ。' }] },
+    { shot: 'agent', trans: 'cut', cam: { from: { x: 0, y: 0, s: 1.04 }, to: { x: 0, y: 0, s: 1.04 }, dur: 2000 },
+      lines: [{ who: 'rowe', text: '場所は伏せてある。だが、言い逃れの余地はまだある。決め手が要る。', inner: true }] }
+  ], next: 'hub' },
+
+  ev_receipt: { steps: [
+    { shot: 'receipt', trans: 'flash', sfx: 'sting', cam: { from: { x: 0, y: -9, s: 1.2 }, to: { x: 0, y: 3, s: 1.3 }, dur: 6500 },
+      lines: [{ who: 'rowe', text: 'アイオワ州アルトゥーナ。I-80沿いのスタンドだ。' }, { who: 'rowe', text: '三月十一日、二十三時四十二分。お前のカードで払っている。' }] },
+    { shot: 'suspect', trans: 'cut', cam: { from: { x: 0, y: 0, s: 1.25 }, to: { x: 0, y: 0, s: 1.32 }, dur: 5000 }, wait: 2600 },
+    { shot: 'room', trans: 'cut', cam: { from: { x: 0, y: 0, s: 1.12 }, to: { x: 0, y: -1, s: 1.22 }, dur: 9000 },
+      lines: [{ who: 'murray', text: '……行ったよ。デモインまで。帳簿に載せない荷物だ。' }, { who: 'rowe', text: 'それで。' }] },
+    { shot: 'suspect', trans: 'cut', cam: { from: { x: 0, y: 0, s: 1.15 }, to: { x: 0, y: 0, s: 1.22 }, dur: 5000 },
+      lines: [{ who: 'murray', text: '殺しちゃいない。……誓って殺しちゃいない。' }, { who: 'murray', text: 'だが、見たんだ。' }] },
+    { shot: 'lamp', trans: 'cut', cam: { from: { x: 0, y: 0, s: 1.0 }, to: { x: 0, y: 0, s: 1.05 }, dur: 2500 }, wait: 1800, sfx: 'buzz' },
+    { shot: 'eyes', trans: 'cut', cam: { from: { x: 0, y: 0, s: 1.0 }, to: { x: 0, y: 0, s: 1.08 }, dur: 7000 }, wide: true,
+      lines: [{ who: 'murray', text: 'あのスタンドで。白いバンの男だ。' }, { who: 'murray', text: 'あいつ……給油しながら、俺に笑いかけやがった。' }] },
+    { if: 'slip', shot: 'suspect', trans: 'cut', cam: { from: { x: 0, y: 0, s: 1.1 }, to: { x: 0, y: 0, s: 1.14 }, dur: 4000 },
+      lines: [{ who: 'rowe', text: 'モーテルの件も、その男か。' }, { who: 'murray', text: '……ああ。次の晩、あのモーテルの裏に同じバンが停まってた。' }] },
+    { shot: 'black', trans: 'fade', caption: '次の遺体が見つかるのは、その三十六時間後だった。', wait: 4200, sfx: 'sting' }
+  ], next: '@end' }
+};
+
+/* =========================================================
+   3. エンジン
+   ========================================================= */
+const $ = id => document.getElementById(id);
+const stage = $('stage'), cam = $('cam');
+const flags = new Set(), seenEv = new Set();
+let advance = null, muted = false;
+
+function fit() {
+  const w = Math.min(innerWidth, innerHeight * 16 / 9), h = w * 9 / 16;
+  stage.style.width = w + 'px'; stage.style.height = h + 'px';
+  document.documentElement.style.setProperty('--u', (w / 100) + 'px');
+}
+addEventListener('resize', fit); fit();
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const tf = (c, d) => `translate(${-c.x * d}%, ${-c.y * d}%) scale(${1 + (c.s - 1) * d})`;
+
+function buildShot(name, opt) {
+  const def = SHOTS[name]; cam.innerHTML = '';
+  const layers = [];
+  for (const k of ['bg', 'fx', 'mid', 'fg']) {
+    if (!def[k]) continue;
+    const el = document.createElement('div'); el.className = 'layer'; el.dataset.d = DEPTH[k];
+    const src = def[k];
+    el.innerHTML = typeof src === 'function' ? src() : `<img src="${src.img}" style="width:100%;height:100%;object-fit:cover">`;
+    if (!opt.tap) el.querySelectorAll('.tap').forEach(t => t.classList.remove('tap'));
+    cam.appendChild(el); layers.push(el);
+  }
+  return layers;
+}
+function moveCam(layers, c) {
+  const from = c?.from || { x: 0, y: 0, s: 1 }, to = c?.to || from, dur = c?.dur || 0;
+  layers.forEach(l => { l.style.transition = 'none'; l.style.transform = tf(from, +l.dataset.d); });
+  void cam.offsetWidth;
+  layers.forEach(l => { l.style.transition = `transform ${dur}ms cubic-bezier(.35,.1,.3,1)`; l.style.transform = tf(to, +l.dataset.d); });
+}
+async function transition(type, apply) {
+  const v = $('veil');
+  if (type === 'fade') { v.classList.remove('white'); v.style.transition = 'opacity .6s'; v.style.opacity = 1; await sleep(650); apply(); v.style.opacity = 0; }
+  else if (type === 'flash') { apply(); v.classList.add('white'); v.style.transition = 'none'; v.style.opacity = .9; void v.offsetWidth; v.style.transition = 'opacity .7s'; v.style.opacity = 0; snd.thump(); }
+  else apply();
+}
+function waitClick() { $('next').classList.add('on'); return new Promise(r => advance = () => { $('next').classList.remove('on'); advance = null; r(); }); }
+
+async function say(l) {
+  const who = $('who'), line = $('line');
+  who.textContent = l.inner ? '' : (CAST[l.who] || '');
+  line.className = l.inner ? 'inner' : '';
+  const text = l.text.replace(/^（|）$/g, '');
+  let i = 0, skip = false;
+  advance = () => skip = true;
+  while (i < text.length && !skip) {
+    line.textContent = text.slice(0, ++i);
+    if (i % 2 === 0 && !/[、。…　]/.test(text[i - 1])) snd.tick();
+    await sleep(/[、。]/.test(text[i - 1]) ? 220 : /…/.test(text[i - 1]) ? 120 : 48);
+  }
+  line.textContent = text; advance = null;
+  await waitClick();
+  who.textContent = ''; line.textContent = '';
+}
+
+async function runStep(s) {
+  if (s.if && !flags.has(s.if)) return;
+  stage.classList.toggle('wide', !!s.wide);
+  stage.classList.toggle('shake', !!s.shake);
+  const cap = $('caption');
+  let layers;
+  await transition(s.trans || 'cut', () => { layers = buildShot(s.shot, s); moveCam(layers, s.cam); });
+  if (s.caption) {
+    if (s.shot === 'black') { cap.style.top = '46%'; cap.style.fontSize = 'calc(var(--u)*1.7)'; } else { cap.style.top = '2.6%'; cap.style.fontSize = ''; }
+    cap.textContent = s.caption; cap.style.opacity = 1;
+  }
+  if (s.sfx) snd[s.sfx]?.();
+  if (s.flag) flags.add(s.flag);
+  for (const l of s.lines || []) await say(l);
+  if (s.wait) await sleep(s.wait);
+  cap.style.opacity = 0;
+}
+
+async function play(id) {
+  if (id === '@end') return end();
+  if (id === '@evidence') return showEvidence();
+  const node = SCRIPT[id];
+  if (node.choice) return showChoice(node.choice);
+  for (const s of node.steps) await runStep(s);
+  play(node.next);
+}
+
+function showChoice(list) {
+  const box = $('choices'); box.innerHTML = '';
+  list.forEach(c => {
+    if (c.once && flags.has(c.once)) return;
+    const b = document.createElement('button'); b.className = 'btn'; b.textContent = c.label;
+    b.onclick = e => { e.stopPropagation(); b.blur(); if (!box.classList.contains('on')) return; box.classList.remove('on'); snd.tick(); setTimeout(() => play(c.go), 300); };
+    box.appendChild(b);
+  });
+  box.classList.add('on');
+}
+function showEvidence() {
+  const box = $('items'); box.innerHTML = '';
+  EVIDENCE.forEach(ev => {
+    if (ev.need && !flags.has(ev.need)) return;
+    const b = document.createElement('button'); b.className = 'item' + (ev.need && !seenEv.has(ev.id) ? ' new' : '');
+    b.innerHTML = `<b>${ev.name}</b><span>${ev.desc}</span>`;
+    b.onclick = e => { e.stopPropagation(); b.blur(); if (!$('evi').classList.contains('on')) return; seenEv.add(ev.id); $('evi').classList.remove('on'); setTimeout(() => play('ev_' + ev.id), 350); };
+    box.appendChild(b);
+  });
+  $('evi').classList.add('on');
+}
+$('cancel').onclick = e => { e.stopPropagation(); e.currentTarget.blur(); if (!$('evi').classList.contains('on')) return; $('evi').classList.remove('on'); play('hub'); };
+$('evi').onclick = e => e.stopPropagation();
+
+function end() {
+  $('endnote').textContent = flags.has('slip')
+    ? '失言を拾っていたので、モーテルの件まで聞き出せました。'
+    : '黙って見ていれば、もう一つ聞き出せたかもしれません。';
+  $('end').classList.add('on');
+}
+$('replay').onclick = e => { e.stopPropagation(); e.currentTarget.blur(); flags.clear(); seenEv.clear(); $('end').classList.remove('on'); play('open'); };
+
+stage.addEventListener('click', () => advance && advance());
+addEventListener('keydown', e => {
+  if (e.code !== 'Space' && e.code !== 'Enter') return;
+  const menu = $('choices').classList.contains('on') || $('evi').classList.contains('on') || $('end').classList.contains('on');
+  if (menu && e.code === 'Enter') return;           // メニュー中は Enter でボタン決定
+  e.preventDefault();                               // Space でボタンが二重に押されるのを防ぐ
+  if (advance) advance();
+});
+
+/* =========================================================
+   4. 音（WebAudio で合成。素材ファイル不要）
+   ========================================================= */
+const snd = (() => {
+  let ac, master, buzzG;
+  const noiseBuf = () => { const b = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = b.getChannelData(0); let last = 0;
+    for (let i = 0; i < d.length; i++) { last = (last + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; } return b; };
+  function init() {
+    if (ac) return; ac = new (window.AudioContext || window.webkitAudioContext)();
+    master = ac.createGain(); master.gain.value = .9; master.connect(ac.destination);
+    const n = ac.createBufferSource(); n.buffer = noiseBuf(); n.loop = true;
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500;
+    const ng = ac.createGain(); ng.gain.value = .10; n.connect(lp).connect(ng).connect(master); n.start();
+    [60, 120].forEach((f, i) => { const o = ac.createOscillator(); o.frequency.value = f; const g = ac.createGain(); g.gain.value = i ? .008 : .018; o.connect(g).connect(master); o.start(); });
+    const bz = ac.createOscillator(); bz.type = 'sawtooth'; bz.frequency.value = 120;
+    const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 6;
+    buzzG = ac.createGain(); buzzG.gain.value = .004; bz.connect(bp).connect(buzzG).connect(master); bz.start();
+  }
+  const env = (g, a, peak, rel) => { const t = ac.currentTime; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + rel); };
+  return {
+    init, mute(m) { if (master) master.gain.value = m ? 0 : .9; },
+    tick() { if (!ac) return; const s = ac.createBufferSource(); s.buffer = noiseBuf(); const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000;
+      const g = ac.createGain(); env(g, .002, .05, .03); s.connect(hp).connect(g).connect(master); s.start(); s.stop(ac.currentTime + .06); },
+    thump() { if (!ac) return; const o = ac.createOscillator(); o.frequency.setValueAtTime(90, ac.currentTime); o.frequency.exponentialRampToValueAtTime(35, ac.currentTime + .4);
+      const g = ac.createGain(); env(g, .005, .5, .5); o.connect(g).connect(master); o.start(); o.stop(ac.currentTime + .6); },
+    sting() { if (!ac) return; [55, 58.3, 82.4].forEach(f => { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
+      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(150, ac.currentTime); lp.frequency.linearRampToValueAtTime(900, ac.currentTime + 2.5);
+      const g = ac.createGain(); env(g, 1.2, .07, 2.8); o.connect(lp).connect(g).connect(master); o.start(); o.stop(ac.currentTime + 4.2); }); },
+    buzz() { if (!ac) return; const t = ac.currentTime; buzzG.gain.setValueAtTime(.004, t); buzzG.gain.linearRampToValueAtTime(.03, t + .3); buzzG.gain.linearRampToValueAtTime(.004, t + 3); },
+    lampOn() { this.buzz(); this.thump(); }
+  };
+})();
+$('mute').onclick = e => { e.stopPropagation(); muted = !muted; snd.mute(muted); $('mute').textContent = muted ? '音 OFF' : '音 ON'; };
+
+/* フィルムの粒子 */
+(() => { const c = $('grain'), x = c.getContext('2d'), img = x.createImageData(320, 180);
+  setInterval(() => { const d = img.data; for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; } x.putImageData(img, 0, 0); }, 42); })();
+
+$('start').onclick = e => { e.stopPropagation(); snd.init(); $('title').style.opacity = 0; setTimeout(() => { $('title').style.display = 'none'; play('open'); }, 900); };
+</script>
+</body>
+</html>
