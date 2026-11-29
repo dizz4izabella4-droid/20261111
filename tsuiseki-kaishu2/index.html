@@ -734,7 +734,8 @@
     });
     onResize();
     const ms = performance.now() - t0;
-    if (ms > G.cfg.loadBudgetMs) console.warn('[core] 起動処理 ' + ms.toFixed(0) + 'ms（予算 ' + G.cfg.loadBudgetMs + 'ms）');
+    const budget = G.quality && G.quality.photo ? Math.max(G.cfg.loadBudgetMs, 3500) : G.cfg.loadBudgetMs; // テッサ: PHOTO（PC 基準）は凸凹計算・環境撮影の分だけ目安を広げる
+    if (ms > budget) console.warn('[core] 起動処理 ' + ms.toFixed(0) + 'ms（予算 ' + budget + 'ms）');
     G.loadMs = ms;
     setPhase('title');
     clock.getDelta();
