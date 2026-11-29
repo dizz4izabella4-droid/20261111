@@ -1122,6 +1122,11 @@ const STEP=[57,60,62,65,69,72,74,77,81,84,86,89];
 function playStep(n){ if(!ok()) return; const m=STEP[Math.min(n,STEP.length-1)];
   voice({type:'triangle',f0:midiF(m),dur:.24,vol:.12,lp0:3200,lp1:1200,att:.004});
   voice({type:'sine',f0:midiF(m+12),dur:.12,vol:.035,lp0:8000,att:.003,wet:false}); }
+// 長い語（6文字以上）: 3文字ごとの区切りをクリアするたびに、段階が上がっていくコンボ音（最後の区切りは Enter の和音で着地）
+function playStage(k){ if(!ok()) return; const b=72+Math.min(k-1,5)*2, iv=[0,4,7,12,16].slice(0,Math.min(2+k,5));
+  iv.forEach((x,i)=>{ voice({type:'triangle',f0:midiF(b+x),t:i*.045,dur:.3,vol:.11,lp0:5600,lp1:1800,att:.003});
+    voice({type:'sine',f0:midiF(b+x+12),t:i*.045,dur:.16,vol:.035,lp0:9000,att:.002,wet:false}); });
+  clack(ac.currentTime,KEYV*.9,3200,1.4); }
 // 単語の入力完了: 文字数ぶんの和音（レ・ラ・ファ・ド…と広く重ねる）＋軽い低音
 const CHORD=[50,57,65,72,74,81];
 function playChord(k){ if(!ok()||k<1) return; const n=Math.max(2,Math.min(k,CHORD.length)), v=.1/Math.sqrt(n)+.02;
@@ -2005,6 +2010,7 @@ function key(ch){
     if(sub>=el._seq.length){ reveal(el); el.className=(missHere?'w':'d')+ent+' pop'; missHere=false; ci++; sub=0; }
     drawXfer(1); dummiesOk();
     if(ch!=='\n') playStep(wStep++);   // 語の中で1打ごとに音が上がり、Enter の和音で着地する
+    if(sub===0&&ch!=='\n'){ const n=cur.length-(cur[cur.length-1]._ch==='\n'?1:0); if(n>=6&&ci%3===0&&ci<n) playStage(ci/3); }   // 長い語は3文字ごとに段階音
     if(streak>0&&streak%15===0){ playStinger((streak/15-1)%5); banner(['FIREWALL HOLDING','SIGNAL LOCKED','PROXY STRIPPED','UPLINK SEIZED','SYSTEM BREACHED'][(streak/15-1)%5]); }
     setTension(ti/N*(DIFF[diff].safe?.35:1));
     if(ci>=cur.length){ wantMod(false); wordDone(); }
