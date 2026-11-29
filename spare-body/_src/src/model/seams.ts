@@ -496,7 +496,7 @@ export function connectBody(body: BodyMesh, torsoMesh: BaseMesh, p: BodyParams, 
     }
     // The foot placeholder is joined with a short transition collar.
     const center = isArm ? end.clone().addScaledVector(axis, Math.min(0.035, p.handLength * 0.2))
-      : new Vector3(end.x, p.ankleHeight * 0.62, p.footLength * 0.25);
+      : new Vector3(end.x, p.ankleHeight * 0.62, end.z + p.footLength * 0.25);
     const hu = isArm ? p.handWidth / 2 : p.footWidth / 2, hv = isArm ? p.handThickness / 2 : p.footLength / 2;
     const footV = isArm ? v : new Vector3(0, 0, 1);
     const rect = rectangle(center, u, footV, hu, hv, angles), terminalName = isArm ? 'hand_l' : 'foot_l';

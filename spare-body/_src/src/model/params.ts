@@ -46,9 +46,10 @@ export const GROUPS: Group[] = [
         P('chestJointLift', '胸郭の支点を上へ', 'mm', 0, 0, 150),
         P('chestBack', '胸郭の支点を後ろへ', 'mm', 0, 0, 60),
         P('neckBack', '首の支点を後ろへ', 'mm', 0, 0, 40),
-        P('hipJointForward', '股関節の前後', 'mm', 0, -30, 30, '＋で前'),
+        P('hipJointForward', '股関節の前後', 'mm', 0, -60, 60, '＋で前'),
         P('kneeInset', '膝を内側へ', 'mm', 0, 0, 40, '股関節に対して左右それぞれ'),
-        P('kneeForward', '膝を前へ', 'mm', 0, 0, 30),
+        P('kneeForward', '膝の前後', 'mm', 0, -60, 60, '＋で前'),
+        P('ankleForward', '足首の前後', 'mm', 0, -100, 60, '＋で前（胴の中心に対して）'),
         P('thighFront', '太ももの前側のふくらみ', 'mm', 0, 0, 20),
         P('calfBack', 'ふくらはぎの後側のふくらみ', 'mm', 0, 0, 20),
       ] },
@@ -75,7 +76,7 @@ export const GROUPS: Group[] = [
     label: '胴',
     sections: [
       { key: 'length', label: '長さ', params: [P('torsoHeight', '胴の高さ（股〜首の付け根）', 'cm', 0.598, 0.48, 0.74)] },
-      { key: 'chest', label: '肩・胸郭', params: [P('shoulderWidth', '肩幅（肩関節中心間）', 'cm', 0.316, 0.26, 0.46), P('chestDepth', '胸郭の厚み', 'cm', 0.202, 0.15, 0.3)] },
+      { key: 'chest', label: '肩・胸郭', params: [P('shoulderWidth', '肩幅（肩関節中心間）', 'cm', 0.316, 0.2, 0.46), P('chestDepth', '胸郭の厚み', 'cm', 0.202, 0.15, 0.3)] },
       { key: 'shoulderShape', label: '肩の形', params: [
         P('shoulderDrop', '肩の下がり', 'mm', 0.065, 0.045, 0.09, '首の付け根から関節まで'),
         P('shoulderForward', '肩の前後', 'mm', 0, -0.035, 0.035, '＋で前'),
@@ -219,7 +220,7 @@ export const GROUPS: Group[] = [
     sections: [
       { key: 'thigh', label: '太もも', params: [P('thighLength', '太ももの長さ（股関節〜ひざ）', 'cm', 0.355, 0.3, 0.52), P('thighCirc', '太もも周径（付け根）', 'cm', 0.5, 0.38, 0.75), P('kneeCirc', 'ひざ周径', 'cm', 0.32, 0.27, 0.46)] },
       { key: 'shin', label: 'すね', params: [P('shinLength', 'すねの長さ（ひざ〜足首）', 'cm', 0.32, 0.27, 0.46), P('calfCirc', 'ふくらはぎ周径', 'cm', 0.31, 0.25, 0.48), P('ankleCirc', '足首周径', 'cm', 0.195, 0.16, 0.29)] },
-      { key: 'foot', label: '足（仮の箱）', params: [P('footLength', '足の長さ', 'cm', 0.22, 0.19, 0.3), P('footWidth', '足の幅', 'cm', 0.085, 0.07, 0.12), P('ankleHeight', '足首の高さ', 'cm', 0.0325, 0.025, 0.055)] },
+      { key: 'foot', label: '足（仮の箱）', params: [P('footLength', '足の長さ', 'cm', 0.22, 0.19, 0.3), P('footWidth', '足の幅', 'cm', 0.085, 0.07, 0.12), P('ankleHeight', '足首の高さ', 'cm', 0.0325, 0.025, 0.13)] },
     ],
   },
   {
@@ -264,16 +265,14 @@ export const PRESETS: Record<PresetName, { label: string; segments: number; ring
 
 // ---------------- body-type presets ----------------
 export type BodyPresetName = 'female' | 'male' | 'newFemale';
-/** body types whose shape is a fixed mesh (src/model/fixedBody.ts); the sliders do not change it */
-export const FIXED_BODY_PRESETS: readonly BodyPresetName[] = ['newFemale'];
 
 /**
  * 女性 = the torso and breasts the user tuned in photo-tex (2026-11-26), with the heights moved
  * from photo-tex's bottom cut to the crotch (+14 cm), and rough limb / head proportions of an adult
  * woman; the limbs, neck and head were fitted to the size of the tuned torso (2026-11-26, user
  * feedback: the tuned parts looked too small for the limbs). 男性 = a clearly rugged build.
- * 新型女性 = a fixed body made in Blender (tools/body-pick, 2026-11-29); its params are the 女性 ones and
- * only matter if the user switches back to a generated body.
+ * 新型女性 = the Blender body (tools/body-pick, 2026-11-29, src/assets/new_female.glb) measured and fitted to the
+ * sliders (2026-11-29): the values below are the closest match; nipples and areolae come from the generated breast.
  */
 const FEMALE_PARAMS: BodyParams = {
     ...defaultParams(),
@@ -306,6 +305,11 @@ const FEMALE_PARAMS: BodyParams = {
     hipJointForward: 0.005, kneeInset: 0.03, kneeForward: 0.012,
 };
 
+const NEW_FEMALE_PARAMS: BodyParams = {
+  ...FEMALE_PARAMS,
+  armAngle: 54, pelvisRootLift: 0, pelvisBack: 0, hipJointForward: -0.017, kneeInset: 0.023, kneeForward: -0.025, ankleForward: -0.066, neckLength: 0.061, neckBaseWidth: 0.11728, torsoHeight: 0.5976, shoulderWidth: 0.2502, chestDepth: 0.2486, shoulderDrop: 0.085, shoulderForward: -0.035, underbustCirc: 0.67468, underbustHeight: 0.40928, waistCirc: 0.6118, waistHeight: 0.27976, abdomenBaseHeight: 0.03, hipCirc: 0.91256, hipHeight: 0.1018, hipJointSpacing: 0.2002, hipBackRatio: 58.7, gluteRoundness: 97.2, gluteProjectionScale: 56.8, projection: 0.0464, baseWidth: 0.1618, baseHeight: 0.12, upperFullness: 100, lowerFullness: 46, centerHeight: 0.44568, spacing: 0.19224, outwardAngle: 7.44, upperArmLength: 0.2656, upperArmCirc: 0.25, elbowCirc: 0.19, forearmLength: 0.2707, forearmCirc: 0.215, wristCirc: 0.145, thighLength: 0.3826, thighCirc: 0.5056, kneeCirc: 0.32088, shinLength: 0.3933, calfCirc: 0.3094, ankleCirc: 0.16, footLength: 0.21, ankleHeight: 0.1165,
+};
+
 export const BODY_PRESETS: Record<BodyPresetName, { label: string; params: BodyParams }> = {
   female: { label: '女性', params: FEMALE_PARAMS },
   male: {
@@ -329,7 +333,7 @@ export const BODY_PRESETS: Record<BodyPresetName, { label: string; params: BodyP
       footLength: 0.285, footWidth: 0.112, ankleHeight: 0.045,
     },
   },
-  newFemale: { label: '新型女性', params: FEMALE_PARAMS },
+  newFemale: { label: '新型女性', params: NEW_FEMALE_PARAMS },
 };
 
 export function presetParams(name: BodyPresetName): BodyParams {

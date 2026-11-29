@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { presetParams, BODY_PRESETS, clampParams } from '../src/model/params';
+import { buildBody } from '../src/model/body';
 import { readFileSync } from 'node:fs';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { parseFixedBodyGlb } from '../src/model/fixedBody';
 import { BONE_NAMES } from '../src/model/body';
-import { presetParams, BODY_PRESETS, FIXED_BODY_PRESETS } from '../src/model/params';
 import { exportBodyGlb } from '../src/export/exportBody';
 import { bakeSoftness, defaultSoftness } from '../src/model/softness';
 
@@ -14,7 +15,6 @@ describe('新型女性 (fixed body GLB)', () => {
   it('is selectable next to the generated bodies', () => {
     expect(Object.keys(BODY_PRESETS)).toEqual(['female', 'male', 'newFemale']);
     expect(BODY_PRESETS.newFemale.label).toBe('新型女性');
-    expect(FIXED_BODY_PRESETS).toEqual(['newFemale']);
   });
 
   it('has the same 59 bones and parents as the generated body', () => {
@@ -68,5 +68,35 @@ describe('新型女性の肌', () => {
     expect(normalizeSkinTexture(JSON.parse(JSON.stringify(skin)))).toEqual(skin);
     expect(isNewFemaleSkin(skin)).toBe(true);
     expect(isNewFemaleSkin(defaultSkinTexture())).toBe(false);
+  });
+});
+
+describe('新型女性 (slider body fitted to the reference)', () => {
+  const gen = buildBody(clampParams(presetParams('newFemale')), 'standard');
+  it('matches the reference joints, and has nipples from the generated breast', () => {
+    const H = (b: typeof gen, n: string) => b.bones.find((x) => x.name === n)!.head;
+    for (const n of ['hips', 'neck', 'upperarm_l', 'hand_l', 'thigh_l', 'shin_l']) {
+      const a = H(body, n), g = H(gen, n);
+      expect(Math.abs(a[0] - g[0])).toBeLessThan(0.02);
+      expect(Math.abs(a[1] - g[1])).toBeLessThan(0.02);
+    }
+    expect(gen.warnings).toEqual([]);
+  });
+});
+
+describe('色で塗る', () => {
+  it('opens the nipple colour only for the digit 3 (half- or full-width) and keeps colours through save / load', async () => {
+    const { isPassCode, newFemaleSkinTexture, normalizeSkinTexture } = await import('../src/model/skinTexture');
+    expect(['3', '３', ' ３ '].map(isPassCode)).toEqual([true, true, true]);
+    expect(['', '2', '33', '三'].map(isPassCode)).toEqual([false, false, false, false]);
+    const s = { ...newFemaleSkinTexture(), paintEnabled: true, paintColor: '#aabbcc', nippleEnabled: true, nippleColor: '#112233' };
+    expect(normalizeSkinTexture(JSON.parse(JSON.stringify(s)))).toEqual(s);
+    expect(normalizeSkinTexture({ ...s, paintColor: 'red' }).paintColor).toBe('#d9b5a3');
+  });
+  it('knows where the nipples are', () => {
+    const b = buildBody(clampParams(presetParams('newFemale')), 'light');
+    expect(b.nipples!.pos).toHaveLength(2);
+    expect(b.nipples!.pos[0][0]).toBeGreaterThan(0);
+    expect(b.nipples!.pos[1][0]).toBeLessThan(0);
   });
 });
