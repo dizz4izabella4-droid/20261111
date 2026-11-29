@@ -264,7 +264,9 @@ export const PRESETS: Record<PresetName, { label: string; segments: number; ring
 };
 
 // ---------------- body-type presets ----------------
-export type BodyPresetName = 'female' | 'male' | 'newFemale';
+export type BodyPresetName = 'female' | 'male' | 'newFemale' | 'newFemaleFit';
+/** body types whose shape is a fixed mesh (src/model/fixedBody.ts); the sliders do not change it */
+export const FIXED_BODY_PRESETS: readonly BodyPresetName[] = ['newFemale'];
 
 /**
  * 女性 = the torso and breasts the user tuned in photo-tex (2026-11-26), with the heights moved
@@ -333,7 +335,10 @@ export const BODY_PRESETS: Record<BodyPresetName, { label: string; params: BodyP
       footLength: 0.285, footWidth: 0.112, ankleHeight: 0.045,
     },
   },
+  // 新型女性 = the original Blender body (fixed mesh); its params only matter if the user switches to a generated body.
   newFemale: { label: '新型女性', params: NEW_FEMALE_PARAMS },
+  // the slider version fitted to it (2026-11-29): close, but not the same shape
+  newFemaleFit: { label: '新型女性（スライダー版・近似）', params: NEW_FEMALE_PARAMS },
 };
 
 export function presetParams(name: BodyPresetName): BodyParams {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { presetParams, BODY_PRESETS, clampParams } from '../src/model/params';
+import { presetParams, BODY_PRESETS, FIXED_BODY_PRESETS, clampParams } from '../src/model/params';
 import { buildBody } from '../src/model/body';
 import { readFileSync } from 'node:fs';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -13,7 +13,8 @@ const body = parseFixedBodyGlb(file.buffer.slice(file.byteOffset, file.byteOffse
 
 describe('新型女性 (fixed body GLB)', () => {
   it('is selectable next to the generated bodies', () => {
-    expect(Object.keys(BODY_PRESETS)).toEqual(['female', 'male', 'newFemale']);
+    expect(Object.keys(BODY_PRESETS)).toEqual(['female', 'male', 'newFemale', 'newFemaleFit']);
+    expect(FIXED_BODY_PRESETS).toEqual(['newFemale']);
     expect(BODY_PRESETS.newFemale.label).toBe('新型女性');
   });
 
@@ -72,7 +73,7 @@ describe('新型女性の肌', () => {
 });
 
 describe('新型女性 (slider body fitted to the reference)', () => {
-  const gen = buildBody(clampParams(presetParams('newFemale')), 'standard');
+  const gen = buildBody(clampParams(presetParams('newFemaleFit')), 'standard');
   it('matches the reference joints, and has nipples from the generated breast', () => {
     const H = (b: typeof gen, n: string) => b.bones.find((x) => x.name === n)!.head;
     for (const n of ['hips', 'neck', 'upperarm_l', 'hand_l', 'thigh_l', 'shin_l']) {
@@ -94,7 +95,7 @@ describe('色で塗る', () => {
     expect(normalizeSkinTexture({ ...s, paintColor: 'red' }).paintColor).toBe('#d9b5a3');
   });
   it('knows where the nipples are', () => {
-    const b = buildBody(clampParams(presetParams('newFemale')), 'light');
+    const b = buildBody(clampParams(presetParams('newFemaleFit')), 'light');
     expect(b.nipples!.pos).toHaveLength(2);
     expect(b.nipples!.pos[0][0]).toBeGreaterThan(0);
     expect(b.nipples!.pos[1][0]).toBeLessThan(0);

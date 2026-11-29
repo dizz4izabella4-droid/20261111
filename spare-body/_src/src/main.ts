@@ -2,10 +2,11 @@
 // 傀儡 (kugutsu) animates.
 import './style.css';
 import { defaultSkinTexture, isNewFemaleSkin, newFemaleSkinTexture, normalizeSkinTexture, type SkinTextureSettings } from './model/skinTexture';
+import { loadNewFemale } from './model/fixedBody';
 import { skinTexturePanel } from './ui/skinTexturePanel';
 import { normalizeFacePhoto, facePhotoGeometry, facePngBytes, type FacePhoto } from './model/facePhoto';
 import { facePhotoPanel } from './ui/facePhotoPanel';
-import { GROUPS, PRESETS, BODY_PRESETS, clampParams, presetParams, type BodyParams, type BodyPresetName, type PresetName } from './model/params';
+import { GROUPS, PRESETS, BODY_PRESETS, FIXED_BODY_PRESETS, clampParams, presetParams, type BodyParams, type BodyPresetName, type PresetName } from './model/params';
 import { buildBody, type BodyMesh } from './model/body';
 import { exportBodyGlb, type ExportSkin } from './export/exportBody';
 
@@ -62,21 +63,37 @@ const state: { name: string; preset: PresetName; bodyPreset: BodyPresetName; par
 };
 const viewer = new Viewer(document.getElementById('c') as HTMLCanvasElement);
 let current: BodyMesh | null = null;
+/** 新型女性: fixed mesh, loaded on first use */
+let fixedBody: BodyMesh | null = null;
+const isFixed = () => FIXED_BODY_PRESETS.includes(state.bodyPreset);
+const isNewFemale = (name: string | undefined) => name === 'newFemale' || name === 'newFemaleFit';
 let currentSoftness: SoftnessField | null = null;
 
 const warningsEl = document.getElementById('warnings') as HTMLDivElement;
 function rebuild(): void {
   // Generate the shoulder in the requested elevation instead of collapsing a
   // fixed sleeve with linear skinning. Other pose controls still use the rig.
+  const fixed = isFixed();
+  showFixedShape(fixed);
+  if (fixed && !fixedBody) {
+    heightInfo.textContent = '新型女性を読み込み中…';
+    loadNewFemale().then((b) => {
+      // the colour spot for the nipples (the fixed body has none of its own) comes from the fitted slider body
+      b.nipples ??= buildBody(clampParams(presetParams('newFemaleFit')), 'light').nipples;
+      fixedBody = b; if (isFixed()) rebuild();
+    }).catch((e) => { warningsEl.hidden = false; warningsEl.textContent = e instanceof Error ? e.message : String(e); });
+    return;
+  }
   const params = previewPose.armElevation == null ? state.params : { ...state.params, armAngle: previewPose.armElevation };
-  current = buildBody(params, state.preset);
+  current = fixed ? fixedBody! : buildBody(params, state.preset);
   viewer.setBody(current);
-  viewer.setPose({ ...previewPose, armElevation: null });
-  viewer.setFacePhoto(state.facePhoto, state.params);
+  // A fixed mesh cannot be regenerated with raised shoulders, so the rig raises the arm instead.
+  viewer.setPose(fixed ? previewPose : { ...previewPose, armElevation: null });
+  viewer.setFacePhoto(fixed ? null : state.facePhoto, state.params);
   updateSoftness();
   warningsEl.hidden = current.warnings.length === 0;
   warningsEl.textContent = current.warnings.join(' ');
-  heightInfo.textContent = `身長（頭のてっぺんまで）：${(current.height * 100).toFixed(1)} cm`;
+  heightInfo.textContent = fixed ? `高さ（首の切り口まで・頭なし）：${(current.height * 100).toFixed(1)} cm` : `身長（頭のてっぺんまで）：${(current.height * 100).toFixed(1)} cm`;
   stats.textContent = `頂点 ${(current.positions.length / 3).toLocaleString()}・三角形 ${(current.indices.length / 3).toLocaleString()}・骨 ${current.bones.length}`;
   if (current.seams) stats.textContent += `・接合 ${current.seams.joints.length}か所（分離なし）`;
 }
@@ -154,8 +171,9 @@ glbBtn.title = '骨格と柔らかさのデータを GLB で書き出します�
 glbBtn.addEventListener('click', async () => {
   // A shape slider may have queued a rebuild in the same frame as the click.
   if (pending) { pending = false; rebuild(); }
-  const bindBody = previewPose.armElevation == null ? current : buildBody(state.params, state.preset);
-  const face = state.facePhoto ? { ...facePhotoGeometry(bindBody!, state.params), png: facePngBytes(state.facePhoto) } : undefined;
+  const fixed = isFixed();
+  const bindBody = fixed || previewPose.armElevation == null ? current : buildBody(state.params, state.preset);
+  const face = !fixed && state.facePhoto ? { ...facePhotoGeometry(bindBody!, state.params), png: facePngBytes(state.facePhoto) } : undefined;
   if (!bindBody) return;
   // The skin goes into the GLB when it is shown (サンプル・新型女性の肌・選んだ画像のどれでも).
   let skin: ExportSkin | undefined;
@@ -315,7 +333,7 @@ bodySel.value = state.bodyPreset;
 bodySel.addEventListener('change', () => {
   const bodyPreset = bodySel.value as BodyPresetName;
   // 新型女性 wears its own skin by default; leaving it puts the usual (hidden) sample back.
-  const skinTexture = bodyPreset === 'newFemale' ? newFemaleSkinTexture() : isNewFemaleSkin(state.skinTexture) ? defaultSkinTexture() : state.skinTexture;
+  const skinTexture = isNewFemale(bodyPreset) ? newFemaleSkinTexture() : isNewFemaleSkin(state.skinTexture) ? defaultSkinTexture() : state.skinTexture;
   applySettings({ bodyPreset, preset: state.preset, name: state.name, softness: state.softness, facePhoto: state.facePhoto, skinTexture });
 });
 bodyLine.appendChild(bodySel);
@@ -349,6 +367,15 @@ const controls: Record<string, ParamControl> = paramTree(
   },
   [],
 );
+const fixedNote = document.createElement('p');
+fixedNote.className = 'note'; fixedNote.id = 'fixedShapeNote'; fixedNote.hidden = true;
+fixedNote.textContent = '新型女性は Blender で作った決まった形です（頭なし・首の切り口まで）。スライダーでは形が変わりません。形を調整したいときは「新型女性（スライダー版・近似）」を選んでください。曲げの確認・柔らかさ・色塗り・傀儡用の書き出しは使えます。';
+shapeHost.insertBefore(fixedNote, treeHost);
+function showFixedShape(fixed: boolean): void {
+  fixedNote.hidden = !fixed; treeHost.hidden = fixed;
+  const face = document.getElementById('facePhotoTools');
+  if (face) face.hidden = fixed;
+}
 const unitNote = document.createElement('p');
 unitNote.className = 'note';
 unitNote.textContent = '単位はメートル、+Y が上、+Z が体の前、床が y = 0 です。';
@@ -363,7 +390,7 @@ function settings(): SettingsJson {
 function applySettings(j: SettingsJson): void {
   if (j.format && j.format !== SETTINGS_FORMAT) throw new Error('スペアボディの体の設定ファイルではありません。');
   const facePhoto = normalizeFacePhoto(j.facePhoto);
-  const skinTexture = j.skinTexture == null && j.bodyPreset === 'newFemale' ? newFemaleSkinTexture() : normalizeSkinTexture(j.skinTexture);
+  const skinTexture = j.skinTexture == null && isNewFemale(j.bodyPreset) ? newFemaleSkinTexture() : normalizeSkinTexture(j.skinTexture);
   state.name = j.name ? safeName(j.name) : state.name;
   state.preset = j.preset && j.preset in PRESETS ? j.preset : state.preset;
   state.bodyPreset = j.bodyPreset && j.bodyPreset in BODY_PRESETS ? j.bodyPreset : 'female';
