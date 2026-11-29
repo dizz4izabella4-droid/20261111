@@ -59,9 +59,10 @@
     room: { xMin: -4, xMax: 4, zMin: -7, zMax: 5, height: 3 },
     eyeStart: [0, 1.65, 4],
     killerStart: [0, 0, -5.6],
+    introSilence: 5.8, // 元のセリフ 2 本の長さ（3.4 + 2.4 秒）
     introLines: [
-      { at: 0.3, ms: 2800, text: '……暗い。何かが、いる。' },
-      { at: 3.4, ms: 2400, text: '動くな。銃を構えろ。' },
+      // テッサ (2026-11-29): 一人しかいないのに意味の通らないセリフなので、dizz の指示でカット。
+      // 間（introSilence）は元の長さのまま残し、殺人犯が出てくるまでの時間は変えない。
     ],
   };
 
@@ -398,6 +399,7 @@
     introQueue = [];
     let end = 0;
     const lines = G.cfg.skipIntro ? [] : G.cfg.introLines;
+    if (!G.cfg.skipIntro) end = G.cfg.introSilence || 0;
     for (let i = 0; i < lines.length; i++) {
       introQueue.push(lines[i]);
       end = Math.max(end, lines[i].at + lines[i].ms / 1000);
