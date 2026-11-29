@@ -49,7 +49,11 @@ pre.log{max-height:120px;overflow:auto;background:#111;border-radius:6px;padding
    <button class="b" id="openPrompt">指定プロンプト</button>
    <button class="b" id="openGlb">顔のGLBを開く</button><input type="file" id="fGlb" accept=".glb" hidden>
   </div>
-  <div class="attach">ファイル添付：作りたいキャラの画像（現状化け物ができあがる）</div>
+  <div class="attach">ファイル添付：作りたいキャラの画像（できた正面の絵を「正面の絵を貼る」で使う）</div>
+  <div id="pastePanel" hidden>
+   <div class="row"><button class="b p" id="pasteBtn">正面の絵を貼る</button><input type="file" id="fPaste" accept="image/*" hidden><span class="note" id="pasteStat"></span></div>
+   <div class="note">真正面・髪なし・影なし・無地背景の絵を1枚。目・口・あご先を自動で合わせます。ずれは③で直せます。</div>
+  </div>
   <div id="subpanel">
    <div class="warn" id="noServer" hidden>参考画像から顔を作る処理はPCで動きます。公開版では作れないので、PCで「顔作成ツール.command」を起動してください（できた顔のGLBは「顔のGLBを開く」でここにも読み込めます）。</div>
    <div id="buildUI">
@@ -79,6 +83,15 @@ pre.log{max-height:120px;overflow:auto;background:#111;border-radius:6px;padding
   <label class="s">大きさ <span id="v_scale"></span></label><input type="range" id="scale" min="0.9" max="1.12" step="0.005" value="1">
   <label class="s">前後の傾き <span id="v_tilt"></span></label><input type="range" id="tilt" min="-12" max="12" step="0.5" value="0">
   <div class="row">髪の色 <input type="color" id="col" value="#3a2418"></div>
+  <div id="pasteAdj" hidden>
+   <div class="note" style="margin-top:8px">絵の位置</div>
+   <label class="s">左右 <span id="v_p_ox"></span></label><input type="range" id="p_ox" min="-0.3" max="0.3" step="0.005" value="0">
+   <label class="s">上下 <span id="v_p_oy"></span></label><input type="range" id="p_oy" min="-0.3" max="0.3" step="0.005" value="0">
+   <label class="s">大きさ <span id="v_p_sc"></span></label><input type="range" id="p_sc" min="0.8" max="1.25" step="0.005" value="1">
+   <label class="s">縦の伸び <span id="v_p_vs"></span></label><input type="range" id="p_vs" min="0.8" max="1.25" step="0.005" value="1">
+   <div class="note" style="margin-top:8px">顔の形</div>
+   <div id="morphs"></div>
+  </div>
   <div class="note" style="margin-top:8px">顔</div>
   <label class="s">肌の明るさ <span id="v_skin_bright"></span></label><input type="range" id="skin_bright" min="0.8" max="1.15" step="0.01" value="1">
   <label class="s">肌の赤み <span id="v_skin_red"></span></label><input type="range" id="skin_red" min="-0.08" max="0.08" step="0.005" value="0">
@@ -96,7 +109,7 @@ pre.log{max-height:120px;overflow:auto;background:#111;border-radius:6px;padding
 
 <div id="modal"><div class="box">
  <div class="row" style="margin:0 0 8px;justify-content:space-between"><b>指定プロンプト</b><button class="b" id="mClose">閉じる</button></div>
- <div class="attach" style="margin:0 0 8px">ファイル添付：作りたいキャラの画像（現状化け物ができあがる）</div>
+ <div class="attach" style="margin:0 0 8px">ファイル添付：作りたいキャラの画像（できた正面の絵を「正面の絵を貼る」で使う）</div>
  <textarea id="promptText" readonly></textarea>
  <div class="row"><button class="b p" id="copyPrompt">コピー</button><a class="b" href="prompt.txt" download="指定プロンプト.txt" style="text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:8px;padding:6px 10px">テキストで保存</a><span class="note" id="copyStat"></span></div>
 </div></div>
@@ -105,6 +118,7 @@ pre.log{max-height:120px;overflow:auto;background:#111;border-radius:6px;padding
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="hairgen.js"></script>
+<script src="pasteface.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const S={face:null,faceName:'',faceBuf:null,headPos:null,pivot:[0,0,0],faceRoot:null,hairRoot:null,hair:null,hairSel:'none',faceMats:[],hairColor:null,server:false};
@@ -142,10 +156,41 @@ async function setFace(buf,id,label){
  const pa=head.geometry.attributes.position;S.headPos=new Float32Array(pa.count*3);for(let i=0;i<pa.count;i++){S.headPos[i*3]=pa.getX(i);S.headPos[i*3+1]=pa.getY(i);S.headPos[i*3+2]=pa.getZ(i)}
  head.geometry.computeBoundingBox();const c=head.geometry.boundingBox.getCenter(new THREE.Vector3());S.pivot=[c.x,c.y,c.z];
  document.querySelectorAll('#faces .card').forEach(c=>c.classList.toggle('on',c.dataset.id===id));
- applySkin();frame();updateHair()}
+ setupPaste(head);applySkin();frame();updateHair()}
 $('openGlb').onclick=()=>$('fGlb').click();
 $('fGlb').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;stat('顔を読み込み中…');
  try{await setFace(await f.arrayBuffer(),'file:'+f.name,f.name.replace(/\.glb$/i,'').replace(/_顔$/,''))}catch(x){stat('GLBとして読めません: '+x)}};
+/* 貼り付け用の頭: 正面の絵を貼る・絵の位置と顔の形を調整 */
+const MORPH_JA={'Face Width':'顔の横幅','Chin Length':'あごの長さ','Jaw Width':'えらの幅','Chin Size':'あごの大きさ','Chin Position':'あごの位置','Cheek Position':'頬の位置','Nose Size':'鼻の大きさ','Nose Position':'鼻の位置','Cranium Size':'頭の大きさ'};
+const PSL={p_ox:v=>(v>0?'+':'')+(+v*100).toFixed(1)+'%',p_oy:v=>(v>0?'+':'')+(+v*100).toFixed(1)+'%',p_sc:v=>'×'+(+v).toFixed(3),p_vs:v=>'×'+(+v).toFixed(3)};
+const PDEF={};
+function setupPaste(head){
+ let info=null;head.traverse(o=>{if(!info&&o.userData&&o.userData.paste_head)info=o.userData.paste_head});
+ if(!info&&head.parent&&head.parent.userData&&head.parent.userData.paste_head)info=head.parent.userData.paste_head;
+ S.paste=null;S.headMesh=head;
+ if(info){try{const j=typeof info==='string'?JSON.parse(info):info;S.paste={info:j.landmarks_blender_world,det:null,canvas:null,orig:head.material.map}}catch(e){S.paste=null}}
+ $('pastePanel').hidden=!S.paste;$('pasteAdj').hidden=!S.paste;$('pasteStat').textContent='';
+ const box=$('morphs');box.innerHTML='';
+ if(S.paste&&head.morphTargetDictionary){
+  head.material.morphTargets=true;head.material.morphNormals=true;head.material.needsUpdate=true;
+  Object.entries(head.morphTargetDictionary).sort((a,b)=>a[1]-b[1]).forEach(([name,i])=>{
+   const l=document.createElement('label');l.className='s';l.innerHTML='<span class="mn"></span><span class="mv"></span>';l.querySelector('.mn').textContent=MORPH_JA[name]||name;l.querySelector('.mn').style.color='var(--sub)';
+   const r=document.createElement('input');r.type='range';r.min=-1;r.max=1;r.step=.01;r.value=head.morphTargetInfluences[i]||0;r.dataset.mi=i;
+   const u=()=>{head.morphTargetInfluences[i]=+r.value;l.querySelector('.mv').textContent=(+r.value).toFixed(2)};r.oninput=u;u();box.appendChild(l);box.appendChild(r)})}}
+for(const k in PSL){PDEF[k]=$(k).value;const u=()=>{$('v_'+k).textContent=PSL[k]($(k).value);schedulePaste()};$(k).oninput=u;$('v_'+k).textContent=PSL[k]($(k).value)}
+let pasteT=0;
+function schedulePaste(){if(!S.paste||!S.paste.det)return;clearTimeout(pasteT);pasteT=setTimeout(doPaste,120)}
+function pasteAdj(){return{ox:+$('p_ox').value,oy:+$('p_oy').value,sc:+$('p_sc').value,vs:+$('p_vs').value}}
+function doPaste(){const P=S.paste;if(!P||!P.det)return;const t0=performance.now();
+ const c=PasteFace.render(P.det,P.info,pasteAdj(),2048);P.canvas=c;
+ const tex=new THREE.CanvasTexture(c);tex.flipY=false;tex.encoding=THREE.sRGBEncoding;tex.anisotropy=8;
+ const m=S.headMesh.material;if(m.map&&m.map!==P.orig)m.map.dispose();m.map=tex;m.needsUpdate=true;
+ $('pasteStat').textContent='貼りました（'+Math.round(performance.now()-t0)+'ms）'+(P.det.mouthFound?'':' ※口が見つからないので目安の位置')}
+$('pasteBtn').onclick=()=>$('fPaste').click();
+$('fPaste').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!S.paste)return;$('pasteStat').textContent='読み込み中…';
+ try{const bm=await createImageBitmap(f);const c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;const g=c.getContext('2d');g.drawImage(bm,0,0);
+  S.paste.det=PasteFace.detect(g.getImageData(0,0,c.width,c.height));S.paste.file=f.name;
+  for(const k in PDEF){$(k).value=PDEF[k];$('v_'+k).textContent=PSL[k](PDEF[k])}doPaste();frame(0)}catch(x){$('pasteStat').textContent='貼れませんでした: '+(x.message||x)}};
 /* 参考画像から開く(PCのツールで起動したときだけ) */
 let SLOTS=[],REF={},curSlot=null;
 $('openRef').onclick=async()=>{const p=$('subpanel');p.style.display=p.style.display==='block'?'none':'block';
@@ -216,11 +261,15 @@ function adj(){const o={};for(const k in SL)o[k]=+$(k).value;return o}
 function applyHairXf(){const m=HairGen.hairMatrix(S.pivot,adj());if(m)hairWrap.matrix.fromArray(m);else hairWrap.matrix.identity();hairWrap.matrixWorldNeedsUpdate=true}
 function applySkin(){const a=adj();S.faceMats.forEach(m=>{if(m.color)m.color.setRGB(a.skin_bright*(1+a.skin_red),a.skin_bright,a.skin_bright*(1-a.skin_red))})}
 let ct=0;$('col').oninput=()=>{clearTimeout(ct);ct=setTimeout(()=>{S.hairColor=$('col').value;updateHair()},250)};
-$('reset').onclick=()=>{for(const k in DEF){$(k).value=DEF[k];$(k).oninput()}if(S.hairColor){S.hairColor=null;updateHair()}};
+$('reset').onclick=()=>{for(const k in DEF){$(k).value=DEF[k];$(k).oninput()}
+ if(S.paste){for(const k in PDEF){$(k).value=PDEF[k];$('v_'+k).textContent=PSL[k](PDEF[k])}document.querySelectorAll('#morphs input').forEach(r=>{r.value=0;r.oninput()});schedulePaste()}if(S.hairColor){S.hairColor=null;updateHair()}};
 /* ---- ④ 書き出し(このブラウザの中で、顔のGLBに髪と調整を足す) ---- */
-$('export').onclick=()=>{if(!S.faceBuf)return;
- try{const out=HairGen.assemble(S.faceBuf,S.hair,adj());const lab=document.querySelector('#hairs .card.on .t');
-  const name=(S.faceName+'_'+(S.hair?(lab?lab.textContent:'髪'):'髪なし')+'_完成.glb').replace(/[\\/:*?"<>|()（）\s]/g,'_');
+$('export').onclick=async()=>{if(!S.faceBuf)return;
+ try{let base=S.faceBuf;
+  if(S.paste){const png=S.paste.canvas?new Uint8Array(await (await new Promise(ok=>S.paste.canvas.toBlob(ok,'image/png'))).arrayBuffer()):null;
+   base=PasteFace.rewriteGLB(S.faceBuf,png,Array.from(S.headMesh.morphTargetInfluences||[]))}
+  const out=HairGen.assemble(base,S.hair,adj());const lab=document.querySelector('#hairs .card.on .t');
+  const name=((S.paste&&S.paste.file?S.paste.file.replace(/\.[^.]+$/,''):S.faceName)+'_'+(S.hair?(lab?lab.textContent:'髪'):'髪なし')+'_完成.glb').replace(/[\\/:*?"<>|()（）\s]/g,'_');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out],{type:'model/gltf-binary'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   $('expStat').textContent=name+'（'+(out.byteLength/1e6).toFixed(1)+'MB）'}catch(e){$('expStat').textContent='失敗: '+e}};
 if(/^(127\.0\.0\.1|localhost)$/.test(location.hostname))fetch('api/slots').then(r=>{S.server=r.ok}).catch(()=>{});
