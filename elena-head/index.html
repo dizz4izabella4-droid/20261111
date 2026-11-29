@@ -106,7 +106,7 @@ canvas{touch-action:none}
   <div class="cards" id="hairs"></div>
   <div class="row"><button class="b" id="pickHair">髪を取り込む（髪型アプリの設定JSON）</button><input type="file" id="fHair" accept=".json,application/json,text/plain" multiple hidden></div>
   <div class="row">毛の量 <select id="dens"><option value="0.15">少なめ（軽い）</option><option value="0.3" selected>標準</option><option value="0.6">多め（重い）</option></select></div>
-  <div class="note">髪型アプリで「設定を出力」した文字をファイル(.json)に保存して取り込みます。取り込んだ髪はこのブラウザに保存されます（×で削除）。</div>
+  <div class="note">髪型アプリ（アニメ）の「書き出す」に入っている hair-settings.json、またはリアル版で「設定を出力」した文字を保存した .json を取り込みます。取り込んだ髪はこのブラウザに保存されます（×で削除）。</div>
  </div>
 
  <div class="step"><h2><b>3</b>微調整</h2>
@@ -153,6 +153,7 @@ canvas{touch-action:none}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="hairgen.js"></script>
+<script src="../hair-studio/anime-gen.js"></script>
 <script src="pasteface.js"></script>
 <script>
 const $=id=>document.getElementById(id);
@@ -276,20 +277,20 @@ $('copyPrompt').onclick=async()=>{const t=$('promptText');try{await navigator.cl
 /* ---- ② 髪(このブラウザの中で作る。取り込んだ設定はこのブラウザに保存) ---- */
 const LS='faceTool.hairs';
 const savedHairs=()=>{try{return JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){return[]}};
-function drawHairs(){const L=[{id:'none',label:'髪なし'},{id:'default',label:'初期設定(髪型アプリ)'}].concat(savedHairs().map(h=>({id:'u:'+h.name,label:h.name,user:true})));
+function drawHairs(){const L=[{id:'none',label:'髪なし'}].concat(Object.entries(AnimeHair.STYLES).map(([k,v])=>({id:'a:'+k,label:'アニメ：'+(v.short||v.name)})),[{id:'default',label:'リアル：初期設定'}]).concat(savedHairs().map(h=>({id:'u:'+h.name,label:h.name,user:true})));
  const box=$('hairs');box.innerHTML='';
  L.forEach(h=>{const b=document.createElement('button');b.className='card'+(h.id===S.hairSel?' on':'');b.dataset.id=h.id;b.innerHTML='<div class="t"></div>';b.querySelector('.t').textContent=h.label;
   if(h.user){const x=document.createElement('span');x.className='x';x.textContent='×';x.title='この髪を削除';x.onclick=e=>{e.stopPropagation();
    localStorage.setItem(LS,JSON.stringify(savedHairs().filter(v=>'u:'+v.name!==h.id)));if(S.hairSel===h.id)S.hairSel='none';drawHairs();updateHair()};b.appendChild(x)}
   b.onclick=()=>selectHair(h.id);box.appendChild(b)})}
 function selectHair(id){S.hairSel=id;S.hairColor=null;drawHairs();updateHair()}
-function hairCfg(){if(S.hairSel==='default')return {};const h=savedHairs().find(v=>'u:'+v.name===S.hairSel);return h?h.cfg:null}
+function hairCfg(){if(S.hairSel==='default')return {};if(S.hairSel.startsWith('a:'))return{version:3,mode:'anime',style:S.hairSel.slice(2)};const h=savedHairs().find(v=>'u:'+v.name===S.hairSel);return h?h.cfg:null}
 $('pickHair').onclick=()=>$('fHair').click();
 $('fHair').onchange=async e=>{let last=null,err=[];const L=savedHairs();
- for(const f of e.target.files){try{const cfg=JSON.parse(await f.text());if(!HairGen.isCfg(cfg))throw 0;const name=f.name.replace(/\.[^.]+$/,'');
+ for(const f of e.target.files){try{const cfg=JSON.parse(await f.text());if(!AnimeHair.isCfg(cfg)&&!HairGen.isCfg(cfg))throw 0;const name=f.name.replace(/\.[^.]+$/,'');
   const i=L.findIndex(v=>v.name===name);if(i>=0)L[i]={name,cfg};else L.push({name,cfg});last='u:'+name}catch(x){err.push(f.name)}}
  e.target.value='';try{localStorage.setItem(LS,JSON.stringify(L))}catch(x){err.push('保存できませんでした')}
- if(last)selectHair(last);else drawHairs();if(err.length)stat('髪型アプリの設定JSONとして読めません: '+err.join('、'))};
+ if(last)selectHair(last);else drawHairs();if(err.length)stat('髪型アプリ（アニメ／リアル）の設定JSONとして読めません: '+err.join('、'))};
 $('dens').onchange=()=>updateHair();
 let hairTimer=0;
 function updateHair(){clearTimeout(hairTimer);
@@ -298,6 +299,7 @@ function updateHair(){clearTimeout(hairTimer);
  if(!S.headPos||cfg===null){stat('顔: '+S.faceName+'（髪なし）');return}
  stat('髪を作っています…');
  hairTimer=setTimeout(()=>{const t0=performance.now();
+  if(AnimeHair.isCfg(cfg)){buildAnime(cfg,t0);return}
   const H=HairGen.build(S.headPos,cfg,{density:+$('dens').value,color:S.hairColor});S.hair=H;if(!S.hairColor)$('col').value=H.color;
   const g=new THREE.Group(),lin=HairGen.lin,hc=HairGen.hexRgb(H.color);
   const M={hair:new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.55,metalness:0}),
@@ -307,6 +309,19 @@ function updateHair(){clearTimeout(hairTimer);
    if(m.C)geo.setAttribute('color',new THREE.BufferAttribute(m.C,3,true));geo.setIndex(new THREE.BufferAttribute(m.I,1));const ms=new THREE.Mesh(geo,M[m.mat]);ms.frustumCulled=false;g.add(ms)}
   S.hairRoot=g;hairWrap.add(g);applyHairXf();
   const lab=document.querySelector('#hairs .card.on .t');stat('顔: '+S.faceName+' ／ 髪: '+(lab?lab.textContent:'')+' ／ '+(H.tris/1e6).toFixed(2)+'M三角形 ／ '+Math.round(performance.now()-t0)+'ms')},30)}
+/* アニメ髪(髪型アプリのアニメ版と同じ生成・塗り。hair-studio/anime-gen.js) */
+const AM=AnimeHair.materials();
+function buildAnime(cfg,t0){const c=JSON.parse(JSON.stringify(cfg));if(S.hairColor)c.colors=Object.assign({},c.colors,{col:S.hairColor});
+ const head=AnimeHair.headTable(S.headPos),res=AnimeHair.build(c,head,AM);AnimeHair.applyUniforms(AM,res.P,res.COL);
+ const g=new THREE.Group();g.matrixAutoUpdate=false;g.matrix.makeScale(1/head.s,1/head.s,1/head.s).setPosition(head.C[0],head.C[1],head.C[2]);
+ if(R.outputEncoding===THREE.sRGBEncoding)res.orn.traverse(o=>{if(o.isMesh&&!o.userData.ol){o.userData.srgb=o.material.color.toArray();o.material.color.convertSRGBToLinear()}});
+ const mm=AnimeHair.meshes(res,AM);g.add(mm.hair,mm.ol,res.orn);
+ const first=mm.hair.children[0];if(first)first.onBeforeRender=r=>{r.getDrawingBufferSize(AM.U.uRes.value);AnimeHair.followLight(AM,res.P,cam,ctl.target)};
+ S.hair={anime:true,res,head,color:res.COL.col,pivot:head.pivot,tris:res.tris};if(!S.hairColor)$('col').value=res.COL.col;
+ S.hairRoot=g;hairWrap.add(g);applyHairXf();
+ const lab=document.querySelector('#hairs .card.on .t');stat('顔: '+S.faceName+' ／ 髪: '+(lab?lab.textContent:'')+' ／ '+(res.tris/1000).toFixed(1)+'k三角形 ／ '+Math.round(performance.now()-t0)+'ms')}
+function hairForExport(){const H=S.hair;if(!H||!H.anime)return H;
+ return{meshes:AnimeHair.bake(H.res,AM,H.head,true),color:H.color,pivot:H.pivot,extras:AnimeHair.meta(H.res,H.head,S.faceName)}}
 /* ---- ③ 微調整 ---- */
 const SL={dy:[v=>v+' mm'],dz:[v=>v+' mm'],dx:[v=>v+' mm'],scale:[v=>'×'+(+v).toFixed(3)],tilt:[v=>v+'°'],skin_bright:[v=>'×'+(+v).toFixed(2)],skin_red:[v=>(+v>0?'+':'')+(+v).toFixed(3)]};
 const DEF={};for(const k in SL){DEF[k]=$(k).value;const u=()=>{$('v_'+k).textContent=SL[k][0]($(k).value);k.startsWith('skin')?applySkin():applyHairXf()};$(k).oninput=u;u()}
@@ -321,7 +336,7 @@ $('export').onclick=async()=>{if(!S.faceBuf)return;
  try{let base=S.faceBuf;
   if(S.paste){const png=S.paste.canvas?new Uint8Array(await (await new Promise(ok=>S.paste.canvas.toBlob(ok,'image/png'))).arrayBuffer()):null;
    base=PasteFace.rewriteGLB(S.faceBuf,png,Array.from(S.headMesh.morphTargetInfluences||[]))}
-  const out=HairGen.assemble(base,S.hair,adj());const lab=document.querySelector('#hairs .card.on .t');
+  const out=HairGen.assemble(base,hairForExport(),adj());const lab=document.querySelector('#hairs .card.on .t');
   const name=((S.paste&&S.paste.file?S.paste.file.replace(/\.[^.]+$/,''):S.faceName)+'_'+(S.hair?(lab?lab.textContent:'髪'):'髪なし')+'_完成.glb').replace(/[\\/:*?"<>|()（）\s]/g,'_');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out],{type:'model/gltf-binary'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   $('expStat').textContent=name+'（'+(out.byteLength/1e6).toFixed(1)+'MB）'}catch(e){$('expStat').textContent='失敗: '+e}};

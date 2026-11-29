@@ -201,7 +201,7 @@ function assemble(faceBuf, hair, adj) {
     const pad = (4 - blen % 4) % 4; if (pad) { parts.push(new Uint8Array(pad)); blen += pad; }
     const bytes = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength); parts.push(bytes);
     J.bufferViews.push(Object.assign({ buffer: 0, byteOffset: blen, byteLength: bytes.length }, target ? { target } : {})); blen += bytes.length;
-    const n = { SCALAR: 1, VEC3: 3, VEC4: 4 }[type], a = { bufferView: J.bufferViews.length - 1, byteOffset: 0, componentType: comp, count: arr.length / n, type };
+    const n = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[type], a = { bufferView: J.bufferViews.length - 1, byteOffset: 0, componentType: comp, count: arr.length / n, type };
     if (normalized) a.normalized = true;
     if (minmax) { const mn = Array(n).fill(Infinity), mx = Array(n).fill(-Infinity); for (let i = 0; i < arr.length; i++) { const c = i % n; if (arr[i] < mn[c]) mn[c] = arr[i]; if (arr[i] > mx[c]) mx[c] = arr[i]; } a.min = mn; a.max = mx; }
     J.accessors.push(a); return J.accessors.length - 1; };
@@ -219,10 +219,16 @@ function assemble(faceBuf, hair, adj) {
     for (const m of hair.meshes) {
       const attrs = { POSITION: add(m.P, 5126, 'VEC3', 34962, true), NORMAL: add(m.N, 5126, 'VEC3', 34962) };
       if (m.C) { const c4 = new Uint8Array(m.C.length / 3 * 4); for (let i = 0, j = 0; i < m.C.length; i += 3, j += 4) { c4[j] = m.C[i]; c4[j + 1] = m.C[i + 1]; c4[j + 2] = m.C[i + 2]; c4[j + 3] = 255; } attrs.COLOR_0 = add(c4, 5121, 'VEC4', 34962, false, true); }
+      if (m.UV) attrs.TEXCOORD_0 = add(m.UV, 5126, 'VEC2', 34962);
       const ai = add(m.I, 5125, 'SCALAR', 34963, true);
-      J.meshes.push({ name: m.name, primitives: [{ attributes: attrs, indices: ai, mode: 4, material: MAT[m.mat] }] }); J.nodes.push({ name: m.name, mesh: J.meshes.length - 1 }); kids.push(J.nodes.length - 1);
+      let mi = MAT[m.mat];
+      if (m.matDef) { const d = m.matDef; mi = MAT['def:' + d.name];   /* アニメ髪の輪郭線・髪飾り：メッシュごとの色（輪郭線は照明なし） */
+        if (mi === undefined) { const mat = { name: d.name, pbrMetallicRoughness: { baseColorFactor: [...d.color.map(lin), 1], metallicFactor: 0, roughnessFactor: .5 } };
+          if (d.unlit) { mat.extensions = { KHR_materials_unlit: {} }; J.extensionsUsed = J.extensionsUsed || []; if (!J.extensionsUsed.includes('KHR_materials_unlit')) J.extensionsUsed.push('KHR_materials_unlit'); }
+          J.materials.push(mat); mi = MAT['def:' + d.name] = J.materials.length - 1; } }
+      J.meshes.push({ name: m.name, primitives: [{ attributes: attrs, indices: ai, mode: 4, material: mi }] }); J.nodes.push({ name: m.name, mesh: J.meshes.length - 1 }); kids.push(J.nodes.length - 1);
     }
-    const hn = { name: 'Hair', children: kids };
+    const hn = { name: 'Hair', children: kids }; if (hair.extras) hn.extras = hair.extras;
     const M = hairMatrix(hair.pivot, adj); if (M) hn.matrix = M;
     J.nodes.push(hn); const sc = J.scenes[J.scene || 0]; sc.nodes = sc.nodes.filter(i => !kids.includes(i)).concat([J.nodes.length - 1]);
   }
