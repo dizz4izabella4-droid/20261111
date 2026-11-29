@@ -16,7 +16,13 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:14px/
 .hd h1{font-size:15px;margin:0;flex:1;white-space:nowrap}
 #mode{width:auto;flex:0 0 auto;font-size:12px;padding:3px 6px}
 #ptg{font-size:12px;padding:4px 10px;white-space:nowrap}
-.tabs{position:sticky;top:48px;z-index:3;display:flex;flex-wrap:wrap;gap:4px;margin:0 -14px 4px;padding:4px 14px 8px;background:var(--pb);border-bottom:1px solid var(--line)}
+#exp{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600;font-size:12px;padding:5px 12px;white-space:nowrap}
+#presets{position:sticky;top:48px;z-index:3;display:flex;gap:6px;overflow-x:auto;margin:0 -14px;padding:6px 14px;background:var(--pb);scrollbar-width:none}#presets::-webkit-scrollbar{display:none}
+#presets button{flex:0 0 auto;border-radius:999px;font-size:12px;padding:6px 12px;white-space:nowrap}
+#presets button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+details.grp{border-bottom:1px solid var(--line);padding:2px 0 8px}details.grp>summary{list-style:none;cursor:pointer;padding:8px 0 2px}details.grp>summary::-webkit-details-marker{display:none}
+details.grp>summary::after{content:' ▸';color:var(--sub)}details.grp[open]>summary::after{content:' ▾'}
+.tabs{position:sticky;top:92px;z-index:3;display:flex;flex-wrap:wrap;gap:4px;margin:0 -14px 4px;padding:4px 14px 8px;background:var(--pb);border-bottom:1px solid var(--line)}
 .tabs button{flex:1 1 auto;padding:7px 4px;font-size:12px;white-space:nowrap}
 .tabs button.on{background:var(--acc);border-color:var(--acc);color:var(--pb)}
 .tab{display:none}.tab.on{display:block}
@@ -38,7 +44,7 @@ textarea{width:100%;height:64px;margin-top:6px;font:11px monospace;color:inherit
 @media (max-width:640px){
  #panel{left:0;right:0;top:auto;bottom:0;width:auto;max-height:none;height:44vh;height:44dvh;border-radius:16px 16px 0 0;border-bottom:0}
  #panel.tall{height:86vh;height:86dvh}#panel.shut{height:auto}
- .hd{height:50px;border-radius:16px 16px 0 0}.tabs{top:50px}
+ .hd{height:50px;border-radius:16px 16px 0 0;gap:6px}.hd h1{font-size:14px}#presets{top:50px}.tabs{top:94px}#exp{min-height:36px;padding:5px 14px;font-size:13px}
  #panel.shut .hd{border-radius:16px 16px 0 0;height:calc(50px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px)}
  button,select{min-height:36px}input[type=range]{height:30px}select,input{font-size:16px}
  #vbar{top:calc(8px + env(safe-area-inset-top,0px));left:8px;right:8px;gap:4px;padding:5px;justify-content:space-between}#vbar button{min-height:34px;padding:4px 6px;font-size:11px;flex:1 1 auto}}
@@ -49,7 +55,9 @@ textarea{width:100%;height:64px;margin-top:6px;font:11px monospace;color:inherit
 <div id="panel">
  <div class="hd"><h1>Hair Studio</h1>
   <select id="mode" title="表現モード"><option value="anime" selected>アニメ</option><option value="real">リアル</option></select>
-  <button id="ptg">◀ 閉じる</button></div>
+  <button id="exp" title="髪のGLBと設定を書き出す">⤓ 書き出す</button>
+  <button id="ptg">◀</button></div>
+ <div id="presets"></div>
  <div class="tabs" id="tabs"></div>
  <div id="tabHold"></div>
  <div id="stat">準備中…</div>
@@ -141,13 +149,13 @@ const P={};for(const k in PDEF)P[k]=PDEF[k][4];
 const COL={col:'#7a4a3a',tip:'#d9a07e',olc:'#3a1c1c',orn:'#2a2a33'};
 const ODEF={bang:'std',orn:'band',pin:0,hemCut:0,sdCut:0},OPT={...ODEF};
 const STYLES={
- lowtwin:{name:'低めツインテール',mode:'tie',tails:2,o:{bang:'std',orn:'band'},col:{col:'#d9bfae',tip:'#f3e2d6',orn:'#7a5b8c'},
+ lowtwin:{name:'低めツインテール',short:'低めツイン',mode:'tie',tails:2,o:{bang:'std',orn:'band'},col:{col:'#d9bfae',tip:'#f3e2d6',orn:'#7a5b8c'},
   v:{tieH:1.82,tieW:1.25,tieR:.1,tlen:3.7,tamt:34,tflare:.25,tcurl:.35,tlift:0,amt:84,vol:.35,bglen:1.38,bgn:11,bgjag:.35,bgflow:.25,sdlen:2.3,sdn:2,sdw:1.1,aho:1}},
- pony:{name:'高めポニーテール＋長い触覚',mode:'tie',tails:1,o:{bang:'std',orn:'band'},col:{col:'#2e2f45',tip:'#5d6390',orn:'#1c1c24'},
+ pony:{name:'高めポニーテール＋長い触覚',short:'高めポニテ',mode:'tie',tails:1,o:{bang:'std',orn:'band'},col:{col:'#2e2f45',tip:'#5d6390',orn:'#1c1c24'},
   v:{tieH:.82,tieW:0,tieR:.12,tlen:3.7,tamt:48,tflare:.5,tcurl:.35,tlift:1,amt:84,vol:.4,bglen:1.36,bgn:10,bgjag:.7,bgflow:.4,sdlen:2.5,sdn:1,sdw:.85,aho:1}},
- hime:{name:'姫カット',mode:'hang',tails:0,o:{bang:'pattsun',orn:'none',hemCut:1,sdCut:1},col:{col:'#2f2b3c',tip:'#4a4560',orn:'#c43b55'},
+ hime:{name:'姫カット',short:'姫カット',mode:'hang',tails:0,o:{bang:'pattsun',orn:'none',hemCut:1,sdCut:1},col:{col:'#2f2b3c',tip:'#4a4560',orn:'#c43b55'},
   v:{blen:4,amt:104,flare:.04,curl:0,vol:.28,bglen:1.33,bgn:17,bgw:1.05,bgflow:0,sdlen:1.3,sdn:3,sdw:1.3,aho:0,tipA:.15}},
- halfup:{name:'ハーフアップ',mode:'half',tails:1,o:{bang:'std',orn:'ribbon'},col:{col:'#8a5a44',tip:'#d8a886',orn:'#c43b55'},
+ halfup:{name:'ハーフアップ',short:'ハーフアップ',mode:'half',tails:1,o:{bang:'std',orn:'ribbon'},col:{col:'#8a5a44',tip:'#d8a886',orn:'#c43b55'},
   v:{tieH:1.15,tieW:0,tieR:.08,tlen:1.7,tamt:16,tflare:.3,tcurl:.3,tlift:.35,hsplit:1.2,blen:3.6,amt:96,flare:.22,curl:.3,vol:.45,bglen:1.36,bgn:11,bgjag:.45,sdlen:1.7,sdn:1,sdw:1,aho:1,ornS:1.15}}};
 let style='pony',seed=11;
 
@@ -428,7 +436,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';cle
 
 /* ---------------- UI ---------------- */
 const TABS=[
- ['髪型',[['プリセット',['#style']],['後ろ髪',['amt','blen','flare','curl','vol','#hem']],['結び目・テール',['tieH','tieW','tieR','hsplit','tlen','tamt','tflare','tlift','tcurl']],['髪飾り',['#orn','ornS']]]],
+ ['髪型',[['後ろ髪',['amt','blen','flare','curl','vol','#hem']],['結び目・テール',['tieH','tieW','tieR','hsplit','tlen','tamt','tflare','tlift','tcurl']],['髪飾り',['#orn','ornS']],['束の並び・初期化',['#style']]]],
  ['前髪・顔まわり',[['前髪',['#bang','bglen','bgn','bgw','bgpart','bgflow','bgjag']],['触覚・アホ毛',['sdlen','sdn','sdw','#sdcut','aho']],['束の形',['lw','lt','twist']]]],
  ['色・塗り',[['髪色',['#color']],['影',['sh1','sh2','shCool','soft','grp','det','aok']],['天使の輪',['rs','rp','rw','rj']],['光・輪郭線',['rim','lh','lv','ow','#olc']]]],
  ['表示・出力',[['顔モデル',['#face']],['視点',['#view']],['書き出し',['#export']],['設定',['#cfg']]]]];
@@ -440,8 +448,7 @@ function slider(k){const[lab,mn,mx,stp]=PDEF[k],lb=mk('label'),b=mk('b'),i=mk('i
 function colorRow(key,label,sw){const r=mk('div','row');r.append(mk('span','sub',label));const c=mk('input');c.type='color';c.value=COL[key];c.oninput=()=>{COL[key]=c.value;updateColors();if(key==='orn')rebuild()};r.appendChild(c);SL['c_'+key]={c};
  (sw||[]).forEach(([n,v,t2])=>{const b=mk('button',null,n);b.onclick=()=>{COL[key]=v;c.value=v;if(t2){COL.tip=t2;SL.c_tip.c.value=t2}updateColors()};r.appendChild(b)});return r}
 function special(id){const W=mk('div');
- if(id==='#style'){const s=mk('select');s.id='style';Object.entries(STYLES).forEach(([k,v])=>{const o=mk('option',null,v.name);o.value=k;s.appendChild(o)});s.value=style;
-  s.onchange=()=>applyStyle(s.value);const r=mk('div','row'),b1=mk('button',null,'🎲 束の並びを変える'),b2=mk('button',null,'初期値に戻す');b1.onclick=()=>{seed=(Math.random()*1e6)|0;rebuild()};b2.onclick=()=>applyStyle(style,true);r.append(b1,b2);W.append(s,r)}
+ if(id==='#style'){const r=mk('div','row'),b1=mk('button',null,'🎲 束の並びを変える'),b2=mk('button',null,'初期値に戻す');b1.onclick=()=>{seed=(Math.random()*1e6)|0;rebuild()};b2.onclick=()=>applyStyle(style,true);r.append(b1,b2);W.append(r)}
  if(id==='#color'){W.append(colorRow('col','根元',[['黒','#26222e','#4b4766'],['茶','#7a4a3a','#d9a07e'],['金','#e0b45a','#fff0b8'],['銀','#b9bccb','#eef1ff'],['ピンク','#e48aa5','#ffd2de'],['青','#3d5ab8','#8fb6ff']]),colorRow('tip','毛先'))}
  if(id==='#olc')W.append(colorRow('olc','輪郭線の色'));
  const sel=(key,opts,label)=>{const lb=mk('label',null,label),s=mk('select');opts.forEach(([v,t])=>{const o=mk('option',null,t);o.value=v;s.appendChild(o)});s.value=OPT[key];s.onchange=()=>{OPT[key]=s.value;rebuild()};SL['o_'+key]={s};W.append(lb,s)};
@@ -461,11 +468,12 @@ function special(id){const W=mk('div');
   W.append(r,r2,mk('div','sub','髪だけを出力します。頭部モデルと同じ原点・メートル単位。法線はセル塗り用のなめらかな法線、色は頂点カラーに焼き込み'))}
  if(id==='#cfg'){const ta=mk('textarea');ta.placeholder='設定JSON';const r=mk('div','row'),b1=mk('button',null,'設定を出力'),b2=mk('button',null,'設定を読込');b1.onclick=()=>ta.value=exportCfg();b2.onclick=()=>importCfg(ta.value);r.append(b1,b2);W.append(r,ta)}
  return W}
-function buildUI(){const bar=$('tabs'),hold=$('tabHold');
+function buildUI(){const bar=$('tabs'),hold=$('tabHold'),pr=$('presets');
+ Object.entries(STYLES).forEach(([k,v])=>{const b=mk('button',null,v.short||v.name);b.title=v.name;b.dataset.st=k;b.onclick=()=>applyStyle(k);pr.appendChild(b)});
  TABS.forEach(([tn,grps],ti)=>{const b=mk('button',null,tn),tab=mk('div','tab');bar.appendChild(b);hold.appendChild(tab);
-  grps.forEach(([gn,ids])=>{tab.appendChild(mk('div','gt',gn));ids.forEach(id=>{if(id[0]==='#')tab.appendChild(special(id));else tab.append(...slider(id))})});
+  grps.forEach(([gn,ids],gi)=>{const d=mk('details','grp'),su=mk('summary','gt',gn);d.appendChild(su);if(!gi||!mob())d.open=true;ids.forEach(id=>{if(id[0]==='#')d.appendChild(special(id));else d.append(...slider(id))});tab.appendChild(d)});
   b.onclick=()=>{bar.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));hold.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===tab))};if(!ti)b.click()})}
-function refreshUI(){for(const k in PDEF)if(SL[k]){SL[k].i.value=P[k];SL[k].b.textContent=fmt(k,P[k])}for(const k in OPT){const e=SL['o_'+k];if(!e)continue;if(e.s)e.s.value=OPT[k];if(e.cb)e.cb.checked=!!OPT[k]}for(const k in COL)if(SL['c_'+k])SL['c_'+k].c.value=COL[k];if($('style'))$('style').value=style}
+function refreshUI(){for(const k in PDEF)if(SL[k]){SL[k].i.value=P[k];SL[k].b.textContent=fmt(k,P[k])}for(const k in OPT){const e=SL['o_'+k];if(!e)continue;if(e.s)e.s.value=OPT[k];if(e.cb)e.cb.checked=!!OPT[k]}for(const k in COL)if(SL['c_'+k])SL['c_'+k].c.value=COL[k];document.querySelectorAll('#presets button').forEach(b=>b.classList.toggle('on',b.dataset.st===style))}
 function applyStyle(id,reset){style=id;const st=STYLES[id];for(const k in PDEF)P[k]=PDEF[k][4];Object.assign(P,st.v);Object.assign(OPT,ODEF,st.o||{});Object.assign(COL,st.col||{});refreshUI();syncUniforms();build()}
 $('mode').onchange=e=>{if(e.target.value==='real')location.href='real/'};
 
@@ -482,11 +490,11 @@ function layout(){const W=innerWidth,Hh=innerHeight,r=PNL.getBoundingClientRect(
  const dy=BOX.c[1]-ctl.target.y;ctl.target.y=BOX.c[1];camera.position.y+=dy;
  if(!zoomed){const d=camera.position.clone().sub(ctl.target).normalize();camera.position.copy(ctl.target).addScaledVector(d,fitDist())}ctl.update()}
 $('cv').addEventListener('wheel',()=>zoomed=true,{passive:true});$('cv').addEventListener('touchstart',e=>{if(e.touches.length>1)zoomed=true},{passive:true});
-function applyPanel(){PNL.classList.toggle('tall',tall&&!shut&&mob());PNL.classList.toggle('shut',shut);$('ptg').textContent=mob()?(shut?'開く ▲':tall?'閉じる ▼':'広げる ▲'):(shut?'▶ 開く':'◀ 閉じる');layout()}
+function applyPanel(){PNL.classList.toggle('tall',tall&&!shut&&mob());PNL.classList.toggle('shut',shut);$('ptg').textContent=mob()?(shut?'開く ▲':tall?'縮める ▼':'広げる ▲'):(shut?'▶ 開く':'◀');layout()}
 $('ptg').onclick=()=>{if(mob()){if(shut){shut=false;tall=false}else if(!tall)tall=true;else{tall=false;shut=true}}else shut=!shut;applyPanel()};
 (function(){const vb=$('vbar');[['正面','front'],['斜め','q'],['横','side'],['後ろ','back']].forEach(([t,v])=>{const b=mk('button',null,t);b.onclick=()=>setView(v);vb.appendChild(b)});
  const ar=mk('button',null,'回転 OFF');ar.onclick=()=>{ctl.autoRotate=!ctl.autoRotate;ar.textContent='回転 '+(ctl.autoRotate?'ON':'OFF')};vb.appendChild(ar);
- const ex=mk('button',null,'髪を書き出し');ex.onclick=()=>exportHair('all');vb.appendChild(ex)})();
+ $('exp').onclick=async e=>{e.target.disabled=true;await exportHair('all');e.target.disabled=false}})();
 function resize(){renderer.setSize(innerWidth,innerHeight,false);renderer.getDrawingBufferSize(U.uRes.value);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();applyPanel()}
 addEventListener('resize',resize);
 ['dragover','drop'].forEach(t=>addEventListener(t,ev=>{ev.preventDefault();if(t==='drop'){const f=ev.dataTransfer.files[0];if(f&&/\.glb$/i.test(f.name)){faceMsg('読込中…');f.arrayBuffer().then(b=>loadHead(b,f.name))}else toast('.glb ファイルをドロップしてください')}}));
