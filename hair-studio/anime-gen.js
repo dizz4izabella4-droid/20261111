@@ -23,7 +23,7 @@ const UP=[0,1,0];
 /* ---------------- 既定値・プリセット ---------------- */
 const PDEF={
  amt:['後ろ髪の束数',30,140,1,78],blen:['後ろ髪の長さ（下ろす髪型）',.9,5.2,.05,3.6],flare:['毛先の広がり',0,1,.01,.35],curl:['毛先（−外ハネ／＋内巻き）',-1,1,.01,.25],vol:['頭のふくらみ',0,1,.01,.45],
- tieH:['結び目の高さ（上↔下）',.55,2,.01,1.2],tlift:['テールの跳ね上がり',0,1,.01,.5],hsplit:['上で結ぶ範囲（ハーフアップ）',.8,1.6,.01,1.2],ornS:['髪飾りの大きさ',.5,2,.01,1],sdw:['触覚の幅',.5,1.8,.01,1],tieW:['結び目の左右（ツインは間隔）',-1.4,1.4,.01,0],tlen:['テールの長さ',.8,5.5,.05,3.4],tamt:['テールの束数',12,80,1,42],tflare:['テールの広がり',0,1,.01,.45],tcurl:['テールの反り・カール',0,1,.01,.35],tieR:['結び目の太さ',.06,.3,.005,.13],
+ tieH:['結び目の高さ（上↔下）',.55,2,.01,1.2],step:['段の深さ（表の層を短く）',0,1,.01,.25],inner:['内側の層の暗さ',0,.8,.01,.35],line:['束の線（髪の内側の線）',0,1,.01,.6],loose:['後れ毛',0,8,1,0],tlift:['テールの跳ね上がり',0,1,.01,.5],hsplit:['上で結ぶ範囲（ハーフアップ）',.8,1.6,.01,1.2],ornS:['髪飾りの大きさ',.5,2,.01,1],sdw:['触覚の幅',.5,1.8,.01,1],tieW:['結び目の左右（ツインは間隔）',-1.4,1.4,.01,0],tlen:['テールの長さ',.8,5.5,.05,3.4],tamt:['テールの束数',12,80,1,42],tflare:['テールの広がり',0,1,.01,.45],tcurl:['テールの反り・カール',0,1,.01,.35],tieR:['結び目の太さ',.06,.3,.005,.13],
  bglen:['前髪の長さ',1.05,1.65,.01,1.36],bgn:['前髪の束数',5,19,1,11],bgpart:['分け目',-.7,.7,.01,.12],bgflow:['流れ',0,1,.01,.35],bgjag:['ギザギザ（長短の差）',0,1,.01,.55],bgw:['前髪の幅',.6,1.6,.01,1],
  sdlen:['触覚（顔横の毛）の長さ',0,3.2,.05,1.9],sdn:['触覚の束数',0,4,1,2],aho:['アホ毛',0,3,1,1],
  lw:['束の太さ',.6,1.7,.01,1],lt:['束の厚み（平たさ）',.2,.9,.01,.42],twist:['ねじれ',0,1,.01,.3],
@@ -35,13 +35,13 @@ const COL0={col:'#7a4a3a',tip:'#d9a07e',olc:'#3a1c1c',orn:'#2a2a33'};
 const ODEF={bang:'std',orn:'band',pin:0,hemCut:0,sdCut:0};
 const STYLES={
  lowtwin:{name:'低めツインテール',short:'低めツイン',mode:'tie',tails:2,o:{bang:'std',orn:'band'},col:{col:'#d9bfae',tip:'#f3e2d6',orn:'#7a5b8c'},
-  v:{tieH:1.82,tieW:1.25,tieR:.1,tlen:3.7,tamt:34,tflare:.25,tcurl:.35,tlift:0,amt:84,vol:.35,bglen:1.38,bgn:11,bgjag:.35,bgflow:.25,sdlen:2.3,sdn:2,sdw:1.1,aho:1}},
+  v:{tieH:1.82,tieW:1.25,tieR:.1,tlen:3.7,tamt:34,tflare:.25,tcurl:.35,tlift:0,amt:84,vol:.35,bglen:1.38,bgn:11,bgjag:.35,bgflow:.25,sdlen:2.3,sdn:2,sdw:1.1,aho:1,loose:4}},
  pony:{name:'高めポニーテール＋長い触覚',short:'高めポニテ',mode:'tie',tails:1,o:{bang:'std',orn:'band'},col:{col:'#2e2f45',tip:'#5d6390',orn:'#1c1c24'},
-  v:{tieH:.82,tieW:0,tieR:.12,tlen:3.7,tamt:48,tflare:.5,tcurl:.35,tlift:1,amt:84,vol:.4,bglen:1.36,bgn:10,bgjag:.7,bgflow:.4,sdlen:2.5,sdn:1,sdw:.85,aho:1}},
- hime:{name:'姫カット',short:'姫カット',mode:'hang',tails:0,o:{bang:'pattsun',orn:'none',hemCut:1,sdCut:1},col:{col:'#2f2b3c',tip:'#4a4560',orn:'#c43b55'},
-  v:{blen:4,amt:104,flare:.04,curl:0,vol:.28,bglen:1.33,bgn:17,bgw:1.05,bgflow:0,sdlen:1.3,sdn:3,sdw:1.3,aho:0,tipA:.15}},
+  v:{tieH:.82,tieW:0,tieR:.12,tlen:3.7,tamt:48,tflare:.5,tcurl:.35,tlift:1,amt:84,vol:.4,bglen:1.36,bgn:10,bgjag:.7,bgflow:.4,sdlen:2.5,sdn:1,sdw:.85,aho:1,loose:4}},
+ hime:{name:'姫カット',short:'姫カット',mode:'hang',tails:0,o:{bang:'pattsun',orn:'none',hemCut:1,sdCut:1},col:{col:'#3b3652',tip:'#5a5478',orn:'#c43b55'},
+  v:{blen:4,amt:104,flare:.04,curl:0,vol:.28,bglen:1.33,bgn:17,bgw:1.05,bgflow:0,sdlen:1.3,sdn:3,sdw:1.3,aho:0,tipA:.15,step:0}},
  halfup:{name:'ハーフアップ',short:'ハーフアップ',mode:'half',tails:1,o:{bang:'std',orn:'ribbon'},col:{col:'#8a5a44',tip:'#d8a886',orn:'#c43b55'},
-  v:{tieH:1.15,tieW:0,tieR:.08,tlen:1.7,tamt:16,tflare:.3,tcurl:.3,tlift:.35,hsplit:1.2,blen:3.6,amt:96,flare:.22,curl:.3,vol:.45,bglen:1.36,bgn:11,bgjag:.45,sdlen:1.7,sdn:1,sdw:1,aho:1,ornS:1.15}}};
+  v:{tieH:1.15,tieW:0,tieR:.08,tlen:1.7,tamt:16,tflare:.3,tcurl:.3,tlift:.35,hsplit:1.2,blen:3.6,amt:96,flare:.22,curl:.3,vol:.45,bglen:1.36,bgn:11,bgjag:.45,sdlen:1.7,sdn:1,sdw:1,aho:1,ornS:1.15,loose:2,step:.3}}};
 
 /* 設定JSON → {style, seed, P, OPT, COL}（足りない値は既定値とプリセットで補う） */
 function normCfg(o){o=o||{};const style=STYLES[o.style]?o.style:'pony',st=STYLES[style],P={},OPT={},COL={};
@@ -71,13 +71,13 @@ function makeSurf(TAB){return d=>{if(!TAB)return[d[0]*H[0],d[1]*H[1],d[2]*H[2]];
 /* ---------------- シェーダー ---------------- */
 function materials(){
 const U={uBase:{value:new THREE.Color()},uTip:{value:new THREE.Color()},uS1:{value:new THREE.Color()},uS2:{value:new THREE.Color()},uRingC:{value:new THREE.Color()},uRimC:{value:new THREE.Color()},
- uL:{value:new THREE.Vector3(.4,.7,.6)},uLr:{value:new THREE.Vector3(-.6,.3,-.6)},uTipA:{value:.35},uSoft:{value:.03},uT1:{value:.5},uT2:{value:.3},uAOk:{value:.5},uDet:{value:.28},
+ uL:{value:new THREE.Vector3(.4,.7,.6)},uLr:{value:new THREE.Vector3(-.6,.3,-.6)},uTipA:{value:.35},uSoft:{value:.03},uT1:{value:.5},uT2:{value:.3},uAOk:{value:.5},uDet:{value:.28},uInner:{value:.35},uLine:{value:.6},
  uRS:{value:.85},uRP:{value:.42},uRW:{value:.09},uRJ:{value:.6},uRim:{value:.35},uOW:{value:1.8},uRes:{value:new THREE.Vector2(1,1)},uOC:{value:new THREE.Color()}};
 const hairVS=`attribute vec3 sn;attribute vec3 aux;uniform float uDet;varying vec3 vN,vW,vA;varying vec2 vU;
 void main(){vec4 wp=modelMatrix*vec4(position,1.);vW=wp.xyz;vN=normalize(mat3(modelMatrix)*normalize(mix(sn,normal,uDet)));vU=uv;vA=aux;gl_Position=projectionMatrix*viewMatrix*wp;}`;
-const hairFS=`uniform vec3 uBase,uTip,uS1,uS2,uRingC,uRimC,uL,uLr;uniform float uTipA,uSoft,uT1,uT2,uAOk,uRS,uRP,uRW,uRJ,uRim;varying vec3 vN,vW,vA;varying vec2 vU;
+const hairFS=`uniform vec3 uOC,uBase,uTip,uS1,uS2,uRingC,uRimC,uL,uLr;uniform float uLine,uInner,uTipA,uSoft,uT1,uT2,uAOk,uRS,uRP,uRW,uRJ,uRim;varying vec3 vN,vW,vA;varying vec2 vU;
 void main(){vec3 n=normalize(vN),V=normalize(cameraPosition-vW);
- float ao=vA.y*(1.-.18*vA.z*smoothstep(.3,.9,1.-vU.x));
+ float ao=vA.y*(1.-uInner*vA.z);
  float v=dot(n,normalize(uL))*.5+.5-(1.-ao)*uAOk;
  vec3 base=mix(uBase,uTip,uTipA*smoothstep(.4,1.,vU.x));
  vec3 c=mix(base*uS2,base*uS1,smoothstep(uT2-uSoft,uT2+uSoft,v));
@@ -87,6 +87,7 @@ void main(){vec3 n=normalize(vN),V=normalize(cameraPosition-vW);
  float top=uRW*.45,bot=-uRW*(.45+uRJ*2.2*ac*ac*(.6+.8*fract(vA.x*3.7))),e=.012;
  float ring=smoothstep(top+e,top,rr)*smoothstep(bot-e,bot,rr)*smoothstep(.05,.3,nv.z)*smoothstep(uT2,uT1+.1,v)*(1.-smoothstep(.7,.9,vU.x))*uRS;
  c=mix(c,uRingC,ring);
+ float ln=smoothstep(.8,.97,abs(vU.y))*(1.-smoothstep(.88,1.,vU.x))*step(.001,vU.x);c=mix(c,uOC,ln*uLine*.85);
  float fr=1.-max(0.,dot(n,V));c+=uRimC*smoothstep(.6,.85,fr)*smoothstep(-.1,.5,dot(n,normalize(uLr)))*uRim*ao;
  gl_FragColor=vec4(c,1.);}`;
 const hairMat=new THREE.ShaderMaterial({uniforms:U,vertexShader:hairVS,fragmentShader:hairFS});
@@ -106,7 +107,7 @@ function updateColors(U,P,COL){const b=new THREE.Color(COL.col),t=new THREE.Colo
  U.uS1.value.copy(tint(k1,1));U.uS2.value.copy(tint(k2,1.6));
  const rh={};b.getHSL(rh);U.uRingC.value.setHSL(rh.h,Math.min(1,rh.s*1.05+.08),Math.min(.93,rh.l+.32+.15*(1-rh.l)));U.uRimC.value.copy(b).lerp(new THREE.Color(1,.95,1),.6).multiplyScalar(.6);
  U.uOC.value.copy(new THREE.Color(COL.olc))}
-function applyUniforms(M,P,COL){const U=M.U;U.uTipA.value=P.tipA;U.uSoft.value=P.soft;U.uT1.value=.5;U.uT2.value=.5-.22*(.4+P.sh2);U.uAOk.value=P.aok*.6;U.uDet.value=P.det;
+function applyUniforms(M,P,COL){const U=M.U;U.uTipA.value=P.tipA;U.uSoft.value=P.soft;U.uT1.value=.5;U.uT2.value=.5-.22*(.4+P.sh2);U.uAOk.value=P.aok*.6;U.uDet.value=P.det;U.uInner.value=P.inner;U.uLine.value=P.line;
  U.uRS.value=P.rs;U.uRP.value=P.rp;U.uRW.value=P.rw;U.uRJ.value=P.rj;U.uRim.value=P.rim;U.uOW.value=P.ow;updateColors(U,P,COL)}
 
 
@@ -131,30 +132,33 @@ function tiePoints(st){const n=st.tails;if(!n)return[];
  const mk=ph=>{const d=dirA(P.tieH,ph);return{p:madd(surf(d),d,.05+P.tieR*.4),ph}};
  return n===1?[mk(1.5*Math.PI+P.tieW*.6)]:[-1,1].map(s=>mk(1.5*Math.PI+s*Math.max(.35,Math.abs(P.tieW))))}
 /* 頭皮の根元を均等に配る（フィボナッチ球＋ゆらぎ） */
-function scalpRoots(n,r){const out=[],N=Math.round(n/.47);
- for(let i=0;i<N;i++){const y=1-2*(i+.5)/N,th=Math.acos(y)+(r()-.5)*.05,ph=(i*2.39996+seed*.37+(r()-.5)*.08)%TAU;
-  const hl=hairline(ph);if(th<hl-.04)out.push([th,ph,hl])}return out}
+function scalpRoots(n,r,salt,thMax){const out=[],N=Math.round(n/.47);salt=salt||0;
+ for(let i=0;i<N;i++){const y=1-2*(i+.5)/N,th=Math.acos(y)+(r()-.5)*.05,ph=(i*2.39996+seed*.37+salt+(r()-.5)*.08)%TAU;
+  const hl=hairline(ph);if(th<hl-.04&&(!thMax||th<thMax))out.push([th,ph,hl])}return out}
+/* 層：in=内側（幅広・頭に近い・暗い）／mid=中間／out=表（太め・外側・天使の輪とシルエット担当） */
+const LY={in:{w:1.5,off:.5,bul:.5,dark:.85},mid:{w:1,off:1,bul:1,dark:.3},out:{w:1.25,off:1,bul:1.35,dark:0,add:.035}};
 const trimY=(pts,y)=>{for(let i=1;i<pts.length;i++)if(pts[i][1]<y){const a=pts[i-1],b=pts[i],k=(a[1]-y)/((a[1]-b[1])||1);return pts.slice(0,i).concat([vmix(a,b,k)])}return pts};
 /* 根元 → 結び目へ集まる束 */
-function tieLock(L,th0,ph0,hl,T,r,extra){const d0=dirA(th0,ph0),tp=T.p,dt=nrm(tp),rnd=r(),M=22,pts=[],ga=r()*TAU,gr=Math.sqrt(r())*P.tieR*.7;
- const sd=nrm(cross(dt,UP)),disk=madd(mul(sd,Math.cos(ga)*gr),UP,Math.sin(ga)*gr*.8),lay=.012+.035*(1-th0/2.2)*(.5+.5*rnd)+(extra||0);
- for(let i=0;i<=M;i++){const q=i/M,dd=nrm(vmix(d0,dt,q));let p=madd(surf(dd),dd,lay+(.025+.07*P.vol)*Math.sin(Math.PI*q)*(1-q*.4));p=vmix(p,add(tp,disk),sm(.82,1,q));pts.push(p)}
- L.push({part:'back',pts,w:.15*P.lw*(1.1-.25*th0/2),t:P.lt,tip:'gather',ctr:headCtr,layer:th0/hl,rnd,bulge:.15})}
+function tieLock(L,th0,ph0,hl,T,r,extra,ly){const Y=LY[ly||'mid'];const d0=dirA(th0,ph0),tp=T.p,dt=nrm(tp),rnd=r(),M=22,pts=[],ga=r()*TAU,gr=Math.sqrt(r())*P.tieR*.7;
+ const sd=nrm(cross(dt,UP)),disk=madd(mul(sd,Math.cos(ga)*gr),UP,Math.sin(ga)*gr*.8),lay=(.012+.035*(1-th0/2.2)*(.5+.5*rnd))*Y.off+(extra||0)+(Y.add||0)*(1+P.vol);
+ for(let i=0;i<=M;i++){const q=i/M,dd=nrm(vmix(d0,dt,q));let p=madd(surf(dd),dd,lay+(.025+.07*P.vol)*Y.bul*Math.sin(Math.PI*q)*(1-q*.4));p=vmix(p,add(tp,disk),sm(.82,1,q));pts.push(p)}
+ L.push({part:'back',pts,w:.15*Y.w*P.lw*(1.1-.25*th0/2),t:P.lt,tip:'gather',ctr:headCtr,layer:Y.dark,rnd,bulge:.15})}
 /* 根元 → 頭に沿って下ろす束（裾を切りそろえることもできる） */
-function hangLock(L,th0,ph0,hl,r,front){const rnd=r(),cut=!!OPT.hemCut,dd=((ph0-Math.PI/2+3*Math.PI)%TAU)-Math.PI,sg=dd>=0?1:-1,ad=Math.abs(dd);
- const phE=ad<1.3?Math.PI/2+sg*(1.3+.12*rnd):ph0,thE=Math.max(1.62+.1*rnd,th0+.08),PA=10,pts=[],lay=.014+.05*P.vol*(1-th0/2)*(.6+.4*rnd);
- for(let i=0;i<=PA;i++){const q=i/PA;pts.push(headPt(lerp(th0,thE,q),lerp(ph0,phE,q),lay+(.03+.08*P.vol)*Math.sin(Math.PI*q*.9)))}
+function hangLock(L,th0,ph0,hl,r,front,ly){const Y=LY[ly||'mid'],rnd=r(),cut=!!OPT.hemCut,dd=((ph0-Math.PI/2+3*Math.PI)%TAU)-Math.PI,sg=dd>=0?1:-1,ad=Math.abs(dd);
+ const phE=ad<1.3?Math.PI/2+sg*(1.3+.12*rnd):ph0,thE=Math.max(1.62+.1*rnd,th0+.08),PA=10,pts=[],lay=(.014+.05*P.vol*(1-th0/2)*(.6+.4*rnd))*Y.off+(Y.add||0)*(1+P.vol);
+ for(let i=0;i<=PA;i++){const q=i/PA;pts.push(headPt(lerp(th0,thE,q),lerp(ph0,phE,q),lay+(.03+.08*P.vol)*Y.bul*Math.sin(Math.PI*q*.9)))}
  const E=pts[PA],hd=nrm([E[0],0,E[2]]),wF=1-dFront(phE)/Math.PI;
- const hem=-(P.blen+front*(wF-.5)*2)-(cut?.02*rnd:.25*rnd*rnd*(1+P.flare)),Ls=Math.max(.3,E[1]-hem),PT=Math.max(8,Math.round(Ls/.13));
+ const bl=P.blen*(ly==='out'?1-.5*P.step:ly==='in'?.97:1),hem=-(bl+front*(wF-.5)*2)-(cut?.02*rnd:.25*rnd*rnd*(1+P.flare)),Ls=Math.max(.3,E[1]-hem),PT=Math.max(8,Math.round(Ls/.13));
  const sk=Math.abs(hd[0])*sm(.6,1.6,E[1]-hem),sx=Math.sign(E[0])||1;
  for(let j=1;j<=PT;j++){const u=j/PT,out=P.flare*Ls*.22*sm(0,.7,u)+.03*Math.sin(Math.PI*u)-P.curl*Ls*.16*sm(.72,1,u)*(.6+.4*rnd);
   const back=sk*sm(0,.5,u)*(.5+.25*rnd),inw=sk*.22*sm(0,.6,u);
   pts.push(pushOut([E[0]+hd[0]*out-sx*inw,E[1]-Ls*u,E[2]+hd[2]*out-back],.03+lay))}
- L.push({part:'back',pts,w:.16*P.lw,t:P.lt,tip:cut?'cut':'point',ts:.55,ctr:headCtr,layer:th0/hl,rnd,bulge:cut?.12:.25})}
-function genScalpTie(L,st,ties,r){for(const[th0,ph0,hl]of scalpRoots(P.amt,r)){let T=ties[0];if(ties.length>1)T=ties[(dirA(th0,ph0)[0]>0)===(ties[1].p[0]>0)?1:0];tieLock(L,th0,ph0,hl,T,r)}}
-function genScalpHang(L,st,r){for(const[th0,ph0,hl]of scalpRoots(P.amt,r))hangLock(L,th0,ph0,hl,r,st.front||0)}
+ L.push({part:'back',pts,w:.16*Y.w*P.lw,t:P.lt,tip:cut?'cut':'point',ts:.55,ctr:headCtr,layer:Y.dark,rnd,bulge:cut?.12:.25})}
+const LAYERS=[['in',.45,1.3,0],['mid',.75,0,0],['out',.3,2.1,1.3]];
+function genScalpTie(L,st,ties,r){for(const[ly,k,salt,tm]of LAYERS)for(const[th0,ph0,hl]of scalpRoots(P.amt*k,r,salt,tm)){let T=ties[0];if(ties.length>1)T=ties[(dirA(th0,ph0)[0]>0)===(ties[1].p[0]>0)?1:0];tieLock(L,th0,ph0,hl,T,r,0,ly)}}
+function genScalpHang(L,st,r){for(const[ly,k,salt,tm]of LAYERS)for(const[th0,ph0,hl]of scalpRoots(P.amt*k,r,salt,tm))hangLock(L,th0,ph0,hl,r,st.front||0,ly)}
 /* ハーフアップ：上の範囲は結び目へ、下は下ろす。結ぶ束は下ろす束の上に重ねる */
-function genScalpHalf(L,st,ties,r){for(const[th0,ph0,hl]of scalpRoots(P.amt,r)){if(th0<P.hsplit)tieLock(L,th0,ph0,hl,ties[0],r,.03);else hangLock(L,th0,ph0,hl,r,0)}}
+function genScalpHalf(L,st,ties,r){for(const[ly,k,salt]of LAYERS)for(const[th0,ph0,hl]of scalpRoots(P.amt*k,r,salt)){if(th0<P.hsplit)tieLock(L,th0,ph0,hl,ties[0],r,.03,ly);else hangLock(L,th0,ph0,hl,r,0,ly==='out'?'mid':ly)}}
 /* テール：結び目から出る束。中心軸（3次ベジェ）に沿って、断面内の位置を広げてから毛先でまとめる */
 function bez(a,b,c,d,t){const u=1-t;return[0,1,2].map(k=>u*u*u*a[k]+3*u*u*t*b[k]+3*u*t*t*c[k]+t*t*t*d[k])}
 function genTail(L,T,r,idx){const tp=T.p,o=nrm([tp[0],0,tp[2]]),Lt=P.tlen,c=P.tcurl,f=P.tflare,lf=P.tlift;
@@ -167,12 +171,14 @@ function genTail(L,T,r,idx){const tp=T.p,o=nrm([tp[0],0,tp[2]]),Lt=P.tlen,c=P.tc
  for(let s=0;s<n;s++){const rnd=r(),a=s*2.39996+r()*.3,rr=Math.sqrt((s+.5)/n),Ls=1-.3*r()*r()-.12*rr*r(),M=30,pts=[],cs=[];
   for(let i=0;i<=M;i++){const u=i/M*Ls,[c0,[,e1_,e2_]]=axAt(u),spread=P.tieR*(1+f*3.2*Math.sin(Math.PI*Math.min(1,u/.9)))*(1-.7*sm(.5,1,u))*rr,aa=a+P.twist*1.6*u;
    pts.push(madd(madd(c0,e1_,Math.cos(aa)*spread),e2_,Math.sin(aa)*spread));cs.push(c0)}
-  L.push({part:'tail',pts,w:.14*P.lw*(1.15-.3*rr),t:P.lt,tip:'point',ts:.45,ctr:i=>cs[i],layer:1-rr,rnd,bulge:.55})}
+  L.push({part:'tail',pts,w:.14*P.lw*(1.15-.3*rr),t:P.lt,tip:'point',ts:.45,ctr:i=>cs[i],layer:.8*(1-rr),rnd,bulge:.55})}
  return{AX,o}}
 /* 前髪：種類ごとに作り分け（標準の束／ぱっつん／シースルー／センター分け／流し） */
-function genBangs(L,r){const ty=OPT.bang;let n=Math.round(P.bgn),pt=P.bgpart,spread=2.25,wM=1,flow=P.bgflow;
+/* 前髪は2層：奥（幅広・頭寄り・少し短く暗い）→ 手前（とがった束）。シースルーは奥を作らない */
+function genBangs(L,r){if(OPT.bang!=='see')bangPass(L,r,'back');bangPass(L,r,'front')}
+function bangPass(L,r,pass){const ty=OPT.bang,bk=pass==='back';let n=Math.round(P.bgn*(bk?.6:1)),pt=P.bgpart,spread=2.25,wM=bk?1.35:1,flow=P.bgflow;
  if(ty==='pattsun'){spread=1.9;flow=0}if(ty==='see'){n=Math.max(4,Math.round(n*.6));wM=.6}if(ty==='center')pt=0;
- const sw=Math.sign(pt)||1,cutY=headPt(P.bglen,Math.PI/2,0)[1];
+ const sw=Math.sign(pt)||1,cutY=headPt(P.bglen,Math.PI/2,0)[1]+(bk?.03:0),thB=bk?-.06:0,dB=bk?-.014:0;
  for(let k=0;k<n;k++){const rnd=r();let dph=((k+.5)/n-.5)*spread;if(ty==='center')dph=(Math.sign(dph)||1)*(.28+Math.abs(dph)*.8);
   const side=dph>=0?1:-1,ad=Math.abs(dph),M=26,th0=.32+.1*r();let thE,ph1,tip='point';
   const ph0=Math.PI/2+pt+dph*.5;ph1=Math.PI/2+pt+dph*(1+.12*ad)+side*flow*.22;
@@ -181,10 +187,15 @@ function genBangs(L,r){const ty=OPT.bang;let n=Math.round(P.bgn),pt=P.bgpart,spr
   else if(ty==='see'){thE=P.bglen+.02+P.bgjag*(r()-.5)*.08+.12*sm(.8,1.1,ad)}
   else if(ty==='center'){thE=P.bglen-.06+.25*sm(.3,1.15,ad)+P.bgjag*(r()-.5)*.05;ph1+=side*(.25+.35*flow)}
   else{thE=P.bglen-.05+sw*dph*.1+P.bgjag*(r()-.5)*.06;ph1=Math.PI/2+pt+dph*(1+.1*ad)+sw*(.25+.45*flow)}
-  const dep=.03+.016*(k%2)+.01*rnd;let pts=[];
+  thE+=thB;const dep=.03+.016*(k%2)+.01*rnd+dB;let pts=[];
   for(let i=0;i<=M;i++){const q=i/M,qq=q*q;pts.push(headPt(lerp(th0,thE,q),lerp(ph0,ph1,qq)+(ty==='pattsun'?0:Math.sin(q*Math.PI)*flow*.08*side),dep+.035*Math.sqrt(q)+(.02+.04*P.vol)*Math.sin(Math.PI*q)-(ty==='pattsun'?0:.02*sm(.8,1,q))))}
   if(tip==='cut')pts=trimY(pts,cutY+(r()-.5)*.012);
-  L.push({part:'bangs',pts,w:.2*P.bgw*P.lw*wM*(1-.25*ad/1.12)*(ty==='pattsun'?.95:1),t:P.lt*.8,tip,ts:.4,ctr:headCtr,layer:0,rnd,bulge:ty==='pattsun'?.05:.2})}}
+  L.push({part:'bangs',pts,w:.2*P.bgw*P.lw*wM*(1-.25*ad/1.12)*(ty==='pattsun'?.95:1),t:P.lt*.8,tip,ts:.4,ctr:headCtr,layer:bk?.6:0,rnd,bulge:ty==='pattsun'?.05:.2})}}
+/* 後れ毛：うなじと耳の前に細い毛 */
+function genLoose(L,r){const n=Math.round(P.loose);for(let k=0;k<n;k++){const rnd=r(),nape=k%2===0,s=(k>>1)%2?1:-1;
+ const ph=nape?1.5*Math.PI+s*(.25+.35*r()):Math.PI/2+s*(1.32+.08*r()),th=nape?2.05+.1*r():1.32+.06*r(),b=headPt(th,ph,.02),o=nrm([b[0],0,b[2]]),Ls=(nape?.45:.75)+.35*r(),pts=[];
+ for(let i=0;i<=14;i++){const u=i/14;pts.push(pushOut(madd(madd(b,UP,-Ls*u),o,.05*Math.sin(Math.PI*u*1.2)+.03*u),.03))}
+ L.push({part:'side',pts,w:.042*P.lw,t:.6,tip:'point',ts:.15,ctr:headCtr,layer:.3,rnd,bulge:.2})}}
 /* 触覚：こめかみから耳の前を通って垂れる。切りそろえると姫毛になる */
 function genSide(L,r){const n=Math.round(P.sdn);if(!n||P.sdlen<.05)return;const cut=!!OPT.sdCut,yCut=headPt(1.45,Math.PI/2+1.1,.05)[1]-P.sdlen;
  for(const side of[1,-1])for(let k=0;k<n;k++){const rnd=r(),ph0=Math.PI/2+side*(.88+.13*k+.04*rnd),ph1=Math.PI/2+side*(1.1+.1*k),th0=.72+.05*k,th1=1.45,pts=[];
@@ -267,7 +278,7 @@ function volumeField(groups,grp){const h=.07;let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,
  TP.forEach((T,i)=>{const ax=genTail(L,T,r,i),t=nrm(sub(ax.AX[2],ax.AX[0]));
   if(OPT.orn==='ribbon')ribbonAt(madd(T.p,ax.o,P.tieR+.04),ax.o,P.ornS,COL.orn);else if(OPT.orn!=='none')ornAtTie(T,t,ax.o)});
  if(OPT.pin)hairpins();
- genBangs(L,r);genSide(L,r);genAhoge(L,r);
+ genBangs(L,r);genSide(L,r);genAhoge(L,r);genLoose(L,r);
  const G={};PARTS.forEach(p=>G[p]={pos:[],nor:[],uv:[],aux:[],idx:[]});
  buildShell(G.shell);L.forEach(lk=>buildLock(lk,G[lk.part]));
  volumeField(PARTS.map(p=>G[p]).filter(B=>B.pos.length),P.grp);
