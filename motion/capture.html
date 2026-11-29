@@ -97,7 +97,7 @@ pre{background:#0d0f12;border:1px solid var(--line);border-radius:6px;padding:8p
   #app{display:flex;flex-direction:column;min-width:0;height:auto;min-height:100dvh}
   #previewPane{display:flex;flex-direction:column;min-height:0;order:0}
   #stage{height:38vh;height:38dvh;min-height:220px;max-height:360px;flex:none}
-  #pip{width:min(34vw,150px);right:8px;bottom:8px}
+  #pip{width:min(26vw,104px);right:8px;top:8px;bottom:auto} /* カメラ映像は小さく右上に。モデルは左寄せ（resize） */
   #status{left:8px;top:8px;padding:5px 8px;font-size:12px;max-width:72%}
   #guide{width:min(420px,calc(100% - 24px));padding:14px 16px}
   #playbackDock{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 10px;padding:10px 12px}
@@ -474,7 +474,7 @@ const NAMES = ["nose","l_eye_in","l_eye","l_eye_out","r_eye_in","r_eye","r_eye_o
 const CONN = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[27,29],[29,31],[27,31],[24,26],[26,28],[28,30],[30,32],[28,32],[15,19],[16,20],[0,7],[0,8],[9,10]];
 const $ = id => document.getElementById(id);
 const vid = $("pip");
-vid.style.cssText = "position:absolute;right:12px;bottom:12px;width:220px;border:1px solid #323741;border-radius:6px;background:#000;display:none";
+vid.style.display = "none"; // 位置と大きさはCSS（#pip）で決める。スマホでは小さく右上に出す
 const setStatus = s => $("status").textContent = s;
 const setNext = s => $("nextTxt").textContent = s;
 const hideGuide = () => $("guide").style.display = "none";
@@ -516,7 +516,10 @@ async function enable3D() {
   const colOf = (p, q) => p >= 11 && q >= 11 && p % 2 && q % 2 ? 0x5fd0c5 : p >= 11 && q >= 11 && !(p % 2) && !(q % 2) ? 0xffa94d : 0xcfd4dc;
   const bones3d = CONN.map(([p, q]) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 1, 8), new THREE.MeshBasicMaterial({color: colOf(p, q)})); scene.add(m); return m; });
   const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _Y = new THREE.Vector3(0, 1, 0);
-  function resize() { if (!renderer) return; const r = $("stage").getBoundingClientRect(); if (!r.height) return; renderer.setSize(r.width, r.height, false); camera.aspect = r.width / r.height; camera.updateProjectionMatrix(); }
+  function resize() { if (!renderer) return; const r = $("stage").getBoundingClientRect(); if (!r.height) return; renderer.setSize(r.width, r.height, false); camera.aspect = r.width / r.height;
+    // スマホでは右上のカメラ映像と重ならないよう、モデルを左に寄せて描く
+    if (matchMedia("(max-width: 760px)").matches) camera.setViewOffset(r.width, r.height, r.width * 0.16, 0, r.width, r.height); else camera.clearViewOffset();
+    camera.updateProjectionMatrix(); }
   addEventListener("resize", resize); resize();
   function showPose(f, o = [0, 0, 0]) { // f: 99要素, o: 全体の移動量
     for (let i = 0; i < 33; i++) dots[i].position.set(f[i*3] + o[0], f[i*3+1] + o[1], f[i*3+2] + o[2]);
