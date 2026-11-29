@@ -232,6 +232,8 @@ function assemble(faceBuf, hair, adj) {
     const M = hairMatrix(hair.pivot, adj); if (M) hn.matrix = M;
     J.nodes.push(hn); const sc = J.scenes[J.scene || 0]; sc.nodes = sc.nodes.filter(i => !kids.includes(i)).concat([J.nodes.length - 1]);
   }
+  /* アッセンブル！が髪つき顔を「髪型」と誤判定しないよう、種別を顔と明記する */
+  { const sc0 = J.scenes[J.scene || 0]; sc0.extras = Object.assign({}, sc0.extras, { partType: 'face' }); }
   J.buffers = [{ byteLength: blen }];
   J.asset = Object.assign({}, J.asset, { generator: ((J.asset || {}).generator || 'elena-head') + ' + 顔作成ツール' });
   let js = new TextEncoder().encode(JSON.stringify(J)); const jpad = (4 - js.length % 4) % 4; if (jpad) { const t = new Uint8Array(js.length + jpad); t.set(js); t.fill(32, js.length); js = t; }
