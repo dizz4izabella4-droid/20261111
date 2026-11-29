@@ -1732,11 +1732,43 @@ G.define('world', ['texgen'], function (ctx) {
       var ao = o.noAO ? 1 : aoAt(_v.x, _v.y, _v.z, _n.x, _n.y, _n.z);
       if (o.ao) ao *= o.ao(_v, _n);
       var st = o.stain ? stainAt(_v.x, _v.y, _v.z) : null;
-      b.col.push(tr * ao * (st ? st[0] : 1), tg * ao * (st ? st[1] : 1), tb * ao * (st ? st[2] : 1));
+      var dr = 1, dg = 1, db = 1;
+      if (PHOTO && _n.y > 0.75 && DUSTY[key]) { var dk = DUSTY[key] * sm(0.75, 0.95, _n.y); dr = 1 + 0.08 * dk; dg = 1 + 0.12 * dk; db = 1 + 0.22 * dk; } // 上向きの面にうっすら積もったほこり
+      b.col.push(tr * ao * dr * (st ? st[0] : 1), tg * ao * dg * (st ? st[1] : 1), tb * ao * db * (st ? st[2] : 1));
     }
   }
   function seg(d, s) { return Math.max(1, Math.ceil(d / (s || 0.6))); }
-  function bx(key, w, h, d, M, o) { add(key, new THREE.BoxGeometry(w, h, d, seg(w), seg(h), seg(d)), M, o); }
+  // テッサ (2026-11-29, 第二次改修 rev.3): PHOTO 有効時は箱の角を丸める（面取り）。角の丸みが光を拾い、CG らしい鋭い角が消える。
+  // 等間隔の分割に加えて各辺に 2 段の帯を作り、帯の頂点を内側の箱から半径 r の円弧へ押し出す。法線も円弧に合わせる。
+  var PHOTO = !!(G.quality && G.quality.photo);
+  var DUSTY = { furn: 1, trim: 0.7, metal: 0.8, sheet: 0.6, canvas: 0.6, floor: 0.25 };
+  var BAND = [0, 0.29289, 1];
+  function roundedBox(w, h, d, r, sx, sy, sz) {
+    r = Math.min(r, 0.25 * Math.min(w, h, d));
+    var g = new THREE.BoxGeometry(w, h, d, sx + 4, sy + 4, sz + 4), P = g.attributes.position, N = g.attributes.normal;
+    var hs = [w / 2, h / 2, d / 2], ns = [sx + 4, sy + 4, sz + 4], c = [0, 0, 0], inner = [0, 0, 0], off = [0, 0, 0];
+    function remap(v, hh, n) {
+      var k = Math.round((v + hh) / (2 * hh) * n);
+      if (k <= 2) return -hh + r * BAND[k];
+      if (k >= n - 2) return hh - r * BAND[n - k];
+      return -hh + r + (k - 2) / (n - 4) * (2 * hh - 2 * r);
+    }
+    for (var i = 0; i < P.count; i++) {
+      c[0] = remap(P.getX(i), hs[0], ns[0]); c[1] = remap(P.getY(i), hs[1], ns[1]); c[2] = remap(P.getZ(i), hs[2], ns[2]);
+      var L2 = 0;
+      for (var a = 0; a < 3; a++) { var lim = hs[a] - r; inner[a] = Math.max(-lim, Math.min(lim, c[a])); off[a] = c[a] - inner[a]; L2 += off[a] * off[a]; }
+      if (L2 > 1e-14) {
+        var L = Math.sqrt(L2);
+        P.setXYZ(i, inner[0] + off[0] / L * r, inner[1] + off[1] / L * r, inner[2] + off[2] / L * r);
+        N.setXYZ(i, off[0] / L, off[1] / L, off[2] / L);
+      } else P.setXYZ(i, c[0], c[1], c[2]);
+    }
+    return g;
+  }
+  function bx(key, w, h, d, M, o) {
+    if (PHOTO) { add(key, roundedBox(w, h, d, key === 'plaster' ? 0.01 : 0.007, Math.max(0, seg(w) - 1), Math.max(0, seg(h) - 1), Math.max(0, seg(d) - 1)), M, o); return; }
+    add(key, new THREE.BoxGeometry(w, h, d, seg(w), seg(h), seg(d)), M, o);
+  }
   function cyl(key, r0, r1, h, n, M, o) { add(key, new THREE.CylinderGeometry(r0, r1, h, n || 8, 1), M, o); }
   function lathe(key, prof, n, M, o) {
     add(key, new THREE.LatheGeometry(prof.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), n || 8), M, o);
@@ -1772,7 +1804,7 @@ G.define('world', ['texgen'], function (ctx) {
     var L = z1 - z0 - 0.004; if (L < 0.08) return;
     var t = 0.68 + rnd() * 0.42, k = Math.floor(rnd() * 8);
     var M = extra || T(cx, -0.015 + (rnd() - 0.5) * 0.005, (z0 + z1) / 2, (rnd() - 0.5) * 0.004, 0, (rnd() - 0.5) * 0.01);
-    add('floor', new THREE.BoxGeometry(PW - 0.005, 0.03, L, 1, 1, seg(L, 0.5)), M,
+    add('floor', PHOTO ? roundedBox(PW - 0.005, 0.03, L, 0.004, 0, 0, Math.max(0, seg(L, 0.5) - 1)) : new THREE.BoxGeometry(PW - 0.005, 0.03, L, 1, 1, seg(L, 0.5)), M,
       { grain: 'z', su: PW * 10, sv: 2.6, ou: (k + 0.5) / 8, ov: rnd() * 5, tint: [t, t * 0.96, t * 0.9] });
   }
   for (var i = 0; i < NP; i++) {
@@ -1826,6 +1858,30 @@ G.define('world', ['texgen'], function (ctx) {
       bx('trim', bay - 0.13, 0.5, 0.012, W(side, c, 0.55, 0.006), { grain: 'y', tint: 0.85 });
       bx('trim', bay - 0.22, 0.4, 0.012, W(side, c, 0.55, 0.014), { grain: 'y', tint: 0.9 });
     }
+  }
+
+  // ------------------------------------------------------------ peeling wallpaper (テッサ 2026-11-29, PHOTO 有効時)
+  // 壁紙がはがれて垂れ下がる帯。はがれた跡には暗い漆喰が見える。紙は上端だけ壁に付いて、下へ行くほど手前に反る。
+  function peel(side, u, y, w, h, curl, tilt) {
+    plane('plaster', w * 1.05, h * 1.02, W(side, u, y, 0.002), { world: true, us: 1.4, ou: 0, ov: 0, tint: 0.55 }, 2, 4);
+    var g = new THREE.PlaneGeometry(w, h, 3, 10), P = g.attributes.position, ROWS = 10, ys = [], zs = [], yy0 = h / 2, zz0 = 0;
+    ys[0] = yy0; zs[0] = zz0;
+    for (var k = 1; k <= ROWS; k++) { // 紙の長さに沿って角度を足し込む（下へ行くほど強く反る）
+      var t = (k - 0.5) / ROWS, phi = curl * t * t, ds = h / ROWS;
+      yy0 -= Math.cos(phi) * ds; zz0 += Math.sin(phi) * ds; ys[k] = yy0; zs[k] = zz0;
+    }
+    for (var i = 0; i < P.count; i++) {
+      var x = P.getX(i), row = Math.round((h / 2 - P.getY(i)) / h * ROWS), tt = row / ROWS;
+      P.setXYZ(i, x + (tilt || 0) * tt * tt * w, ys[row], zs[row] + 0.004 + 0.003 * tt * Math.sin(x * 37.0));
+    }
+    g.computeVertexNormals();
+    add('wallpaper', g, W(side, u, y, 0.003), { world: true, us: 0.9, ou: 0, ov: 0, stain: true, tint: 0.92 });
+  }
+  if (PHOTO) {
+    peel('back', -2.3, 2.05, 0.42, 0.75, 1.6, 0.15);
+    peel('left', 0.7, 1.95, 0.36, 0.6, 1.2, -0.1);
+    peel('right', 2.3, 2.2, 0.5, 0.55, 2.0, 0.2);
+    peel('front', -1.6, 1.85, 0.38, 0.7, 1.4, -0.12);
   }
 
   // ------------------------------------------------------------ ceiling
