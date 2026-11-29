@@ -23,7 +23,7 @@ const UP=[0,1,0];
 /* ---------------- 既定値・プリセット ---------------- */
 const PDEF={
  amt:['後ろ髪の束数',30,140,1,78],blen:['後ろ髪の長さ（下ろす髪型）',.9,5.2,.05,3.6],flare:['毛先の広がり',0,1,.01,.35],curl:['毛先（−外ハネ／＋内巻き）',-1,1,.01,.25],vol:['頭のふくらみ',0,1,.01,.45],
- tieH:['結び目の高さ（上↔下）',.55,2,.01,1.2],step:['段の深さ（表の層を短く）',0,1,.01,.25],inner:['内側の層の暗さ',0,.8,.01,.35],line:['束の線（髪の内側の線）',0,1,.01,.6],split:['毛先の割れ',0,1,.01,.45],puff:['ふんわり感（束が途中でふくらむ）',0,1,.01,.45],rlift:['根元の立ち上がり',0,1,.01,.4],messy:['毛先の散り（向きのばらつき）',0,1,.01,.15],stray:['はみ出す束',0,1,.01,0],bgsub:['前髪のまとまり（1つの束の毛先の数）',1,3,1,2],bgvol:['前髪の浮き・ふくらみ',0,1,.01,.45],bgin:['前髪の毛先の向き（−外／＋内）',-1,1,.01,.35],bggap:['前髪のすき間',0,1,.01,.3],sdin:['触覚の内巻き（頬を囲む）',0,1,.01,.2],edge:['影の境目の色帯',0,1,.01,.6],ring2:['2本目の天使の輪',0,1,.01,.45],fsh:['前髪の落ち影（長さ）',0,.2,.005,.07],loose:['後れ毛',0,8,1,0],tlift:['テールの跳ね上がり',0,1,.01,.5],hsplit:['上で結ぶ範囲（ハーフアップ）',.8,1.6,.01,1.2],ornS:['髪飾りの大きさ',.5,2,.01,1],sdw:['触覚の幅',.5,1.8,.01,1],tieW:['結び目の左右（ツインは間隔）',-1.4,1.4,.01,0],tlen:['テールの長さ',.8,5.5,.05,3.4],tamt:['テールの束数',12,80,1,42],tflare:['テールの広がり',0,1,.01,.45],tcurl:['テールの反り・カール',0,1,.01,.35],tieR:['結び目の太さ',.06,.3,.005,.13],
+ tieH:['結び目の高さ（上↔下）',.55,2,.01,1.2],step:['段の深さ（表の層を短く）',0,1,.01,.25],inner:['内側の層の暗さ',0,.8,.01,.35],line:['束の線（髪の内側の線）',0,1,.01,.6],split:['毛先の割れ',0,1,.01,.45],hts:['裾の毛先のとがり',0,1,.01,.6],puff:['ふんわり感（束が途中でふくらむ）',0,1,.01,.45],rlift:['根元の立ち上がり',0,1,.01,.4],messy:['毛先の散り（向きのばらつき）',0,1,.01,.15],stray:['はみ出す束',0,1,.01,0],bgsub:['前髪のまとまり（1つの束の毛先の数）',1,3,1,2],bgvol:['前髪の浮き・ふくらみ',0,1,.01,.45],bgin:['前髪の毛先の向き（−外／＋内）',-1,1,.01,.35],bggap:['前髪のすき間',0,1,.01,.3],sdin:['触覚の内巻き（頬を囲む）',0,1,.01,.2],edge:['影の境目の色帯',0,1,.01,.6],ring2:['2本目の天使の輪',0,1,.01,.45],fsh:['前髪の落ち影（長さ）',0,.2,.005,.07],loose:['後れ毛',0,8,1,0],tlift:['テールの跳ね上がり',0,1,.01,.5],hsplit:['上で結ぶ範囲（ハーフアップ）',.8,1.6,.01,1.2],ornS:['髪飾りの大きさ',.5,2,.01,1],sdw:['触覚の幅',.5,1.8,.01,1],tieW:['結び目の左右（ツインは間隔）',-1.4,1.4,.01,0],tlen:['テールの長さ',.8,5.5,.05,3.4],tamt:['テールの束数',12,80,1,42],tflare:['テールの広がり',0,1,.01,.45],tcurl:['テールの反り・カール',0,1,.01,.35],tieR:['結び目の太さ',.06,.3,.005,.13],
  bglen:['前髪の長さ',1.05,1.65,.01,1.36],bgn:['前髪の束数',5,19,1,11],bgpart:['分け目',-.7,.7,.01,.12],bgflow:['流れ',0,1,.01,.35],bgjag:['ギザギザ（長短の差）',0,1,.01,.55],bgw:['前髪の幅',.6,1.6,.01,1],
  sdlen:['触覚（顔横の毛）の長さ',0,3.2,.05,1.9],sdn:['触覚の束数',0,4,1,2],aho:['アホ毛',0,3,1,1],
  lw:['束の太さ',.6,1.7,.01,1],lt:['束の厚み（平たさ）',.2,.9,.01,.42],twist:['ねじれ',0,1,.01,.3],
@@ -41,15 +41,15 @@ const STYLES={
  hime:{name:'姫カット',short:'姫カット',mode:'hang',tails:0,o:{bang:'pattsun',orn:'none',hemCut:1,sdCut:1},col:{col:'#3b3652',tip:'#5a5478',orn:'#c43b55'},
   v:{blen:4,amt:104,flare:.04,curl:0,vol:.28,bglen:1.33,bgn:17,bgw:1.05,bgflow:0,sdlen:1.3,sdn:3,sdw:1.3,aho:0,tipA:.15,step:0}},
  bob:{name:'丸ボブ（重め前髪）',short:'丸ボブ',mode:'hang',tails:0,o:{bang:'std',orn:'none'},col:{col:'#5a3a33',tip:'#9a6a58',orn:'#c43b55'},
-  v:{blen:1.12,amt:96,flare:.08,curl:.9,vol:.8,step:.12,split:.35,bglen:1.46,bgn:13,bgw:1.2,bgjag:.35,bgflow:.1,bgvol:.6,bgin:.55,bggap:.35,bgsub:3,sdlen:1.05,sdn:2,sdw:1.45,sdin:.75,aho:0,loose:0}},
+  v:{blen:1.12,amt:96,flare:.08,curl:.9,vol:.55,step:.12,split:.35,bglen:1.46,bgn:13,bgw:1.2,bgjag:.35,bgflow:.1,bgvol:.6,bgin:.55,bggap:.35,bgsub:3,sdlen:1.05,sdn:2,sdw:1.45,sdin:.75,aho:0,loose:0}},
  layer:{name:'肩丈レイヤー（流し前髪）',short:'肩丈レイヤー',mode:'hang',tails:0,o:{bang:'side',orn:'none'},col:{col:'#c79a6c',tip:'#ecc79c',orn:'#2b3a6e'},
   v:{blen:2.05,amt:92,flare:.4,curl:-.45,vol:.5,step:.55,split:.6,bglen:1.4,bgn:11,bgpart:.35,bgflow:.7,bgjag:.5,bgvol:.5,bgin:.2,bggap:.25,bgsub:2,sdlen:1.7,sdn:2,sdw:1.15,sdin:.3,aho:1,loose:0}},
  halfup:{name:'ハーフアップ',short:'ハーフアップ',mode:'half',tails:1,o:{bang:'std',orn:'ribbon'},col:{col:'#8a5a44',tip:'#d8a886',orn:'#c43b55'},
   v:{tieH:1.15,tieW:0,tieR:.08,tlen:1.7,tamt:16,tflare:.3,tcurl:.3,tlift:.35,hsplit:1.2,blen:3.6,amt:96,flare:.22,curl:.3,vol:.45,bglen:1.36,bgn:11,bgjag:.45,sdlen:1.7,sdn:1,sdw:1,aho:1,ornS:1.15,loose:2,step:.3}},
- sbob:{name:'ふんわりショートボブ（銀髪）',short:'ショートボブ',mode:'hang',tails:0,o:{bang:'std',orn:'none'},col:{col:'#cdd0db',tip:'#eef0f6',orn:'#c43b55'},
-  v:{sh1:.75,sh2:.65,shCool:.4,aok:.95,inner:.6,det:.45,blen:1.02,amt:120,flare:.1,curl:.55,vol:.75,puff:.5,rlift:.45,messy:.1,stray:0,step:.15,split:.3,bglen:1.56,bgn:14,bgw:1.35,bgjag:.45,bgflow:.08,bgvol:.45,bgin:.3,bggap:.18,bgsub:2,sdlen:1.25,sdn:2,sdw:1.15,sdin:.5,aho:0,loose:0}},
- midi:{name:'流し前髪のミディアム（外ハネ）',short:'ミディアム',mode:'hang',tails:0,o:{bang:'side',orn:'none'},col:{col:'#6b4a35',tip:'#a8805f',orn:'#2b3a6e'},
-  v:{blen:2.0,amt:110,flare:.35,curl:-.3,vol:.85,puff:.55,rlift:.45,messy:.25,stray:0,step:.5,split:.45,bglen:1.62,bgn:12,bgpart:.45,bgflow:.95,bgjag:.5,bgvol:.5,bgin:.3,bggap:.3,bgsub:2,sdlen:2.45,sdn:2,sdw:1.2,sdin:.3,aho:0,loose:0}}};
+ sbob:{name:'さらっとストレートボブ',short:'ストレートボブ',mode:'hang',tails:0,o:{bang:'std',orn:'none'},col:{col:'#3a2b2a',tip:'#6b5049',orn:'#c43b55'},
+  v:{blen:1.02,amt:120,flare:0,curl:.12,vol:.55,puff:.35,rlift:.4,messy:0,stray:0,step:.08,split:0,hts:.15,bglen:1.52,bgn:17,bgw:1.4,bgjag:.12,bgflow:.06,bgvol:.4,bgin:.25,bggap:.1,bgsub:1,sdlen:1.25,sdn:2,sdw:1.15,sdin:.4,aho:0,loose:0}},
+ midi:{name:'さらっとストレートミディアム（流し前髪）',short:'ストレートミディアム',mode:'hang',tails:0,o:{bang:'side',orn:'none'},col:{col:'#5a3b2e',tip:'#8d6450',orn:'#2b3a6e'},
+  v:{blen:2.0,amt:120,flare:.25,curl:0,vol:1,puff:1,rlift:.75,hts:.4,messy:.1,stray:0,step:.3,split:.2,bglen:1.62,bgn:12,bgpart:.45,bgflow:.95,bgjag:.45,bgvol:.55,bgin:.3,bggap:.3,bgsub:2,sdlen:2.45,sdn:2,sdw:1.2,sdin:.3,aho:0,loose:0}}};
 
 /* 設定JSON → {style, seed, P, OPT, COL}（足りない値は既定値とプリセットで補う） */
 function normCfg(o){o=o||{};const style=STYLES[o.style]?o.style:'pony',st=STYLES[style],P={},OPT={},COL={};
@@ -159,7 +159,7 @@ function tieLock(L,th0,ph0,hl,T,r,extra,ly){const Y=LY[ly||'mid'];const d0=dirA(
 /* 根元 → 頭に沿って下ろす束（裾を切りそろえることもできる） */
 function hangLock(L,th0,ph0,hl,r,front,ly){const Y=LY[ly||'mid'],rnd=r(),cut=!!OPT.hemCut,dd=((ph0-Math.PI/2+3*Math.PI)%TAU)-Math.PI,sg=dd>=0?1:-1,ad=Math.abs(dd);
  /* 厚みは高さだけで決める（全束で共通）→ 外形がなめらかな一枚の塊になる */
- const lv=ly==='in'?.4:ly==='out'?1.12:.8,offAt=th=>.012+(.025+.12*P.vol)*lv*sm(.1,1.55,th)+(Y.add||0)*(.5+P.vol);
+ const lv=ly==='in'?.4:ly==='out'?1.12:.8,offAt=th=>.012+(.025+.2*P.vol)*lv*(.35+.65*sm(.1,1.55,th))+(Y.add||0)*(.5+P.vol);
  const phE=ad<1.3?Math.PI/2+sg*(1.3+.06*rnd):ph0,thE=Math.max(1.6,th0+.08),PA=12,pts=[];
  for(let i=0;i<=PA;i++){const q=i/PA,th=lerp(th0,thE,q);pts.push(headPt(th,lerp(ph0,phE,sm(0,1,q)),offAt(th)+P.rlift*.06*Math.sin(Math.PI*Math.min(1,q*1.8))*(1-th0/2.2)))}
  const E=pts[PA],hd=nrm([E[0],0,E[2]]),wF=1-dFront(phE)/Math.PI;
@@ -167,10 +167,10 @@ function hangLock(L,th0,ph0,hl,r,front,ly){const Y=LY[ly||'mid'],rnd=r(),cut=!!O
  const sk=Math.abs(hd[0])*sm(.6,1.6,E[1]-hem),sx=Math.sign(E[0])||1,tg=[-hd[2],0,hd[0]],md=(r()-.5)*P.messy,mo=(r()-.5)*P.messy,Lc=Math.min(Ls,1.6);
  for(let j=1;j<=PT;j++){const u=j/PT;
   /* 全束共通の外形：ふくらみ（中ほど）→ 毛先で内巻き／外ハネ */
-  const out=P.flare*Lc*.2*sm(0,.8,u)+P.puff*.13*lv*Math.sin(Math.PI*Math.min(1,u*.85))-P.curl*Lc*.2*sm(.55,1,u)*sm(.55,1,u);
+  const out=P.flare*Lc*.2*sm(0,.8,u)+P.puff*.2*lv*Math.sin(Math.PI*Math.min(1,u*.85))-P.curl*Lc*.2*sm(.55,1,u)*sm(.55,1,u);
   const tip=sm(.75,1,u),o2=out+mo*.06*tip,lt=md*.07*tip,back=sk*sm(0,.5,u)*.55,inw=sk*.2*sm(0,.6,u),up=P.curl>0?P.curl*.08*sm(.8,1,u)*Lc:0;
   pts.push(pushOut([E[0]+hd[0]*o2-sx*inw+tg[0]*lt,E[1]-Ls*u+up,E[2]+hd[2]*o2-back+tg[2]*lt],.03+offAt(1.6)*.6))}
- L.push({part:'back',pts,w:.17*Y.w*P.lw,t:P.lt*.85,tip:cut?'cut':'point',ts:cut?1:.72,ctr:headCtr,layer:Y.dark,rnd,bulge:.06,cres:.8})}
+ L.push({part:'back',pts,w:.17*Y.w*P.lw,t:P.lt*.85,tip:cut?'cut':'point',ts:cut?1:.95-.3*P.hts,ctr:headCtr,layer:Y.dark,rnd,bulge:.06,cres:.8})}
 const LAYERS=[['in',.45,1.3,0],['mid',.75,0,0],['out',.3,2.1,1.3]];
 function genScalpTie(L,st,ties,r){for(const[ly,k,salt,tm]of LAYERS)for(const[th0,ph0,hl]of scalpRoots(P.amt*k,r,salt,tm)){let T=ties[0];if(ties.length>1)T=ties[(dirA(th0,ph0)[0]>0)===(ties[1].p[0]>0)?1:0];tieLock(L,th0,ph0,hl,T,r,0,ly)}}
 function genScalpHang(L,st,r){for(const[ly,k,salt,tm]of LAYERS)for(const[th0,ph0,hl]of scalpRoots(P.amt*k,r,salt,tm))hangLock(L,th0,ph0,hl,r,st.front||0,ly)}
@@ -215,7 +215,7 @@ function bangPass(L,r,pass){const ty=OPT.bang,bk=pass==='back';let n=Math.round(
     pts.push(headPt(lerp(th0,tE,q),lerp(pR,pT,qq)+(ty==='pattsun'?0:Math.sin(q*Math.PI)*flow*.08*side)+(inw+md)*sm(.6,1,q),dep+.035*Math.sqrt(q)+lift-(ty==='pattsun'?0:.022*sm(.78,1,q))))}
    if(tip==='cut')pts=trimY(pts,cutY+(r()-.5)*.012+P.bgjag*((k%3===1)?.03:0)*(r()<.6?1:0));
    const wBase=chunk?span*.62*(1-.45*P.bggap)/S*1.35:.2*(1-.25*ad/1.12)*(ty==='pattsun'?.95:1);
-   L.push({part:'bangs',pts,w:wBase*P.bgw*P.lw*wM*(chunk?1:1),t:P.lt*.9,tip,ts:chunk?.32:.4,ctr:headCtr,layer:bk?.6:0,rnd:(rnd+s*.37)%1,bulge:ty==='pattsun'?.05:.22,cres:1.1})}}}
+   L.push({part:'bangs',pts,w:wBase*P.bgw*P.lw*wM*(chunk?1:1),t:P.lt*.9,tip,ts:(chunk?.32:.4)+.4*(1-P.bgjag)*(1-P.bgjag),ctr:headCtr,layer:bk?.6:0,rnd:(rnd+s*.37)%1,bulge:ty==='pattsun'?.05:.22,cres:1.1})}}}
 /* 後れ毛：うなじと耳の前に細い毛 */
 function genLoose(L,r){const n=Math.round(P.loose);for(let k=0;k<n;k++){const rnd=r(),nape=k%2===0,s=(k>>1)%2?1:-1;
  const ph=nape?1.5*Math.PI+s*(.25+.35*r()):Math.PI/2+s*(1.32+.08*r()),th=nape?2.05+.1*r():1.32+.06*r(),b=headPt(th,ph,.02),o=nrm([b[0],0,b[2]]),Ls=(nape?.45:.75)+.35*r(),pts=[];
