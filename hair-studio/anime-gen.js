@@ -46,8 +46,8 @@ const STYLES={
   v:{blen:2.05,amt:92,flare:.4,curl:-.45,vol:.5,step:.55,split:.6,bglen:1.4,bgn:11,bgpart:.35,bgflow:.7,bgjag:.5,bgvol:.5,bgin:.2,bggap:.25,bgsub:2,sdlen:1.7,sdn:2,sdw:1.15,sdin:.3,aho:1,loose:0}},
  halfup:{name:'ハーフアップ',short:'ハーフアップ',mode:'half',tails:1,o:{bang:'std',orn:'ribbon'},col:{col:'#8a5a44',tip:'#d8a886',orn:'#c43b55'},
   v:{tieH:1.15,tieW:0,tieR:.08,tlen:1.7,tamt:16,tflare:.3,tcurl:.3,tlift:.35,hsplit:1.2,blen:3.6,amt:96,flare:.22,curl:.3,vol:.45,bglen:1.36,bgn:11,bgjag:.45,sdlen:1.7,sdn:1,sdw:1,aho:1,ornS:1.15,loose:2,step:.3}},
- sbob:{name:'ふんわりショートボブ（銀髪）',short:'ショートボブ',mode:'hang',tails:0,o:{bang:'std',orn:'none'},col:{col:'#c9ccd6',tip:'#f4f5fa',orn:'#c43b55'},
-  v:{blen:1.02,amt:120,flare:.1,curl:.55,vol:.75,puff:.5,rlift:.45,messy:.1,stray:0,step:.15,split:.3,bglen:1.56,bgn:14,bgw:1.35,bgjag:.45,bgflow:.08,bgvol:.45,bgin:.3,bggap:.18,bgsub:2,sdlen:1.25,sdn:2,sdw:1.15,sdin:.5,aho:0,loose:0}},
+ sbob:{name:'ふんわりショートボブ（銀髪）',short:'ショートボブ',mode:'hang',tails:0,o:{bang:'std',orn:'none'},col:{col:'#cdd0db',tip:'#eef0f6',orn:'#c43b55'},
+  v:{sh1:.75,sh2:.65,shCool:.4,aok:.95,inner:.6,det:.45,blen:1.02,amt:120,flare:.1,curl:.55,vol:.75,puff:.5,rlift:.45,messy:.1,stray:0,step:.15,split:.3,bglen:1.56,bgn:14,bgw:1.35,bgjag:.45,bgflow:.08,bgvol:.45,bgin:.3,bggap:.18,bgsub:2,sdlen:1.25,sdn:2,sdw:1.15,sdin:.5,aho:0,loose:0}},
  midi:{name:'流し前髪のミディアム（外ハネ）',short:'ミディアム',mode:'hang',tails:0,o:{bang:'side',orn:'none'},col:{col:'#6b4a35',tip:'#a8805f',orn:'#2b3a6e'},
   v:{blen:2.0,amt:110,flare:.35,curl:-.3,vol:.85,puff:.55,rlift:.45,messy:.25,stray:0,step:.5,split:.45,bglen:1.62,bgn:12,bgpart:.45,bgflow:.95,bgjag:.5,bgvol:.5,bgin:.3,bggap:.3,bgsub:2,sdlen:2.45,sdn:2,sdw:1.2,sdin:.3,aho:0,loose:0}}};
 
@@ -205,7 +205,8 @@ function bangPass(L,r,pass){const ty=OPT.bang,bk=pass==='back';let n=Math.round(
   else if(ty==='pattsun'){thE=P.bglen+.5;tip='cut'}
   else if(ty==='see'){thE=P.bglen+.02+P.bgjag*(r()-.5)*.08+.12*sm(.8,1.1,ad)}
   else if(ty==='center'){thE=P.bglen-.06+.25*sm(.3,1.15,ad)+P.bgjag*(r()-.5)*.05;ph1+=side*(.25+.35*flow)}
-  else{thE=P.bglen-.05+sw*dph*.1+P.bgjag*(r()-.5)*.06;ph1=Math.PI/2+pt+dph*(1+.1*ad)+sw*(.25+.45*flow)}
+  else{const dw=-sw;/* 分け目から離れる向きへ流し、流れる先ほど長く（片目にかかる） */
+   thE=P.bglen-.18+.28*sm(-1.1,1.1,dw*dph)+P.bgjag*(r()-.5)*.06;ph1=Math.PI/2+pt+dph*(1+.1*ad)+dw*(.3+.55*flow)}
   thE+=thB;const lead=Math.floor(r()*S);
   for(let s=0;s<S;s++){const sf=S>1?s/(S-1)-.5:0,dep=.03+.016*(k%2)+.01*rnd+dB+.004*s;
    const tE=thE+(S>1?(s===lead?.03:-.05-.07*r())*(.6+.6*P.bgjag):0),pR=ph0+sf*span*.3,pT=ph1+sf*span*(.75+.5*P.bggap),inw=-(ty==='side'?sw:side)*P.bgin*.09,md=ty==='pattsun'?0:(r()-.5)*P.messy*.04;
