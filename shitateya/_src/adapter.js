@@ -16,7 +16,7 @@ function hideCoveredSkin(position,index,parts,body,joints,weights){
  }
  if(!ranges.length&&!neck.length)return index;const covered=new Int8Array(position.length/3);
  for(let i=0;i<covered.length;i++){let best=0;for(let k=1;k<4;k++)if(weights[i*4+k]>weights[i*4+best])best=k;const name=body.names[joints[i*4+best]];
-  if(neck.length&&hem.length&&['chest','spine','hips'].includes(name)){const x=position[i*3],y=position[i*3+1],z=position[i*3+2];if(y>ringY(hem,x,z)-.015&&y<ringY(neck,x,z)-.005)covered[i]=1;}
+  if(neck.length&&hem.length&&['chest','spine','hips'].includes(name)){const x=position[i*3],y=position[i*3+1],z=position[i*3+2];if(y>(parts.some(p=>p.kind==='skirt')&&opaque('skirt')?Math.min(ringY(hem,x,z)-.015,body.J.hips[1]-.02):ringY(hem,x,z)-.015)&&y<ringY(neck,x,z)-.005)covered[i]=1;}
   for(const r of ranges){if(name!=='upperarm_'+r.side&&name!=='forearm_'+r.side)continue;const t=r.axis.reduce((s,v,k)=>s+(position[i*3+k]-r.start[k])*v,0);if(t>=-.045&&t<r.end)covered[i]=1;}
  }
  const out=index.slice();for(let i=0;i<out.length;i+=3)if(covered[out[i]]&&covered[out[i+1]]&&covered[out[i+2]])out[i+1]=out[i+2]=out[i];return out;
@@ -28,10 +28,10 @@ function fitGarments(body,design,parts){
  // Fit each layer over the already fitted inner layer, avoiding coincident cloth faces.
  for(const kind of ['top','vest','tabard']){
   const group=parts.filter(part=>part.kind===kind&&!(kind==='tabard'&&part.name.endsWith('back'))),supports=[];
-  for(const part of group){const clearance=kind==='top'?design.top.clearance||.01:.002;
+  for(const part of group){const clearance=kind==='top'?design.top.clearance||.01:.002,simple=api.getQuality?.()==='simple';
    const prims=part.prims.map(p=>{
     let saved=fittingCache.get(p.position);
-    if(!saved||saved.body!==body||saved.clearance!==clearance||saved.front!==front){saved={body,clearance,front,fitted:fitChestPrimitive(p,body,front,clearance,api)};fittingCache.set(p.position,saved);}
+    if(!saved||saved.body!==body||saved.clearance!==clearance||saved.front!==front||saved.simple!==simple){saved={body,clearance,front,simple,fitted:fitChestPrimitive(p,body,front,clearance,api,simple)};fittingCache.set(p.position,saved);}
     supports.push(saved.fitted.prim);return recolorFitted(saved.fitted,p);
    });output.set(part,{...part,prims});
   }

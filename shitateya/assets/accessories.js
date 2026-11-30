@@ -1173,7 +1173,9 @@ function createChestEnvelope(body){
 }
 
 // Refine and fit actual rendered/exported triangles, after cloth interpolation.
-function fitChestPrimitive(input,body,front,clearance,api){
+function fitChestPrimitive(input,body,front,clearance,api,simple=false){
+ if(simple){const position=input.position.slice(),margin=clearance+.006*body.H/1.533,min=Math.min(body.J.spine[1]-.015,(body.J.hips?.[1]??Infinity)+.015),max=body.J.neck[1]+.012;for(let i=0;i<position.length;i+=3){const x=position[i]-front.centerX,z=position[i+2]-front.centerZ,r=Math.hypot(x,z),y=position[i+1];if(!r||y<min||y>max)continue;const target=front.radial(position[i],y,position[i+2])+margin;if(Number.isFinite(target)&&r<target){position[i]=front.centerX+x*target/r;position[i+2]=front.centerZ+z*target/r;}}const g=new api.BufferGeometry();g.setAttribute('position',new api.BufferAttribute(position,3));g.setIndex(new api.BufferAttribute(input.index,1));g.computeVertexNormals();const normal=g.attributes.normal.array.slice();g.dispose();return {prim:{...input,position,normal},parents:[],originalCount:position.length/3};
+ }
  const uv=input.uv?Array.from(input.uv):null;
  const originalCount=input.position.length/3,position=Array.from(input.position),color=Array.from(input.color),normal=Array.from(input.normal),joints=Array.from(input.joints),weights=Array.from(input.weights),maxDist=Array.from(input.maxDist),soft=input.soft?.map(a=>Array.from(a)),parents=[];
  let index=Array.from(input.index);
@@ -1258,7 +1260,7 @@ function hideCoveredSkin(position,index,parts,body,joints,weights){
  }
  if(!ranges.length&&!neck.length)return index;const covered=new Int8Array(position.length/3);
  for(let i=0;i<covered.length;i++){let best=0;for(let k=1;k<4;k++)if(weights[i*4+k]>weights[i*4+best])best=k;const name=body.names[joints[i*4+best]];
-  if(neck.length&&hem.length&&['chest','spine','hips'].includes(name)){const x=position[i*3],y=position[i*3+1],z=position[i*3+2];if(y>ringY(hem,x,z)-.015&&y<ringY(neck,x,z)-.005)covered[i]=1;}
+  if(neck.length&&hem.length&&['chest','spine','hips'].includes(name)){const x=position[i*3],y=position[i*3+1],z=position[i*3+2];if(y>(parts.some(p=>p.kind==='skirt')&&opaque('skirt')?Math.min(ringY(hem,x,z)-.015,body.J.hips[1]-.02):ringY(hem,x,z)-.015)&&y<ringY(neck,x,z)-.005)covered[i]=1;}
   for(const r of ranges){if(name!=='upperarm_'+r.side&&name!=='forearm_'+r.side)continue;const t=r.axis.reduce((s,v,k)=>s+(position[i*3+k]-r.start[k])*v,0);if(t>=-.045&&t<r.end)covered[i]=1;}
  }
  const out=index.slice();for(let i=0;i<out.length;i+=3)if(covered[out[i]]&&covered[out[i+1]]&&covered[out[i+2]])out[i+1]=out[i+2]=out[i];return out;
@@ -1270,10 +1272,10 @@ function fitGarments(body,design,parts){
  // Fit each layer over the already fitted inner layer, avoiding coincident cloth faces.
  for(const kind of ['top','vest','tabard']){
   const group=parts.filter(part=>part.kind===kind&&!(kind==='tabard'&&part.name.endsWith('back'))),supports=[];
-  for(const part of group){const clearance=kind==='top'?design.top.clearance||.01:.002;
+  for(const part of group){const clearance=kind==='top'?design.top.clearance||.01:.002,simple=api.getQuality?.()==='simple';
    const prims=part.prims.map(p=>{
     let saved=fittingCache.get(p.position);
-    if(!saved||saved.body!==body||saved.clearance!==clearance||saved.front!==front){saved={body,clearance,front,fitted:fitChestPrimitive(p,body,front,clearance,api)};fittingCache.set(p.position,saved);}
+    if(!saved||saved.body!==body||saved.clearance!==clearance||saved.front!==front||saved.simple!==simple){saved={body,clearance,front,simple,fitted:fitChestPrimitive(p,body,front,clearance,api,simple)};fittingCache.set(p.position,saved);}
     supports.push(saved.fitted.prim);return recolorFitted(saved.fitted,p);
    });output.set(part,{...part,prims});
   }

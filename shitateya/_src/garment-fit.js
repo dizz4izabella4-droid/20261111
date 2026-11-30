@@ -1,5 +1,7 @@
 // Refine and fit actual rendered/exported triangles, after cloth interpolation.
-export function fitChestPrimitive(input,body,front,clearance,api){
+export function fitChestPrimitive(input,body,front,clearance,api,simple=false){
+ if(simple){const position=input.position.slice(),margin=clearance+.006*body.H/1.533,min=Math.min(body.J.spine[1]-.015,(body.J.hips?.[1]??Infinity)+.015),max=body.J.neck[1]+.012;for(let i=0;i<position.length;i+=3){const x=position[i]-front.centerX,z=position[i+2]-front.centerZ,r=Math.hypot(x,z),y=position[i+1];if(!r||y<min||y>max)continue;const target=front.radial(position[i],y,position[i+2])+margin;if(Number.isFinite(target)&&r<target){position[i]=front.centerX+x*target/r;position[i+2]=front.centerZ+z*target/r;}}const g=new api.BufferGeometry();g.setAttribute('position',new api.BufferAttribute(position,3));g.setIndex(new api.BufferAttribute(input.index,1));g.computeVertexNormals();const normal=g.attributes.normal.array.slice();g.dispose();return {prim:{...input,position,normal},parents:[],originalCount:position.length/3};
+ }
  const uv=input.uv?Array.from(input.uv):null;
  const originalCount=input.position.length/3,position=Array.from(input.position),color=Array.from(input.color),normal=Array.from(input.normal),joints=Array.from(input.joints),weights=Array.from(input.weights),maxDist=Array.from(input.maxDist),soft=input.soft?.map(a=>Array.from(a)),parents=[];
  let index=Array.from(input.index);
