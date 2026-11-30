@@ -163,7 +163,7 @@ export function generate(body,design){
   const joint=body.names.indexOf(bone);if(joint<0)throw Error('取り付ける骨がありません：'+bone);
   const prims=meshes.map(mesh=>{
    mesh.updateMatrix();const g=mesh.geometry.clone().applyMatrix4(mesh.matrix);
-   g.scale(scale,scale,scale);g.translate(...origin);g.computeVertexNormals();
+   g.scale(...(Array.isArray(scale)?scale:[scale,scale,scale]));g.translate(...origin);g.computeVertexNormals();
    const position=g.attributes.position.array.slice(),normal=g.attributes.normal.array.slice(),count=position.length/3;
    const joints=new Uint16Array(count*4),weights=new Float32Array(count*4),color=new Float32Array(count*3);
    for(let v=0;v<count;v++){joints[v*4]=joint;weights[v*4]=1;color.set(mesh.material.color.toArray(),v*3);}
@@ -173,8 +173,9 @@ export function generate(body,design){
   parts.push({name,kind:bone==='head'?'hat':'shoes',prims});
  };
  if(state.hat&&design.hat.on&&!(design.cape.on&&design.hood.on&&design.hood.pose==='up')){
-  const {parameters:p,fit}=state.hat, headH=body.H-body.J.head[1],scale=headH*.39*1.18/p.crownR*fit.scale;
-  const meshes=hatMeshes(p);convert(meshes,'cloth_boushi_hat','head',scale,[body.J.head[0],body.H-.4*headH+fit.up*headH,body.J.head[2]+(.04+fit.forward)*headH]);
+  const {parameters:p,fit}=state.hat,head=body.headFit||{height:Math.max(.12,body.H-body.J.head[1]),top:body.H,centerX:body.J.head[0],centerZ:body.J.head[2],radiusX:.07,radiusZ:.085};
+  const opening=Math.max(.1,p.crownR-p.th),sx=head.radiusX*1.08/opening*fit.scale,sz=head.radiusZ*1.08/opening*fit.scale,sy=Math.sqrt(sx*sz);
+  const meshes=hatMeshes(p);convert(meshes,'cloth_boushi_hat','head',[sx,sy,sz],[head.centerX,head.top-head.height*.1+fit.up*head.height,head.centerZ+fit.forward*head.height]);
   dispose(meshes);
  }
  if(state.shoes&&design.shoes.on){

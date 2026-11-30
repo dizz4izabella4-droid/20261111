@@ -1009,7 +1009,7 @@ function generate(body,design){
   const joint=body.names.indexOf(bone);if(joint<0)throw Error('取り付ける骨がありません：'+bone);
   const prims=meshes.map(mesh=>{
    mesh.updateMatrix();const g=mesh.geometry.clone().applyMatrix4(mesh.matrix);
-   g.scale(scale,scale,scale);g.translate(...origin);g.computeVertexNormals();
+   g.scale(...(Array.isArray(scale)?scale:[scale,scale,scale]));g.translate(...origin);g.computeVertexNormals();
    const position=g.attributes.position.array.slice(),normal=g.attributes.normal.array.slice(),count=position.length/3;
    const joints=new Uint16Array(count*4),weights=new Float32Array(count*4),color=new Float32Array(count*3);
    for(let v=0;v<count;v++){joints[v*4]=joint;weights[v*4]=1;color.set(mesh.material.color.toArray(),v*3);}
@@ -1019,8 +1019,9 @@ function generate(body,design){
   parts.push({name,kind:bone==='head'?'hat':'shoes',prims});
  };
  if(state.hat&&design.hat.on&&!(design.cape.on&&design.hood.on&&design.hood.pose==='up')){
-  const {parameters:p,fit}=state.hat, headH=body.H-body.J.head[1],scale=headH*.39*1.18/p.crownR*fit.scale;
-  const meshes=hatMeshes(p);convert(meshes,'cloth_boushi_hat','head',scale,[body.J.head[0],body.H-.4*headH+fit.up*headH,body.J.head[2]+(.04+fit.forward)*headH]);
+  const {parameters:p,fit}=state.hat,head=body.headFit||{height:Math.max(.12,body.H-body.J.head[1]),top:body.H,centerX:body.J.head[0],centerZ:body.J.head[2],radiusX:.07,radiusZ:.085};
+  const opening=Math.max(.1,p.crownR-p.th),sx=head.radiusX*1.08/opening*fit.scale,sz=head.radiusZ*1.08/opening*fit.scale,sy=Math.sqrt(sx*sz);
+  const meshes=hatMeshes(p);convert(meshes,'cloth_boushi_hat','head',[sx,sy,sz],[head.centerX,head.top-head.height*.1+fit.up*head.height,head.centerZ+fit.forward*head.height]);
   dispose(meshes);
  }
  if(state.shoes&&design.shoes.on){
@@ -1044,25 +1045,231 @@ function hideFeet(position,index,boxes){
  return out;
 }
 
+// Measure every visible body/head part in the primary body's coordinate frame.
+// The original GLB is retained for rendering/export; measurement does not move the user's parts.
+function analyzeBody(bytes,api){
+ const g=api.parseGLB(bytes),js=g.js,nodes=js.nodes||[],parents=new Map(),world=new Map();
+ const {Matrix4,Quaternion,Vector3}=api;
+ nodes.forEach((n,i)=>(n.children||[]).forEach(c=>parents.set(c,i)));
+ function matrix(i){
+  if(world.has(i))return world.get(i);
+  const n=nodes[i],local=n.matrix?new Matrix4().fromArray(n.matrix):new Matrix4().compose(new Vector3(...n.translation||[0,0,0]),new Quaternion(...n.rotation||[0,0,0,1]),new Vector3(...n.scale||[1,1,1]));
+  const m=parents.has(i)?matrix(parents.get(i)).clone().multiply(local):local;world.set(i,m);return m;
+ }
+ const required=['hips','spine','chest','neck','head','upperarm_l','forearm_l','hand_l','upperarm_r','forearm_r','hand_r','thigh_l','shin_l','foot_l','thigh_r','shin_r','foot_r'];
+ const active=new Set();function visit(i){if(nodes[i]?.extras?.partsStudio?.visible===false)return;active.add(i);for(const c of nodes[i]?.children||[])visit(c);}
+ for(const i of js.scenes?.[js.scene||0]?.nodes||[])visit(i);
+ const valid=nodes.map((n,i)=>({n,i,skin:js.skins?.[n.skin]})).filter(({n,i,skin})=>active.has(i)&&n.mesh!==undefined&&!String(n.name||'').startsWith('cloth_')&&skin&&required.every(name=>skin.joints.some(j=>nodes[j].name===name)));
+ valid.sort((a,b)=>js.meshes[b.n.mesh].primitives.reduce((s,p)=>s+js.accessors[p.attributes.POSITION].count,0)-js.meshes[a.n.mesh].primitives.reduce((s,p)=>s+js.accessors[p.attributes.POSITION].count,0));
+ const main=valid[0];if(!main)throw Error('スペアボディの骨格を持つ素体が見つかりません。');
+ const inverse=matrix(main.i).clone().invert(),names=main.skin.joints.map(i=>nodes[i].name),J={};
+ for(const i of main.skin.joints)J[nodes[i].name]=new Vector3().setFromMatrixPosition(inverse.clone().multiply(matrix(i))).toArray();
+ function role(i){let n=nodes[i],type=n.extras?.partType||n.extras?.partsStudio?.type;if(type)return type;
+  if(/^hair|髪/i.test(n.name||''))return 'hair';
+  if(/^face|^head$|顔/i.test(n.name||'')&&n.mesh!==undefined)return 'face';
+  return parents.has(i)?role(parents.get(i)):null;
+ }
+ const P=[],JN=[],W=[],dom=[],tris=[],soft=[[],[],[]],headPoints=[],fallbackHead=[],torsoTriangles=[];
+ const scaleWeights=(a,index)=>js.accessors[index]?.normalized&&!(a instanceof Float32Array)?(a instanceof Uint8Array?1/255:1/65535):1;
+ for(const i of active){
+  const n=nodes[i];if(n.mesh===undefined||String(n.name||'').startsWith('cloth_')||role(i)==='garment')continue;
+  const mesh=js.meshes[n.mesh],skin=js.skins?.[n.skin],type=role(i),isBody=i===main.i||(skin&&type!=='face'&&type!=='hair'&&required.every(name=>skin.joints.some(j=>nodes[j].name===name)));
+  const isHead=type==='face'&&!/ear|eye|lash|brow|teeth|tongue|hair|髪|耳/i.test(n.name||'');
+  if(!isBody&&!isHead)continue;
+  const transform=inverse.clone().multiply(matrix(i)),v=new Vector3();
+  for(const prim of mesh.primitives){
+   const a=prim.attributes;if(a.POSITION===undefined||prim.mode!==undefined&&prim.mode!==4)continue;
+   const raw=api.readAccessor(g,a.POSITION),pos=raw.slice(),count=pos.length/3;
+   const morph=n.weights||mesh.weights||[];
+   for(let t=0;t<(prim.targets?.length||0);t++)if(morph[t]&&prim.targets[t].POSITION!==undefined){const delta=api.readAccessor(g,prim.targets[t].POSITION);for(let k=0;k<pos.length;k++)pos[k]+=morph[t]*delta[k];}
+   for(let k=0;k<count;k++){v.fromArray(pos,k*3).applyMatrix4(transform);pos.set(v.toArray(),k*3);}
+   const index=prim.indices===undefined?Uint32Array.from({length:count},(_,k)=>k):api.readAccessor(g,prim.indices),used=new Set(index);
+   if(isHead){for(const k of used)headPoints.push(Array.from(pos.subarray(k*3,k*3+3)));}
+   if(!isBody)continue;
+   const j=a.JOINTS_0===undefined?null:api.readAccessor(g,a.JOINTS_0),w=a.WEIGHTS_0===undefined?null:api.readAccessor(g,a.WEIGHTS_0),factor=w?scaleWeights(w,a.WEIGHTS_0):1;
+   const attrs=['_SOFTNESS','_MAX_OFFSET','_DAMPING'].map(key=>a[key]===undefined?null:api.readAccessor(g,a[key]));
+   const base=P.length/3;
+   for(let k=0;k<count;k++){
+    P.push(pos[k*3],pos[k*3+1],pos[k*3+2]);let strongest=-1,dominant='chest';
+    for(let b=0;b<4;b++){const weight=w?w[k*4+b]*factor:b===0?1:0,name=j?nodes[skin.joints[j[k*4+b]]]?.name:'chest',joint=names.indexOf(name);JN.push(joint<0?names.indexOf('chest'):joint);W.push(weight);if(weight>strongest){strongest=weight;dominant=name;}}
+    dom.push(dominant);for(let b=0;b<3;b++)soft[b].push(attrs[b]?.[k]||0);
+    if(used.has(k)&&dominant==='head')fallbackHead.push([pos[k*3],pos[k*3+1],pos[k*3+2]]);
+   }
+   for(let k=0;k<index.length;k+=3){const ids=[index[k],index[k+1],index[k+2]];if(ids[0]===ids[1]||ids[1]===ids[2]||ids[0]===ids[2])continue;
+    const tri=ids.map(v=>Array.from(pos.subarray(v*3,v*3+3)));tris.push(tri);
+    if(ids.every(v=>/^(chest|spine|neck|hips|upperarm)/.test(dom[base+v]))&&ids.some(v=>/^(chest|spine|neck|hips)/.test(dom[base+v])))torsoTriangles.push({points:tri,offset:Math.max(...ids.map(v=>soft[1][base+v]))});
+   }
+  }
+ }
+ let skull=headPoints.length?headPoints:fallbackHead;
+ let estimatedHead=false;
+ const estimatedSkull=()=>{const h=Math.max(.16,Math.abs(J.head[1]-J.neck[1])*2.6),points=[];for(const x of [-.065,.065])for(const y of [0,h])for(const z of [-.085,.085])points.push([J.head[0]+x,J.head[1]+y,J.head[2]+z]);return points;};
+ if(!skull.length){estimatedHead=true;skull=estimatedSkull();}
+ const bounds=points=>{const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];for(const p of points)for(let a=0;a<3;a++){min[a]=Math.min(min[a],p[a]);max[a]=Math.max(max[a],p[a]);}return {min,max};};
+ const rawSkull=bounds(skull);
+ if(!headPoints.length&&(rawSkull.max[1]<J.head[1]+.04||rawSkull.max[1]-rawSkull.min[1]<.10)){
+  estimatedHead=true;skull=estimatedSkull();
+ }
+ const skullBox=bounds(skull),height=Math.max(.08,skullBox.max[1]-skullBox.min[1]),upper=skull.filter(p=>p[1]>skullBox.min[1]+height*.55),cap=bounds(upper.length?upper:skull);
+ const headFit={centerX:(cap.min[0]+cap.max[0])/2,centerZ:(cap.min[2]+cap.max[2])/2,top:skullBox.max[1],bottom:skullBox.min[1],height,radiusX:Math.max(.025,(cap.max[0]-cap.min[0])/2),radiusZ:Math.max(.025,(cap.max[2]-cap.min[2])/2),estimated:estimatedHead,source:headPoints.length?'assembled-head':estimatedHead?'estimated-head':'body-head'};
+ // Slice the real neck surface; open necks cannot be measured reliably from an SDF sign.
+ let neckFit=null;
+ for(const offset of [.01,0,-.01]){const y=J.neck[1]+offset,points=[];for(const tri of tris)for(let k=0;k<3;k++){const a=tri[k],b=tri[(k+1)%3];if(y<Math.min(a[1],b[1])||y>Math.max(a[1],b[1])||Math.abs(b[1]-a[1])<1e-9)continue;const t=(y-a[1])/(b[1]-a[1]),x=a[0]+(b[0]-a[0])*t,z=a[2]+(b[2]-a[2])*t;if(Math.abs(x-J.neck[0])<.13&&Math.abs(z-J.neck[2])<.15)points.push([x,y,z]);}
+  if(points.length>5){neckFit={radiusX:Math.max(.015,...points.map(p=>Math.abs(p[0]-J.neck[0]))),radiusZ:Math.max(.015,...points.map(p=>Math.abs(p[2]-J.neck[2])))};break;}
+ }
+ const all=bounds(tris.flat());return {g,nodeIndex:main.i,skinIndex:main.n.skin,bodyMatrix:matrix(main.i).toArray(),names,J,P,JN,W,dom,tris,torsoTriangles,headFit,neckFit,soft,count:P.length/3,H:Math.max(headFit.top,all.max[1]),xmax:Math.max(Math.abs(all.min[0]),Math.abs(all.max[0])),zmin:all.min[2],zmax:all.max[2]};
+}
+
+// Exact front surface queries in XY, indexed spatially; no breast-size search limit.
+function createChestEnvelope(body){
+ const cell=Math.max(.008,body.H*.01),bins=new Map(),ybins=new Map(),triangles=body.torsoTriangles||[],minY=body.J.spine[1]-.025,maxY=body.J.neck[1]+.015;
+ for(const tri of triangles){const p=tri.points;if(Math.max(...p.map(v=>v[1]))<minY||Math.min(...p.map(v=>v[1]))>maxY)continue;
+  for(let y=Math.floor(Math.min(...p.map(v=>v[1]))/cell);y<=Math.floor(Math.max(...p.map(v=>v[1]))/cell);y++){if(!ybins.has(y))ybins.set(y,[]);ybins.get(y).push(tri);}
+  const den=(p[1][1]-p[2][1])*(p[0][0]-p[2][0])+(p[2][0]-p[1][0])*(p[0][1]-p[2][1]);if(Math.abs(den)<1e-12)continue;
+  const t={...tri,den};
+  for(let y=Math.floor(Math.min(...p.map(v=>v[1]))/cell);y<=Math.floor(Math.max(...p.map(v=>v[1]))/cell);y++)for(let x=Math.floor(Math.min(...p.map(v=>v[0]))/cell);x<=Math.floor(Math.max(...p.map(v=>v[0]))/cell);x++){
+   const key=x+','+y;if(!bins.has(key))bins.set(key,[]);bins.get(key).push(t);
+  }
+ }
+ const front=(x,y)=>{
+  if(y<minY||y>maxY)return -Infinity;let front=-Infinity;
+  for(const t of bins.get(Math.floor(x/cell)+','+Math.floor(y/cell))||[]){const [a,b,c]=t.points,u=((b[1]-c[1])*(x-c[0])+(c[0]-b[0])*(y-c[1]))/t.den,v=((c[1]-a[1])*(x-c[0])+(a[0]-c[0])*(y-c[1]))/t.den,w=1-u-v;
+   if(u>=-1e-6&&v>=-1e-6&&w>=-1e-6)front=Math.max(front,u*a[2]+v*b[2]+w*c[2]+(t.offset||0));
+  }
+  return front;
+ };
+ front.centerX=body.J.spine[0];front.centerZ=body.J.spine[2];
+ front.radial=(x,y,z)=>{
+  if(y<minY||y>maxY)return -Infinity;
+  const vx=x-front.centerX,vz=z-front.centerZ,len=Math.hypot(vx,vz);if(len<1e-9)return -Infinity;const dx=vx/len,dz=vz/len;let radius=-Infinity;
+  for(const t of ybins.get(Math.floor(y/cell))||[]){
+   const points=[];
+   for(let k=0;k<3;k++){const a=t.points[k],b=t.points[(k+1)%3];if(y<Math.min(a[1],b[1])-1e-8||y>Math.max(a[1],b[1])+1e-8)continue;
+    if(Math.abs(b[1]-a[1])<1e-10){points.push([a[0],a[2]],[b[0],b[2]]);continue;}
+    const f=(y-a[1])/(b[1]-a[1]),p=[a[0]+(b[0]-a[0])*f,a[2]+(b[2]-a[2])*f];if(!points.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<1e-8))points.push(p);
+   }
+   if(points.length<2)continue;const [a,b]=points,ex=b[0]-a[0],ez=b[1]-a[1],den=dx*ez-dz*ex;if(Math.abs(den)<1e-12)continue;
+   const ax=a[0]-front.centerX,az=a[1]-front.centerZ,r=(ax*ez-az*ex)/den,u=(ax*dz-az*dx)/den;
+   if(r>0&&u>=-1e-6&&u<=1+1e-6)radius=Math.max(radius,r+(t.offset||0));
+  }
+  return radius;
+ };
+ return front;
+}
+
+// Refine and fit actual rendered/exported triangles, after cloth interpolation.
+function fitChestPrimitive(input,body,front,clearance,api){
+ const originalCount=input.position.length/3,position=Array.from(input.position),color=Array.from(input.color),normal=Array.from(input.normal),joints=Array.from(input.joints),weights=Array.from(input.weights),maxDist=Array.from(input.maxDist),soft=input.soft?.map(a=>Array.from(a)),parents=[];
+ let index=Array.from(input.index);
+ const unit=body.H/1.533,margin=clearance+.003*unit,minY=body.J.spine[1]-.015*unit,maxY=body.J.neck[1]+.012*unit;
+ const eligible=v=>position[v*3+1]>minY&&position[v*3+1]<maxY;
+ const append=ids=>{
+  const v=position.length/3;parents.push(ids);
+  for(const [arr,size] of [[position,3],[normal,3],[color,3],[maxDist,1],...(soft||[]).map(a=>[a,1])])for(let k=0;k<size;k++)arr.push(ids.reduce((s,i)=>s+arr[i*size+k],0)/ids.length);
+  const influences=new Map();for(const i of ids)for(let k=0;k<4;k++){const joint=joints[i*4+k];influences.set(joint,(influences.get(joint)||0)+weights[i*4+k]/ids.length);}
+  const best=[...influences].sort((a,b)=>b[1]-a[1]).slice(0,4),total=best.reduce((s,p)=>s+p[1],0)||1;
+  for(let k=0;k<4;k++){joints.push(best[k]?.[0]||0);weights.push((best[k]?.[1]||0)/total);}return v;
+ };
+ for(let pass=0;pass<3;pass++){
+  const split=new Map(),key=(a,b)=>a<b?a+','+b:b+','+a;
+  for(let t=0;t<index.length;t+=3){const ids=index.slice(t,t+3);if(!ids.some(eligible))continue;
+   for(let j=0;j<3;j++){const a=ids[j],b=ids[(j+1)%3],dx=position[a*3]-position[b*3],dy=position[a*3+1]-position[b*3+1];
+    if(dx*dx+dy*dy>(.014*unit)**2)split.set(key(a,b),[a,b]);}
+  }
+  if(!split.size||position.length/3+split.size+index.length/3>60000)break;
+  for(const [k,ids] of split)split.set(k,append(ids));
+  const refined=[];
+  for(let t=0;t<index.length;t+=3){const ids=index.slice(t,t+3),boundary=[];let changed=false;
+   for(let j=0;j<3;j++){const a=ids[j],b=ids[(j+1)%3];boundary.push(a);const mid=split.get(key(a,b));if(mid!==undefined){boundary.push(mid);changed=true;}}
+   if(!changed){refined.push(...ids);continue;}const center=append(ids);for(let j=0;j<boundary.length;j++)refined.push(center,boundary[j],boundary[(j+1)%boundary.length]);
+  }
+  index=refined;
+ }
+ const count=position.length/3;
+ const neighbors=Array.from({length:count},()=>new Set()),edgeCounts=new Map();
+ for(let t=0;t<index.length;t+=3)for(let j=0;j<3;j++){const a=index[t+j],b=index[t+(j+1)%3],key=a<b?a+','+b:b+','+a;neighbors[a].add(b);neighbors[b].add(a);edgeCounts.set(key,(edgeCounts.get(key)||0)+1);}
+ const boundary=new Set();for(const [key,n] of edgeCounts)if(n===1)key.split(',').forEach(v=>boundary.add(+v));
+ // Remove interpolation folds before projecting to the measured silhouette.
+ for(let pass=0;pass<3;pass++){const next=position.slice();for(let i=0;i<count;i++)if(eligible(i)&&!boundary.has(i)&&neighbors[i].size){for(let a=0;a<3;a++){let sum=0;for(const j of neighbors[i])sum+=position[j*3+a];next[i*3+a]=position[i*3+a]*.65+sum/neighbors[i].size*.35;}}for(let k=0;k<position.length;k++)position[k]=next[k];}
+ const direction=i=>{const x=position[i*3]-front.centerX,z=position[i*3+2]-front.centerZ,r=Math.hypot(x,z)||1;return [x/r,z/r,r];};
+ for(let i=0;i<count;i++)if(eligible(i)){const target=front.radial(position[i*3],position[i*3+1],position[i*3+2])+margin,[dx,dz,r]=direction(i);if(Number.isFinite(target)&&r<target){position[i*3]=front.centerX+dx*target;position[i*3+2]=front.centerZ+dz*target;}}
+ // Smooth radial dents without pulling any vertex back through the body.
+ for(let pass=0;pass<4;pass++){const radius=new Float32Array(count);for(let i=0;i<count;i++)radius[i]=direction(i)[2];for(let i=0;i<count;i++)if(eligible(i)&&!boundary.has(i)&&neighbors[i].size){let sum=0;for(const j of neighbors[i])sum+=radius[j];const r=Math.max(radius[i],radius[i]*.5+sum/neighbors[i].size*.5),[dx,dz]=direction(i);position[i*3]=front.centerX+dx*r;position[i*3+2]=front.centerZ+dz*r;}}
+ // Check triangle interiors as well as vertices, and lift shared vertices together.
+ const samples=[[1/3,1/3,1/3],[.5,.5,0],[0,.5,.5],[.5,0,.5],[.6,.2,.2],[.2,.6,.2],[.2,.2,.6]];
+ for(let pass=0;pass<8;pass++){
+  const lift=new Float32Array(count);let worst=0;
+  for(let t=0;t<index.length;t+=3){const ids=index.slice(t,t+3);if(!ids.every(eligible))continue;let deficit=0;
+   for(const w of samples){const p=[0,1,2].map(a=>ids.reduce((s,v,k)=>s+position[v*3+a]*w[k],0));deficit=Math.max(deficit,front.radial(p[0],p[1],p[2])+margin-Math.hypot(p[0]-front.centerX,p[2]-front.centerZ));}
+   if(deficit>.00005){worst=Math.max(worst,deficit);for(const v of ids)lift[v]=Math.max(lift[v],deficit+.0002*unit);}
+  }
+  if(!worst)break;for(let i=0;i<count;i++)if(lift[i]){const [dx,dz]=direction(i);position[i*3]+=dx*lift[i];position[i*3+2]+=dz*lift[i];}
+ }
+ const geometry=new api.BufferGeometry();geometry.setAttribute('position',new api.BufferAttribute(new Float32Array(position),3));geometry.setIndex(index);geometry.computeVertexNormals();const normals=geometry.attributes.normal.array.slice();geometry.dispose();
+ const prim={...input,position:new Float32Array(position),normal:normals,color:new Float32Array(color),joints:new Uint16Array(joints),weights:new Float32Array(weights),maxDist:new Float32Array(maxDist),soft:soft?.map(a=>new Float32Array(a))||null,index:new Uint16Array(index)};
+ return {prim,parents,originalCount};
+}
+function recolorFitted(fitted,input){
+ const color=new Float32Array(fitted.prim.position.length);color.set(input.color);
+ fitted.parents.forEach((ids,k)=>{const v=fitted.originalCount+k;for(let a=0;a<3;a++)color[v*3+a]=ids.reduce((s,i)=>s+color[i*3+a],0)/ids.length;});
+ return {...fitted.prim,color};
+}
+function normalizeHatFit(value){const fit={scale:1,x:0,y:0,z:0,rx:0,ry:0,rz:0};for(const key in fit)if(Number.isFinite(value?.[key]))fit[key]=Math.max(key==='scale'?.4:key.length===2?-90:-.3,Math.min(key==='scale'?2.5:key.length===2?90:.3,value[key]));return fit;}
+function moveHat(parts,body,design,api,builtin=false){
+ const fit=normalizeHatFit(design.hatFit),head=body.headFit;if(!head)return parts;
+ const pivot=new api.Vector3(head.centerX,head.top-head.height*.1,head.centerZ),rotation=new api.Quaternion().setFromEuler(new api.Euler(fit.rx*Math.PI/180,fit.ry*Math.PI/180,fit.rz*Math.PI/180));
+ return parts.map(part=>{
+  if(!['hat','veil'].includes(part.kind)&&!part.name.startsWith('cloth_hat'))return part;
+  return {...part,prims:part.prims.map(p=>{const position=p.position.slice(),normal=p.normal.slice(),v=new api.Vector3();for(let i=0;i<position.length;i+=3){v.fromArray(position,i);if(builtin)v.x+=head.centerX;v.sub(pivot).multiplyScalar(fit.scale).applyQuaternion(rotation).add(pivot);v.x+=fit.x;v.y+=fit.y;v.z+=fit.z;v.toArray(position,i);v.fromArray(normal,i).applyQuaternion(rotation).toArray(normal,i);}return {...p,position,normal};})};
+ });
+}
+
 // Bridge into the original single-file tailor, without changing its cloth solver.
 const {getDesign,setDesign,getBody,refresh,ui,originalNormalize,originalParts,originalExport,parseGLB,packGLB,readAccessor}=api;
+api.setBodyReader(bytes=>analyzeBody(bytes,api));
+const envelopes=new WeakMap(),fittingCache=new WeakMap(),layerEnvelopes=new WeakMap();
+function fitGarments(body,design,parts){
+ if(!envelopes.has(body))envelopes.set(body,createChestEnvelope(body));
+ let front=envelopes.get(body),surface=body.torsoTriangles||[];
+ const output=new Map();
+ // Fit each layer over the already fitted inner layer, avoiding coincident cloth faces.
+ for(const kind of ['top','vest','tabard']){
+  const group=parts.filter(part=>part.kind===kind&&!(kind==='tabard'&&part.name.endsWith('back'))),supports=[];
+  for(const part of group){const clearance=kind==='top'?design.top.clearance||.01:.002;
+   const prims=part.prims.map(p=>{
+    let saved=fittingCache.get(p.position);
+    if(!saved||saved.body!==body||saved.clearance!==clearance||saved.front!==front){saved={body,clearance,front,fitted:fitChestPrimitive(p,body,front,clearance,api)};fittingCache.set(p.position,saved);}
+    supports.push(saved.fitted.prim);return recolorFitted(saved.fitted,p);
+   });output.set(part,{...part,prims});
+  }
+  if(!supports.length)continue;
+  const key=supports[supports.length-1].position;let layer=layerEnvelopes.get(key);
+  if(!layer){const triangles=[];for(const p of supports)for(let k=0;k<p.index.length;k+=3){const points=[p.index[k],p.index[k+1],p.index[k+2]].map(i=>Array.from(p.position.subarray(i*3,i*3+3)));triangles.push({points,offset:0});}
+   surface=surface.concat(triangles);layer={surface,front:createChestEnvelope({...body,torsoTriangles:surface})};layerEnvelopes.set(key,layer);
+  }
+  front=layer.front;surface=layer.surface;
+ }
+ return parts.map(part=>output.get(part)||part);
+}
 let cache=null;
 function generated(body,design){
  const key=JSON.stringify([design.accessories,design.hat.on,design.shoes.on,design.cape.on,design.hood]);
  if(!cache||cache.body!==body||cache.key!==key)cache={body,key,...generate(body,design)};
  return cache;
 }
-api.setNormalize(input=>{const design=originalNormalize(input);design.accessories=normalize(input?.accessories);return design;});
+api.setNormalize(input=>{const design=originalNormalize(input);design.accessories=normalize(input?.accessories);design.hatFit=normalizeHatFit(input?.hatFit);design.top.clearance=Number.isFinite(input?.top?.clearance)?Math.max(.004,Math.min(.05,input.top.clearance)):.01;return design;});
 api.setParts((body,fit,parts,design,weak)=>{
  const result=originalParts(body,fit,parts,design,weak).filter(p=>!(design.accessories?.hat&&['hat','veil'].includes(p.kind))&&!(design.accessories?.shoes&&['shoes','strap'].includes(p.kind)));
- return result.concat(generated(body,design).parts);
+ return fitGarments(body,design,moveHat(result,body,design,api,true).concat(moveHat(generated(body,design).parts,body,design,api)));
 });
 api.setExport((body,parts)=>{
  const bytes=originalExport(body,parts),boxes=generated(body,getDesign()).boxes;
- if(!boxes.length)return bytes;
  const glb=parseGLB(bytes);
+ // New garment vertices share the primary body mesh's frame and skin, including assembled GLBs.
+ for(const node of glb.js.nodes)if(node.mesh!==undefined&&String(node.name||'').startsWith('cloth_')){node.skin=body.skinIndex??0;if(body.bodyMatrix)node.matrix=body.bodyMatrix;}
+ if(!boxes.length)return packGLB(glb.js,glb.bin);
  for(const node of glb.js.nodes){
-  if(node.mesh===undefined||String(node.name||'').startsWith('cloth_'))continue;
+  if(node.mesh===undefined||String(node.name||'').startsWith('cloth_')||node.skin!==body.skinIndex)continue;
   for(const prim of glb.js.meshes[node.mesh].primitives){
    if(prim.indices===undefined)continue;
    const position=readAccessor(glb,prim.attributes.POSITION),index=readAccessor(glb,prim.indices),masked=hideFeet(position,index,boxes);
@@ -1076,7 +1283,7 @@ api.afterRefresh(()=>{
  const body=getBody();if(!body)return;
  const boxes=generated(body,getDesign()).boxes;
  api.bodyMeshes().forEach(mesh=>{
-  const g=mesh.geometry;if(!g.index)return;
+  const g=mesh.geometry;if(!g.index||mesh.name!==body.g.js.nodes[body.nodeIndex].name)return;
   if(!g.userData.tailorOriginalIndex)g.userData.tailorOriginalIndex=g.index.array.slice();
   g.index.array.set(hideFeet(g.attributes.position.array,g.userData.tailorOriginalIndex,boxes));g.index.needsUpdate=true;
  });
@@ -1092,6 +1299,18 @@ function slider(kind,key,label,min,max,step,fit=false){
  input.oninput=()=>{params[key]=+input.value;output.textContent=Number(input.value).toFixed(step===1?0:2);refresh();};
  input.onchange=()=>api.commit();row.append(ui.el('span',{},label),input,output);return row;
 }
+function hatControls(){
+ const design=getDesign(),fit=design.hatFit;
+ if(!design.hat.on)return [];
+ const fields=[['scale','大きさ',.4,2.5,.01],['x','左右',-.3,.3,.001],['y','上下',-.3,.3,.001],['z','前後',-.3,.3,.001],['rx','傾き（前後）',-90,90,1],['ry','向き',-90,90,1],['rz','傾き（左右）',-90,90,1]];
+ return [ui.heading('帽子の位置・角度'),ui.button('頭の上へ自動配置',()=>{const d=JSON.parse(JSON.stringify(getDesign()));d.hatFit=normalizeHatFit(null);if(d.accessories?.hat)d.accessories.hat.fit={scale:1,up:0,forward:0};setDesign(d);}),ui.note(getBody()?.headFit?.estimated?'このデータには頭の形状がないため、位置を推定しています。頭を合体したGLBを開くと、その形状に合わせます。':'読み込んだ頭の位置と大きさに自動で合わせます。必要に応じて微調整できます。'),...fields.map(([key,label,min,max,step])=>{
+  const row=ui.el('div',{class:'field'}),input=ui.el('input',{type:'range',min,max,step,'aria-label':label}),output=ui.el('output',{}),format=v=>key==='scale'?Number(v).toFixed(2):key.length===2?Math.round(v)+'°':(v*100).toFixed(1)+' cm';input.value=fit[key];output.textContent=format(fit[key]);input.oninput=()=>{fit[key]=+input.value;output.textContent=format(fit[key]);refresh();};input.onchange=()=>api.commit();row.append(ui.el('span',{},label),input,output);return row;
+ })];
+}
+api.extendPanel('top',original=>{
+ const d=getDesign(),input=ui.el('input',{type:'range',min:.004,max:.05,step:.001,'aria-label':'胸まわりの余裕'}),output=ui.el('output',{});input.value=d.top.clearance;output.textContent=(d.top.clearance*100).toFixed(1)+' cm';input.oninput=()=>{d.top.clearance=+input.value;output.textContent=(d.top.clearance*100).toFixed(1)+' cm';refresh();};input.onchange=()=>api.commit();
+ return [...original(),ui.heading('体型へのフィット'),ui.el('div',{class:'field'},ui.el('span',{},'胸まわりの余裕'),input,output),ui.note('胸の張り出しに合わせ、服の網目と面の食い込みを自動補正します。動かしたときに触れる場合は余裕を増やしてください。')];
+});
 for(const kind of ['hat','shoes'])api.extendPanel(kind,original=>{
  const design=getDesign(),state=design.accessories?.[kind];
  const source=ui.el('select',{'aria-label':'素材の作成元'});
@@ -1099,7 +1318,7 @@ for(const kind of ['hat','shoes'])api.extendPanel(kind,original=>{
  source.value=state?'boushi':'tailor';source.onchange=()=>choose(kind,source.value==='boushi'?{parameters:{...(kind==='hat'?DEF:SD)},fit:{scale:1,up:0,forward:0}}:null);
  const sourceRow=ui.el('div',{class:'field'},ui.el('span',{},'素材'),source);
  const presetRow=ui.el('div',{class:'row'},...Object.entries(presets[kind]).map(([name,parameters])=>ui.button(name,()=>choose(kind,{parameters:{...parameters},fit:{scale:1,up:0,forward:0}}))));
- if(!state)return [sourceRow,...original(),ui.heading('帽子屋と靴屋の見本'),presetRow];
+ if(!state)return [sourceRow,...original(),...(kind==='hat'?hatControls():[]),ui.heading('帽子屋と靴屋の見本'),presetRow];
  const out=[sourceRow,ui.wear(kind),ui.heading('帽子屋と靴屋の見本'),presetRow];
  if(!design[kind].on)return out;
  if(kind==='hat'&&design.cape.on&&design.hood.on&&design.hood.pose==='up')out.push(ui.note('フードをかぶっているので、帽子は表示していません。'));
@@ -1109,7 +1328,7 @@ for(const kind of ['hat','shoes'])api.extendPanel(kind,original=>{
   const color=ui.el('input',{type:'color','aria-label':label});color.value=state.parameters[key];color.oninput=()=>{state.parameters[key]=color.value;refresh();};color.onchange=()=>api.commit();
   out.push(ui.el('label',{class:'row'},label,color));
  }
- out.push(ui.heading('試着位置'),...fitSliders[kind].map(([key,label,min,max,step])=>slider(kind,key,label,min,max,step,true)));
+ if(kind==='hat')out.push(...hatControls());else out.push(ui.heading('試着位置'),...fitSliders[kind].map(([key,label,min,max,step])=>slider(kind,key,label,min,max,step,true)));
  return out;
 });
 const input=ui.el('input',{type:'file',accept:'.json,application/json',hidden:true});document.body.append(input);
@@ -1121,6 +1340,6 @@ input.onchange=async()=>{
  }catch(error){api.status(error.message,true);}
 };
 api.extendPanel('design',original=>[...original(),ui.heading('帽子屋と靴屋の素材'),ui.button('attach.json を読み込む',()=>input.click()),ui.note('書き出しパックのZIPを展開し、attach.json を選ぶと、作成した帽子・靴の形、色、試着位置を引き継げます。')]);
-return {normalize,generate,fromPack,hideFeet};
+return {normalize,generate,fromPack,hideFeet,analyzeBody,createChestEnvelope,fitChestPrimitive,normalizeHatFit,moveHat};
 
 };

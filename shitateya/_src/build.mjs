@@ -13,7 +13,10 @@ class Shape{constructor(){this.points=[];}moveTo(x,y){this.points.push([x,y]);}l
 class ExtrudeGeometry extends BufferGeometry{constructor(shape=new Shape(),{depth=0}={}){super();const p=shape.points,N=p.length,pos=[],idx=[];for(const z of [0,depth])for(const [x,y] of p)pos.push(x,y,z);for(let j=0;j<N;j++){const k=(j+1)%N;idx.push(j,k,j+N,k,k+N,j+N);}for(let j=1;j<N-1;j++)idx.push(0,j+1,j,N,N+j,N+j+1);this.setAttribute('position',new Float32BufferAttribute(pos,3));this.setIndex(idx);this.computeVertexNormals();}}
 `;
 const source=read('accessories.js').replace("import * as THREE from 'three';",'').replace(/^export /gm,'');
+const helpers=['body-analysis.js','surface.js','garment-fit.js'].map(p=>read(p).replace(/^export /gm,'')).join('\n');
 const adapter=read('adapter.js');
-const out='// Built by _src/build.mjs. Three.js geometry helpers: MIT; see THREE-LICENSE.txt.\nwindow.installShitateyaAccessories=function(api){\n'+prelude+geometry+'\nconst THREE={BufferGeometry,Float32BufferAttribute,Vector2,Vector3,Mesh,MeshStandardMaterial,LatheGeometry,CylinderGeometry,ConeGeometry,SphereGeometry,BoxGeometry,Shape,ExtrudeGeometry};\n'+source+'\n'+adapter+'\n};\n';
+const out='// Built by _src/build.mjs. Three.js geometry helpers: MIT; see THREE-LICENSE.txt.\nwindow.installShitateyaAccessories=function(api){\n'+prelude+geometry+'\nconst THREE={BufferGeometry,Float32BufferAttribute,Vector2,Vector3,Mesh,MeshStandardMaterial,LatheGeometry,CylinderGeometry,ConeGeometry,SphereGeometry,BoxGeometry,Shape,ExtrudeGeometry};\n'+source+'\n'+helpers+'\n'+adapter+'\n};\n';
 mkdirSync(new URL('../assets/',root),{recursive:true});writeFileSync(new URL('../assets/accessories.js',root),out);
 writeFileSync(new URL('../assets/THREE-LICENSE.txt',root),readFileSync(new URL('LICENSE',three)));
+
+await import('./patch-worker.mjs');

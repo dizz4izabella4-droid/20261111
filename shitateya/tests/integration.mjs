@@ -17,7 +17,7 @@ try{
  console.log('PASS preset, sliders, persistence');
  const pack={format:'boushiya-attach-v1',parameters:{hat:{height:2.1,crownR:.45,col:'#123456',band:'#abcdef'},shoe:{shaftH:1.3,col:'#654321',soleCol:'#111111'},fit:{hatScale:1.2,hatUp:.1,hatFwd:.2,shoeScale:1.1}}};
  await page.getByRole('tab',{name:'型・素体',exact:true}).click();const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.getByRole('button',{name:'attach.json を読み込む'}).click()]);await chooser.setFiles({name:'attach.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(pack))});await ready();
- await page.getByRole('tab',{name:'帽子',exact:true}).click();assert.equal(Number(await page.getByLabel('大きさ',{exact:true}).inputValue()),1.2);assert.equal(await page.getByLabel('帽子の地').inputValue(),'#123456');
+ await page.getByRole('tab',{name:'帽子',exact:true}).click();assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('shitateya.design.v1')).accessories.hat.fit.scale),1.2);assert.equal(await page.getByLabel('帽子の地').inputValue(),'#123456');
  await page.getByRole('button',{name:'元に戻す',exact:true}).click();await ready();assert.equal(await page.getByLabel('帽子の地').inputValue(),'#2f6b3a');
  console.log('PASS attach.json import and undo');
  await page.getByRole('tab',{name:'フード',exact:true}).click();const hood=page.getByRole('checkbox',{name:'フードを付ける'});await hood.check();await page.getByLabel('状態',{exact:true}).selectOption('up');await ready();

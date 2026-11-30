@@ -4,7 +4,7 @@ import {runInNewContext} from 'node:vm';
 import assert from 'node:assert/strict';
 const source=readFileSync(new URL('../assets/accessories.js',import.meta.url),'utf8'),window={};
 const input={files:[],value:''};
-const api={...THREE,originalNormalize:x=>x,originalParts:()=>[],originalExport:()=>null,setNormalize:()=>{},setParts:()=>{},setExport:()=>{},afterRefresh:()=>{},extendPanel:()=>{},getBody:()=>null,ui:{el:()=>input},getDesign:()=>({})};
+const api={...THREE,setBodyReader:()=>{},originalNormalize:x=>x,originalParts:()=>[],originalExport:()=>null,setNormalize:()=>{},setParts:()=>{},setExport:()=>{},afterRefresh:()=>{},extendPanel:()=>{},getBody:()=>null,ui:{el:()=>input},getDesign:()=>({})};
 runInNewContext(source,{window,document:{body:{append(){}}},console});const core=window.installShitateyaAccessories(api);
 const body={H:1.533,J:{head:[0,1.36,0],foot_l:[.08,.025,0],foot_r:[-.08,.025,0]},names:['head','foot_l','foot_r'],P:[0,0,0,0,1.533,0]};
 const design={hat:{on:true},shoes:{on:true},cape:{on:false},hood:{on:false,pose:'down'}};
