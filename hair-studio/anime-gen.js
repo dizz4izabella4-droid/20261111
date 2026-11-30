@@ -111,7 +111,7 @@ function normGroups(a){return(a||[]).filter(g=>g&&GTYPES[g.type]).map(g=>{const 
  const t=Array.isArray(g.tipOff)&&g.tipOff.length===3?g.tipOff.map(v=>+v||0):[0,0,0];return Object.assign(gNew(g.type,o),{tipOff:t})})}
 /* 始めの形（ここから自由に作り替える） */
 const TEMPLATES={
- bob:{name:'ボブ（頭頂から全部）',glob:{},groups:[['hang',{name:'全体（前髪つき）',layBang:1,rMode:'point',rT0:.12,rT1:.3,rPh:180,rW:360,fWhorl:0,fPart:.12,len:1.05,bulge:.6,tuck:.45,n:130,bangW:110,lenF:-.22,bangSoft:35,bangPart:0,bangSub:2,bangWm:1.3,prof:1,bulgeAt:.7,crownR:.6,front:.35,tuck:.55,bulge:.8,vol:1,len:.95,sideW:.35,tipVar:.5,tipSharp:.8}]]},
+ bob:{name:'ボブ（頭頂から全部）',glob:{},groups:[['hang',{name:'全体（前髪つき）',layBang:1,rMode:'point',rT0:.02,rT1:.2,rPh:180,rW:360,fWhorl:0,fPart:.12,len:1.05,bulge:.6,tuck:.45,n:130,bangW:110,lenF:-.22,bangSoft:35,bangPart:0,bangSub:2,bangWm:1.3,prof:1,bulgeAt:.7,crownR:.6,front:.35,tuck:.55,bulge:.8,vol:1,len:1.75,lenF:.05,sideW:.35,tipVar:.5,tipSharp:.8}]]},
  bob0:{name:'ボブ（グループ分け）',glob:{},groups:[['hang',{name:'後ろ・横',len:1.05,bulge:.6,tuck:.45,n:150}],['bangs',{}],['side',{len:1.15}]]},
  long:{name:'ロング',glob:{},groups:[['hang',{name:'後ろ・横',len:3.4,bulge:.25,tuck:.1,front:.15,n:150}],['bangs',{sub:2}],['side',{len:2.6,n:2}]]},
  short:{name:'ショート',glob:{},groups:[['hang',{name:'後ろ・横',len:.35,bulge:.45,tuck:.3,exit:1.3,tipVar:.6,messy:.3,n:150}],['bangs',{len:-.15}]]},
@@ -475,8 +475,8 @@ function profLock(L,g,th0,ph0,s,ly,r,F,part,sb,bw){const Y=LY[ly],lv=LV[ly],rnd=
  pts.unshift(madd(surf(r0),r0,.01));
  if(sb&&sb.so){const m=pts.length,q=pts.map(p=>p.slice());for(let i=0;i<m;i++){const T=nrm(sub(q[Math.min(m-1,i+1)],q[Math.max(0,i-1)])),O=nrm(q[i]),Sd=nrm(cross(T,O));pts[i]=pushOut(madd(q[i],Sd,sb.so*sm(.25,1,i/(m-1))),.02)}}
  tbAdj(pts,g,tb,1);
- L.push({ly,part,pts,w:(1+.7*g.tVol*tb)*g.w*LWm[ly]*P.lw*(sb?sb.wm:1)*lerp(1,g.bangWm,sm(0,.45,bw))*(1+.25*sm(.05,.3,bw)*(1-sm(.5,.9,bw))),t:g.t,tip:g.cut?'cut':'point',ts:g.cut?1:.95-.6*g.tipSharp,ctr:headCtr,layer:Y.dark,rnd,bulge:.05+.25*g.tVol*tb,cres:.9})}
-function gLock(L,g,th0,ph0,s,ly,r,F,part,sb){if(g.prof){const bw=sb&&sb.bw!==undefined?sb.bw:bangWt(g,th0,ph0,s,F);if(bw<.3){if(g.layBang&&ly!=='mid'&&r()>bw*2.2)return;return profLock(L,g,th0,ph0,s,ly,r,F,part,sb,bw)}}const Y=LY[ly],lv=LV[ly],rnd=r(),pts=[];
+ L.push({ly,part,pts,w:F.hs*(1+.7*g.tVol*tb)*g.w*LWm[ly]*P.lw*(sb?sb.wm:1)*lerp(1,g.bangWm,sm(0,.45,bw))*(1+.25*sm(.05,.3,bw)*(1-sm(.5,.9,bw))),t:g.t,tip:g.cut?'cut':'point',ts:g.cut?1:.95-.6*g.tipSharp,ctr:headCtr,layer:Y.dark,rnd,bulge:.05+.25*g.tVol*tb,cres:.9})}
+function gLock(L,g,th0,ph0,s,ly,r,F,part,sb){if(g.prof){const bw=sb&&sb.bw!==undefined?sb.bw:bangWt(g,th0,ph0,s,F);if(bw<.45){if(g.layBang&&ly!=='mid'&&r()>bw*2.2)return;profLock(L,g,th0,ph0,s,ly,r,F,part,sb,bw);if(bw<.12)return}}const Y=LY[ly],lv=LV[ly],rnd=r(),pts=[];
  const bw=sb&&sb.bw!==undefined?sb.bw:bangWt(g,th0,ph0,s,F);if(g.layBang&&ly!=='mid'&&r()>bw*2.2)return;const ex=lerp(g.exit,.95,bw)+(rnd-.5)*.08,bc=sb&&sb.bc!==undefined?sb.bc:2,gl=bangLen(g,bw,bc);let d=dirA(th0,ph0),lam=0,prev=null;
  for(let i=0;i<140;i++){const th=toTP(d)[0];
   const o=.012+(.02+.17*g.vol)*lv*(.35+.65*sm(0,1.2,th))*(.25+.75*sm(0,.18,lam))+g.lift*.07*lv*Math.sin(Math.PI*Math.min(1,lam/.6));
@@ -494,17 +494,17 @@ function gLock(L,g,th0,ph0,s,ly,r,F,part,sb){if(g.prof){const bw=sb&&sb.bw!==und
  if(pts.length<3)return;
  if(sb&&sb.so){const n=pts.length,q=pts.map(p=>p.slice());for(let i=0;i<n;i++){const T=nrm(sub(q[Math.min(n-1,i+1)],q[Math.max(0,i-1)])),O=nrm(q[i]),Sd=nrm(cross(T,O)),u=i/(n-1);pts[i]=pushOut(madd(q[i],Sd,sb.so*sm(.25,1,u)),.02)}}
  tbAdj(pts,g,g.tBoth&&!(sb&&sb.hug)?0:sb&&sb.tb||0);
- L.push({ly,part,pts,w:g.w*LWm[ly]*P.lw*(sb?sb.wm:1)*lerp(1,g.bangWm,sm(0,.45,bw))*(1+.25*sm(.05,.3,bw)*(1-sm(.5,.9,bw))),t:g.t,tip:g.cut?'cut':'point',ts:g.cut?1:.95-.6*g.tipSharp,ctr:headCtr,layer:Y.dark,rnd,bulge:.05,cres:.9})}
+ L.push({ly,part,pts,w:F.hs*g.w*LWm[ly]*P.lw*(sb?sb.wm:1)*lerp(1,g.bangWm,sm(0,.45,bw))*(1+.25*sm(.05,.3,bw)*(1-sm(.5,.9,bw))),t:g.t,tip:g.cut?'cut':'point',ts:g.cut?1:.95-.6*g.tipSharp,ctr:headCtr,layer:Y.dark,rnd,bulge:.05,cres:.9})}
 function gHang(L,g,r,F,info){const part=g.type==='bangs'?'bangs':g.type==='side'?'side':'back',S=Math.max(1,Math.round(g.sub)),sides=g.mirror?[1,-1]:[1];
  for(const[ly,k,salt]of LSET[Math.max(1,Math.min(3,Math.round(g.layers)))])for(const s of sides){const gg=Object.assign({},g,s<0?{rPh:-g.rPh}:{});if(g.rMode==='point')gg._pc=dirA(Math.max(.002,gg.rT0),phOf(gg.rPh));
   for(const[th0,ph0]of gRoots(gg,Math.max(1,Math.round(g.n*k*F.amt)),salt,r)){const n0=L.length;
    const[bw,bc,rel,tb]=bangInfo(gg,th0,ph0,s,F),cw=g.bangW*D2R/Math.max(1,g.bangCN),cl=bw>.5?-(Math.round(rel/cw)*cw-rel)*.95*g.bangClump+(r()-.5)*g.bangDisp*.16:0,dd=g.bangDisp*.14*(r()-.5)*sm(.5,1,bw),S2=bw>.12?Math.max(1,Math.round(g.bangSub)):S;
    if(g.tBoth&&g.tHug>0&&tb>.05&&ly==='mid')gLock(L,gg,th0,ph0,s,ly,rng(r()*1e9|0),F,'side',{wm:.85,dl:dd,bw,bc,tb,so:cl,hug:1});
    if(S2===1)gLock(L,gg,th0,ph0,s,ly,r,F,part,{wm:1,dl:dd,bw,bc,tb,so:cl});
-   else{const lead=Math.floor(r()*S2),sd=r()*1e9|0;for(let q=0;q<S2;q++)gLock(L,gg,th0,ph0,s,ly,rng(sd),F,part,{wm:1.35/S2,dl:dd+(q===lead?-.03:(bw>.5?.02+.06*r():.05+.1*r())),bw,bc,tb,so:cl+(q-(S2-1)/2)*g.w*lerp(1,g.bangWm,bw)*.75})}
+   else{const lead=Math.floor(r()*S2),sd=r()*1e9|0;const ek=sm(.35,.75,bw);for(let q=0;q<S2;q++)gLock(L,gg,th0,ph0,s,ly,rng(sd),F,part,{wm:lerp(1,1.35/S2,ek),dl:dd+(q===lead?-.03:(bw>.5?.02+.06*r():.05+.1*r())),bw,bc,tb,so:cl+(ly==='in'?0:(q-(S2-1)/2)*g.w*lerp(1,g.bangWm,bw)*.5*ek)})}
    if(s>0)for(let i=n0;i<L.length;i++){const p=L[i].pts;info.tip=add(info.tip,p[p.length-1]);info.root=add(info.root,p[0]);info.c++}}}}
 function gTie(L,g,r,F,info){const mk=deg=>{const d=dirA(g.tieTh,phOf(deg));return{p:madd(surf(d),d,.05+g.tieR*.4),ph:phOf(deg)}},ties=[mk(g.tiePh)];if(g.mirror)ties.push(mk(-g.tiePh));
- const ov={tieR:g.tieR,tlen:g.tlen,tamt:g.tamt,tflare:g.tflare,tcurl:g.tcurl,tlift:g.tlift,vol:g.vol,lw:P.lw*g.w/.15};
+ const ov={tieR:g.tieR*F.hs,tlen:g.tlen,tamt:g.tamt,tflare:g.tflare,tcurl:g.tcurl,tlift:g.tlift,vol:g.vol,lw:P.lw*g.w/.15*F.hs};
  withP(ov,()=>{for(const[ly,k,salt]of LSET[Math.max(1,Math.min(3,Math.round(g.layers)))])for(const[th0,ph0]of gRoots(g,Math.max(1,Math.round(g.n*k*F.amt)),salt,r)){let T=ties[0];
    if(ties.length>1)T=ties[(dirA(th0,ph0)[0]>0)===(ties[1].p[0]>0)?1:0];tieLock(L,th0,ph0,0,T,r,0,ly)}
   const o0=OPT.orn;OPT.orn=g.orn;ties.forEach((T,i)=>{const ax=genTail(L,T,r,i),t=nrm(sub(ax.AX[2],ax.AX[0]));
@@ -526,7 +526,8 @@ function envelope(L,k){if(k<=0)return;const NT=36,NP=72,N=NT*NP,mx=new Float32Ar
 function smoothLocks(L,k){if(k<=0)return;const it=Math.round(2+k*10);for(const lk of L){if(!lk.ly)continue;let p=resample(lk.pts,.05).out;
   for(let s=0;s<it;s++){const q=p.map(x=>x.slice());for(let i=1;i<p.length-1;i++)q[i]=vmix(p[i],vmix(p[i-1],p[i+1],.5),.5);p=q}
   lk.pts=p.map((x,i)=>i?pushOut(x,.025):x)}}
-function genGroups(L,r){const pp=phOf(glob.partPh),hp=[-Math.cos(pp),0,Math.sin(pp)],F={W:dirA(Math.max(.001,glob.wTh),phOf(glob.wPh)),hp,n:nrm(cross(UP,hp)),ps:glob.partStr,pe:glob.partEnd,amt:glob.amt},infos=[];
+function genGroups(L,r){let hsz=0;for(let k=0;k<24;k++){const e=surf(dirA(Math.PI/2,k/24*TAU));hsz+=Math.hypot(e[0],e[2]+.05)/24}hsz=Math.max(.8,hsz/.95);
+ const pp=phOf(glob.partPh),hp=[-Math.cos(pp),0,Math.sin(pp)],F={W:dirA(Math.max(.001,glob.wTh),phOf(glob.wPh)),hp,n:nrm(cross(UP,hp)),ps:glob.partStr,pe:glob.partEnd,amt:glob.amt,hs:hsz},infos=[];
  groups.forEach((g,gi)=>{const info={tip:[0,0,0],root:[0,0,0],c:0,tie:null};infos.push(info);if(!g.on)return;const i0=L.length;
   if(g.type==='tie')gTie(L,g,r,F,info);else if(g.type==='ahoge')withP({aho:g.aho,lw:P.lw*g.w/.07},()=>genAhoge(L,r));else gHang(L,g,r,F,info);
   if(info.c&&g.type!=='tie'){info.tip=mul(info.tip,1/info.c);info.root=mul(info.root,1/info.c)}
@@ -550,7 +551,7 @@ function genGroups(L,r){const pp=phOf(glob.partPh),hp=[-Math.cos(pp),0,Math.sin(
   g.setAttribute('position',new THREE.Float32BufferAttribute(B.pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(B.nor,3));g.setAttribute('sn',new THREE.BufferAttribute(B.sn,3));
   g.setAttribute('uv',new THREE.Float32BufferAttribute(B.uv,2));g.setAttribute('aux',new THREE.Float32BufferAttribute(B.aux,3));while(B.lid.length<B.pos.length/3)B.lid.push(-1);g.setAttribute('lid',new THREE.Float32BufferAttribute(B.lid,1));g.setIndex(B.idx);g.computeBoundingSphere();
   geos.push({name:'hair_'+p,part:p,geo:g});tris+=B.idx.length/3}
- return{geos,orn:ornGroup,fshadow:faceShadow(L),locks:L.length,tris,style,P,OPT,COL,ginfo,groups,glob}}
+ return{geos,orn:ornGroup,fshadow:faceShadow(L),locks:L.length,tris,style,P,OPT,COL,ginfo,groups,glob,L}}
 const PARTS=['shell','bangs','side','back','tail','ahoge','strand'];
 
 /* 表示用メッシュ（髪＋輪郭線）を作る */
