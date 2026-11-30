@@ -1,7 +1,7 @@
 // Bridge into the original single-file tailor, without changing its cloth solver.
 const {getDesign,setDesign,getBody,refresh,ui,originalNormalize,originalParts,originalExport,parseGLB,packGLB,readAccessor}=api;
 api.setBodyReader(bytes=>analyzeBody(bytes,api));
-const envelopes=new WeakMap(),fittingCache=new WeakMap(),layerEnvelopes=new WeakMap();
+const envelopes=new WeakMap(),fittingCache=new WeakMap(),layerEnvelopes=new WeakMap(),waistGeometryCache=new WeakMap();
 // Occlude skin covered by an opaque shirt or sleeve; keep neckline, wrists and hands.
 // Apply the same mask to the preview and exported body triangles, like the shoe mask.
 function hideCoveredSkin(position,index,parts,body,joints,weights){
@@ -46,8 +46,8 @@ function fitGarments(body,design,parts){
  const hem=p=>{const points=[];if(p?.uv)for(let i=0;i<p.uv.length/2;i++)if(p.uv[i*2]>.99999)points.push({v:p.uv[i*2+1],p:Array.from(p.position.subarray(i*3,i*3+3))});return points;};
  const oldHem=hem(originalTop),newHem=hem(fittedTop),nearest=(ring,v)=>ring.reduce((a,b)=>Math.min(Math.abs(b.v-v),1-Math.abs(b.v-v))<Math.min(Math.abs(a.v-v),1-Math.abs(a.v-v))?b:a).p;
  return parts.map(part=>{const result=output.get(part)||part;if(part.kind!=='skirt'||!oldHem.length||!newHem.length)return result;
-  return {...result,prims:result.prims.map(p=>{if(!p.uv)return p;const position=p.position.slice();for(let i=0;i<p.uv.length/2;i++){const blend=Math.max(0,1-p.uv[i*2]/.12);if(!blend)continue;const a=nearest(oldHem,p.uv[i*2+1]),b=nearest(newHem,p.uv[i*2+1]);for(let k=0;k<3;k++)position[i*3+k]+=(b[k]-a[k]+(k===1?.003:0))*blend;}
-   const g=new api.BufferGeometry();g.setAttribute('position',new api.BufferAttribute(position,3));g.setIndex(new api.BufferAttribute(p.index,1));g.computeVertexNormals();const normal=g.attributes.normal.array.slice();g.dispose();return {...p,position,normal};})};
+  return {...result,prims:result.prims.map(p=>{if(!p.uv)return p;const cached=waistGeometryCache.get(p.position);if(cached?.top===fittedTop.position)return {...p,position:cached.position,normal:cached.normal};const position=p.position.slice();for(let i=0;i<p.uv.length/2;i++){const blend=Math.max(0,1-p.uv[i*2]/.12);if(!blend)continue;const a=nearest(oldHem,p.uv[i*2+1]),b=nearest(newHem,p.uv[i*2+1]);for(let k=0;k<3;k++)position[i*3+k]+=(b[k]-a[k]+(k===1?.003:0))*blend;}
+   const g=new api.BufferGeometry();g.setAttribute('position',new api.BufferAttribute(position,3));g.setIndex(new api.BufferAttribute(p.index,1));g.computeVertexNormals();const normal=g.attributes.normal.array.slice();g.dispose();waistGeometryCache.set(p.position,{top:fittedTop.position,position,normal});return {...p,position,normal};})};
  });
 }
 let cache=null;

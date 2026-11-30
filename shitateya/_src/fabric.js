@@ -1,7 +1,7 @@
 // 生地の制作・部位への適用。描画とGLBで同じUVとPBR設定を共有する。
 window.installTailorFabric=function(api){
  const {ui}=api,labels={top:'上衣',sleeve:'袖',vest:'胴着',pants:'ズボン',skirt:'スカート',tabard:'前掛け',sash:'帯',cape:'マント',hood:'フード',hat:'帽子',shoes:'靴',bracer:'腕当て'};
- const cache=new Map(),baseMaterials=new WeakMap(),owned=new Set();let selected='',loading=false,ready=false,applyToken=0;
+ const cache=new Map(),baseMaterials=new WeakMap(),owned=new Map();let selected='',loading=false,ready=false,applyToken=0;
  const normalizer=api.getNormalize(),exporter=api.getExport();
  const valid=r=>r&&typeof r.id==='string'&&typeof r.name==='string'&&['albedo','normal','orm'].every(k=>typeof r.maps?.[k]==='string'&&r.maps[k].startsWith('data:image/png;base64,')&&r.maps[k].length<12*1024*1024);
  api.setNormalize(input=>{const d=normalizer(input),f=input?.fabric;d.fabric={materials:(Array.isArray(f?.materials)?f.materials:[]).filter(valid).slice(0,12),bindings:{}};for(const k in labels){const b=f?.bindings?.[k];if(b&&d.fabric.materials.some(r=>r.id===b.id))d.fabric.bindings[k]={id:b.id,repeat:Math.min(32,Math.max(.25,+b.repeat||1)),strength:Math.min(3,Math.max(0,Number.isFinite(b.strength)?b.strength:1)),rotation:Math.min(180,Math.max(-180,+b.rotation||0))};}return d;});
@@ -11,12 +11,14 @@ window.installTailorFabric=function(api){
  async function textures(r){const signature=JSON.stringify(r.maps);if(cache.get(r.id)?.signature===signature)return cache.get(r.id).textures;const result={};for(const k of ['albedo','normal','orm']){const img=new Image();img.src=r.maps[k];await img.decode();const t=new api.Texture(img);t.colorSpace=k==='albedo'?'srgb':'';t.wrapS=t.wrapT=1000;t.needsUpdate=true;result[k]=t;}cache.set(r.id,{signature,textures:result});return result;}
  function binding(kind){return state().bindings[kind];}
  function uvFor(p){if(p.uv?.length===p.position.length/3*2)return p.uv;const out=new Float32Array(p.position.length/3*2);for(let i=0;i<out.length/2;i++){out[i*2]=p.position[i*3]*3;out[i*2+1]=p.position[i*3+1]*3;}return out;}
+ function releaseMaterial(mesh){const mat=owned.get(mesh);if(!mat)return;for(const t of new Set([mat.map,mat.normalMap,mat.roughnessMap]))t?.dispose();mat.dispose();owned.delete(mesh);}
  async function apply(){
   const s=state(),token=++applyToken;if(!s)return;ready=false;
-  try{await Promise.all(s.materials.map(textures));if(s!==state()||token!==applyToken)return;for(const m of owned){for(const t of new Set([m.map,m.normalMap,m.roughnessMap]))t?.dispose();m.dispose();}owned.clear();
-   const parts=api.getParts();let n=0;for(const part of parts)for(const p of part.prims){const mesh=api.garmentMeshes()[n++];if(!mesh)continue;if(!baseMaterials.has(mesh))baseMaterials.set(mesh,mesh.material);else if(mesh.material!==baseMaterials.get(mesh))mesh.material.dispose();mesh.material=baseMaterials.get(mesh);const b=binding(part.kind);if(!b)continue;const record=s.materials.find(r=>r.id===b.id),t=cache.get(b.id)?.textures;if(!record||!t)continue;
-    mesh.geometry.setAttribute('uv',new api.BufferAttribute(uvFor(p),2));const mat=mesh.material.clone();mat.vertexColors=false;mat.color.set(0xffffff);mat.map=t.albedo.clone();mat.normalMap=t.normal.clone();mat.roughnessMap=t.orm.clone();mat.metalnessMap=mat.aoMap=mat.roughnessMap;mat.roughness=mat.metalness=1;mat.normalScale.set(b.strength,b.strength*(record.metadata?.normal?.format==='DirectX'?-1:1));mat.aoMapIntensity=record.metadata?.ao?.intensity??1;
-    for(const tex of [mat.map,mat.normalMap,mat.roughnessMap]){tex.repeat.set(b.repeat,b.repeat);tex.rotation=b.rotation*Math.PI/180;tex.needsUpdate=true;}mesh.material=mat;owned.add(mat);
+  try{await Promise.all(s.materials.map(textures));if(s!==state()||token!==applyToken)return;const visible=new Set(api.garmentMeshes());for(const mesh of owned.keys())if(!visible.has(mesh))releaseMaterial(mesh);
+   const parts=api.getParts();let n=0;for(const part of parts)for(const p of part.prims){const mesh=api.garmentMeshes()[n++];if(!mesh)continue;if(!baseMaterials.has(mesh))baseMaterials.set(mesh,mesh.material);const b=binding(part.kind),record=b&&s.materials.find(r=>r.id===b.id),source=b&&cache.get(b.id),t=source?.textures;if(!record||!t){releaseMaterial(mesh);mesh.material=baseMaterials.get(mesh);continue;}
+    if(!mesh.geometry.attributes.uv)mesh.geometry.setAttribute('uv',new api.BufferAttribute(uvFor(p),2));const key=JSON.stringify([b,record.metadata?.normal?.format,record.metadata?.ao?.intensity]);if(owned.get(mesh)===mesh.material&&mesh.userData.tailorFabricSource===source&&mesh.userData.tailorFabricKey===key)continue;
+    releaseMaterial(mesh);const mat=baseMaterials.get(mesh).clone();mesh.userData.tailorFabricSource=source;mesh.userData.tailorFabricKey=key;mat.vertexColors=false;mat.color.set(0xffffff);mat.map=t.albedo.clone();mat.normalMap=t.normal.clone();mat.roughnessMap=t.orm.clone();mat.metalnessMap=mat.aoMap=mat.roughnessMap;mat.roughness=mat.metalness=1;mat.normalScale.set(b.strength,b.strength*(record.metadata?.normal?.format==='DirectX'?-1:1));mat.aoMapIntensity=record.metadata?.ao?.intensity??1;
+    for(const tex of [mat.map,mat.normalMap,mat.roughnessMap]){tex.repeat.set(b.repeat,b.repeat);tex.rotation=b.rotation*Math.PI/180;tex.needsUpdate=true;}mesh.material=mat;owned.set(mesh,mat);
    }ready=true;
   }catch(e){api.status('生地を読み込めませんでした：'+e.message,true);}
  }
