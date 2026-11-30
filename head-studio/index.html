@@ -184,7 +184,7 @@ let need=false,lastB=0;const rebuild=()=>{need=true};
 function tick(){if(need&&performance.now()-lastB>60){need=false;try{build()}catch(e){console.error(e);$('stat').textContent='生成エラー：'+e.message}lastB=performance.now()}}
 /* ---------------- 顔GLB ---------------- */
 function faceMsg(t){const e=$('faceInfo');if(e)e.textContent=t}
-function loadHead(buf,label){new THREE.GLTFLoader().parse(buf,'',g=>{
+function loadHead(buf,label){return new Promise(done=>new THREE.GLTFLoader().parse(buf,'',g=>{
  try{const root=g.scene,ms=[];{const old=root.getObjectByName('Hair');if(old&&old.parent)old.parent.remove(old)}   /* 合体GLB(髪つき)は髪を外して顔だけ使う */
   root.traverse(o=>{if(o.isMesh)ms.push(o)});const vc=o=>o.geometry.attributes.position.count;
   const head=ms.find(o=>o.name==='Head')||ms.filter(o=>/head|face|skull|顔|頭/i.test(o.name)).sort((a,b)=>vc(b)-vc(a))[0]||ms.sort((a,b)=>vc(b)-vc(a))[0];
@@ -197,11 +197,11 @@ function loadHead(buf,label){new THREE.GLTFLoader().parse(buf,'',g=>{
   scene.add(root);MAN.forEach(o=>{if(o!==torso&&o!==neck)o.visible=false});
   neck.position.y=HEAD.neckY;torso.position.y=HEAD.torsoY;
   faceMsg('読込済：'+HXF.name);setupFacePaste(head);applyFaceMats()}catch(e){HEAD=null;console.error(e);faceMsg('読込に失敗：顔のメッシュが見つかりません')}
- rebuild()},e=>{console.error(e);faceMsg('読込に失敗：GLBを開けません');rebuild()})}
+ rebuild();done()},e=>{console.error(e);faceMsg('読込に失敗：GLBを開けません');rebuild();done()}))}
 let FACES=[];const FBASE='../elena-head/faces/';
-async function loadFace(id){if(id==='none'){HEAD=null;HEADBUF=null;FP={mesh:null,paste:null};if(FPUI.sec)FPUI.sec.hidden=true;if(headGrp){scene.remove(headGrp);headGrp=null}MAN.forEach(o=>o.visible=true);neck.position.y=-1.3;torso.position.y=-2.55;faceMsg('標準の頭（仮のマネキン）');rebuild();return}
+async function loadFace(id){if(id==='none'){HEAD=null;HEADBUF=null;FP={mesh:null,paste:null};if(FPUI.note)FPUI.note.hidden=false;if(headGrp){scene.remove(headGrp);headGrp=null}MAN.forEach(o=>o.visible=true);neck.position.y=-1.3;torso.position.y=-2.55;faceMsg('標準の頭（仮のマネキン）');rebuild();return}
  const f=FACES.find(x=>x.id===id);if(!f)return;faceMsg('読込中…');
- try{const r=await fetch(FBASE+f.file);if(!r.ok)throw 0;loadHead(await r.arrayBuffer(),f.label)}catch(e){faceMsg('この環境では顔ファイルを取得できません（GLBをドロップしてください）');rebuild()}}
+ try{const r=await fetch(FBASE+f.file);if(!r.ok)throw 0;await loadHead(await r.arrayBuffer(),f.label);{const se=$('face');if(se&&se.value!==id)se.value=id}}catch(e){faceMsg('この環境では顔ファイルを取得できません（GLBをドロップしてください）');rebuild()}}
 async function initFaces(){const se=$('face');try{const r=await fetch(FBASE+'faces.json');if(!r.ok)throw 0;FACES=await r.json()}catch(e){FACES=[]}
  se.innerHTML='';[['none','標準の頭（仮）']].concat(FACES.map(f=>[f.id,f.label+'　'+(f.note||'')])).forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;se.appendChild(o)});
  const def=FACES.find(f=>f.id==='paste')||FACES.find(f=>f.id==='sample2')||FACES[0];se.value=def?def.id:'none';await loadFace(se.value)}
@@ -246,7 +246,7 @@ function setupFacePaste(head){let info=null;head.traverse(o=>{if(!info&&o.userDa
  if(!info&&head.parent&&head.parent.userData&&head.parent.userData.paste_head)info=head.parent.userData.paste_head;
  if(FP.tex){FP.tex.dispose()}FP={mesh:head,paste:null,tex:null};Object.assign(FPA,{ox:0,oy:0,sc:1,vs:1});Object.assign(SKIN,{skin_bright:1,skin_red:0});for(const k in MV)delete MV[k];
  if(info){try{const j=typeof info==='string'?JSON.parse(info):info;FP.paste={info:j.landmarks_blender_world,det:null,canvas:null,file:''}}catch(e){FP.paste=null}}
- if(FPUI.sec)FPUI.sec.hidden=!FP.paste;if(FPUI.stat)FPUI.stat.textContent='';if(FPUI.morphs)FPUI.morphs.innerHTML='';
+ if(FPUI.note)FPUI.note.hidden=!!FP.paste;if(FPUI.stat)FPUI.stat.textContent='';if(FPUI.morphs)FPUI.morphs.innerHTML='';
  if(FP.paste&&head.morphTargetDictionary&&FPUI.morphs){head.material.morphTargets=true;head.material.morphNormals=true;head.material.needsUpdate=true;
   Object.entries(head.morphTargetDictionary).sort((a,b)=>a[1]-b[1]).forEach(([name,idx])=>{MV[name]=head.morphTargetInfluences[idx]||0;
    FPUI.morphs.append(...slider(()=>MV,name,[MORPH_JA[name]||name,-1,1,.01],()=>{head.morphTargetInfluences[idx]=MV[name];morphOutline(head)}))});morphOutline(head)}
@@ -257,7 +257,9 @@ function doPaste(){const Q=FP.paste;if(!Q||!Q.det)return;const t0=performance.no
  const tex=new THREE.CanvasTexture(c);tex.flipY=false;tex.encoding=THREE.LinearEncoding;tex.anisotropy=8;
  if(FP.tex)FP.tex.dispose();FP.tex=tex;headMats().forEach(m=>{m.map=tex;m.needsUpdate=true});
  if(FPUI.stat)FPUI.stat.textContent='貼りました（'+Math.round(performance.now()-t0)+'ms）'+(Q.det.mouthFound?'':' ※口が見つからないので目安の位置')}
-async function pasteImage(f){if(!FP.paste)return;FPUI.stat.textContent='読み込み中…';
+async function pasteImage(f){FPUI.stat.textContent='読み込み中…';
+ if(!FP.paste){FPUI.stat.textContent='貼り付け用の頭に切り替えています…';await loadFace('paste');if(!FP.paste){FPUI.stat.textContent='貼り付け用の頭を読み込めませんでした';return}}   /* 絵を貼れない顔のときは、貼り付け用の頭に切り替えてから貼る */
+
  try{const bm=await createImageBitmap(f),c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;const g=c.getContext('2d');g.drawImage(bm,0,0);
   FP.paste.det=PasteFace.detect(g.getImageData(0,0,c.width,c.height));FP.paste.file=f.name;Object.assign(FPA,{ox:0,oy:0,sc:1,vs:1});refreshVals();doPaste();setView('front')}
  catch(x){FPUI.stat.textContent='貼れませんでした: '+(x.message||x)}}
@@ -382,18 +384,21 @@ function colorRow(key,label,sw){const r=mk('div','row');r.append(mk('span','sub'
  (sw||[]).forEach(([n,v,t2])=>{const b=mk('button',null,n);b.onclick=()=>{COL[key]=v;if(t2)COL.tip=t2;refreshVals();updateColors();if(key==='orn')rebuild()};r.appendChild(b)});return r}
 function colorTab(T){const d0=sec('髪色',true);d0.append(colorRow('col','根元',[['黒','#26222e','#4b4766'],['茶','#7a4a3a','#d9a07e'],['金','#e0b45a','#fff0b8'],['銀','#b9bccb','#eef1ff'],['ピンク','#e48aa5','#ffd2de'],['青','#3d5ab8','#8fb6ff']]),colorRow('tip','毛先'),colorRow('orn','髪飾り',[['黒','#1c1c24'],['赤','#c43b55'],['金','#d9b25a'],['白','#f2f0f5'],['紺','#2b3a6e']]));T.appendChild(d0);
  [['影',['sh1','sh2','edge','shCool','soft','grp','det','blade','strand','aok','inner','line','fsh','tipA']],['天使の輪',['rs','ring2','rp','rw','rj']],['光・輪郭線',['rim','lh','lv','ow']]].forEach(([n,ks])=>{const d=sec(n);ks.forEach(k=>{if(PDEF[k])d.append(...slider(PP,k,PDEF[k],onP))});if(n==='光・輪郭線')d.append(colorRow('olc','輪郭線の色'));T.appendChild(d)})}
-function faceTab(T){const d0=sec('顔モデル',true),s=mk('select');s.id='face';s.onchange=()=>loadFace(s.value);const i=mk('div','sub');i.id='faceInfo';
- const r=mk('div','row'),cb=mk('input');cb.type='checkbox';cb.checked=faceToon;cb.onchange=()=>{faceToon=cb.checked;applyFaceMats()};r.append(cb,'顔もアニメ塗りにする');
- const f=mk('input');f.type='file';f.accept='.glb';f.style.fontSize='11px';f.onchange=e=>{const x=e.target.files[0];if(x)x.arrayBuffer().then(b=>loadHead(b,x.name))};
- d0.append(s,i,r,mk('div','sub','手持ちの顔GLBを読む（画面へのドロップでも可）。顔作成ツールの「顔データ」や合体GLBも読めます'),f);T.appendChild(d0);
-
+function faceTab(T){
+ /* ① 顔の選択 → ② 正面の絵を貼る（いちばん上に置く）→ ③ 肌 → ④ 3DデータのGLBを読む */
+ const d0=sec('顔モデル',true),s=mk('select');s.id='face';s.onchange=()=>loadFace(s.value);const i=mk('div','sub');i.id='faceInfo';d0.append(s,i);T.appendChild(d0);
  const dP=sec('正面の絵を貼る',true);FPUI.sec=dP;
- const pb=mk('button',null,'正面の絵を貼る'),pf=mk('input');pf.type='file';pf.accept='image/*';pf.hidden=true;FPUI.stat=mk('span','sub');
+ const pb=mk('button',null,'画像を選んで貼る'),pf=mk('input');pf.type='file';pf.accept='image/*,.png,.jpg,.jpeg,.webp';pf.hidden=true;FPUI.stat=mk('span','sub');
  pb.onclick=()=>pf.click();pf.onchange=e=>{const x=e.target.files[0];e.target.value='';if(x)pasteImage(x)};
- const pr=mk('div','row');pr.append(pb,FPUI.stat,pf);dP.append(pr,mk('div','sub','真正面・髪なし・影なし・無地背景の絵を1枚。目・口・あご先を自動で合わせます。ずれは下で直せます'));
+ const pr=mk('div','row');pr.append(pb,FPUI.stat,pf);
+ FPUI.note=mk('div','sub','いまの顔には絵を貼れません。画像を選ぶと「貼り付け用の頭(標準)」に切り替えて貼ります。');FPUI.note.hidden=true;
+ dP.append(pr,FPUI.note,mk('div','sub','真正面・髪なし・影なし・無地背景の絵を1枚。目・口・あご先を自動で合わせます。ずれは下で直せます'));
  [['ox',['絵の左右',-.3,.3,.005]],['oy',['絵の上下',-.3,.3,.005]],['sc',['絵の大きさ',.8,1.25,.005]],['vs',['絵の縦の伸び',.8,1.25,.005]]].forEach(([k,d])=>dP.append(...slider(()=>FPA,k,d,schedulePaste)));
- FPUI.morphs=mk('div');dP.append(mk('div','gt','顔の形'),FPUI.morphs);dP.hidden=true;T.appendChild(dP);
- const dS=sec('肌',true);dS.append(...slider(()=>SKIN,'skin_bright',['明るさ',.8,1.15,.01],applySkinHS),...slider(()=>SKIN,'skin_red',['赤み',-.08,.08,.005],applySkinHS));T.appendChild(dS)}
+ FPUI.morphs=mk('div');dP.append(mk('div','gt','顔の形'),FPUI.morphs);T.appendChild(dP);
+ const dS=sec('肌',true);dS.append(...slider(()=>SKIN,'skin_bright',['明るさ',.8,1.15,.01],applySkinHS),...slider(()=>SKIN,'skin_red',['赤み',-.08,.08,.005],applySkinHS));T.appendChild(dS);
+ const dG=sec('顔の3Dデータ(GLB)を読む',false),r=mk('div','row'),cb=mk('input');cb.type='checkbox';cb.checked=faceToon;cb.onchange=()=>{faceToon=cb.checked;applyFaceMats()};r.append(cb,'顔もアニメ塗りにする');
+ const f=mk('input');f.type='file';f.accept='.glb';f.style.fontSize='11px';f.onchange=e=>{const x=e.target.files[0];if(x)x.arrayBuffer().then(b=>loadHead(b,x.name))};
+ dG.append(r,mk('div','sub','手持ちの顔の3Dデータ（.glb）を読みます。画像ではありません（画像は上の「画像を選んで貼る」）。画面へのドロップでも可。顔作成ツールの「顔データ」や合体GLBも読めます'),f);T.appendChild(dG)}
 function viewTab(T){
  const d1=sec('視点',true),r1=mk('div','row');[['正面','front'],['斜め','q'],['横','side'],['後ろ','back']].forEach(([t,v])=>{const b=mk('button',null,t);b.onclick=()=>setView(v);r1.appendChild(b)});
  const r2=mk('div','row'),c2=mk('input');c2.type='checkbox';c2.checked=lightFollow;c2.onchange=()=>lightFollow=c2.checked;r2.append(c2,'光をカメラに合わせて動かす');d1.append(r1,r2);T.appendChild(d1);
