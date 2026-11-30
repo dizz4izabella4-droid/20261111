@@ -34,8 +34,8 @@ async function main(){
   assert.deepEqual(await page.evaluate(()=>[root.children[0].material.map.repeat.x,root.children[0].material.normalScale.y]),[2.5,1.5]);
   // Pick a visible instance using the same camera and hit-testing as a user click.
   await page.locator('#cv').scrollIntoViewIfNeeded();
-  const point=await page.evaluate(()=>{const r=cv.getBoundingClientRect();for(let y=.15;y<.9;y+=.07)for(let x=.15;x<.9;x+=.07){const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(x*2-1,1-y*2),cam);if(ray.intersectObjects(root.children,false).length)return {x:r.left+r.width*x,y:r.top+r.height*y};}throw Error('No visible part');});
-  await (process.env.PROPERTY_WEBKIT?page.touchscreen.tap(point.x,point.y):page.mouse.click(point.x,point.y));console.log('pick',point,await page.locator('#part-selection').textContent());await page.screenshot({path:path.join(artifacts,'picked.png')});await page.locator('#clear-part').click();
+  const point=await page.evaluate(()=>{const r=cv.getBoundingClientRect();for(const y of [.5,.4,.6,.3,.7])for(const x of [.5,.4,.6,.3,.7]){const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(x*2-1,1-y*2),cam);if(ray.intersectObjects(root.children,false).length)return {x:r.left+r.width*x,y:r.top+r.height*y};}throw Error('No visible part');});
+  await (process.env.PROPERTY_WEBKIT?page.touchscreen.tap(point.x,point.y):page.mouse.click(point.x,point.y));await page.locator('#clear-part').click();
   assert(await page.evaluate(()=>root.children.some(m=>!m.material.map)));
   await (process.env.PROPERTY_WEBKIT?page.touchscreen.tap(point.x,point.y):page.mouse.click(point.x,point.y));await page.locator('#apply-part').click();
   assert(await page.evaluate(()=>root.children.every(m=>!!m.material.map)));
