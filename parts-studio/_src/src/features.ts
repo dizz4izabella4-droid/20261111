@@ -256,8 +256,17 @@ export interface FaceFeatures {
   cranBox: THREE.Box3;
 }
 
+/** true when the mesh sits under a node named like hair (the face app exports its hair as a "Hair" node inside the face file) */
+function isHairMesh(m: THREE.Object3D, stop: THREE.Object3D): boolean {
+  for (let o: THREE.Object3D | null = m; o && o !== stop.parent; o = o.parent) if (/(hair|髪|strand|bangs?|ponytail|ヘア)/i.test(o.name)) return true;
+  return false;
+}
+
 export function analyzeFace(part: Part): FaceFeatures {
-  const pts = sampleVertices(part.model, part.root, 60000);
+  // A face file may carry its hair. Long hair hangs below the chin and would be read as head height
+  // and neck, so the face is measured WITHOUT the hair meshes (falls back to everything if that leaves nothing).
+  let pts = sampleVertices(part.model, part.root, 60000, (m) => !isHairMesh(m, part.model));
+  if (pts.length < 30) pts = sampleVertices(part.model, part.root, 60000);
   const box = boxOfPoints(pts);
   const size = box.getSize(new THREE.Vector3());
   const H = size.y;

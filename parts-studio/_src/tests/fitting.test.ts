@@ -82,6 +82,37 @@ describe('automatic fitting: body + face + hair + garment', () => {
     }
   });
 
+  it('a face exported WITH its hair (hair node inside the face file) still lands on the neck at the right size', async () => {
+    // long hair hangs far below the chin; it must not count as head / neck when measuring the face
+    const make = (withHair: boolean, neck: boolean) => {
+      const f = syntheticFace(1, neck);
+      if (withHair) {
+        const hair = new THREE.Group();
+        hair.name = 'Hair';
+        const geo = new THREE.BoxGeometry(0.2, 0.5, 0.06, 4, 24, 2);
+        geo.translate(0, -0.05, -0.1);
+        hair.add(Object.assign(new THREE.Mesh(geo, new THREE.MeshStandardMaterial()), { name: 'hair_back' }));
+        f.add(hair);
+      }
+      return f;
+    };
+    for (const neck of [true, false]) {
+      const ref = new Assembly();
+      await loadBody(ref);
+      await addSynthetic(ref, make(false, neck), 'face.glb', 'face');
+      const hairy = new Assembly();
+      await loadBody(hairy);
+      await addSynthetic(hairy, make(true, neck), 'face_hair.glb', 'face');
+      const a = ref.faceFeatures(ref.face!);
+      const b = hairy.faceFeatures(hairy.face!);
+      expect(b.hasNeck).toBe(a.hasNeck);
+      expect(b.headH).toBeCloseTo(a.headH, 4);
+      expect(hairy.face!.root.scale.y).toBeCloseTo(ref.face!.root.scale.y, 4);
+      expect(hairy.face!.root.position.y).toBeCloseTo(ref.face!.root.position.y, 4);
+      expect(hairy.connections.find((c) => c.kind === 'head-body')!.status).toBe('ok');
+    }
+  });
+
   it('handles a face WITHOUT a neck', async () => {
     const asm = new Assembly();
     await loadBody(asm);
