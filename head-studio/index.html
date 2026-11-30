@@ -44,6 +44,7 @@ textarea{width:100%;height:64px;margin-top:6px;font:11px monospace;color:inherit
 .rw{display:flex;align-items:center;gap:6px}.rw input[type=range]{flex:1;min-width:0}
 .pm{display:none}#grip{display:none}
 input[type=range]{touch-action:pan-y}
+#keepGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}.kcard{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:10px;padding:6px;min-width:0}.kimg{width:100%;aspect-ratio:1/1;border-radius:6px;background:var(--line) center/cover no-repeat}.kcard .sub{margin:0;font-size:10px;line-height:1.3}.kcard button{padding:4px 2px;font-size:12px;min-height:34px}
 @media (max-width:640px){
  #panel{left:0;right:0;top:auto;bottom:0;width:auto;max-height:none;height:var(--sheet,36vh);height:var(--sheet,36dvh);border-radius:16px 16px 0 0;border-bottom:0;padding-bottom:env(safe-area-inset-bottom,0px)}
  #grip{display:grid;place-items:center;position:sticky;top:0;z-index:5;height:20px;margin:0 -14px;background:var(--pb);border-radius:16px 16px 0 0;cursor:ns-resize;touch-action:none}
@@ -202,9 +203,9 @@ let FACES=[];const FBASE='../elena-head/faces/';
 async function loadFace(id){if(id==='none'){HEAD=null;HEADBUF=null;FP={mesh:null,paste:null};if(FPUI.note)FPUI.note.hidden=false;if(headGrp){scene.remove(headGrp);headGrp=null}MAN.forEach(o=>o.visible=true);neck.position.y=-1.3;torso.position.y=-2.55;faceMsg('標準の頭（仮のマネキン）');rebuild();return}
  const f=FACES.find(x=>x.id===id);if(!f)return;faceMsg('読込中…');
  try{const r=await fetch(FBASE+f.file);if(!r.ok)throw 0;await loadHead(await r.arrayBuffer(),f.label);{const se=$('face');if(se&&se.value!==id)se.value=id}}catch(e){faceMsg('この環境では顔ファイルを取得できません（GLBをドロップしてください）');rebuild()}}
-async function initFaces(){const se=$('face');try{const r=await fetch(FBASE+'faces.json');if(!r.ok)throw 0;FACES=await r.json()}catch(e){FACES=[]}
- se.innerHTML='';[['none','標準の頭（仮）']].concat(FACES.map(f=>[f.id,f.label+'　'+(f.note||'')])).forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;se.appendChild(o)});
- const def=FACES.find(f=>f.id==='paste')||FACES.find(f=>f.id==='sample2')||FACES[0];se.value=def?def.id:'none';await loadFace(se.value)}
+async function initFaces(){const se=$('face');try{const r=await fetch(FBASE+'faces.json');if(!r.ok)throw 0;FACES=(await r.json()).filter(f=>f.id==='paste'||f.id==='paste-old')}catch(e){FACES=[]}   /* 顔モデルは貼り付け用の頭の2つ（標準=新／旧）だけ */
+ se.innerHTML='';FACES.forEach(f=>{const o=document.createElement('option');o.value=f.id;o.textContent=f.label;se.appendChild(o)});
+ if(FACES[0]){se.value=FACES[0].id;await loadFace(se.value)}else faceMsg('貼り付け用の頭を読み込めませんでした（顔GLBを読み込んでください）')}
 
 
 
@@ -260,12 +261,40 @@ function doPaste(){const Q=FP.paste;if(!Q||!Q.det)return;const t0=performance.no
 async function pasteImage(f){FPUI.stat.textContent='読み込み中…';
  if(!FP.paste){FPUI.stat.textContent='貼り付け用の頭に切り替えています…';await loadFace('paste');if(!FP.paste){FPUI.stat.textContent='貼り付け用の頭を読み込めませんでした';return}}   /* 絵を貼れない顔のときは、貼り付け用の頭に切り替えてから貼る */
 
- try{const bm=await createImageBitmap(f),c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;const g=c.getContext('2d');g.drawImage(bm,0,0);
-  FP.paste.det=PasteFace.detect(g.getImageData(0,0,c.width,c.height));FP.paste.file=f.name;Object.assign(FPA,{ox:0,oy:0,sc:1,vs:1});refreshVals();doPaste();setView('front')}
+ try{const bm=await createImageBitmap(f),sc=Math.min(1,1536/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*sc);c.height=Math.round(bm.height*sc);const g=c.getContext('2d');g.drawImage(bm,0,0,c.width,c.height);
+  FP.paste.det=PasteFace.detect(g.getImageData(0,0,c.width,c.height));FP.paste.file=f.name;FP.srcURL=c.toDataURL('image/jpeg',.92);Object.assign(FPA,{ox:0,oy:0,sc:1,vs:1});refreshVals();doPaste();setView('front')}
  catch(x){FPUI.stat.textContent='貼れませんでした: '+(x.message||x)}}
 function applySkinHS(){const set=new Set();if(headGrp)headGrp.traverse(o=>{if(o.isMesh&&!o.userData.ol){[o.userData.orig,o.material].forEach(m=>m&&set.add(m))}});
  const b=SKIN.skin_bright,r=SKIN.skin_red;set.forEach(m=>{if(m.color)m.color.setRGB(b*(1+r),b,b*(1-r))})}
 const skinAdj=()=>(SKIN.skin_bright!==1||SKIN.skin_red!==0)?{skin_bright:SKIN.skin_bright,skin_red:SKIN.skin_red}:{};
+/* ---------------- いまの状態をキープ（3枠。このブラウザの中に保存） ---------------- */
+const KEEPK='headStudio.keep',KEEPN=3,KEEPUI={};
+const keepLoad=()=>{try{const a=JSON.parse(localStorage.getItem(KEEPK)||'[]');return Array.from({length:KEEPN},(_,i)=>a[i]||null)}catch(e){return Array(KEEPN).fill(null)}};
+function thumbNow(){try{const c=renderer.domElement,k=c.width/innerWidth,r=PNL.getBoundingClientRect();let x=0,y=0,w=innerWidth,h=innerHeight;
+  if(!shut){if(mob()){h=Math.max(100,r.top-56);y=50}else{x=r.right;w=innerWidth-r.right}}
+  const side=Math.min(w,h),sx=(x+(w-side)/2)*k,sy=(y+(h-side)/2)*k,t=document.createElement('canvas');t.width=t.height=160;t.getContext('2d').drawImage(c,sx,sy,side*k,side*k,0,0,160,160);return t.toDataURL('image/jpeg',.72)}catch(e){return''}}
+async function keepSave(i){try{const a=keepLoad(),f=FP.paste?{id:$('face').value,adj:{...FPA},mv:{...MV},skin:{...SKIN},img:FP.srcURL||'',file:FP.paste.file||''}:null;
+  a[i]={t:Date.now(),thumb:thumbNow(),hair:cfgNow(),face:f};localStorage.setItem(KEEPK,JSON.stringify(a));keepDraw();toast('キープ'+(i+1)+'に保存しました')}
+ catch(e){toast('保存できませんでした（このブラウザの保存容量がいっぱいかもしれません）')}}
+const imgData=src=>new Promise((ok,ng)=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const g=c.getContext('2d');g.drawImage(im,0,0);ok(g.getImageData(0,0,c.width,c.height))};im.onerror=ng;im.src=src});
+/* 顔の状態（貼った絵・絵の位置・顔の形・肌）を、いま読み込んでいる頭に当てはめる */
+async function applyFaceState(f){if(!f||!FP.paste)return;
+ if(f.img){FP.paste.det=PasteFace.detect(await imgData(f.img));FP.srcURL=f.img;FP.paste.file=f.file||''}
+ Object.assign(FPA,f.adj||{});Object.assign(SKIN,f.skin||{});const hd=FP.mesh;
+ for(const n in (f.mv||{})){if(n in MV&&hd.morphTargetDictionary&&n in hd.morphTargetDictionary){MV[n]=f.mv[n];hd.morphTargetInfluences[hd.morphTargetDictionary[n]]=f.mv[n]}}
+ morphOutline(hd);refreshVals();applySkinHS();if(FP.paste.det)doPaste()}
+/* 頭の切り替え（貼った絵・顔の形・肌は引き継ぐ） */
+async function switchFace(id){const keep=FP.paste?{adj:{...FPA},mv:{...MV},skin:{...SKIN},img:FP.srcURL||'',file:FP.paste.file||''}:null;
+ await loadFace(id);if(keep)await applyFaceState(keep)}
+async function keepRestore(i){const k=keepLoad()[i];if(!k){toast('キープ'+(i+1)+'は空です');return}
+ try{importCfg(JSON.stringify(k.hair));const f=k.face;
+  if(f){const want=f.id||'paste';if(!FP.paste||$('face').value!==want)await loadFace(want);await applyFaceState(f)}
+  toast('キープ'+(i+1)+'を呼び出しました')}catch(e){console.error(e);toast('呼び出せませんでした：'+((e&&e.message)||e))}}
+function keepDraw(){const g=KEEPUI.g;if(!g)return;g.innerHTML='';
+ keepLoad().forEach((k,i)=>{const c=mk('div','kcard'),im=mk('div','kimg');if(k&&k.thumb)im.style.backgroundImage='url('+k.thumb+')';
+  const lb=mk('div','sub',k?('キープ'+(i+1)+'　'+new Date(k.t).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})):'キープ'+(i+1)+'（空）');
+  const bs=mk('button',null,'ここに保存'),br=mk('button',null,'呼び出す');br.disabled=!k;bs.onclick=()=>keepSave(i);br.onclick=()=>keepRestore(i);c.append(im,lb,bs,br);g.appendChild(c)})}
+function keepSection(){const d=sec('いまの状態をキープ',true),g=mk('div');g.id='keepGrid';KEEPUI.g=g;d.append(g,mk('div','sub','顔（貼った絵・顔の形・肌）と髪の設定をまとめて3つまで保存します。このブラウザの中に残ります。呼び出すと、いまの状態を置き換えます'));keepDraw();return d}
 /* 貼った絵・顔の形を焼き込んだ顔GLB（髪なし） */
 async function faceBufBaked(){let b=HEADBUF;
  if(FP.paste&&FP.mesh){const png=FP.paste.canvas?new Uint8Array(await (await new Promise(ok=>FP.paste.canvas.toBlob(ok,'image/png'))).arrayBuffer()):null;
@@ -386,13 +415,19 @@ function colorTab(T){const d0=sec('髪色',true);d0.append(colorRow('col','根�
  [['影',['sh1','sh2','edge','shCool','soft','grp','det','blade','strand','aok','inner','line','fsh','tipA']],['天使の輪',['rs','ring2','rp','rw','rj']],['光・輪郭線',['rim','lh','lv','ow']]].forEach(([n,ks])=>{const d=sec(n);ks.forEach(k=>{if(PDEF[k])d.append(...slider(PP,k,PDEF[k],onP))});if(n==='光・輪郭線')d.append(colorRow('olc','輪郭線の色'));T.appendChild(d)})}
 function faceTab(T){
  /* ① 顔の選択 → ② 正面の絵を貼る（いちばん上に置く）→ ③ 肌 → ④ 3DデータのGLBを読む */
- const d0=sec('顔モデル',true),s=mk('select');s.id='face';s.onchange=()=>loadFace(s.value);const i=mk('div','sub');i.id='faceInfo';d0.append(s,i);T.appendChild(d0);
+ const d0=sec('顔モデル',true),s=mk('select');s.id='face';s.onchange=()=>switchFace(s.value);const i=mk('div','sub');i.id='faceInfo';d0.append(s,i,mk('div','sub','頭を切り替えても、貼った絵と調整は引き継ぎます'));T.appendChild(d0);
  const dP=sec('正面の絵を貼る',true);FPUI.sec=dP;
  const pb=mk('button',null,'画像を選んで貼る'),pf=mk('input');pf.type='file';pf.accept='image/*,.png,.jpg,.jpeg,.webp';pf.hidden=true;FPUI.stat=mk('span','sub');
  pb.onclick=()=>pf.click();pf.onchange=e=>{const x=e.target.files[0];e.target.value='';if(x)pasteImage(x)};
  const pr=mk('div','row');pr.append(pb,FPUI.stat,pf);
  FPUI.note=mk('div','sub','いまの顔には絵を貼れません。画像を選ぶと「貼り付け用の頭(標準)」に切り替えて貼ります。');FPUI.note.hidden=true;
- dP.append(pr,FPUI.note,mk('div','sub','真正面・髪なし・影なし・無地背景の絵を1枚。目・口・あご先を自動で合わせます。ずれは下で直せます'));
+ /* ① ChatGPTで正面の絵を作る用の指定プロンプト（顔作成ツールと同じ文面 elena-head/prompt.txt） */
+ let ptxt='';const getP=async()=>{if(!ptxt)ptxt=await (await fetch('../elena-head/prompt.txt',{cache:'no-store'})).text();return ptxt};
+ const pc=mk('button',null,'ChatGPT用プロンプトをコピー'),pv=mk('button',null,'表示'),pta=mk('textarea'),pdl=mk('a',null,'テキストで保存');pta.readOnly=true;pta.hidden=true;pta.style.height='170px';pdl.href='../elena-head/prompt.txt';pdl.download='指定プロンプト.txt';pdl.style.cssText='font-size:12px;color:var(--acc);align-self:center';
+ pc.onclick=async()=>{try{const t=await getP();try{await navigator.clipboard.writeText(t)}catch(e){pta.hidden=false;pta.value=t;pta.select();document.execCommand('copy')}FPUI.stat.textContent='プロンプトをコピーしました'}catch(e){FPUI.stat.textContent='プロンプトを取得できません'}};
+ pv.onclick=async()=>{pta.hidden=!pta.hidden;if(!pta.hidden){try{pta.value=await getP()}catch(e){pta.value='取得できません'}}};
+ const prow=mk('div','row');prow.append(pc,pv,pdl);
+ dP.append(mk('div','sub','① ChatGPTで正面の絵を作る：作りたいキャラの画像を添付して、このプロンプトを送ります'),prow,pta,mk('div','sub','② できた絵を貼る：真正面・髪なし・影なし・無地背景の絵を1枚。目・口・あご先を自動で合わせます。ずれは下で直せます'),pr,FPUI.note);
  [['ox',['絵の左右',-.3,.3,.005]],['oy',['絵の上下',-.3,.3,.005]],['sc',['絵の大きさ',.8,1.25,.005]],['vs',['絵の縦の伸び',.8,1.25,.005]]].forEach(([k,d])=>dP.append(...slider(()=>FPA,k,d,schedulePaste)));
  FPUI.morphs=mk('div');dP.append(mk('div','gt','顔の形'),FPUI.morphs);T.appendChild(dP);
  const dS=sec('肌',true);dS.append(...slider(()=>SKIN,'skin_bright',['明るさ',.8,1.15,.01],applySkinHS),...slider(()=>SKIN,'skin_red',['赤み',-.08,.08,.005],applySkinHS));T.appendChild(dS);
@@ -400,6 +435,7 @@ function faceTab(T){
  const f=mk('input');f.type='file';f.accept='.glb';f.style.fontSize='11px';f.onchange=e=>{const x=e.target.files[0];if(x)x.arrayBuffer().then(b=>loadHead(b,x.name))};
  dG.append(r,mk('div','sub','手持ちの顔の3Dデータ（.glb）を読みます。画像ではありません（画像は上の「画像を選んで貼る」）。画面へのドロップでも可。顔作成ツールの「顔データ」や合体GLBも読めます'),f);T.appendChild(dG)}
 function viewTab(T){
+ T.appendChild(keepSection());
  const d1=sec('視点',true),r1=mk('div','row');[['正面','front'],['斜め','q'],['横','side'],['後ろ','back']].forEach(([t,v])=>{const b=mk('button',null,t);b.onclick=()=>setView(v);r1.appendChild(b)});
  const r2=mk('div','row'),c2=mk('input');c2.type='checkbox';c2.checked=lightFollow;c2.onchange=()=>lightFollow=c2.checked;r2.append(c2,'光をカメラに合わせて動かす');d1.append(r1,r2);T.appendChild(d1);
  const d2=sec('書き出し',true),r3=mk('div','row'),c3=mk('input');c3.type='checkbox';c3.checked=exportOutline;c3.onchange=()=>exportOutline=c3.checked;r3.append(c3,'輪郭線メッシュも入れる');
