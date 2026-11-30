@@ -111,7 +111,7 @@ function normGroups(a){return(a||[]).filter(g=>g&&GTYPES[g.type]).map(g=>{const 
  const t=Array.isArray(g.tipOff)&&g.tipOff.length===3?g.tipOff.map(v=>+v||0):[0,0,0];return Object.assign(gNew(g.type,o),{tipOff:t})})}
 /* 始めの形（ここから自由に作り替える） */
 const TEMPLATES={
- bob:{name:'ボブ（頭頂から全部）',glob:{},groups:[['hang',{name:'全体（前髪つき）',layBang:1,rMode:'point',rT0:.12,rT1:.3,rPh:180,rW:360,fWhorl:0,fPart:.12,len:1.05,bulge:.6,tuck:.45,n:130,bangW:110,lenF:-.22,bangSoft:35,bangPart:0,bangSub:2,bangWm:1.3,prof:1,bulgeAt:.8,crownR:.45,front:.55,tuck:.3,bulge:.5,tipVar:.5,tipSharp:.8}]]},
+ bob:{name:'ボブ（頭頂から全部）',glob:{},groups:[['hang',{name:'全体（前髪つき）',layBang:1,rMode:'point',rT0:.12,rT1:.3,rPh:180,rW:360,fWhorl:0,fPart:.12,len:1.05,bulge:.6,tuck:.45,n:130,bangW:110,lenF:-.22,bangSoft:35,bangPart:0,bangSub:2,bangWm:1.3,prof:1,bulgeAt:.7,crownR:.6,front:.35,tuck:.55,bulge:.8,vol:1,len:.95,sideW:.35,tipVar:.5,tipSharp:.8}]]},
  bob0:{name:'ボブ（グループ分け）',glob:{},groups:[['hang',{name:'後ろ・横',len:1.05,bulge:.6,tuck:.45,n:150}],['bangs',{}],['side',{len:1.15}]]},
  long:{name:'ロング',glob:{},groups:[['hang',{name:'後ろ・横',len:3.4,bulge:.25,tuck:.1,front:.15,n:150}],['bangs',{sub:2}],['side',{len:2.6,n:2}]]},
  short:{name:'ショート',glob:{},groups:[['hang',{name:'後ろ・横',len:.35,bulge:.45,tuck:.3,exit:1.3,tipVar:.6,messy:.3,n:150}],['bangs',{len:-.15}]]},
@@ -450,7 +450,7 @@ function profLock(L,g,th0,ph0,s,ly,r,F,part,sb,bw){const Y=LY[ly],lv=LV[ly],rnd=
  const gl=bangLen(g,bw,sb&&sb.bc!==undefined?sb.bc:2),dF=dFront(az)/D2R,wF=1-dF/180,sk=sm(35,70,dF)*(1-sm(115,160,dF))*(1-bw);
  const hem=-gl-g.front*(wF-.5)*1.2*(1-bw)-g.tipVar*(bw?lerp(.3,.12,bw):.3)*r()-(sb?sb.dl:0)+(ly==='in'?.03:0);
  const top=surf([0,1,0])[1]+.02+.12*g.vol*lv,eq=surf(dirA(Math.PI/2,az)),hr=Math.hypot(eq[0],eq[2]-AZ);
- const ext=(.04+.2*g.vol+g.bulge*.3+g.sideW*.35*sk)*lv*(1-.75*bw),Rm=hr+ext,yM=lerp(top,hem,Math.min(.95,g.bulgeAt)),Rh=Rm-g.tuck*.3*Math.min(1,top-hem)*(1-.5*bw),p=lerp(1,2.6,g.crownR);
+ const ext=(.04+.2*g.vol+g.bulge*.3+g.sideW*.35*sk)*lv*(1-.75*bw),Rm=hr+ext-.06*sm(0,.3,bw)*lv,yM=lerp(top,hem,Math.min(.95,g.bulgeAt)),Rh=Rm-g.tuck*.3*Math.min(1,top-hem)*(1-.5*bw),p=lerp(1,2.6,g.crownR);
  const r0=dirA(th0,ph0),y0=Math.min(top-.02,surf(r0)[1]),mo=(r()-.5)*g.messy,md=(r()-.5)*g.messy,wo=r()*6,off=g.tipOff.slice();off[0]*=s;const Q=[];
  /* 上の部分：超楕円の4分の1（頭頂→いちばん広い所） */
  const tS=Math.asin(Math.pow(Math.max(0,Math.min(1,(y0-yM)/Math.max(.05,top-yM))),p/2));
