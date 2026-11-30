@@ -253,7 +253,8 @@ function renderGroup(){renderList();const H=$('gedit');H.innerHTML='';VALS=VALS.
  const t=mk('div','sub','種類：'+GTYPES[g.type].name);H.append(t,nm,check(G,'on','このグループを表示する',()=>{renderList();onG()}));
  const S=GTYPES[g.type].sec;
  if(S.includes('root')){const d=sec('生え方（根元の範囲）',true);d.append(select(G,'rMode',[['fill','範囲に散らす'],['edge','下端の線に並べる'],['point','1点から放射（つむじ風）']],'根元の置き方',onG));
-  if(g.type!=='tie')d.append(check(G,'mirror','左右対称に作る',onG));GK.root.forEach(k=>d.append(...slider(G,k,GDEF[k],onG)));d.append(mk('div','hint','黄色のハンドルをドラッグすると範囲ごと動きます'));H.appendChild(d)}
+  if(g.type!=='tie')d.append(check(G,'mirror','左右対称に作る',onG));
+  if(g.type==='hang')d.append(check(G,'layBang','層（奥・表）は前髪の範囲だけに作る',onG));GK.root.forEach(k=>d.append(...slider(G,k,GDEF[k],onG)));d.append(mk('div','hint','黄色のハンドルをドラッグすると範囲ごと動きます'));H.appendChild(d)}
  if(S.includes('flow')){const d=sec('流れ');GK.flow.forEach(k=>d.append(...slider(G,k,GDEF[k],onG)));H.appendChild(d)}
  if(S.includes('shape')){const d=sec('外形・毛先');GK.shape.forEach(k=>d.append(...slider(G,k,GDEF[k],onG)));d.append(check(G,'cut','毛先を切りそろえる',onG));
   const r=mk('div','row'),b=mk('button',null,'毛先の移動を戻す');b.onclick=()=>{g.tipOff=[0,0,0];rebuild()};r.append(b);d.append(r,mk('div','hint','桃色のハンドルをドラッグすると、毛先の向かう先を動かせます'));H.appendChild(d)}
