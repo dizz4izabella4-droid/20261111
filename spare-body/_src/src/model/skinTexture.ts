@@ -6,7 +6,7 @@ export interface SkinTextureSettings {
   /** paint the whole body one colour (instead of the texture) */
   paintEnabled: boolean; paintColor: string;
   /** a different colour around the nipples (the controls are shown after the pass code) */
-  nippleEnabled: boolean; nippleColor: string;
+  nippleEnabled: boolean; nippleColor: string; nippleImage?: string;
 }
 export const DEFAULT_PAINT = '#d9b5a3', DEFAULT_NIPPLE = '#b9766d';
 const colorOk = (c: unknown, fallback: string) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c) ? c.toLowerCase() : fallback;
@@ -19,7 +19,9 @@ export const isNewFemaleSkin = (s: SkinTextureSettings) => s.source === newFemal
 export function normalizeSkinTexture(input?: SkinTextureSettings | null): SkinTextureSettings {
   if (input == null) return defaultSkinTexture();
   if (input.source != null && (typeof input.source !== 'string' || input.source.length > 16 * 1024 * 1024 || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(input.source))) throw new Error('肌テクスチャの保存画像が不正です。');
-  return { source: input.source ?? null, name: typeof input.name === 'string' ? input.name.slice(0, 200) : '肌テクスチャ',
+  const nippleImage = input.nippleImage;
+  if (nippleImage != null && (typeof nippleImage !== 'string' || nippleImage.length > 4 * 1024 * 1024 || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(nippleImage))) throw new Error('乳頭の保存画像が不正です。');
+  return { ...(nippleImage ? { nippleImage } : {}), source: input.source ?? null, name: typeof input.name === 'string' ? input.name.slice(0, 200) : '肌テクスチャ',
     enabled: input.enabled !== false && !!input.source, repeat: Number.isFinite(input.repeat) ? Math.min(20, Math.max(1, input.repeat)) : 6,
     paintEnabled: input.paintEnabled === true, paintColor: colorOk(input.paintColor, DEFAULT_PAINT), nippleEnabled: input.nippleEnabled === true, nippleColor: colorOk(input.nippleColor, DEFAULT_NIPPLE) };
 }

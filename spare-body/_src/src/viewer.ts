@@ -38,6 +38,7 @@ export class Viewer {
   private skinVersion = 0;
   private skinUniforms = { skinMap: { value: null as THREE.Texture | null }, skinScale: { value: 6 }, skinEnabled: { value: 0 },
     paintOn: { value: 0 }, paintColor: { value: new THREE.Color('#d9b5a3') }, nipOn: { value: 0 }, nipColor: { value: new THREE.Color('#b9766d') },
+    nipImage: { value: null as THREE.Texture | null }, nipImageOn: { value: 0 },
     nipL: { value: new THREE.Vector3(1e3, 0, 0) }, nipR: { value: new THREE.Vector3(1e3, 0, 0) }, nipRadius: { value: 0.02 } };
   private heatMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   private showSoftness = false;
@@ -74,7 +75,7 @@ export class Viewer {
       Object.assign(shader.uniforms, this.skinUniforms);
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSkinPosition;\nvarying vec3 vSkinNormal;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkinPosition = skinRestPosition;\nvSkinNormal = skinRestNormal;');
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D skinMap;\nuniform float skinScale;\nuniform float skinEnabled;\nuniform float paintOn;\nuniform vec3 paintColor;\nuniform float nipOn;\nuniform vec3 nipColor;\nuniform vec3 nipL;\nuniform vec3 nipR;\nuniform float nipRadius;\nvarying vec3 vSkinPosition;\nvarying vec3 vSkinNormal;')
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D skinMap;\nuniform float skinScale;\nuniform float skinEnabled;\nuniform float paintOn;\nuniform vec3 paintColor;\nuniform float nipOn;\nuniform vec3 nipColor;\nuniform sampler2D nipImage;\nuniform float nipImageOn;\nuniform vec3 nipL;\nuniform vec3 nipR;\nuniform float nipRadius;\nvarying vec3 vSkinPosition;\nvarying vec3 vSkinNormal;')
         .replace('#include <map_fragment>', `#include <map_fragment>
           if (skinEnabled > 0.5) {
             vec3 blend = pow(abs(normalize(vSkinNormal)), vec3(4.0));
@@ -85,7 +86,15 @@ export class Viewer {
             diffuseColor.rgb *= tx * blend.x + ty * blend.y + tz * blend.z;
           }
           if (paintOn > 0.5) diffuseColor.rgb = paintColor;
-          if (nipOn > 0.5) {
+          if (nipImageOn > 0.5) {
+            vec3 a = vSkinPosition - nipL;
+            vec3 b = vSkinPosition - nipR;
+            vec3 d = dot(a, a) < dot(b, b) ? a : b;
+            vec2 uv = d.xy / (2.0 * nipRadius) + 0.5;
+            vec4 decalSample = texture2D(nipImage, clamp(uv, 0.0, 1.0));
+            float blend = 1.0 - smoothstep(0.72, 1.0, max(length(d.xy), abs(d.z)) / nipRadius);
+            diffuseColor.rgb = mix(diffuseColor.rgb, decalSample.rgb, decalSample.a * blend);
+          } else if (nipOn > 0.5) {
             float nd = min(distance(vSkinPosition, nipL), distance(vSkinPosition, nipR));
             diffuseColor.rgb = mix(diffuseColor.rgb, nipColor, 1.0 - smoothstep(nipRadius * 0.8, nipRadius, nd));
           }
@@ -395,8 +404,10 @@ export class Viewer {
     u.paintOn.value = settings.paintEnabled ? 1 : 0; u.paintColor.value.set(settings.paintColor);
     u.nipOn.value = nipplesUnlocked && settings.nippleEnabled ? 1 : 0; u.nipColor.value.set(settings.nippleColor);
     this.material.color.setHex(this.coversBody() ? 0xffffff : this.handFocus ? 0xc5aca1 : BODY_COLOR);
+    u.nipImageOn.value = nipplesUnlocked && !!settings.nippleImage && settings.nippleImage === this.nipImageUrl ? 1 : 0;
     this.needsRender = true;
   }
+  private nipImageUrl = '';
   private paintSettings: SkinTextureSettings | null = null;
   private nipplesUnlocked = false;
 
@@ -414,6 +425,19 @@ export class Viewer {
     if (!settings.source) { this.skinTexture?.dispose(); this.skinTexture = null; this.skinUrl = ''; }
     this.skinUniforms.skinMap.value = this.skinTexture;
     this.skinUniforms.skinEnabled.value = settings.enabled && this.skinTexture ? 1 : 0;
+    const source = this.nipplesUnlocked ? settings.nippleImage : undefined;
+    if (source && source !== this.nipImageUrl) {
+      const patch = await new THREE.TextureLoader().loadAsync(source);
+      if (version !== this.skinVersion) { patch.dispose(); return; }
+      patch.colorSpace = THREE.SRGBColorSpace;
+      this.skinUniforms.nipImage.value?.dispose();
+      this.skinUniforms.nipImage.value = patch;
+      this.nipImageUrl = source;
+    } else if (!source && this.nipImageUrl) {
+      this.skinUniforms.nipImage.value?.dispose();
+      this.skinUniforms.nipImage.value = null;
+      this.nipImageUrl = '';
+    }
     this.setPaint(settings, this.nipplesUnlocked);
   }
 

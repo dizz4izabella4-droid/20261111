@@ -28,6 +28,14 @@ export function skinTexturePanel(parent: HTMLElement, initial: SkinTextureSettin
   nippleEnabledLabel.append(nippleEnabled, ' 乳頭付近だけ別の色にする');
   const nippleColor = document.createElement('input'); nippleColor.type = 'color'; nippleColor.id = 'nippleColor'; nippleColor.title = '乳頭付近の色';
   nippleLine.append(nippleEnabledLabel, nippleColor);
+  const imageLine = document.createElement('div'); imageLine.className = 'line'; nippleBox.appendChild(imageLine);
+  const imageLabel = document.createElement('label'); imageLabel.className = 'btn'; imageLabel.textContent = '乳頭まわりの画像を選ぶ';
+  const nippleFile = document.createElement('input');
+  nippleFile.id = 'nippleImage'; nippleFile.type = 'file'; nippleFile.accept = input.accept; nippleFile.hidden = true;
+  imageLabel.appendChild(nippleFile);
+  const removeNippleImage = document.createElement('button'); removeNippleImage.className = 'btn'; removeNippleImage.textContent = '乳頭の画像を外す';
+  imageLine.append(imageLabel, removeNippleImage);
+  const imageStatus = document.createElement('span'); imageStatus.setAttribute('role', 'status'); nippleBox.appendChild(imageStatus);
   let unlocked = false;
   let settings = { ...initial }, version = 0;
   const sync = () => {
@@ -38,6 +46,7 @@ export function skinTexturePanel(parent: HTMLElement, initial: SkinTextureSettin
     paintEnabled.checked = settings.paintEnabled; paintColor.value = settings.paintColor;
     nippleEnabled.checked = settings.nippleEnabled; nippleColor.value = settings.nippleColor;
     nippleBox.hidden = !unlocked;
+    removeNippleImage.disabled = !settings.nippleImage;
   };
   const apply = async () => { sync(); try { await change({ ...settings }, unlocked); } catch (error) { status.textContent = error instanceof Error ? error.message : String(error); } };
   enabled.addEventListener('change', () => { settings.enabled = enabled.checked; void apply(); });
@@ -46,7 +55,35 @@ export function skinTexturePanel(parent: HTMLElement, initial: SkinTextureSettin
   paintColor.addEventListener('input', () => { settings.paintColor = paintColor.value; settings.paintEnabled = true; void apply(); });
   nippleEnabled.addEventListener('change', () => { settings.nippleEnabled = nippleEnabled.checked; void apply(); });
   nippleColor.addEventListener('input', () => { settings.nippleColor = nippleColor.value; settings.nippleEnabled = true; void apply(); });
-  sample.addEventListener('click', () => { version++; settings = { ...defaultSkinTexture(), enabled: true, repeat: settings.repeat, paintEnabled: settings.paintEnabled, paintColor: settings.paintColor, nippleEnabled: settings.nippleEnabled, nippleColor: settings.nippleColor }; void apply(); });
+  let imageVersion = 0;
+  nippleFile.addEventListener('change', async () => {
+    const file = nippleFile.files?.[0]; nippleFile.value = '';
+    if (!file || !unlocked) return;
+    const token = ++imageVersion;
+    const url = URL.createObjectURL(file);
+    try {
+      if (file.size > 30 * 1024 * 1024) throw new Error('30MB以下の画像を選んでください。');
+      const image = new Image(); image.src = url; await image.decode();
+      if (token !== imageVersion) return;
+      const scale = Math.min(1, 512 / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
+      settings.nippleImage = canvas.toDataURL('image/png');
+      imageStatus.textContent = '';
+      await apply();
+    } catch (error) {
+      if (token === imageVersion) imageStatus.textContent = error instanceof Error ? error.message : '画像を開けませんでした。';
+    } finally { URL.revokeObjectURL(url); }
+  });
+  removeNippleImage.addEventListener('click', () => {
+    imageVersion++;
+    delete settings.nippleImage;
+    imageStatus.textContent = '';
+    void apply();
+  });
+  sample.addEventListener('click', () => { version++; settings = { ...defaultSkinTexture(), enabled: true, repeat: settings.repeat, paintEnabled: settings.paintEnabled, paintColor: settings.paintColor, nippleEnabled: settings.nippleEnabled, nippleColor: settings.nippleColor, nippleImage: settings.nippleImage }; void apply(); });
   remove.addEventListener('click', () => { version++; settings = { ...settings, source: null, enabled: false, name: '' }; void apply(); });
   input.addEventListener('change', async () => {
     const file = input.files?.[0]; input.value = ''; if (!file) return;
@@ -63,5 +100,5 @@ export function skinTexturePanel(parent: HTMLElement, initial: SkinTextureSettin
     finally { if (url) URL.revokeObjectURL(url); }
   });
   sync();
-  return { unlock() { if (!unlocked) { unlocked = true; void apply(); } }, isUnlocked: () => unlocked, set(next: SkinTextureSettings) { version++; settings = { ...next }; if (next.nippleEnabled) unlocked = true; sync(); } };
+  return { unlock() { if (!unlocked) { unlocked = true; void apply(); } }, isUnlocked: () => unlocked, set(next: SkinTextureSettings) { version++; imageVersion++; imageStatus.textContent = ''; settings = { ...next }; sync(); } };
 }
