@@ -1174,13 +1174,14 @@ function createChestEnvelope(body){
 
 // Refine and fit actual rendered/exported triangles, after cloth interpolation.
 function fitChestPrimitive(input,body,front,clearance,api){
+ const uv=input.uv?Array.from(input.uv):null;
  const originalCount=input.position.length/3,position=Array.from(input.position),color=Array.from(input.color),normal=Array.from(input.normal),joints=Array.from(input.joints),weights=Array.from(input.weights),maxDist=Array.from(input.maxDist),soft=input.soft?.map(a=>Array.from(a)),parents=[];
  let index=Array.from(input.index);
  const unit=body.H/1.533,margin=clearance+.003*unit,minY=body.J.spine[1]-.015*unit,maxY=body.J.neck[1]+.012*unit;
  const eligible=v=>position[v*3+1]>minY&&position[v*3+1]<maxY;
  const append=ids=>{
   const v=position.length/3;parents.push(ids);
-  for(const [arr,size] of [[position,3],[normal,3],[color,3],[maxDist,1],...(soft||[]).map(a=>[a,1])])for(let k=0;k<size;k++)arr.push(ids.reduce((s,i)=>s+arr[i*size+k],0)/ids.length);
+  for(const [arr,size] of [[position,3],[normal,3],[color,3],[maxDist,1],...(uv?[[uv,2]]:[]),...(soft||[]).map(a=>[a,1])])for(let k=0;k<size;k++)arr.push(ids.reduce((s,i)=>s+arr[i*size+k],0)/ids.length);
   const influences=new Map();for(const i of ids)for(let k=0;k<4;k++){const joint=joints[i*4+k];influences.set(joint,(influences.get(joint)||0)+weights[i*4+k]/ids.length);}
   const best=[...influences].sort((a,b)=>b[1]-a[1]).slice(0,4),total=best.reduce((s,p)=>s+p[1],0)||1;
   for(let k=0;k<4;k++){joints.push(best[k]?.[0]||0);weights.push((best[k]?.[1]||0)/total);}return v;
@@ -1221,7 +1222,7 @@ function fitChestPrimitive(input,body,front,clearance,api){
   if(!worst)break;for(let i=0;i<count;i++)if(lift[i]){const [dx,dz]=direction(i);position[i*3]+=dx*lift[i];position[i*3+2]+=dz*lift[i];}
  }
  const geometry=new api.BufferGeometry();geometry.setAttribute('position',new api.BufferAttribute(new Float32Array(position),3));geometry.setIndex(index);geometry.computeVertexNormals();const normals=geometry.attributes.normal.array.slice();geometry.dispose();
- const prim={...input,position:new Float32Array(position),normal:normals,color:new Float32Array(color),joints:new Uint16Array(joints),weights:new Float32Array(weights),maxDist:new Float32Array(maxDist),soft:soft?.map(a=>new Float32Array(a))||null,index:new Uint16Array(index)};
+ const prim={...input,uv:uv?new Float32Array(uv):undefined,position:new Float32Array(position),normal:normals,color:new Float32Array(color),joints:new Uint16Array(joints),weights:new Float32Array(weights),maxDist:new Float32Array(maxDist),soft:soft?.map(a=>new Float32Array(a))||null,index:new Uint16Array(index)};
  return {prim,parents,originalCount};
 }
 function recolorFitted(fitted,input){
