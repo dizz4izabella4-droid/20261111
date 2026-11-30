@@ -145,6 +145,26 @@ body.alert .neon{animation:alarm .5s steps(1) infinite}
 @keyframes shake{25%{transform:translateX(-3px)}50%{transform:translateX(3px)}75%{transform:translateX(-2px)}}
 /* 正しく打てた字: 一瞬明るく光ってから落ち着く */
 .pop{animation:chpop .22s ease-out}
+/* 段階クリア: その3文字が金色に光って跳ね、「LINK xN」が浮かんで消える */
+.stg{animation:stgf .45s ease-out}
+@keyframes stgf{0%{background:var(--gold);color:#021006;transform:scale(1.4)}100%{transform:none}}
+/* 長い語: 打てた字が段階ごとに 緑 → 青緑 → 金 と色を変える。段階の瞬間は窓の枠も金色に光る */
+.d.s1{color:#7fe8d8}.d.s2{color:var(--gold)}
+body.stgf #main{border-color:var(--gold);box-shadow:0 0 0 1px rgba(216,242,122,.4)}
+.mq.dupmq,.mq.dupmq .kj{color:var(--teal)}
+body.no-fxStamp .grade.on,body.no-fxStamp .grade.on::after,body.no-fxWr .mq .wr{animation:none}
+.wl{position:relative}
+.stgtag{position:absolute;right:2px;top:-2px;font:700 11px var(--mono);letter-spacing:.14em;color:var(--gold);pointer-events:none;animation:stgup .9s ease-out forwards}
+@keyframes stgup{0%{opacity:0;transform:translateY(8px)}20%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+/* 「重複」: 同じ字がもう1つ現れてずれ、重なって1つに戻る（重複 = duplicate） */
+.kj.dup{position:relative;display:inline-block}
+.kj.dup::before{content:attr(data-t);position:absolute;left:0;top:0;color:var(--teal);opacity:0;pointer-events:none;animation:dupg 1.3s ease-in-out both}
+@keyframes dupg{0%{opacity:0;transform:translateX(0)}20%{opacity:.7;transform:translateX(-14px)}45%{opacity:.7;transform:translateX(14px)}70%{opacity:.7;transform:translateX(-6px)}100%{opacity:0;transform:translateX(0)}}
+/* 完了後に流れる行: 間違いの読みは取り消し線で消え、慣用読みは金色で添える。ノーミスで完了した長い語は金色 */
+.mq .wr{font-size:.5em;color:#ff8a94;text-decoration:line-through;text-decoration-thickness:2px;animation:wrin .5s steps(5) both}
+.mq .wr.alt{color:var(--gold);text-decoration:none}
+@keyframes wrin{0%{opacity:0}40%{opacity:1}55%{opacity:.2}100%{opacity:1}}
+.mq.gold,.mq.gold .kj{color:var(--gold)}
 @keyframes chpop{0%{color:#fff;text-shadow:0 0 12px rgba(141,255,181,.95);transform:scale(1.28)}100%{transform:none}}
 /* ミス: 問題文の窓の枠が一瞬赤くなる */
 body.hit #main{border-color:var(--err);box-shadow:0 0 0 1px rgba(255,77,94,.45),0 0 16px rgba(255,60,80,.3)}
@@ -238,15 +258,34 @@ body.hit #main>.bar{background:#3a0f14}
 #menu .start.sel,#menu .start:hover{border-color:var(--accent);background:#0d3a1d;box-shadow:0 0 18px rgba(34,227,106,.35)}
 #menu .start.sel{animation:blink2 1.2s steps(1) infinite}
 #gPick{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(0,4,2,.78);padding:0 4%}
+#tPick{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(0,4,2,.78);padding:0 4%}
 #gPick[hidden]{display:none}
+#tPick[hidden]{display:none}
 #gPick .gbox{width:min(460px,100%);max-height:88%;overflow:auto;box-sizing:border-box;border:1px solid var(--accent);background:rgba(1,8,4,.97);padding:12px;box-shadow:0 0 30px rgba(34,227,106,.25);scrollbar-width:none}
+#tPick .gbox{width:min(460px,100%);max-height:88%;overflow:auto;box-sizing:border-box;border:1px solid var(--accent);background:rgba(1,8,4,.97);padding:12px;box-shadow:0 0 30px rgba(34,227,106,.25);scrollbar-width:none}
 #gPick .gt{font-size:11px;letter-spacing:.22em;color:#4f7d5d;margin:0 0 8px}
+#tPick .gt{font-size:11px;letter-spacing:.22em;color:#4f7d5d;margin:0 0 8px}
 #gPick .gi{display:block;width:100%;text-align:left;margin:0 0 6px;padding:8px 10px;background:#03100a;border:1px solid var(--line);color:#7fa98a;font:13px var(--ja);cursor:pointer}
+#tPick .gi{display:block;width:100%;text-align:left;margin:0 0 6px;padding:8px 10px;background:#03100a;border:1px solid var(--line);color:#7fa98a;font:13px var(--ja);cursor:pointer}
 #gPick .gi b{display:block;font:600 14px var(--ja);color:#c6f5d3;margin-bottom:2px}
+#tPick .gi b{display:block;font:600 14px var(--ja);color:#c6f5d3;margin-bottom:2px}
 #gPick .gi small{display:block;font:10.5px/1.4 var(--ja);color:#4f7d5d}
+#tPick .gi small{display:block;font:10.5px/1.4 var(--ja);color:#4f7d5d}
 #gPick .gi.on{border-color:var(--accent);background:#0a2a16;box-shadow:0 0 10px rgba(34,227,106,.25)}
+#tPick .gi.on{border-color:var(--accent);background:#0a2a16;box-shadow:0 0 10px rgba(34,227,106,.25)}
 #gPick .gi.on b{color:var(--ok)}
+#tPick .gi.on b{color:var(--ok)}
 #gPick .gx{display:block;width:100%;margin-top:4px;padding:8px;background:#020a05;border:1px solid #2f6b43;color:#7fa98a;font:12px var(--mono);letter-spacing:.2em;cursor:pointer}
+#tPick .gx{display:block;width:100%;margin-top:4px;padding:8px;background:#020a05;border:1px solid #2f6b43;color:#7fa98a;font:12px var(--mono);letter-spacing:.2em;cursor:pointer}
+#tPick .tg{font:600 11px var(--ja);letter-spacing:.2em;color:#4f7d5d;margin:10px 0 6px}
+#tPick .tnr{display:flex;align-items:center;gap:8px;margin:0 0 7px;font:12px var(--ja);color:#9fcfae}
+#tPick .tnr label{flex:1.3}
+#tPick .tnr input[type=range]{flex:1.4;min-width:0;accent-color:var(--accent)}
+#tPick .tnr input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);margin-left:auto}
+#tPick .tnr b{width:38px;text-align:right;font:11px var(--mono);color:var(--gold)}
+#tPick .tnr button{padding:3px 8px;background:#03100a;border:1px solid var(--line);color:#7fa98a;font:11px var(--mono);cursor:pointer}
+#tPick .tbt{display:flex;gap:6px;margin-top:10px;position:sticky;bottom:-12px;padding:8px 0 0;background:rgba(1,8,4,.97)}
+#tPick .tbt button{flex:1;padding:8px 0;background:#020a05;border:1px solid #2f6b43;color:#7fa98a;font:12px var(--mono);letter-spacing:.12em;cursor:pointer}
 #menu #optGenre button.gsel{flex:1;text-align:left;padding:8px 12px;font-size:13px;letter-spacing:.04em}
 #menu .mh{margin-top:10px;font-size:10px;letter-spacing:.14em;color:#2f6b43;text-align:center}
 #menu button:focus-visible{outline:1px solid var(--gold)}
@@ -330,6 +369,11 @@ body.pwron .crt{animation:crton .6s ease-out}
 @keyframes fade{to{opacity:1}}
 .rtop{display:flex;align-items:center;gap:22px;justify-content:center}
 .grade{font-size:84px;line-height:1;color:#123a20;border:2px solid #123a20;width:1.25em;height:1.25em;display:flex;align-items:center;justify-content:center;flex:none;transition:all .25s}
+.grade{position:relative}
+.grade.on{animation:gstamp .5s cubic-bezier(.2,1.4,.4,1)}
+.grade.on::after{content:"";position:absolute;inset:-2px;border:2px solid currentColor;pointer-events:none;animation:gring .8s ease-out forwards}
+@keyframes gstamp{0%{transform:scale(2.4) rotate(-10deg);opacity:0}55%{transform:scale(.92) rotate(2deg);opacity:1}100%{transform:none}}
+@keyframes gring{0%{opacity:.85;transform:scale(1)}100%{opacity:0;transform:scale(1.7)}}
 .grade.on{color:var(--gold);border-color:var(--gold);text-shadow:0 0 18px rgba(216,242,122,.7);box-shadow:0 0 24px rgba(216,242,122,.3)}
 .stats{display:grid;grid-template-columns:auto auto;gap:3px 18px;margin:0;text-align:left;font-variant-numeric:tabular-nums}
 .stats dt{color:#4f7d5d;font-size:11px;letter-spacing:.14em;align-self:center}
@@ -486,10 +530,13 @@ body.kbhear .k{opacity:.45}
 #ov .hint{font-size:10px;margin-top:8px}
 #ov .fmsg{font-size:11px}
 /* フリックキーボード（スマホの標準キーボードは使わない） */
-.kb{flex:none;display:grid;grid-template-columns:.44fr repeat(3,1fr) .5fr;grid-template-rows:repeat(4,var(--kh,46px));gap:5px;
+.kb{flex:none;display:grid;grid-template-columns:var(--kbL,.44fr) repeat(3,1fr) var(--kbR,.5fr);grid-template-rows:repeat(4,var(--kh,46px));gap:5px;
   touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:var(--mono)}
 body.nokb .kb{display:none}
-.k{position:relative;background:#03110a;border:1px solid #1b3a26;border-radius:7px;display:flex;align-items:center;justify-content:center;
+.kb[data-heat="1"]{--kbd:#2f7a55}.kb[data-heat="2"]{--kbd:#3fd0c0}.kb[data-heat="3"]{--kbd:var(--gold)}
+.kb.cool{animation:kcool .35s steps(3)}
+@keyframes kcool{0%{opacity:.3}100%{opacity:1}}
+.k{position:relative;background:#03110a;border:1px solid var(--kbd,#1b3a26);border-radius:7px;display:flex;align-items:center;justify-content:center;
   color:#c6f5d3;font:18px var(--ja);cursor:pointer;touch-action:none;overflow:hidden;box-shadow:inset 0 -2px 0 rgba(0,0,0,.5);text-shadow:0 0 6px rgba(57,255,136,.35)}
 .k .h{position:absolute;font-size:8.5px;color:#3f7a52;line-height:1;text-shadow:none}
 .k .h1{left:6px;top:50%;transform:translateY(-50%)}
@@ -538,7 +585,7 @@ body.kbres .k[data-fn="Backspace"]{opacity:1;color:var(--gold);border-color:#5a6
 @media (orientation:landscape) and (max-height:500px) and (pointer:coarse){ #rot{display:flex} }
 
 @media (prefers-reduced-motion:reduce){body.pwroff .crt{animation:none;opacity:0;transition:opacity .8s}body.pwron .crt,#ov.in{animation:none}#hacked .hk1,body.danger .neon,#sFw[data-lv="2"]{animation:none}.cyber-deck.live .waveform-sim i,#menu .start.sel{animation:none}.desk::before,.desk::after,.neon,body.alert .neon,#alert,#alert .hd,.c,.lg::after,.pb .f::after{animation:none}
-  .pb .f{transition:none}.swapout,.pop,.c.miss.shake,.wl.appear,.wl.old{animation:none}#banner.show{animation:none;opacity:1}#ov .g,#ov.in .g{animation:none;width:auto;border:0}#ov .s,#ov.in .s{animation:none;opacity:1}#impact.go,.win.kill,#ov.in .box{animation:none}}
+  .pb .f{transition:none}.swapout,.pop,.stg,.stgtag,.kb.cool,.grade.on,.grade.on::after,.kj.dup::before,.mq .wr,.c.miss.shake,.wl.appear,.wl.old{animation:none}.stgtag{opacity:0}.kj.dup::before{display:none}#banner.show{animation:none;opacity:1}#ov .g,#ov.in .g{animation:none;width:auto;border:0}#ov .s,#ov.in .s{animation:none;opacity:1}#impact.go,.win.kill,#ov.in .box{animation:none}}
 /* 軽量モード（iPad/スマホ向け）: ぼかし影・フィルタ・全画面アニメを止める。?lite=0 で無効、?lite=1 で強制 */
 body.lite *,body.lite *::before,body.lite *::after{text-shadow:none!important}
 body.lite .desk{box-shadow:inset 0 0 30px rgba(0,0,0,.95)!important}
@@ -773,6 +820,7 @@ body.lite .pb .f::after{display:none}
 <div id="impact"></div>
 <div id="hacked" hidden><div class="hk1" data-t="SYSTEM HACKED">SYSTEM HACKED</div><div class="hk2">Remote user 203.0.113.47 has taken control of NODE7.</div><div class="hk3">システムの制御を奪われました</div></div>
 <div id="idle" hidden></div>
+<div id="tPick" hidden><div class="gbox" role="dialog" aria-label="TUNE"><div class="gt">TUNE — 動かすと端末に保存</div><div id="tList"></div><div class="tbt"><button type="button" id="tReset">RESET</button><button type="button" id="tCopy">COPY</button><button type="button" id="tPaste">PASTE</button><button type="button" id="tClose">CLOSE</button></div></div></div>
 <div id="gPick" hidden><div class="gbox" role="dialog" aria-label="GENRE"><div class="gt">SELECT GENRE</div><div id="gList"></div><button type="button" class="gx" id="gClose">CLOSE</button></div></div>
 <div id="menu" hidden>
   <div class="mbox">
@@ -787,7 +835,7 @@ body.lite .pb .f::after{display:none}
   <div class="cyber-deck">
     <div class="track-info">TARGET: <span id="trkName">The_Glass_Perimeter</span><br>STATUS: <span id="trkStatus">STANDBY</span><br>MISSION: <span id="gTrk">Iron Skyline Pursuit</span> <small>150 BPM [HIGH_TENSION]</small></div>
     <div class="waveform-sim" id="viz"></div>
-    <div class="deck-btns"><button type="button" id="dBgm">BGM: ON</button><button type="button" id="dSe">SE: ON</button><button type="button" id="dVo">VOICE: ON</button><button type="button" id="dLoad">LOAD TRACK</button><button type="button" id="dLoadG">LOAD MISSION</button></div>
+    <div class="deck-btns"><button type="button" id="dBgm">BGM: ON</button><button type="button" id="dSe">SE: ON</button><button type="button" id="dVo">VOICE: ON</button><button type="button" id="dTune">TUNE</button><button type="button" id="dLoad">LOAD TRACK</button><button type="button" id="dLoadG">LOAD MISSION</button></div>
     <input type="file" id="trkFile" accept="audio/*" hidden><input type="file" id="gTrkFile" accept="audio/*" hidden>
   </div>
 </div>
@@ -914,7 +962,7 @@ const wnote=x=>x?(x[0]==='△'?'△'+x.slice(1)+'（慣用読み）':'×'+x):'';
 // ジャンルごとの語句。「読み 表示」を「|」で区切って並べる。読みはフリックで打てる文字だけにすること
 const mkW=t=>t.split('|').map(x=>x.split(' '));
 const WORDSETS={
-  miss:mkW('ちょうふく 重複 △じゅうふく|だいたい 代替 △だいがえ|ごようたし 御用達 ごようたつ|かんはつ 間髪 かんぱつ|かいり 乖離 げり|きんせん 琴線 ことせん|げんち 言質 げんしつ|たづな 手綱 てづな|かんぺき 完璧 かんへき|じゅんぷうまんぱん 順風満帆 じゅんぷうまんぽ|ごんごどうだん 言語道断 げんごどうだん|ろうにゃくなんにょ 老若男女|とうてん 読点 どくてん|くとうてん 句読点 くどくてん|けいだい 境内 きょうない|さっこん 昨今 さくこん|つきぎめ 月極 げっきょく|ほったん 発端 はったん|いちげんこじ 一言居士 ひとことこじ|じゅうとく 重篤|せっしょう 殺生 さっしょう|しょうじん 精進 せいしん|きっすい 生粋 せいすい|こんりゅう 建立 けんりつ|おかん 悪寒 あくかん|しにせ 老舗 ろうほ|ほっしん 発疹 はっしん|さんみいったい 三位一体 さんいいったい|しょうけい 憧憬 △どうけい|うんぬん 云々 でんでん|けう 稀有 きゆう|めど 目処 もくしょ|ばくろ 暴露 ぼうろ|もさ 猛者 もうじゃ|ふぜい 風情 △ふうじょう|かわせ 為替 ためかえ|けはい 気配 △きはい|しいる 強いる|たて 殺陣 △さつじん|しかん 弛緩 ちかん|せっけん 席巻 せきまき|にゅうわ 柔和 じゅうわ|いっつい 一対|なこうど 仲人|ちょうふ 貼付 △てんぷ|かいまみる 垣間見る かきまみる|えしゃく 会釈 かいしゃく|きゃたつ 脚立 きゃくりつ|ごはっと 御法度|しょくぼう 嘱望|ごびゅう 誤謬|したつづみ 舌鼓|てれんてくだ 手練手管|ちょうじょう 重畳|うちょうてん 有頂天 ゆうちょうてん|じかどうちゃく 自家撞着|じっちゅうはっく 十中八九 △じゅっちゅうはっく|ぜんだいみもん 前代未聞 ぜんだいびもん|こうとうむけい 荒唐無稽|いちごいちえ 一期一会 いっきいちえ|たりきほんがん 他力本願|いちねんほっき 一念発起 いちねんはっき|けんお 嫌悪 けんあく|つづきがら 続柄 ぞくがら|すいとう 出納 しゅつのう|ふんいき 雰囲気 ふいんき|おういん 押印 おしいん|せいきょ 逝去 いきょ|しんちょく 進捗 しんぽ'),
+  miss:mkW('ちょうふく 重複 △じゅうふく|だいたい 代替 △だいがえ|ごようたし 御用達 ごようたつ|かんはつ 間髪 かんぱつ|かいり 乖離 げり|きんせん 琴線 ことせん|げんち 言質 げんしつ|たづな 手綱 てづな|かんぺき 完璧 かんへき|じゅんぷうまんぱん 順風満帆 じゅんぷうまんぽ|ごんごどうだん 言語道断 げんごどうだん|ろうにゃくなんにょ 老若男女 ろうじゃくだんじょ|とうてん 読点 どくてん|くとうてん 句読点 くどくてん|けいだい 境内 きょうない|さっこん 昨今 さくこん|つきぎめ 月極 げっきょく|ほったん 発端 はったん|いちげんこじ 一言居士 ひとことこじ|じゅうとく 重篤|せっしょう 殺生 さっしょう|しょうじん 精進 せいしん|きっすい 生粋 せいすい|こんりゅう 建立 けんりつ|おかん 悪寒 あくかん|しにせ 老舗 ろうほ|ほっしん 発疹 はっしん|さんみいったい 三位一体 さんいいったい|しょうけい 憧憬 △どうけい|うんぬん 云々 でんでん|けう 稀有 きゆう|めど 目処 もくしょ|ばくろ 暴露 ぼうろ|もさ 猛者 もうじゃ|ふぜい 風情 △ふうじょう|かわせ 為替 ためかえ|けはい 気配 △きはい|しいる 強いる|たて 殺陣 △さつじん|しかん 弛緩 ちかん|せっけん 席巻 せきまき|にゅうわ 柔和 じゅうわ|いっつい 一対|なこうど 仲人|ちょうふ 貼付 △てんぷ|かいまみる 垣間見る かきまみる|えしゃく 会釈 かいしゃく|きゃたつ 脚立 きゃくりつ|ごはっと 御法度 ごほうど|しょくぼう 嘱望|ごびゅう 誤謬|したつづみ 舌鼓 △したづつみ|うちょうてん 有頂天 ゆうちょうてん|じっちゅうはっく 十中八九 △じゅっちゅうはっく|ぜんだいみもん 前代未聞 ぜんだいびもん|いちごいちえ 一期一会 いっきいちえ|たりきほんがん 他力本願|いちねんほっき 一念発起 いちねんはっき|けんお 嫌悪 けんあく|つづきがら 続柄 ぞくがら|すいとう 出納 しゅつのう|ふんいき 雰囲気 ふいんき|おういん 押印 おしいん|せいきょ 逝去 いきょ|しんちょく 進捗 しんぽ|えし 壊死 かいし|かし 瑕疵 かひ|ほご 反故 はんこ|ずさん 杜撰 とせん|ゆえん 所以 しょい|しさく 施策 せさく|ふほう 訃報 とほう|はたん 破綻 はじょう|かつあい 割愛 わりあい|ぜいじゃく 脆弱 きじゃく|かんすい 完遂 かんつい|とうしゅう 踏襲 ふしゅう|しゅつじ 出自 でじ|やくじょう 約定 やくてい|らいさん 礼賛 れいさん|ぼんよう 凡庸 はんよう|はんよう 汎用 ぼんよう|はんれい 凡例 ぼんれい|ねんぽう 年俸 ねんぼう|そうさい 相殺 △そうさつ|ひとごと 他人事 たにんごと|じゅんしゅ 遵守 そんしゅ|さっきゅう 早急 △そうきゅう|あらかじめ 予め よめ|しばらく 暫く ようやく|ようやく 漸く しばらく'),
   chuni:mkW('こくえん 黒焔|しゅうえん 終焉|たそがれ 黄昏|れいめい 黎明|しんえん 深淵|きょむ 虚無|ならく 奈落|めいふ 冥府|れんごく 煉獄|てんけい 天啓|しんばつ 神罰|だんざい 断罪|めっきゃく 滅却|かくせい 覚醒|ぼうぎゃく 暴虐|ぜったいれいど 絶対零度|てんちかいびゃく 天地開闢|むげんりんね 無限輪廻|えいごうかいき 永劫回帰|しゅうまつせかい 終末世界|たぶー 禁忌|はいとく 背徳|くろれきし 黒歴史|きんだんりょういき 禁断領域|しんえんのもん 深淵の門|くろきけいやく 黒き契約|だてん 堕天|じゅばく 呪縛|じゅそ 呪詛|しんしょく 侵蝕|おせん 汚染|こっか 黒化|ふういん 封印|ふういんかいじょ 封印解除|きんしょ 禁書|ひとく 秘匿|いたん 異端|はんぎゃく 反逆|はいしん 背信|もくしろく 黙示録|あぽかりぷす アポカリプス|あるまげどん アルマゲドン|るしふぁー ルシファー|べりある ベリアル|めふぃすとふぇれす メフィストフェレス|あざぜる アザゼル|りゔぁいあさん リヴァイアサン|べひーもす ベヒーモス|けるべろす ケルベロス|ばはむーと バハムート|ねめしす ネメシス|あるかな アルカナ|せらふぃむ セラフィム|けるびむ ケルビム|ぐりもわーる グリモワール|かたすとろふぃ カタストロフィ|えでん エデン|のあ ノア|はるまげどん ハルマゲドン|ぜつぼう 絶望|きょうき 狂気|ぐれん 紅蓮|しっこく 漆黒|あんこく 暗黒|やみよ 闇夜|むげんじごく 無間地獄|あびきょうかん 阿鼻叫喚|ちみもうりょう 魑魅魍魎|ひゃっきやこう 百鬼夜行|あっきらせつ 悪鬼羅刹|いんがおうほう 因果応報|しょぎょうむじょう 諸行無常|りんねてんしょう 輪廻転生|しんらばんしょう 森羅万象|てんぺんちい 天変地異|あしゅら 阿修羅|えんま 閻魔|やしゃ 夜叉|きじん 鬼神|じゃしん 邪神|じゃがん 邪眼|まがん 魔眼|まおう 魔王|せいけん 聖剣|せいこん 聖痕|せいはい 聖杯|だてんし 堕天使|しにがみ 死神|あんこくきし 暗黒騎士|しんぱん 審判|しょくざい 贖罪|ごくえん 獄炎|ほうこう 咆哮|せんめつ 殲滅|じゅうりん 蹂躙|はめつ 破滅|ほうかい 崩壊|らせん 螺旋|こくいん 刻印|ゆうへい 幽閉|ふしちょう 不死鳥|せいりゅう 青龍|すざく 朱雀|びゃっこ 白虎|げんぶ 玄武|やまたのおろち 八岐大蛇|とこやみ 常闇|よみのくに 黄泉の国|さんずのかわ 三途の川|げっしょく 月蝕|らぐなろく ラグナロク|ゔぁるはら ヴァルハラ|わるきゅーれ ワルキューレ|ゆぐどらしる ユグドラシル|おーでぃん オーディン|みょるにる ミョルニル|えくすかりばー エクスカリバー|ぐんぐにる グングニル|さたん サタン|べるぜぶぶ ベルゼブブ|あすもでうす アスモデウス|ねくろのみこん ネクロノミコン|たるたろす タルタロス|うろぼろす ウロボロス|ふぇんりる フェンリル|ふぇにっくす フェニックス|めでゅーさ メデューサ|すふぃんくす スフィンクス|ゔぁんぱいあ ヴァンパイア'),
   easy:mkW('がっこう 学校|かいしゃ 会社|でんしゃ 電車|びょういん 病院|としょかん 図書館|てんき 天気|きせつ 季節|やさい 野菜|くだもの 果物|ともだち 友達|かぞく 家族|しごと 仕事|しゅみ 趣味|やくそく 約束|じゅんび 準備|れんしゅう 練習|べんきょう 勉強|しつもん 質問|せつめい 説明|そうだん 相談|れんらく 連絡|よてい 予定|かくにん 確認|ちゅうい 注意|あんぜん 安全|べんり 便利|たいせつ 大切|とくべつ 特別|けいけん 経験|せいこう 成功|しっぱい 失敗|うんどう 運動|りょこう 旅行|りょうり 料理|せんたく 洗濯|そうじ 掃除|ちょうしょく 朝食|ちゅうしょく 昼食|ゆうしょく 夕食|ゆうびん 郵便|ぎんこう 銀行|くうこう 空港|こうばん 交番|しんごう 信号|どうろ 道路|ちかてつ 地下鉄|しんかんせん 新幹線|ひこうき 飛行機|じてんしゃ 自転車|しやくしょ 市役所|しょうぼうしょ 消防署|ぜいきん 税金|ねんきん 年金|きゅうりょう 給料|たんじょうび 誕生日|けっこん 結婚|そつぎょう 卒業|にゅうがく 入学|しゅっぱつ 出発|とうちゃく 到着|ていねい 丁寧|しんせつ 親切|げんき 元気|じょうぶ 丈夫|ねっしん 熱心|まじめ 真面目|ふくしゅう 復習|よしゅう 予習|しゅくだい 宿題|しけん 試験|せいせき 成績|じかん 時間|ばしょ 場所|りゆう 理由|もくてき 目的|もんだい 問題|こたえ 答え|かんがえ 考え|じゅうしょ 住所|でんわ 電話|めいし 名刺|しゃしん 写真|おんがく 音楽|えいが 映画|どうぶつ 動物|しょくぶつ 植物|うみ 海|やま 山|かわ 川|そら 空|ほし 星|つき 月|たいよう 太陽|かぜ 風|あめ 雨|ゆき 雪|はる 春|なつ 夏|あき 秋|ふゆ 冬|まいにち 毎日|こんしゅう 今週|らいげつ 来月|きょねん 去年|ごぜん 午前|ごご 午後|きゅうじつ 休日|へいじつ 平日|しゅうまつ 週末|しょくどう 食堂|えきまえ 駅前|こうえん 公園|どうぶつえん 動物園|すいぞくかん 水族館|たいいくかん 体育館|びじゅつかん 美術館|びよういん 美容院|やっきょく 薬局|はいしゃ 歯医者|きゅうきゅうしゃ 救急車|けいさつ 警察|ゆうびんきょく 郵便局'),
   hard:mkW('ふんいき 雰囲気|ぜいじゃく 脆弱|かんすい 完遂|じゅんしゅ 遵守|こうそく 拘束|なついん 捺印|とうしゅう 踏襲|つづきがら 続柄|すいとう 出納|るふ 流布|そうさい 相殺|きそん 既存|おおむね 概ね|ひんぱん 頻繁|はんれい 凡例|せんじょう 洗浄|きゃくちゅう 脚注|おぼえがき 覚書|しゅし 趣旨|いしょく 委嘱|けねん 懸念|さっしん 刷新|だしん 打診|あっせん 斡旋|ひっぱく 逼迫|かんれい 慣例|ほてん 補填|りんぎ 稟議|こうてつ 更迭|ふっしょく 払拭|はたん 破綻|かし 瑕疵|きぞく 帰属|ふんきゅう 紛糾|しもん 諮問|とうしん 答申|かんあん 勘案|そご 齟齬|ねんしゅつ 捻出|ばっすい 抜粋|はんよう 汎用|けいちょう 傾聴|たまわる 賜る|うかがう 伺う|うけたまわる 承る|とどこおる 滞る|まかなう 賄う|ほどこす 施す|がいさん 概算|のうひん 納品|みつもり 見積もり|かどう 稼働|いっせい 一斉|はんにゅう 搬入|しゅうわい 収賄|わいろ 賄賂|そつう 疎通|べんしょう 弁償|はんぼう 繁忙|がいよう 概要|がいとう 該当|すいこう 遂行|ぼうちょう 傍聴|こうじ 公示|じゅうらん 縦覧|けいそう 係争|てんぷ 添付|しょうだく 承諾|せいやく 誓約|けつじょ 欠如|しゅうち 周知|すうせい 趨勢|こうけん 貢献|せいさん 精算|ぎぎ 疑義|そくおう 即応|ちょうぼ 帳簿|しょうきゃく 償却|たなおろし 棚卸し|さいけん 債権|さいむ 債務|たんぽ 担保|ていとう 抵当|たいしゃく 貸借|くりこし 繰越|ふりかえ 振替|とくそく 督促|たいのう 滞納|のうふ 納付|かんぷ 還付|こうじょ 控除|ふよう 扶養|ふか 賦課|ちょうしゅう 徴収|げんせんちょうしゅう 源泉徴収|とくべつちょうしゅう 特別徴収|ふつうちょうしゅう 普通徴収|かくていしんこく 確定申告|かぜいひょうじゅん 課税標準|げんかしょうきゃく 減価償却|こくみんけんこうほけん 国民健康保険|こうきこうれいしゃ 後期高齢者|かいごほけん 介護保険|じゅうみんきほんだいちょう 住民基本台帳|ちほうこうきょうだんたい 地方公共団体'),
@@ -983,6 +1031,8 @@ function pickWords(){
 let missW=new Set();   // ミスした語（結果の復習リスト用）
 
 // ---- フェーズ: 防御 → 追跡 → 反撃 ----
+// じゅうふく: 各フェーズの導入文（誤読のパケットを封じる、という設定）
+const MISS_NOTE=['Misread packets detected. Seal each one with the correct reading.','Trace the false readings back to their source.','Strike back. Overwrite every false reading.'];
 const PH=[
   {name:'DEFENSE',prompt:'C:\\DEFENSE> ',title:'Command Prompt - defense.exe',meter:'Threat',
    intro:[['ph','== PHASE 1/3  DEFENSE =='],['note','Type each command word to seal the firewall.'],['','']],
@@ -1011,6 +1061,33 @@ const ok=()=>seOn&&audio();
 // ---- SFXパック（sfx/SFXnn.wav。モノラルに軽量化した10種。合計約0.17MB）----
 // 採用: 01 ホバーティック / 02 決定クリック / 03 キャンセル / 04 メニュー展開 / 05 メニュー収納 / 06 ホロキーボード打鍵 / 08 通知ピン / 09 エラーブザー / 18 グリッチバースト / 20 ハック接続
 // 読み込めない環境（file:// で開いたときなど）では、従来の合成音がそのまま鳴る
+// =====================================================================
+// 調整表 TUNE_DEF — 音量・演出・配置の「調整できる値」はすべてここ。
+// 画面の [TUNE] ボタンで動かして試せる（端末に保存される）。既定値を変えたいときは、この表の数値だけ直せばよい。
+// [キー, 区分, 表示名, 既定値, 最小, 最大, きざみ, 試し鳴らし]   最小が null のものは ON/OFF
+// =====================================================================
+const TUNE_DEF=[
+  ['vStep','音量','1打ごとの音',1,0,2,.05,()=>playStep(5)],
+  ['vStage','音量','段階クリア音',1,0,2,.05,()=>playStage(2)],
+  ['vChord','音量','語の完了（和音）',1,0,2,.05,()=>playChord(5)],
+  ['vMiss','音量','ミス音',1,0,2,.05,()=>playMiss()],
+  ['vDup','音量','「重複」の二重音',1.6,0,3,.05,()=>playDup()],
+  ['vStrike','音量','誤読の取り消し音',2.6,0,4,.05,()=>playStrike()],
+  ['vKey','音量','打鍵のカシャ',1,0,2,.05,()=>playKey(false)],
+  ['fxStage','演出','段階クリアの光・LINK表示',true,null],
+  ['fxDup','演出','「重複」のダブり',true,null],
+  ['fxHeat','演出','連続正解でキー枠が熱を帯びる',true,null],
+  ['fxGold','演出','ノーミスの語を金色にする',true,null],
+  ['fxStamp','演出','結果の評価の判子',true,null],
+  ['fxWr','演出','誤読の取り消し線の点滅',true,null],
+  ['stageMin','段階','段階音を使う最小の文字数',6,4,12,1],
+  ['stageLen','段階','何文字ごとに段階にするか',3,2,5,1],
+  ['heatStep','段階','熱の1段階に必要な連続正解数',15,5,30,5],
+  ['kbL','配置','キーボード左の列の幅',.44,.2,1,.02],
+  ['kbR','配置','キーボード右の列（ENTER）の幅',.5,.2,1,.02],
+];
+const TUNE={}; TUNE_DEF.forEach(d=>{ TUNE[d[0]]=d[3]; });
+let VM=1;   // いま鳴らしている音の音量倍率（音ごとの TUNE.v◯◯ が入る）
 const SFX_DIR='../typing-pc/sfx/';
 const SFX_KEY_REPLACE=false;   // true にすると、通常の打鍵は合成の「カシャ」をやめて SFX06 だけにする（聴き比べ用）
 const SFXG={'01':.5,'02':.7,'03':.45,'04':.45,'05':.4,'06':.9,'08':.45,'09':.55,'18':.5,'20':.5};   // 音ごとの基準の音量
@@ -1027,7 +1104,7 @@ function sfxPreload(){
 function sfx(id,o){
   o=o||{}; if(!SFXB[id]||!ok()) return false;
   const src=ac.createBufferSource(), g=ac.createGain();
-  src.buffer=SFXB[id]; src.playbackRate.value=o.rate||1; g.gain.value=SFXG[id]*(o.vol==null?1:o.vol);
+  src.buffer=SFXB[id]; src.playbackRate.value=o.rate||1; g.gain.value=SFXG[id]*(o.vol==null?1:o.vol)*VM;
   src.connect(g); g.connect(bus().in); src.start(ac.currentTime+(o.t||0)); return true;
 }
 const sfxJit=()=>Math.pow(10,(Math.random()*4-2)/20);   // ±2dB の音量ゆらぎ（機械的な繰り返しをなくす）
@@ -1076,7 +1153,7 @@ function voice(o){
   const T=ac.currentTime+t, os=ac.createOscillator(), g=ac.createGain(), fl=ac.createBiquadFilter();
   os.type=type; os.detune.value=detune; os.frequency.setValueAtTime(f0,T); if(f1) os.frequency.exponentialRampToValueAtTime(f1,T+dur);
   fl.type='lowpass'; fl.frequency.setValueAtTime(lp0,T); if(lp1) fl.frequency.exponentialRampToValueAtTime(lp1,T+dur); fl.Q.value=q;
-  env(g,T,att,dur,vol);
+  env(g,T,att,dur,vol*VM);
   os.connect(fl); fl.connect(g); const B=bus(); g.connect(B.in); if(wet) g.connect(B.send);
   os.start(T); os.stop(T+dur+.06);
 }
@@ -1085,7 +1162,7 @@ function boom(t=0,vol=.7,f=110,dur=.6){
   const B=bus(), T=ac.currentTime+t, g=ac.createGain(), o1=ac.createOscillator(), o2=ac.createOscillator(), g2=ac.createGain();
   o1.type='sine'; o1.frequency.setValueAtTime(f*1.7,T); o1.frequency.exponentialRampToValueAtTime(Math.max(48,f*.55),T+dur*.55);
   o2.type='triangle'; o2.frequency.setValueAtTime(f*3.4,T); o2.frequency.exponentialRampToValueAtTime(Math.max(96,f*1.1),T+dur*.5); g2.gain.value=.5;
-  env(g,T,.003,dur,vol);
+  env(g,T,.003,dur,vol*VM);
   o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(B.low);
   o1.start(T); o2.start(T); o1.stop(T+dur+.06); o2.stop(T+dur+.06);
 }
@@ -1093,7 +1170,7 @@ function hiss(t=0,dur=.4,vol=.3,lp0=800,lp1,wet=true){
   if(!longNoise){ longNoise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate); const d=longNoise.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
   const T=ac.currentTime+t, src=ac.createBufferSource(), fl=ac.createBiquadFilter(), g=ac.createGain();
   src.buffer=longNoise; fl.type='lowpass'; fl.frequency.setValueAtTime(lp0,T); if(lp1) fl.frequency.exponentialRampToValueAtTime(lp1,T+dur);
-  env(g,T,.01,dur,vol);
+  env(g,T,.01,dur,vol*VM);
   src.connect(fl); fl.connect(g); const B=bus(); g.connect(B.in); if(wet) g.connect(B.send); src.start(T,Math.random()); src.stop(T+dur+.06);
 }
 // 打鍵音（カシャカシャ）: 押したときと戻るときの2つの短い音。帯域をしぼったノイズに、短い胴鳴りを足す
@@ -1102,7 +1179,7 @@ function clickNoise(){ if(!clickBuf){ const sr=ac.sampleRate, n=sr*.045|0; click
 function clack(t,vol,freq,q){
   const src=ac.createBufferSource(), bp=ac.createBiquadFilter(), g=ac.createGain();
   src.buffer=clickNoise(); src.playbackRate.value=.9+Math.random()*.25;
-  bp.type='bandpass'; bp.frequency.value=freq; bp.Q.value=q||1.1; g.gain.value=vol;
+  bp.type='bandpass'; bp.frequency.value=freq; bp.Q.value=q||1.1; g.gain.value=vol*VM;
   src.connect(bp); bp.connect(g); g.connect(bus().key); src.start(t); src.stop(t+.06);
 }
 function tock(t,vol,f){
@@ -1123,10 +1200,24 @@ function playStep(n){ if(!ok()) return; const m=STEP[Math.min(n,STEP.length-1)];
   voice({type:'triangle',f0:midiF(m),dur:.24,vol:.12,lp0:3200,lp1:1200,att:.004});
   voice({type:'sine',f0:midiF(m+12),dur:.12,vol:.035,lp0:8000,att:.003,wet:false}); }
 // 長い語（6文字以上）: 3文字ごとの区切りをクリアするたびに、段階が上がっていくコンボ音（最後の区切りは Enter の和音で着地）
-function playStage(k){ if(!ok()) return; const b=72+Math.min(k-1,5)*2, iv=[0,4,7,12,16].slice(0,Math.min(2+k,5));
-  iv.forEach((x,i)=>{ voice({type:'triangle',f0:midiF(b+x),t:i*.045,dur:.3,vol:.11,lp0:5600,lp1:1800,att:.003});
-    voice({type:'sine',f0:midiF(b+x+12),t:i*.045,dur:.16,vol:.035,lp0:9000,att:.002,wet:false}); });
-  clack(ac.currentTime,KEYV*.9,3200,1.4); }
+function stageFx(k){ if(!TUNE.fxStage) return;   // 段階クリアの見た目: その3文字を光らせ、LINK xN を浮かべる
+  cur.slice(ci-TUNE.stageLen,ci).forEach(e=>{ e.classList.remove('stg'); void e.offsetWidth; e.classList.add('stg'); });
+  document.body.classList.add('stgf'); setTimeout(()=>document.body.classList.remove('stgf'),280);
+  const wl=cur[0].parentNode&&cur[0].parentNode.parentNode; if(!wl) return;
+  const t=document.createElement('span'); t.className='stgtag'; t.textContent='LINK x'+k; wl.appendChild(t); setTimeout(()=>t.remove(),950); }
+function playStage(k){ if(!ok()) return;
+  const i0=Math.min(3+k,8), nn=k>1?4:3;   // STEP の音を3〜4つ上っていく（1打ごとの音・Enter の和音と同じ音階なので濁らない）
+  for(let j=0;j<nn;j++){ const m=STEP[i0+j];
+    voice({type:'triangle',f0:midiF(m),t:j*.05,dur:.3,vol:.085,lp0:5200,lp1:1800,att:.003});
+    voice({type:'sine',f0:midiF(m+12),t:j*.05,dur:.16,vol:.03,lp0:9000,att:.002,wet:false}); }
+  clack(ac.currentTime,KEYV*.3,3200,1.4); }
+// 「重複」のダブり: 同じ音がわずかにずれて重なる（1打ごとの音と同じ音階のラ）
+function playDup(){ if(!ok()) return;
+  voice({type:'triangle',f0:midiF(81),dur:.16,vol:.055,lp0:4200,lp1:2000,att:.003});
+  voice({type:'triangle',f0:midiF(81),t:.09,dur:.3,vol:.05,lp0:4200,lp1:1500,att:.003,detune:35});
+  voice({type:'sine',f0:midiF(69),t:.09,dur:.4,vol:.035,lp0:3000,att:.01,wet:false}); }
+// 誤読の取り消し線: 短く下がるグリッチ音（小さく）
+function playStrike(){ if(!ok()) return; voice({type:'square',f0:1500,f1:320,dur:.11,vol:.03,lp0:3000,lp1:800,wet:false,att:.002}); hiss(0,.06,.05,5000,1500,false); }
 // 単語の入力完了: 文字数ぶんの和音（レ・ラ・ファ・ド…と広く重ねる）＋軽い低音
 const CHORD=[50,57,65,72,74,81];
 function playChord(k){ if(!ok()||k<1) return; const n=Math.max(2,Math.min(k,CHORD.length)), v=.1/Math.sqrt(n)+.02;
@@ -1777,7 +1868,7 @@ function showFail(){
 function clearOver(){ clearInterval(floodT); speakStop();
   { const b=document.body; if(b.classList.contains('pwroff')){ b.classList.remove('pwroff'); b.classList.add('pwron'); setTimeout(()=>b.classList.remove('pwron'),700); } b.classList.remove('hush'); } $('hacked').hidden=true; document.body.classList.remove('danger');
   ['wBreach','wFeed','wTrace','wDump','wKey','wMon','wCopy','wWave'].forEach(id=>$(id).classList.remove('owned'));
-  const ov=$('ov'); ov.classList.remove('fail'); $('rTitle').textContent='TARGET DOWN'; $('rTitle').style.setProperty('--n',11); $('rScoreL').textContent='SCORE';
+  const ov=$('ov'); ov.classList.remove('fail'); { const T=genre==='miss'?'MISREAD SEALED':'TARGET DOWN'; $('rTitle').textContent=T; $('rTitle').style.setProperty('--n',T.length); } $('rScoreL').textContent='SCORE';
   $('impact').classList.remove('red'); }
 
 // ---- 進行 ----
@@ -1852,13 +1943,14 @@ function closePick(){ $('gPick').hidden=true; }
 $('gClose').addEventListener('click',()=>{ playTick(); closePick(); });
 $('gPick').addEventListener('click',e=>{ if(e.target===$('gPick')) closePick(); });
 function toMenu(){
-  closePick();
+  closePick(); $('kb').dataset.heat='0';
   if(naming) finishNaming(); clearOver(); setTension(0); mqList=''; token++; state='menu'; sirenStop(); bgmStop(); clockStop(); mqClear();
   WINS.forEach(id=>$(id).hidden=true); $('alert').hidden=true; $('ov').hidden=true; $('power').hidden=true; $('idle').hidden=true;
   document.body.classList.remove('alert'); kbShow(false); $('menu').hidden=false; mRow=4; renderMenu(); menuMusicStart();
 }
 function menuKey(e){
   const k=e.key;
+  if(!$('tPick').hidden){ if(k==='Escape'){ e.preventDefault(); tuneClose(); } return; }
   if(!$('gPick').hidden){ if(k==='Escape'||k==='Enter'){ e.preventDefault(); closePick(); } return; }
   if(k==='ArrowUp'||k==='ArrowDown'){ e.preventDefault(); mRow=(mRow+(k==='ArrowUp'?4:1))%5; playTick(); renderMenu(); return; }
   if(k==='ArrowLeft'||k==='ArrowRight'){ e.preventDefault(); const d=k==='ArrowLeft'?-1:1;
@@ -1920,7 +2012,7 @@ function startPhase(p){
   P.wins.forEach((id,k)=>openWin(id,d0+k*240));
   drawXfer(0); update();
   state='boot';
-  typeLines(P.intro,()=>later(()=>{ state='play'; newWord(); playReady(); kbSync(); },p>0?520:380));
+  typeLines(genre==='miss'?P.intro.map(x=>x[0]==='note'?['note',MISS_NOTE[p]]:x):P.intro,()=>later(()=>{ state='play'; newWord(); playReady(); kbSync(); },p>0?520:380));
 }
 // 1語の表示: 1行目に漢字・カタカナ、2行目に入力する読み（ひらがな）。打ち終えた語は小さく1行にまとめる
 let sub=0;
@@ -1959,6 +2051,7 @@ function newWord(){
   const [r,disp]=words[wi]; const d=document.createElement('div'); d.className='wl';
   const pr=document.createElement('span'); pr.className='pr'; pr.textContent=PH[phase].prompt;
   const kj=document.createElement('span'); kj.className='kj'; kj.textContent=disp; d.append(pr,kj);
+  if(TUNE.fxDup&&genre==='miss'&&r==='ちょうふく'){ kj.classList.add('dup'); kj.dataset.t=disp; playDup(); }   // 1問目「重複」だけの演出
   const rd=document.createElement('div'); rd.className='rd'; d.appendChild(rd);
   // 読みの後ろに Enter（↵）を置き、押して確定するまで次へ進まない
   // EXPERT は読みを「・」で隠し、打てた字とミスした字だけ見せる
@@ -1999,6 +2092,7 @@ function drawXfer(d){
 }
 function reveal(el){ if(el._hid){ el._hid=false; el.textContent=el._ch; } }
 // 戻り値: true = 正しい入力 / false = ミス / null = 受け付けていない
+function kbHeat(){ const hs=TUNE.heatStep, h=!TUNE.fxHeat?0:streak>=hs*3?3:streak>=hs*2?2:streak>=hs?1:0, k=$('kb'); if(k.dataset.heat!==String(h)) k.dataset.heat=h; }   // 連続正解の熱
 function key(ch){
   if(state!=='play') return null;
   clockStart();
@@ -2007,20 +2101,22 @@ function key(ch){
   if(ch===exp){
     missRun=0; noteKey(); lightKey(); ti++; phTyped++; streak++; maxStreak=Math.max(maxStreak,streak); xfer=Math.min(phLen,xfer+1);
     sub++;
-    if(sub>=el._seq.length){ reveal(el); el.className=(missHere?'w':'d')+ent+' pop'; missHere=false; ci++; sub=0; }
+    if(sub>=el._seq.length){ reveal(el); el.className=(missHere?'w':'d')+ent+' pop'; missHere=false; ci++; sub=0; if(TUNE.fxStage&&cur.length>TUNE.stageMin&&el._ch!=='\n') el.classList.add('s'+Math.min(2,((ci-1)/TUNE.stageLen)|0)); }
     drawXfer(1); dummiesOk();
-    if(ch!=='\n') playStep(wStep++);   // 語の中で1打ごとに音が上がり、Enter の和音で着地する
-    if(sub===0&&ch!=='\n'){ const n=cur.length-(cur[cur.length-1]._ch==='\n'?1:0); if(n>=6&&ci%3===0&&ci<n) playStage(ci/3); }   // 長い語は3文字ごとに段階音
+    if(ch!=='\n'){   // 語の中で1打ごとに音が上がり、Enter の和音で着地する。長い語は3文字ごとに、その打鍵が段階音に置き換わる
+      let stg=0; if(sub===0){ const n=cur.length-(cur[cur.length-1]._ch==='\n'?1:0); if(n>=TUNE.stageMin&&ci%TUNE.stageLen===0&&ci<n) stg=ci/TUNE.stageLen; }
+      if(stg){ wStep++; playStage(stg); stageFx(stg); } else playStep(wStep++); }
     if(streak>0&&streak%15===0){ playStinger((streak/15-1)%5); banner(['FIREWALL HOLDING','SIGNAL LOCKED','PROXY STRIPPED','UPLINK SEIZED','SYSTEM BREACHED'][(streak/15-1)%5]); }
     setTension(ti/N*(DIFF[diff].safe?.35:1));
     if(ci>=cur.length){ wantMod(false); wordDone(); }
     else { if(sub) reveal(cur[ci]); cur[ci].className='c'+(sub?' pd':'')+(cur[ci]._ch==='\n'?' ent':''); wantMod(sub>0); hintNext(); }
-    update(); return true;
+    kbHeat(); update(); return true;
   }
+  if(TUNE.fxHeat&&streak>=TUNE.heatStep){ const k=$('kb'); k.classList.remove('cool'); void k.offsetWidth; k.classList.add('cool'); }   // 熱が高いときにミスすると、一瞬暗くなる
   miss++; phMiss++; streak=0; missHere=true; missW.add(wi); if(newWord.late){ clearTimeout(lateT); cur.forEach(reveal); } reveal(el); el.className='c miss'+(sub?' pd':'')+ent; void el.offsetWidth; el.classList.add('shake');
   const before=xfer; xfer=Math.max(0,xfer-2); drawXfer(xfer-before);
   playMiss(); dummiesMiss(); fwMiss(); lightMiss(); buzz(30);
-  update(); return false;
+  kbHeat(); update(); return false;
 }
 // 単語の入力完了: 日本語の意味を暗く表示 → 次の単語 / 次のフェーズ
 // フェーズの切り替え: 曲を引いたり画面を暗くしたりはしない（静かにしない）。成功の知らせを出して、すぐ次のフェーズへ。
@@ -2032,7 +2128,9 @@ function phaseBreak(){
 function wordDone(){
   const [w,disp]=words[wi]; playChord([...w].length);
   if(newWord.hide) speakWord(w,false);   // 読みを隠している間は、打ち終えたあとに読んで答えを知らせる
-  mqTop('<span class="kj">'+esc(disp)+'</span>'+esc(w)+(words[wi][2]?' <span class="en">'+esc(wnote(words[wi][2]))+'</span>':''));
+  mqTop('<span class="kj">'+esc(disp)+'</span>'+esc(w)+(words[wi][2]?' <span class="en wr'+(words[wi][2][0]==='△'?' alt':'')+'">'+esc(wnote(words[wi][2]))+'</span>':''),(TUNE.fxGold&&!missW.has(wi)&&[...w].length>=5)?'gold':'');   // ノーミスの長い語は金色で流れる
+  if(TUNE.fxDup&&genre==='miss'&&w==='ちょうふく') later(()=>mqTop('<span class="kj">'+esc(disp)+'</span>'+esc(w),'dupmq'),650);   // 「重複」はもう一度流れる
+  if(words[wi][2]&&words[wi][2][0]!=='△') later(playStrike,180);   // ×の読みが取り消し線で消える音
   wi++;
   if(wi>=TOTAL){ ending(); return; }
   if(wi===BOUNDS[phase+1]){ phaseBreak(); return; }
@@ -2127,7 +2225,7 @@ function showResult(rec){
 }
 function countUp(el,v,dp,u){
   const t0c=performance.now(), D=600;
-  const f=now=>{ const k=Math.min(1,(now-t0c)/D); el.textContent=(v*k).toFixed(dp)+u; if(k<1) requestAnimationFrame(f); else el.textContent=v.toFixed(dp)+u; };
+  const f=now=>{ const k=Math.min(1,(now-t0c)/D); el.textContent=(v*k).toFixed(dp)+u; if(k<1) requestAnimationFrame(f); else { el.textContent=v.toFixed(dp)+u; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } };
   requestAnimationFrame(f); if(ok()) voice({type:'triangle',f0:midiF(89),dur:.07,vol:.05,lp0:6000,wet:false,att:.003});
 }
 function finishNaming(){ if(!naming) return; naming.name=nameBuf||'???'; lastRec=naming; naming=null; if(!sfx('02')) playChord(3); renderResult(); }
@@ -2315,6 +2413,52 @@ try{ new ResizeObserver(sizeWave).observe(wv); new ResizeObserver(sizeCanvas).ob
 dummiesReset(); toOff(); sizeNoise(); requestAnimationFrame(noiseFrame);
 requestAnimationFrame(monFrame);
 requestAnimationFrame(waveFrame);
+
+// ---- 調整パネル: [TUNE] ボタンで開く。動かすとその場で反映され、端末に保存される（AI に頼まず調整できる）
+const TUNE_KEY='cmdTypingTune', tfmt=v=>String(Math.round(v*100)/100);
+function tuneSave(){ const o={}; TUNE_DEF.forEach(d=>{ if(TUNE[d[0]]!==d[3]) o[d[0]]=TUNE[d[0]]; }); try{ localStorage.setItem(TUNE_KEY,JSON.stringify(o)); }catch(e){} return o; }
+function tuneMerge(o){ let n=0; if(!o||typeof o!=='object') return 0;
+  TUNE_DEF.forEach(d=>{ const k=d[0]; if(!(k in o)) return; const v=o[k];
+    if(d[4]===null){ if(typeof v==='boolean'){ TUNE[k]=v; n++; } }
+    else if(typeof v==='number'&&isFinite(v)){ TUNE[k]=Math.min(d[5],Math.max(d[4],v)); n++; } });
+  return n; }
+function tuneApply(){
+  TUNE_DEF.forEach(d=>{ if(d[4]===null) document.body.classList.toggle('no-'+d[0],!TUNE[d[0]]); });
+  const r=document.documentElement.style; r.setProperty('--kbL',TUNE.kbL+'fr'); r.setProperty('--kbR',TUNE.kbR+'fr'); kbHeat(); }
+function tuneRows(){
+  const L=$('tList'); L.textContent=''; let grp='';
+  TUNE_DEF.forEach(d=>{ const [k,g,lab,def,mn,mx,st,test]=d;
+    if(g!==grp){ grp=g; const h=document.createElement('div'); h.className='tg'; h.textContent=g; L.appendChild(h); }
+    const r=document.createElement('div'), l=document.createElement('label'); r.className='tnr'; l.textContent=lab; r.appendChild(l);
+    if(mn===null){ const c=document.createElement('input'); c.type='checkbox'; c.checked=!!TUNE[k]; c.addEventListener('change',()=>{ TUNE[k]=c.checked; tuneSave(); tuneApply(); }); r.appendChild(c); }
+    else{ const i=document.createElement('input'), b=document.createElement('b'); i.type='range'; i.min=mn; i.max=mx; i.step=st; i.value=TUNE[k]; b.textContent=tfmt(TUNE[k]);
+      i.addEventListener('input',()=>{ TUNE[k]=+i.value; b.textContent=tfmt(TUNE[k]); tuneSave(); tuneApply(); });
+      if(test) i.addEventListener('change',()=>{ try{ test(); }catch(e){} });   // つまみを離したら、その音を鳴らして確かめる
+      r.appendChild(i); r.appendChild(b);
+      if(test){ const t=document.createElement('button'); t.type='button'; t.textContent='▶'; t.addEventListener('click',()=>{ try{ test(); }catch(e){} }); r.appendChild(t); } }
+    L.appendChild(r); });
+}
+function tuneOpen(){ $('tPick').hidden=false; tuneRows(); }
+function tuneClose(){ $('tPick').hidden=true; }
+function tuneBtn(id,txt){ const b=$(id), o=b.dataset.o||(b.dataset.o=b.textContent); b.textContent=txt; setTimeout(()=>{ b.textContent=o; },1200); }
+$('dTune').addEventListener('click',()=>{ playTick(); tuneOpen(); });
+$('tClose').addEventListener('click',()=>{ playTick(); tuneClose(); });
+$('tPick').addEventListener('click',e=>{ if(e.target===$('tPick')) tuneClose(); });
+$('tReset').addEventListener('click',()=>{ TUNE_DEF.forEach(d=>{ TUNE[d[0]]=d[3]; }); tuneSave(); tuneApply(); tuneRows(); tuneBtn('tReset','DONE'); });
+$('tCopy').addEventListener('click',()=>{ const txt=JSON.stringify(tuneSave());   // 既定値と違うものだけの短いJSON
+  const done=()=>tuneBtn('tCopy','COPIED');
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done,()=>{ prompt('コピーしてください',txt); });
+  else prompt('コピーしてください',txt); });
+$('tPaste').addEventListener('click',()=>{ const t=prompt('調整値のJSONを貼り付け',''); if(!t) return;
+  try{ const n=tuneMerge(JSON.parse(t)); tuneSave(); tuneApply(); tuneRows(); tuneBtn('tPaste',n+' OK'); }catch(e){ tuneBtn('tPaste','NG'); } });
+// 起動: 保存済みの調整値を読み込み、音ごとの音量倍率をかける
+(function tuneInit(){
+  try{ tuneMerge(JSON.parse(localStorage.getItem(TUNE_KEY)||'{}')); }catch(e){}
+  [['playStep','vStep'],['playStage','vStage'],['playChord','vChord'],['playMiss','vMiss'],['playDup','vDup'],['playStrike','vStrike'],['playKey','vKey']].forEach(([n,k])=>{
+    const f=window[n]; if(typeof f!=='function') return;
+    window[n]=function(){ VM=TUNE[k]; try{ return f.apply(this,arguments); } finally{ VM=1; } }; });
+  tuneApply();
+})();
 </script>
 
 </body>
