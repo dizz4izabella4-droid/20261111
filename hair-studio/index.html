@@ -140,11 +140,29 @@ const cfgNow=()=>({mode:'anime',version:4,engine:'groups',seed,params:P,options:
 function makeProxy(){SURF=A.makeSurf(HEAD&&HEAD.TAB);if(proxy)proxy.geometry.dispose();const g=new THREE.SphereGeometry(1,64,40),p=g.attributes.position;
  for(let i=0;i<p.count;i++){const d=nrm([p.getX(i),p.getY(i),p.getZ(i)]),q=madd(SURF(d),d,.24);p.setXYZ(i,q[0],q[1],q[2])}g.computeBoundingSphere();
  proxy=new THREE.Mesh(g,new THREE.MeshBasicMaterial({visible:false}));proxyHead=HEAD}
-function build(){const t0=performance.now();if(proxyHead!==HEAD||!proxy)makeProxy();const res=A.build(cfgNow(),HEAD,M);
+/* 見えない部分を削る：束ごとに番号の色で、まわり約40方向から描き、写った束と写った範囲（根元側）だけを残す */
+let TRIM=null,trimKey='',trimInfo='';
+function computeTrim(){const idMat=new THREE.ShaderMaterial({vertexShader:'attribute float lid;varying float vL;varying float vU;void main(){vL=lid;vU=uv.x;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'varying float vL;varying float vU;void main(){float i=floor(vL+1.5);gl_FragColor=vec4(mod(i,256.)/255.,floor(i/256.)/255.,floor(clamp(vU,0.,1.)*63.+.5)/255.,1.);}'});
+ const blk=new THREE.MeshBasicMaterial({color:0}),S=new THREE.Scene(),ids=new Set();S.background=new THREE.Color(0);
+ hairGroup.children.forEach(o=>{const a=o.geometry&&o.geometry.attributes.lid;if(!a)return;for(let i=0;i<a.count;i++)if(a.array[i]>=0)ids.add(a.array[i]|0);S.add(new THREE.Mesh(o.geometry,idMat))});
+ const addOcc=o=>{if(o.isMesh&&!o.userData.ol&&o.geometry){o.updateMatrixWorld(true);const m=new THREE.Mesh(o.geometry,blk);m.matrixAutoUpdate=false;m.matrix.copy(o.matrixWorld);S.add(m)}};
+ if(headGrp){headGrp.updateMatrixWorld(true);headGrp.traverse(addOcc)}MAN.forEach(o=>{if(o.visible)addOcc(o)});
+ const box=new THREE.Box3().setFromObject(hairGroup),c=box.getCenter(new THREE.Vector3()),R=box.getSize(new THREE.Vector3()).length()/2+.1,N=320,rt=new THREE.WebGLRenderTarget(N,N),px=new Uint8Array(N*N*4),lo=new Map();
+ const cam=new THREE.OrthographicCamera(-R,R,R,-R,.01,R*4),ND=42;
+ for(let k=0;k<ND;k++){const y=1-2*(k+.5)/ND,rr=Math.sqrt(1-y*y),a=k*2.39996;cam.position.set(c.x+Math.cos(a)*rr*R*2,c.y+y*R*2,c.z+Math.sin(a)*rr*R*2);cam.up.set(Math.abs(y)>.95?1:0,Math.abs(y)>.95?0:1,0);cam.lookAt(c);cam.updateMatrixWorld();
+  renderer.setRenderTarget(rt);renderer.render(S,cam);renderer.readRenderTargetPixels(rt,0,0,N,N,px)
+  for(let i=0;i<N*N;i++){const id=px[i*4]+px[i*4+1]*256-1;if(id<0)continue;const u=px[i*4+2];const v=lo.get(id);if(v===undefined||u<v)lo.set(id,u)}}
+ renderer.setRenderTarget(null);rt.dispose();idMat.dispose();
+ const T={};let gone=0,cut=0;ids.forEach(id=>{const v=lo.get(id);if(v===undefined){T[id]=0;gone++}else{const a=Math.max(0,(v-4)/63);if(a>.06){T[id]=+a.toFixed(3);cut++}}});
+ trimInfo=`見えない束 ${gone} 本を削除・${cut} 本の根元を短縮`;return T}
+function build(){const t0=performance.now();if(proxyHead!==HEAD||!proxy)makeProxy();const key=JSON.stringify(cfgNow())+'|'+(HEAD?HXF.name:'');
+ if(glob.cull&&!drag&&trimKey!==key){const r0=A.build(cfgNow(),HEAD,M);clearGroup(hairGroup);A.meshes(r0,M).hair.children.slice().forEach(o=>hairGroup.add(o));TRIM=computeTrim();trimKey=key}
+ const useT=glob.cull&&TRIM&&trimKey===key,res=A.build(useT?Object.assign(cfgNow(),{trim:TRIM}):cfgNow(),HEAD,M);
  clearGroup(hairGroup);clearGroup(olGroup);if(ornNow){scene.remove(ornNow);ornNow.traverse(o=>{if(o.geometry&&!o.userData.ol)o.geometry.dispose()})}
  const mm=A.meshes(res,M);mm.hair.children.slice().forEach(o=>hairGroup.add(o));mm.ol.children.slice().forEach(o=>{o.userData.shared=true;olGroup.add(o)});
  ornNow=res.orn;scene.add(ornNow);lastRes=res;olGroup.visible=P.ow>.01;if(!drag){measure();layout()}placeHandles();
- $('stat').textContent=`グループ ${groups.length} ／ 毛束 ${res.locks} 本 ／ 約 ${(res.tris/1000).toFixed(1)}k 三角形 ／ ${Math.round(performance.now()-t0)} ms`}
+ $('stat').textContent=`グループ ${groups.length} ／ 毛束 ${res.locks} 本 ／ 約 ${(res.tris/1000).toFixed(1)}k 三角形 ／ ${Math.round(performance.now()-t0)} ms`+(useT?' ／ '+trimInfo:'')}
 let need=false,lastB=0;const rebuild=()=>{need=true};
 function tick(){if(need&&performance.now()-lastB>60){need=false;try{build()}catch(e){console.error(e);$('stat').textContent='生成エラー：'+e.message}lastB=performance.now()}}
 /* ---------------- 顔GLB ---------------- */
@@ -230,7 +248,7 @@ addEventListener('pointermove',e=>{if(!drag)return;setNdc(e);const g=groups[sel]
   else if(drag.k==='root'){if(g.rMode==='point'){const h=g.rT1-g.rT0;g.rT0=+Math.min(2.2,th).toFixed(2);g.rT1=+Math.min(2.2,g.rT0+h).toFixed(2)}else{const h=(g.rT1-g.rT0)/2;g.rT0=+Math.max(0,th-h).toFixed(2);g.rT1=+Math.min(2.2,th+h).toFixed(2)}g.rPh=deg}
   else if(drag.k==='tie'){g.tieTh=+Math.max(.3,Math.min(2.3,th)).toFixed(2);g.tiePh=deg}}
  refreshVals();rebuild()});
-const endDrag=()=>{if(drag){drag=null;ctl.enabled=true;rebuild()}};addEventListener('pointerup',endDrag);addEventListener('pointercancel',endDrag);
+const endDrag=()=>{if(drag){drag=null;ctl.enabled=true;rebuild()}};/* ドラッグ中は削らずに表示し、離したら削る */addEventListener('pointerup',endDrag);addEventListener('pointercancel',endDrag);
 
 /* ---------------- UI ---------------- */
 const mk=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!==undefined)e.textContent=txt;return e};
@@ -255,7 +273,8 @@ function renderGroup(){renderList();const H=$('gedit');H.innerHTML='';VALS=VALS.
  if(S.includes('root')){const d=sec('生え方（根元の範囲）',true);d.append(select(G,'rMode',[['fill','範囲に散らす'],['edge','下端の線に並べる'],['point','1点から放射（つむじ風）']],'根元の置き方',onG));
   if(g.type!=='tie')d.append(check(G,'mirror','左右対称に作る',onG));
   if(g.type==='hang')d.append(check(G,'layBang','層（奥・表）は前髪の範囲だけに作る',onG));
-  if(g.type==='hang')d.append(check(G,'prof','外形の曲線から作る（頭頂からなめらかに広がる）',onG));GK.root.forEach(k=>d.append(...slider(G,k,GDEF[k],onG)));d.append(mk('div','hint','黄色のハンドルをドラッグすると範囲ごと動きます'));H.appendChild(d)}
+  if(g.type==='hang')d.append(check(G,'prof','外形の曲線から作る（頭頂からなめらかに広がる）',onG));
+  if(g.type==='hang')d.append(check(G,'tBoth','触角は外形の曲線と肌沿いの両方を描く',onG));GK.root.forEach(k=>d.append(...slider(G,k,GDEF[k],onG)));d.append(mk('div','hint','黄色のハンドルをドラッグすると範囲ごと動きます'));H.appendChild(d)}
  if(S.includes('flow')){const d=sec('流れ');GK.flow.forEach(k=>d.append(...slider(G,k,GDEF[k],onG)));H.appendChild(d)}
  if(S.includes('shape')){const d=sec('外形・毛先');GK.shape.forEach(k=>d.append(...slider(G,k,GDEF[k],onG)));d.append(check(G,'cut','毛先を切りそろえる',onG));
   const r=mk('div','row'),b=mk('button',null,'毛先の移動を戻す');b.onclick=()=>{g.tipOff=[0,0,0];rebuild()};r.append(b);d.append(r,mk('div','hint','桃色のハンドルをドラッグすると、毛先の向かう先を動かせます'));H.appendChild(d)}
@@ -276,7 +295,7 @@ function globalTab(T){const d0=sec('始めの形',true),r=mk('div','row'),s=mk('
  const b=mk('button',null,'この形から作り直す');b.onclick=()=>{if(groups.length&&!confirm('今のグループを捨てて「'+A.TEMPLATES[s.value].name+'」から作り直しますか？'))return;const t=A.fromTemplate(s.value);glob=t.glob;groups=t.groups;sel=0;refreshAll();rebuild()};
  r.append(s,b);d0.append(r,mk('div','hint','始めの形はグループの組み合わせです。読み込んだあと、グループごとに自由に作り替えられます'));T.appendChild(d0);
  const d1=sec('つむじ・分け目',true);['wTh','wPh','partPh','partStr','partEnd'].forEach(k=>d1.append(...slider(GL,k,GGDEF[k],onGL)));d1.append(mk('div','hint','青＝つむじ、緑＝分け目のハンドルもドラッグできます'));T.appendChild(d1);
- const dq=sec('仕上げ（段差・なめらかさ）',true);['blend','smooth','seg'].forEach(k=>dq.append(...slider(GL,k,GGDEF[k],onGL)));T.appendChild(dq);
+ const dq=sec('仕上げ（段差・なめらかさ）',true);['blend','smooth','seg'].forEach(k=>dq.append(...slider(GL,k,GGDEF[k],onGL)));dq.append(check(GL,'cull','見えない部分を削る（まわりから見えない束・根元を消す）',onGL));T.appendChild(dq);
  const d2=sec('全体');d2.append(...slider(GL,'amt',GGDEF.amt,onGL),check(GL,'crown','頭頂にふたをする（根元のすき間を隠す）',onGL),...slider(GL,'capVol',GGDEF.capVol,onGL));
  ['lw','lt','twist'].forEach(k=>d2.append(...slider(PP,k,PDEF[k],onP)));const r2=mk('div','row'),bs=mk('button',null,'🎲 束の並びを変える');bs.onclick=()=>{seed=(Math.random()*1e6)|0;rebuild()};r2.append(bs);d2.append(r2);T.appendChild(d2)}
 function colorRow(key,label,sw){const r=mk('div','row');r.append(mk('span','sub',label));const c=mk('input');c.type='color';c.value=COL[key];c.oninput=()=>{COL[key]=c.value;updateColors();if(key==='orn')rebuild()};r.appendChild(c);VALS.push(()=>c.value=COL[key]);

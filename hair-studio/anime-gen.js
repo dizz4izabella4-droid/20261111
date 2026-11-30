@@ -101,10 +101,10 @@ const GTYPES={
  side:{name:'触覚・顔まわり',sec:['root','flow','shape','lock'],d:{n:2,layers:1,rMode:'edge',mirror:1,rT0:.7,rT1:.95,rPh:62,rW:14,fWhorl:0,fPart:0,exit:1.35,lift:.1,vol:.5,len:1.2,front:0,bulge:.1,bulgeAt:.4,tuck:.2,tipVar:.2,tipSharp:.7,w:.13,split:0}},
  tie:{name:'結ぶ髪（テール）',sec:['root','tie','lock'],d:{n:100,rT0:0,rT1:2.2,rPh:180,rW:360,vol:.5,w:.15,split:.2,orn:'band'}},
  ahoge:{name:'アホ毛',sec:[],d:{aho:1,w:.07}}};
-const GOPT={rMode:'fill',mirror:0,cut:0,orn:'none',on:1,layBang:0,prof:0};
+const GOPT={rMode:'fill',mirror:0,cut:0,orn:'none',on:1,layBang:0,prof:0,tBoth:0};
 const GGDEF={wTh:['つむじの位置（頭頂からの角度）',0,1.4,.01,.35],wPh:['つむじの向き（180=後ろ）',-180,180,1,180],
  partPh:['分け目の位置（0=中央・＋＝正面から見て右）',-60,60,1,0],partStr:['分け目の強さ',0,1,.01,.35],partEnd:['分け目の長さ',.2,1.4,.01,.8],
- blend:['段差の補正（なじませ）',0,1,.01,.6],smooth:['線のなめらかさ',0,1,.01,.6],seg:['断面の細かさ（角の数）',8,16,2,12],crown:['頭頂のふた',0,1,1,1],capVol:['ふたの浮き',0,1,.01,.6],amt:['全体の量（倍率）',.3,2,.01,1]};
+ blend:['段差の補正（なじませ）',0,1,.01,.6],smooth:['線のなめらかさ',0,1,.01,.6],seg:['断面の細かさ（角の数）',8,16,2,12],cull:['見えない部分を削る（まわりから見えない束・根元を消す）',0,1,1,0],crown:['頭頂のふた',0,1,1,1],capVol:['ふたの浮き',0,1,.01,.6],amt:['全体の量（倍率）',.3,2,.01,1]};
 const gNew=(type,o)=>{const g={type,name:GTYPES[type].name};for(const k in GDEF)g[k]=GDEF[k][4];Object.assign(g,GOPT,GTYPES[type].d,o||{});g.tipOff=(o&&o.tipOff)||[0,0,0];return g};
 const gGlob=o=>{const G={};for(const k in GGDEF)G[k]=GGDEF[k][4];for(const k in (o||{}))if(k in GGDEF&&Number.isFinite(+o[k]))G[k]=+o[k];return G};
 function normGroups(a){return(a||[]).filter(g=>g&&GTYPES[g.type]).map(g=>{const o={};for(const k in g){if(k in GDEF){if(Number.isFinite(+g[k]))o[k]=+g[k]}else o[k]=g[k]}
@@ -358,9 +358,12 @@ function resample(pts,step){const d=[0];for(let i=1;i<pts.length;i++)d.push(d[i-
  for(let i=0;i<=M;i++){const s=Lt*i/M;while(j<pts.length-2&&d[j+1]<s)j++;const k=(s-d[j])/((d[j+1]-d[j])||1);out.push(vmix(pts[j],pts[j+1],k));src.push(j+k)}return{out,src,Lt}}
 function wprof(lk,u){const root=.72+.28*sm(0,.12,u),body=1+lk.bulge*Math.sin(Math.PI*Math.min(1,u/.85));
  if(lk.tip==='gather')return root*body*(1-.55*sm(.45,1,u));if(lk.tip==='cut')return root*body;const ts=lk.ts||.5;return root*body*(u<ts?1:Math.pow(Math.max(0,1-(u-ts)/(1-ts)),.9))}
+/* 根元側を割合 a まで削る（長さの割合で切る） */
+function cutRoot(pts,a){const d=[0];for(let i=1;i<pts.length;i++)d.push(d[i-1]+len(sub(pts[i],pts[i-1])));const L0=d[d.length-1]*a;let j=0;while(j<pts.length-2&&d[j+1]<L0)j++;
+ const k=(L0-d[j])/((d[j+1]-d[j])||1);return[vmix(pts[j],pts[j+1],k)].concat(pts.slice(j+1))}
 function buildLock(lk,B){const{out:P0,src}=resample(lk.pts,lk.ly?.06:.1),M=P0.length-1,base=B.pos.length/3,FR=[];
  let Nprev=null;
- for(let i=0;i<=M;i++){const u=i/M,p=P0[i],T=nrm(sub(P0[Math.min(M,i+1)],P0[Math.max(0,i-1)]));
+ for(let i=0;i<=M;i++){const u=(lk.u0||0)+i/M*(1-(lk.u0||0)),p=P0[i],T=nrm(sub(P0[Math.min(M,i+1)],P0[Math.max(0,i-1)]));
   const c=lk.ctr(Math.round(src[i]),p);let O=sub(p,c);O=sub(O,mul(T,dot(O,T)));if(len(O)<1e-5)O=Nprev||[0,0,1];O=nrm(O);
   if(Nprev&&dot(O,Nprev)<0)O=mul(O,-1);Nprev=O;
   const tw=(lk.rnd-.5)*P.twist*1.2*u,ct=Math.cos(tw),st=Math.sin(tw);let N=O,Bn=cross(T,O);
@@ -456,7 +459,7 @@ function profLock(L,g,th0,ph0,s,ly,r,F,part,sb,bw){const Y=LY[ly],lv=LV[ly],rnd=
  const gl=bangLen(g,bw,sb&&sb.bc!==undefined?sb.bc:2),dF=dFront(az)/D2R,wF=1-dF/180,sk=sm(35,70,dF)*(1-sm(115,160,dF))*(1-bw);
  const hem=-gl-g.front*(wF-.5)*1.2*(1-bw)-g.tipVar*(bw?lerp(.3,.12,bw):.3)*r()-(sb?sb.dl:0)+(ly==='in'?.03:0);
  const top=surf([0,1,0])[1]+.02+.12*g.vol*lv,eq=surf(dirA(Math.PI/2,az)),hr=Math.hypot(eq[0],eq[2]-AZ);
- const ext=(.04+.2*g.vol+g.bulge*.3+g.sideW*.35*sk)*lv*(1-.75*bw),tb=sb&&sb.tb||0,hk=g.tHug*tb,Rm=hr+ext*(1-.85*hk)-.06*sm(0,.3,bw)*lv+g.tVol*.22*tb*lv*(1-hk),yM=lerp(top,hem,Math.min(.95,g.bulgeAt)),Rh=Rm-g.tuck*.3*Math.min(1,top-hem)*(1-.5*bw),p=lerp(1,2.6,g.crownR);
+ const ext=(.04+.2*g.vol+g.bulge*.3+g.sideW*.35*sk)*lv*(1-.75*bw),tb=sb&&sb.tb||0,hk=g.tBoth&&!(sb&&sb.hug)?0:g.tHug*tb,Rm=hr+ext*(1-.85*hk)-.06*sm(0,.3,bw)*lv+g.tVol*.22*tb*lv*(1-hk),yM=lerp(top,hem,Math.min(.95,g.bulgeAt)),Rh=Rm-g.tuck*.3*Math.min(1,top-hem)*(1-.5*bw),p=lerp(1,2.6,g.crownR);
  const r0=dirA(th0,ph0),y0=Math.min(top-.02,surf(r0)[1]),mo=(r()-.5)*g.messy,md=(r()-.5)*g.messy,wo=r()*6,off=g.tipOff.slice();off[0]*=s;const Q=[];
  /* 上の部分：超楕円の4分の1（頭頂→いちばん広い所） */
  const tS=Math.asin(Math.pow(Math.max(0,Math.min(1,(y0-yM)/Math.max(.05,top-yM))),p/2));
@@ -490,12 +493,13 @@ function gLock(L,g,th0,ph0,s,ly,r,F,part,sb){if(g.prof){const bw=sb&&sb.bw!==und
   const T1=HH[HH.length-1];HH.forEach((q,j)=>{const t=(j+1)/PT;pts.push(pushOut(vmix(vmix(E,T1,t),q,g.curve),.03))})}
  if(pts.length<3)return;
  if(sb&&sb.so){const n=pts.length,q=pts.map(p=>p.slice());for(let i=0;i<n;i++){const T=nrm(sub(q[Math.min(n-1,i+1)],q[Math.max(0,i-1)])),O=nrm(q[i]),Sd=nrm(cross(T,O)),u=i/(n-1);pts[i]=pushOut(madd(q[i],Sd,sb.so*sm(.25,1,u)),.02)}}
- tbAdj(pts,g,sb&&sb.tb||0);
+ tbAdj(pts,g,g.tBoth&&!(sb&&sb.hug)?0:sb&&sb.tb||0);
  L.push({ly,part,pts,w:g.w*LWm[ly]*P.lw*(sb?sb.wm:1)*lerp(1,g.bangWm,sm(0,.45,bw))*(1+.25*sm(.05,.3,bw)*(1-sm(.5,.9,bw))),t:g.t,tip:g.cut?'cut':'point',ts:g.cut?1:.95-.6*g.tipSharp,ctr:headCtr,layer:Y.dark,rnd,bulge:.05,cres:.9})}
 function gHang(L,g,r,F,info){const part=g.type==='bangs'?'bangs':g.type==='side'?'side':'back',S=Math.max(1,Math.round(g.sub)),sides=g.mirror?[1,-1]:[1];
  for(const[ly,k,salt]of LSET[Math.max(1,Math.min(3,Math.round(g.layers)))])for(const s of sides){const gg=Object.assign({},g,s<0?{rPh:-g.rPh}:{});if(g.rMode==='point')gg._pc=dirA(Math.max(.002,gg.rT0),phOf(gg.rPh));
   for(const[th0,ph0]of gRoots(gg,Math.max(1,Math.round(g.n*k*F.amt)),salt,r)){const n0=L.length;
    const[bw,bc,rel,tb]=bangInfo(gg,th0,ph0,s,F),cw=g.bangW*D2R/Math.max(1,g.bangCN),cl=bw>.5?-(Math.round(rel/cw)*cw-rel)*.95*g.bangClump+(r()-.5)*g.bangDisp*.16:0,dd=g.bangDisp*.14*(r()-.5)*sm(.5,1,bw),S2=bw>.12?Math.max(1,Math.round(g.bangSub)):S;
+   if(g.tBoth&&g.tHug>0&&tb>.05&&ly==='mid')gLock(L,gg,th0,ph0,s,ly,rng(r()*1e9|0),F,'side',{wm:.85,dl:dd,bw,bc,tb,so:cl,hug:1});
    if(S2===1)gLock(L,gg,th0,ph0,s,ly,r,F,part,{wm:1,dl:dd,bw,bc,tb,so:cl});
    else{const lead=Math.floor(r()*S2),sd=r()*1e9|0;for(let q=0;q<S2;q++)gLock(L,gg,th0,ph0,s,ly,rng(sd),F,part,{wm:1.35/S2,dl:dd+(q===lead?-.03:(bw>.5?.02+.06*r():.05+.1*r())),bw,bc,tb,so:cl+(q-(S2-1)/2)*g.w*lerp(1,g.bangWm,bw)*.75})}
    if(s>0)for(let i=n0;i<L.length;i++){const p=L[i].pts;info.tip=add(info.tip,p[p.length-1]);info.root=add(info.root,p[0]);info.c++}}}}
@@ -537,13 +541,14 @@ function genGroups(L,r){const pp=phOf(glob.partPh),hp=[-Math.cos(pp),0,Math.sin(
  if(OPT.pin)hairpins();
  genBangs(L,r);genSide(L,r);genAhoge(L,r);genLoose(L,r);splitEnds(L,r);}
  K=groups?Math.round(glob.seg/2)*2:8;
- const G={};PARTS.forEach(p=>G[p]={pos:[],nor:[],uv:[],aux:[],idx:[]});
- buildShell(G.shell);if(groups?glob.crown:st.mode!=='tie')withP({vol:groups?glob.capVol:P.vol},()=>buildCrown(G.shell));L.forEach(lk=>buildLock(lk,G[lk.part]));
+ const G={};PARTS.forEach(p=>G[p]={pos:[],nor:[],uv:[],aux:[],idx:[],lid:[]});const TRIM=cfg&&cfg.trim;
+ buildShell(G.shell);if(groups?glob.crown:st.mode!=='tie')withP({vol:groups?glob.capVol:P.vol},()=>buildCrown(G.shell));L.forEach((lk,i)=>{const tr=TRIM&&TRIM[i];if(tr===0)return;if(tr&&tr>0&&lk.ctr===headCtr){const c=cutRoot(lk.pts,tr);lk.pts=c;lk.u0=tr}
+  const B=G[lk.part];while(B.lid.length<B.pos.length/3)B.lid.push(-1);buildLock(lk,B);while(B.lid.length<B.pos.length/3)B.lid.push(i)});
  volumeField(PARTS.map(p=>G[p]).filter(B=>B.pos.length),P.grp);
  const geos=[];let tris=0;
  for(const p of PARTS){const B=G[p];if(!B.pos.length)continue;const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(B.pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(B.nor,3));g.setAttribute('sn',new THREE.BufferAttribute(B.sn,3));
-  g.setAttribute('uv',new THREE.Float32BufferAttribute(B.uv,2));g.setAttribute('aux',new THREE.Float32BufferAttribute(B.aux,3));g.setIndex(B.idx);g.computeBoundingSphere();
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(B.uv,2));g.setAttribute('aux',new THREE.Float32BufferAttribute(B.aux,3));while(B.lid.length<B.pos.length/3)B.lid.push(-1);g.setAttribute('lid',new THREE.Float32BufferAttribute(B.lid,1));g.setIndex(B.idx);g.computeBoundingSphere();
   geos.push({name:'hair_'+p,part:p,geo:g});tris+=B.idx.length/3}
  return{geos,orn:ornGroup,fshadow:faceShadow(L),locks:L.length,tris,style,P,OPT,COL,ginfo,groups,glob}}
 const PARTS=['shell','bangs','side','back','tail','ahoge','strand'];
