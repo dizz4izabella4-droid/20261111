@@ -70,8 +70,9 @@ async function main(){
   if(!process.env.PROPERTY_WEBKIT){await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(artifacts,'mobile.png'),fullPage:true});}
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.goto(base+'/deboko/');await page.waitForURL('**/procedural/?workshop=1');await page.waitForFunction(()=>document.querySelector('#workshop-dialog')?.open);
-  await page.goto(base+'/lab-3d/');await page.waitForFunction(()=>document.querySelector('#grid')?.textContent.includes('物件・凸凹工房'));
-  assert.equal(await page.locator('a[href$="/deboko/"]').count(),0);
+  await page.goto(base+'/lab-3d/');await page.waitForFunction(()=>document.querySelector('#grid')?.textContent.includes('オブジェクト生成'));
+  assert.equal(await page.locator('a[href$="/deboko/"].merged').count(),1);
+  for(const title of ['凸凹工房','物件']){const card=page.locator('a.card').filter({has:page.locator('.title',{hasText:new RegExp('^'+title+'$')})});assert.equal(await card.count(),1);assert(await card.evaluate(e=>e.classList.contains('merged')));assert.equal(await card.locator('.b.stop').textContent(),'統合');}
   assert.deepEqual(errors,[]);console.log(JSON.stringify({browser:process.env.PROPERTY_WEBKIT?'webkit mobile':'chromium',parts:count,exportBytes:bytes.length,roundTrip:parsed,errors,artifacts}));
  }finally{await browser.close();}
 }

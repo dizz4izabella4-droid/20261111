@@ -19,7 +19,7 @@
  <label>制作データを開く<input id="project-file" type="file" accept=".json,application/json"></label>
  <p>制作データには形状設定・素材画像・貼り分けを含みます。凹凸は法線マップで表現します。</p>`;
  const dialog=document.createElement('dialog');dialog.id='workshop-dialog';
- dialog.innerHTML='<div class="workshop-toolbar"><h2>凸凹工房 — 物件の素材制作</h2><button id="close-workshop">物件に戻る</button></div><iframe id="texture-workshop" title="凸凹工房"></iframe>';
+ dialog.innerHTML='<div class="workshop-toolbar"><h2>凸凹工房 — オブジェクトの素材制作</h2><button id="close-workshop">物件に戻る</button></div><iframe id="texture-workshop" title="凸凹工房"></iframe>';
  document.body.append(dialog);
  const frame=$('texture-workshop'),library=new Map(),sampleCatalog=window.PROPERTY_TEXTURE_SAMPLES||[];let bindings={},selected=-1,highlight=null,serial=0,loading=false,frameReady=false,pendingSample=null;
  const status=t=>$('material-state').textContent=t;
@@ -50,7 +50,7 @@
  const originalBuild=build;build=function(fit){ensureUVs();originalBuild(fit);ensureUVs();};
  ren.outputEncoding=THREE.sRGBEncoding;
  function sendSample(){if(frameReady&&pendingSample){frame.contentWindow.postMessage({type:'property-open-sample',id:pendingSample},location.origin);pendingSample=null;}}
- function openWorkshop(sampleId){pendingSample=sampleId||null;if(!frame.src)frame.src='../deboko/?embedded=1&v=samples16';dialog.showModal();sendSample();}
+ function openWorkshop(sampleId){pendingSample=sampleId||null;if(!frame.src)frame.src='../deboko/?embedded=1&v=object-generation';dialog.showModal();sendSample();}
  $('open-workshop').onclick=()=>openWorkshop();$('close-workshop').onclick=()=>dialog.close();
  $('edit-sample').onclick=()=>openWorkshop(library.get($('material-list').value)?.sampleId);
  const dataURL=blob=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});
@@ -131,13 +131,13 @@
  });
  function saveBlob(blob,filename){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
  function project(){return {app:'property-workshop',version:1,shape:{ti,V:{...V},seed,hue,rule:$('lrule').value,pf:PF,ms:MS},bindings,materials:[...library.values()].map(({id,name,maps,metadata,repeat,strength,sampleId})=>({id,name,maps,metadata,repeat,strength,sampleId}))};}
- $('save-project').onclick=()=>{saveBlob(new Blob([JSON.stringify(project())],{type:'application/json'}),'物件工房.json');status('形状・素材・貼り分けを制作データに保存しました。');};
+ $('save-project').onclick=()=>{saveBlob(new Blob([JSON.stringify(project())],{type:'application/json'}),'オブジェクト生成.json');status('形状・素材・貼り分けを制作データに保存しました。');};
  $('project-file').onchange=async e=>{
   const file=e.target.files[0];e.target.value='';if(!file||loading)return;const staged=new Map();loading=true;buttons();
   try{
    if(file.size>128*1024*1024)throw Error('制作データは128MB以下で開いてください。');
    const doc=JSON.parse(await file.text());
-   if(doc.app!=='property-workshop'||doc.version!==1||!Number.isInteger(doc.shape?.ti)||!T[doc.shape.ti]||!doc.shape.V||!Array.isArray(doc.materials)||doc.materials.length>24||!doc.bindings)throw Error('物件工房の制作データを選んでください。');
+   if(doc.app!=='property-workshop'||doc.version!==1||!Number.isInteger(doc.shape?.ti)||!T[doc.shape.ti]||!doc.shape.V||!Array.isArray(doc.materials)||doc.materials.length>24||!doc.bindings)throw Error('オブジェクト生成の制作データを選んでください。');
    const s=doc.shape,params={};
    for(const [k,q] of Object.entries(T[s.ti].p))params[k]=Math.min(q[2],Math.max(q[1],Number.isFinite(s.V[k])?s.V[k]:q[3]));
    for(const [k,min,max,def] of [['g_twist',-60,60,0],['g_taper',0,.95,0],['g_noise',0,1.5,0],['g_copies',1,12,1],['g_scale',.3,2,1]])params[k]=Math.min(max,Math.max(min,Number.isFinite(s.V[k])?s.V[k]:def));
