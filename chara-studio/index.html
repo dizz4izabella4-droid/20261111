@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>３Dキャラクター制作</title>
+<style>
+:root{--bg:#16181d;--panel:#1f2229;--line:#343844;--text:#e8e9ec;--sub:#9aa0ad;--acc:#8fa2ff;--acc2:#2e3a6e;--ok:#5fbf86;--warn:#ffb46b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.5 -apple-system,"Hiragino Sans","Yu Gothic",sans-serif}
+#app{display:flex;flex-direction:column;height:100%;height:100dvh}
+header{display:flex;align-items:center;gap:10px;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--panel);flex:none;flex-wrap:wrap}
+header a.back{color:var(--sub);text-decoration:none;font-size:12px}
+header h1{font-size:15px;margin:0 6px 0 0;white-space:nowrap}
+#tabs{display:flex;gap:4px}
+#tabs button{border:1px solid var(--line);background:#2a2e38;color:var(--sub);border-radius:8px;padding:6px 14px;font:inherit;cursor:pointer;white-space:nowrap}
+#tabs button.on{background:var(--acc2);border-color:var(--acc);color:#fff}
+#tabs button .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:6px;background:var(--line);vertical-align:1px}
+#tabs button .dot.ok{background:var(--ok)}
+#bar{display:flex;gap:6px;align-items:center;margin-left:auto;flex-wrap:wrap}
+button.b{border:1px solid var(--line);background:#2a2e38;color:var(--text);border-radius:8px;padding:6px 10px;font:inherit;cursor:pointer;white-space:nowrap}
+button.b:hover{border-color:var(--sub)}button.b.p{background:var(--acc2);border-color:var(--acc)}button.b:disabled{opacity:.5;cursor:default}
+#msg{color:var(--sub);font-size:12px;max-width:42ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#held{display:flex;gap:8px;align-items:center;padding:4px 10px;border-bottom:1px solid var(--line);background:#1a1c22;flex:none;font-size:12px;color:var(--sub);flex-wrap:wrap}
+#held .item{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:2px 4px 2px 8px}
+#held .item b{color:var(--text);font-weight:500}
+#held .item button{border:0;background:transparent;color:var(--sub);cursor:pointer;font:inherit;padding:2px 6px}
+#held .item button:hover{color:#fff}
+#frames{position:relative;flex:1;min-height:0}
+#frames iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg);visibility:hidden}
+#frames iframe.on{visibility:visible}
+#busy{position:absolute;inset:0;display:none;place-items:center;background:#0008;z-index:5;font-size:14px}
+#busy.on{display:grid}
+@media (max-width:640px){header h1{font-size:13px}#tabs button{padding:6px 8px}#msg{max-width:100%;order:9;flex-basis:100%}}
+</style>
+</head>
+<body>
+<div id="app">
+ <header>
+  <a class="back" href="../lab-3d/">‹ ３D制作</a>
+  <h1>３Dキャラクター制作</h1>
+  <div id="tabs">
+   <button data-k="head" class="on">頭<span class="dot" id="dot-head"></span></button>
+   <button data-k="body">体<span class="dot" id="dot-body"></span></button>
+   <button data-k="asm">合体</button>
+  </div>
+  <div id="bar">
+   <button class="b p" id="hold">この頭を保持</button>
+   <button class="b p" id="merge" hidden>保持した頭と体で合体</button>
+   <span id="msg"></span>
+  </div>
+ </header>
+ <div id="held"><span>保持中：</span><span id="heldList">なし</span></div>
+ <div id="frames">
+  <iframe id="f-head" class="on" title="頭" data-src="../head-studio/"></iframe>
+  <iframe id="f-body" title="体（スペアボディ）" data-src="../spare-body/"></iframe>
+  <iframe id="f-asm" title="合体（アッセンブル）" data-src="../parts-studio/"></iframe>
+  <div id="busy"><div id="busyT">処理中…</div></div>
+ </div>
+</div>
+<script>
+/* =====================================================================
+   ３Dキャラクター制作（統合版の外枠）
+   - タブ「頭」「体」「合体」で、既存の3アプリ（head-studio / spare-body / parts-studio）を切り替える。
+     各アプリは iframe で開いたままにするので、タブを切り替えても作業中の状態は消えない。
+   - 「保持」：そのアプリの書き出しボタンと同じ処理を走らせ、ダウンロードされるはずのGLBを横取りして
+     このブラウザ（IndexedDB）に保存する。再読み込みしても残る。
+   - 「合体」：保持した頭と体を、アッセンブルにドロップしたのと同じ形で読み込ませる。
+   - 各アプリの書き出しボタンはそのまま使える（保持中以外は横取りしない）。
+   調整（自動合わせ・UI統合など）はこれから。
+   ===================================================================== */
+const $=id=>document.getElementById(id);
+const TABS={head:{f:$('f-head'),hold:'この頭を保持'},body:{f:$('f-body'),hold:'この体を保持'},asm:{f:$('f-asm')}};
+let cur='head';
+const msg=t=>{$('msg').textContent=t||''};
+const busy=(on,t)=>{$('busy').classList.toggle('on',!!on);if(t)$('busyT').textContent=t};
+
+/* ---- iframe は初めて開くときに読み込む（重い3Dアプリを一度に起動しない） ---- */
+function ensure(k){const f=TABS[k].f;if(!f.src)f.src=f.dataset.src;return f}
+function loaded(f){return new Promise(ok=>{const d=f.contentDocument;if(f.src&&d&&d.readyState==='complete'&&d.URL!=='about:blank')ok();else f.addEventListener('load',()=>ok(),{once:true})})}
+function show(k){cur=k;ensure(k);
+ document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
+ for(const n in TABS)TABS[n].f.classList.toggle('on',n===k);
+ $('hold').hidden=!TABS[k].hold;if(TABS[k].hold)$('hold').textContent=TABS[k].hold;$('merge').hidden=k!=='asm';msg('');
+ /* 隠れていた間にサイズが変わっていても描き直せるように */
+ const w=TABS[k].f.contentWindow;if(w)setTimeout(()=>{try{w.dispatchEvent(new Event('resize'))}catch(e){}},30)}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>show(b.dataset.k));
+
+/* ---- 保持データ（IndexedDB） ---- */
+const DB=new Promise((ok,ng)=>{const r=indexedDB.open('charaStudio',1);r.onupgradeneeded=()=>r.result.createObjectStore('parts');r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error)});
+async function dbDo(mode,fn){const db=await DB;return new Promise((ok,ng)=>{const t=db.transaction('parts',mode),s=t.objectStore('parts'),r=fn(s);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>ng(t.error)})}
+const getPart=k=>dbDo('readonly',s=>s.get(k));
+const putPart=(k,v)=>dbDo('readwrite',s=>s.put(v,k));
+const delPart=k=>dbDo('readwrite',s=>s.delete(k));
+const LABEL={head:'頭',body:'体'};
+async function drawHeld(){const box=$('heldList');box.innerHTML='';let any=false;
+ for(const k of ['head','body']){let v=null;try{v=await getPart(k)}catch(e){}
+  $('dot-'+k).classList.toggle('ok',!!v);if(!v)continue;any=true;
+  const it=document.createElement('span');it.className='item';
+  const t=new Date(v.t).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  it.innerHTML='<span></span><b></b><span></span>';it.children[0].textContent=LABEL[k]+'：';it.children[1].textContent=v.name;it.children[2].textContent='（'+(v.data.byteLength/1e6).toFixed(1)+'MB・'+t+'）';
+  const dl=document.createElement('button');dl.textContent='⤓';dl.title='このデータをダウンロード';dl.onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([v.data],{type:'model/gltf-binary'}));a.download=v.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+  const x=document.createElement('button');x.textContent='×';x.title='保持を消す';x.onclick=async()=>{await delPart(k);drawHeld()};
+  it.append(dl,x);box.appendChild(it)}
+ if(!any)box.textContent='なし（頭・体のタブで「保持」を押すと、ここに入ります）'}
+
+/* ---- 書き出しの横取り：iframe の中で <a download> のクリックを1回だけ受け取る ---- */
+function captureDownload(win,trigger,ms=60000){return new Promise((ok,ng)=>{
+ const P=win.HTMLAnchorElement.prototype,orig=P.click;let done=false;
+ const finish=(e,v)=>{if(done)return;done=true;P.click=orig;clearTimeout(tm);e?ng(e):ok(v)};
+ P.click=function(){const href=this.href||'';if(this.download&&href.startsWith('blob:')){const name=this.download;
+   win.fetch(href).then(r=>r.arrayBuffer()).then(buf=>finish(null,{name,data:buf}),err=>finish(err));return}
+  return orig.call(this)};
+ const tm=setTimeout(()=>finish(new Error('書き出しが終わりませんでした（時間切れ）')),ms);
+ Promise.resolve().then(trigger).catch(e=>finish(e))})}
+/* 各アプリで「書き出し」を走らせる方法 */
+const EXPORT={
+ head:async w=>{if(typeof w.exportCombined!=='function')throw new Error('頭アプリの準備ができていません');await w.exportCombined()},
+ body:async w=>{const b=[...w.document.querySelectorAll('button')].find(x=>/傀儡用に書き出す/.test(x.textContent));if(!b)throw new Error('体アプリの書き出しボタンが見つかりません');if(b.disabled)throw new Error('体アプリがまだ準備中です');b.click()}
+};
+$('hold').onclick=async()=>{const k=cur;if(!EXPORT[k])return;const f=ensure(k);$('hold').disabled=true;busy(true,LABEL[k]+'のデータを作っています…');
+ try{await loaded(f);const w=f.contentWindow;
+  const got=await captureDownload(w,()=>EXPORT[k](w));
+  if(!/\.glb$/i.test(got.name))throw new Error('GLB以外が書き出されました：'+got.name);
+  await putPart(k,{name:got.name,data:got.data,t:Date.now()});await drawHeld();msg(LABEL[k]+'を保持しました：'+got.name)}
+ catch(e){console.error(e);msg('保持できませんでした：'+(e.message||e))}
+ finally{busy(false);$('hold').disabled=false}};
+
+/* ---- 合体：保持した頭と体をアッセンブルに読み込ませる（ドロップと同じ） ---- */
+$('merge').onclick=async()=>{const parts=[];for(const k of ['body','head']){const v=await getPart(k).catch(()=>null);if(v)parts.push(v)}
+ if(!parts.length){msg('保持データがありません。頭・体のタブで「保持」を押してください');return}
+ $('merge').disabled=true;busy(true,'アッセンブルに読み込んでいます…');
+ try{const f=ensure('asm');await loaded(f);await new Promise(r=>setTimeout(r,300));const w=f.contentWindow;
+  /* 体を先に読み、頭をその上に合わせる */
+  for(const v of parts){const dt=new w.DataTransfer();dt.items.add(new w.File([v.data],v.name,{type:'model/gltf-binary'}));
+   w.dispatchEvent(new w.DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));await new Promise(r=>setTimeout(r,1500))}
+  msg('合体しました：'+parts.map(v=>v.name).join('＋')+'（調整と書き出しはアッセンブルの画面で）')}
+ catch(e){console.error(e);msg('合体できませんでした：'+(e.message||e))}
+ finally{busy(false);$('merge').disabled=false}};
+
+show('head');drawHeld();
+</script>
+</body>
+</html>
