@@ -11,7 +11,7 @@ function round(v: number, step: number): number {
 }
 
 /** slider + numeric input (two-way bound) + unit + reset button */
-export function paramRow(parent: HTMLElement, def: ParamDef, value: number, onChange: (v: number) => void, idPrefix = ''): ParamControl {
+export function paramRow(parent: HTMLElement, def: ParamDef, value: number, onChange: (v: number) => void, idPrefix = '', showReset = true): ParamControl {
   const scale = UNIT_SCALE[def.unit];
   const step = def.step ?? UNIT_STEP[def.unit];
   const row = document.createElement('div');
@@ -54,7 +54,8 @@ export function paramRow(parent: HTMLElement, def: ParamDef, value: number, onCh
   setDefault(def.def);
   reset.setAttribute('aria-label', `${def.label}を初期値に戻す`);
   reset.textContent = '↺';
-  row.append(label, range, num, unit, reset);
+  row.append(label, range, num, unit);
+  if (showReset) row.appendChild(reset);
   parent.appendChild(row);
 
   const show = (internal: number) => {
@@ -108,6 +109,7 @@ export function paramTree(
   onChange: (key: string, v: number) => void,
   openGroups: string[] = [],
   idPrefix = '',
+  showReset = true,
 ): Record<string, ParamControl> {
   const controls: Record<string, ParamControl> = {};
   for (const g of groups) {
@@ -134,7 +136,7 @@ export function paramTree(
         h.textContent = s.label;
         dg.appendChild(h);
       }
-      for (const d of s.params) controls[d.key] = paramRow(host, { ...d, def: values[d.key] }, values[d.key], (v) => onChange(d.key, v), idPrefix);
+      for (const d of s.params) controls[d.key] = paramRow(host, { ...d, def: values[d.key] }, values[d.key], (v) => onChange(d.key, v), idPrefix, showReset);
     }
     parent.appendChild(dg);
   }

@@ -385,53 +385,38 @@ const controls: Record<string, ParamControl> = paramTree(
 const fixedShape = document.createElement('div');
 fixedShape.hidden = true;
 shapeHost.insertBefore(fixedShape, treeHost);
-const fixedNote = document.createElement('p');
-fixedNote.className = 'note'; fixedNote.id = 'fixedShapeNote';
-fixedNote.textContent = '元の「新型女性」の形から調整します。乳輪と乳頭の立体形状を確認するには、盛り上がりや突出量を上げてください。';
-const chestGate = document.createElement('form');
-
-chestGate.innerHTML = '<div class="line"><label for="chestCode">胸まわりの詳細設定</label><input id="chestCode" type="password" inputmode="numeric" autocomplete="off"><button class="btn" type="submit">開く</button></div>';
-const chestStatus = document.createElement('span');
-chestStatus.setAttribute('role', 'status');
-chestGate.appendChild(chestStatus);
 const chestDetails = document.createElement('div');
 chestDetails.hidden = true;
-fixedShape.append(chestGate, chestDetails);
-chestDetails.appendChild(fixedNote);
-chestGate.addEventListener('submit', event => {
-  event.preventDefault();
-  const code = chestGate.querySelector('input')!;
-  if (!isPassCode(code.value)) {
-    chestStatus.textContent = 'パスコードが違います。';
-    code.select();
-    return;
-  }
-  code.value = '';
-  chestGate.hidden = true;
+fixedShape.appendChild(chestDetails);
+const chestCode = document.createElement('input');
+chestCode.id = 'chestCode';
+chestCode.type = 'password';
+chestCode.inputMode = 'numeric';
+chestCode.autocomplete = 'off';
+chestCode.size = 6;
+chestCode.setAttribute('aria-label', 'パスコード');
+chestCode.addEventListener('input', () => {
+  if (!isPassCode(chestCode.value)) return;
+  chestCode.value = '';
   chestDetails.hidden = false;
-  zoomChest.focus();
+  skinPanel.unlock();
 });
 const chestActions = line('', chestDetails);
 const zoomChest = document.createElement('button');
 zoomChest.type = 'button'; zoomChest.className = 'btn'; zoomChest.textContent = '胸まわりを拡大';
 zoomChest.addEventListener('click', () => { if (current) viewer.focusChest(); });
-const resetChest = document.createElement('button');
-resetChest.type = 'button'; resetChest.className = 'btn'; resetChest.textContent = '胸まわりをすべて元に戻す';
-resetChest.addEventListener('click', () => {
-  state.newFemaleChest = normalizeFixedChest();
-  for (const [key, control] of Object.entries(chestControls)) control.set(state.newFemaleChest[key]);
-  scheduleRebuild();
-});
-chestActions.append(zoomChest, resetChest);
-const chestControls = paramTree(chestDetails, [{ key: 'fixedChest', label: '胸まわりの微調整', sections: FIXED_CHEST_SECTIONS }],
-  state.newFemaleChest, (key, value) => { state.newFemaleChest[key] = value; scheduleRebuild(); }, ['fixedChest']);
+chestActions.appendChild(zoomChest);
+const chestControls = paramTree(chestDetails, [{ key: 'fixedChest', label: '胸', sections: FIXED_CHEST_SECTIONS }],
+  state.newFemaleChest, (key, value) => { state.newFemaleChest[key] = value; scheduleRebuild(); }, ['fixedChest'], '', false);
 chestDetails.querySelector('details.g2')?.setAttribute('open', '');
 const resetShape = document.createElement('button');
-resetShape.type = 'button'; resetShape.className = 'btn'; resetShape.textContent = '胸まわり以外を元に戻す';
+resetShape.type = 'button'; resetShape.className = 'btn'; resetShape.textContent = '全部リセット';
 line('', fixedShape).appendChild(resetShape);
-const fixedControls = paramTree(fixedShape, FIXED_SHAPE_GROUPS, fixedShapeParams(), changeShape, [], 'fixed_');
+const fixedControls = paramTree(fixedShape, FIXED_SHAPE_GROUPS, fixedShapeParams(), changeShape, [], 'fixed_', false);
 resetShape.addEventListener('click', () => {
   state.params = fixedShapeParams();
+  state.newFemaleChest = normalizeFixedChest();
+  for (const [key, control] of Object.entries(chestControls)) control.set(state.newFemaleChest[key]);
   for (const [key, control] of Object.entries(fixedControls)) control.set(state.params[key]);
   if (previewPose.armElevation == null) poseControls.armElevation.set(state.params.armAngle);
   scheduleRebuild();
@@ -512,6 +497,7 @@ window.addEventListener('drop', async (e) => {
   else fileMsg.textContent = '体の設定ファイル（.spare.json）をドラッグしてください。';
 });
 
+panel.appendChild(chestCode);
 applySettings({ bodyPreset: state.bodyPreset });
 
 // automation hook used by `npm run shots`

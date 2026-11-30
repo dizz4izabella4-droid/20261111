@@ -1,4 +1,4 @@
-import { defaultSkinTexture, isPassCode, type SkinTextureSettings } from '../model/skinTexture';
+import { defaultSkinTexture, type SkinTextureSettings } from '../model/skinTexture';
 export function skinTexturePanel(parent: HTMLElement, initial: SkinTextureSettings, change: (settings: SkinTextureSettings, nipplesUnlocked: boolean) => Promise<void>) {
   const host = document.createElement('details'); host.className = 'g1'; host.open = false;
   host.innerHTML = '<summary>肌テクスチャ</summary>'; parent.appendChild(host);
@@ -22,10 +22,6 @@ export function skinTexturePanel(parent: HTMLElement, initial: SkinTextureSettin
   paintEnabledLabel.append(paintEnabled, ' 全身を色で塗る（テクスチャより優先）');
   const paintColor = document.createElement('input'); paintColor.type = 'color'; paintColor.id = 'paintColor'; paintColor.title = '全身の色';
   paintLine.append(paintEnabledLabel, paintColor);
-  const codeLine = document.createElement('div'); codeLine.className = 'line'; colorBox.appendChild(codeLine);
-  const codeLabel = document.createElement('label'); codeLabel.htmlFor = 'colorCode'; codeLabel.textContent = '入力欄';
-  const code = document.createElement('input'); code.type = 'text'; code.id = 'colorCode'; code.autocomplete = 'off'; code.size = 6;
-  codeLine.append(codeLabel, code);
   const nippleBox = document.createElement('div'); nippleBox.id = 'nippleColorBox'; nippleBox.hidden = true; colorBox.appendChild(nippleBox);
   const nippleLine = document.createElement('div'); nippleLine.className = 'line'; nippleBox.appendChild(nippleLine);
   const nippleEnabledLabel = document.createElement('label'), nippleEnabled = document.createElement('input'); nippleEnabled.type = 'checkbox'; nippleEnabled.id = 'nippleEnabled';
@@ -50,7 +46,6 @@ export function skinTexturePanel(parent: HTMLElement, initial: SkinTextureSettin
   paintColor.addEventListener('input', () => { settings.paintColor = paintColor.value; settings.paintEnabled = true; void apply(); });
   nippleEnabled.addEventListener('change', () => { settings.nippleEnabled = nippleEnabled.checked; void apply(); });
   nippleColor.addEventListener('input', () => { settings.nippleColor = nippleColor.value; settings.nippleEnabled = true; void apply(); });
-  code.addEventListener('input', () => { if (!unlocked && isPassCode(code.value)) { unlocked = true; code.value = ''; void apply(); } });
   sample.addEventListener('click', () => { version++; settings = { ...defaultSkinTexture(), enabled: true, repeat: settings.repeat, paintEnabled: settings.paintEnabled, paintColor: settings.paintColor, nippleEnabled: settings.nippleEnabled, nippleColor: settings.nippleColor }; void apply(); });
   remove.addEventListener('click', () => { version++; settings = { ...settings, source: null, enabled: false, name: '' }; void apply(); });
   input.addEventListener('change', async () => {
@@ -68,5 +63,5 @@ export function skinTexturePanel(parent: HTMLElement, initial: SkinTextureSettin
     finally { if (url) URL.revokeObjectURL(url); }
   });
   sync();
-  return { isUnlocked: () => unlocked, set(next: SkinTextureSettings) { version++; settings = { ...next }; if (next.nippleEnabled) unlocked = true; sync(); } };
+  return { unlock() { if (!unlocked) { unlocked = true; void apply(); } }, isUnlocked: () => unlocked, set(next: SkinTextureSettings) { version++; settings = { ...next }; if (next.nippleEnabled) unlocked = true; sync(); } };
 }

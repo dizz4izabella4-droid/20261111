@@ -64,6 +64,7 @@ export interface BodyPart {
 export interface BodyMesh {
   positions: Float32Array;
   normals: Float32Array;
+  smoothNormalMask?: Float32Array;
   indices: Uint32Array;
   skinIndex: Uint16Array; // 4 per vertex
   skinWeight: Float32Array; // 4 per vertex

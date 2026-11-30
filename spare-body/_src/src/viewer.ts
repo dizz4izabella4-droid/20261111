@@ -201,6 +201,7 @@ export class Viewer {
     this.stopImpulse();
     this.clearFaceMesh();
     this.body = b;
+    this.bindMeshNormals = b.smoothNormalMask ? tissueNormals(b.positions, b.indices) : null;
     if (this.mesh) {
       this.scene.remove(this.mesh);
       this.mesh.geometry.dispose();
@@ -347,7 +348,7 @@ export class Viewer {
       this.mesh.applyBoneTransform(i, pointForNormal); pointForNormal.toArray(posed, i * 3);
     }
     this.mesh.geometry.setAttribute('posePosition', new THREE.BufferAttribute(posed, 3));
-    this.mesh.geometry.setAttribute('poseNormal', new THREE.BufferAttribute(tissueNormals(posed, this.body.indices), 3));
+    this.mesh.geometry.setAttribute('poseNormal', new THREE.BufferAttribute(this.posedNormals(posed, position), 3));
     this.mesh.updateMatrixWorld(true);
     this.mesh.skeleton.update();
     this.bodyBounds.makeEmpty();
@@ -472,6 +473,29 @@ export class Viewer {
     this.needsRender = true;
   }
 
+  private bindMeshNormals: Float32Array | null = null;
+
+  private posedNormals(posed: Float32Array, local: THREE.BufferAttribute): Float32Array {
+    const body = this.body!;
+    const normals = tissueNormals(posed, body.indices);
+    const mask = body.smoothNormalMask, bind = this.bindMeshNormals;
+    if (!mask || !bind || !this.mesh) return normals;
+    const correction = new THREE.Vector3(), point = new THREE.Vector3();
+    for (let v = 0; v < mask.length; v++) {
+      const weight = mask[v];
+      if (!weight) continue;
+      const i = v * 3;
+      // Keep the smooth bind-pose shading across the coarse and subdivided
+      // triangles, while retaining the geometric correction of the pose.
+      correction.set(body.normals[i] - bind[i], body.normals[i + 1] - bind[i + 1], body.normals[i + 2] - bind[i + 2]);
+      point.fromBufferAttribute(local, v).addScaledVector(correction, weight);
+      this.mesh.applyBoneTransform(v, point);
+      correction.set(normals[i] + point.x - posed[i], normals[i + 1] + point.y - posed[i + 1],
+        normals[i + 2] + point.z - posed[i + 2]).normalize().toArray(normals, i);
+    }
+    return normals;
+  }
+
   private updatePosedAttributes(): void {
     if (!this.mesh) return;
     const geometry = this.mesh.geometry, position = geometry.getAttribute('position') as THREE.BufferAttribute;
@@ -480,7 +504,7 @@ export class Viewer {
       point.fromBufferAttribute(position, i); this.mesh.applyBoneTransform(i, point); posed.setXYZ(i, point.x, point.y, point.z);
     }
     posed.needsUpdate = true;
-    if (this.body) geometry.setAttribute('poseNormal', new THREE.BufferAttribute(tissueNormals(posed.array as Float32Array, this.body.indices), 3));
+    if (this.body) geometry.setAttribute('poseNormal', new THREE.BufferAttribute(this.posedNormals(posed.array as Float32Array, position), 3));
   }
 
   requestRender(): void {

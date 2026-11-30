@@ -191,9 +191,12 @@ export function createFixedChestEditor(original: BodyMesh): (settings: FixedChes
 
     const body = reliefActive ? (refined ??= refineChest(original)) : original;
     const positions = body.positions.slice(), normals = body.normals.slice();
+    const smoothNormalMask = new Float32Array(positions.length / 3);
     for (let i = 0; i < positions.length; i += 3) {
       const x = body.positions[i], y = body.positions[i + 1], z = body.positions[i + 2];
       if (Math.abs(x) >= CENTER_X + 0.078 || y <= CENTER_Y - 0.111 || y >= CENTER_Y + 0.08 || z <= 0.024) continue;
+      smoothNormalMask[i / 3] = (1 - smoothstep(0.047, 0.066, Math.abs(Math.abs(x) - CENTER_X)))
+        * (1 - smoothstep(0.047, 0.073, Math.abs(y - CENTER_Y))) * smoothstep(0.035, 0.075, z);
       positions.set(deform(x, y, z), i);
       // Transport the original smooth normals through the local warp. A global
       // normal rebuild would also change the shading on untouched body parts.
@@ -210,6 +213,6 @@ export function createFixedChestEditor(original: BodyMesh): (settings: FixedChes
       const length = Math.hypot(...n);
       if (length > 0) normals.set(n.map(value => value / length), i);
     }
-    return { ...body, positions, normals, nipples };
+    return { ...body, positions, normals, nipples, smoothNormalMask };
   };
 }
