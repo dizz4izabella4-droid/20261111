@@ -5,7 +5,9 @@
  panel.innerHTML=`<h2>凸凹素材を貼る</h2>
  <button id="open-workshop" class="primary">凸凹工房で素材を作る</button>
  <p>画像から素材を作成し、物件の全体やクリックしたパーツへ貼れます。</p>
+ <details class="texture-samples" open><summary>サンプル素材（16点）</summary><p>選んだ素材を追加して、全体やパーツに貼れます。</p><div id="property-samples" class="texture-sample-grid"></div></details>
  <select id="material-list" aria-label="作成した素材"><option value="">素材を追加してください</option></select>
+ <button id="edit-sample" hidden>このサンプルを工房で調整</button>
  <img id="material-preview" alt="選択中の素材" hidden>
  <label>模様の繰り返し<input id="material-repeat" type="number" min="0.25" max="32" step="0.25" value="1"></label>
  <label>凹凸の強さ<input id="material-strength" type="range" min="0" max="3" step="0.05" value="1"><output id="strength-value">1</output></label>
@@ -19,7 +21,7 @@
  const dialog=document.createElement('dialog');dialog.id='workshop-dialog';
  dialog.innerHTML='<div class="workshop-toolbar"><h2>凸凹工房 — 物件の素材制作</h2><button id="close-workshop">物件に戻る</button></div><iframe id="texture-workshop" title="凸凹工房"></iframe>';
  document.body.append(dialog);
- const frame=$('texture-workshop'),library=new Map();let bindings={},selected=-1,highlight=null,serial=0,loading=false;
+ const frame=$('texture-workshop'),library=new Map(),sampleCatalog=window.PROPERTY_TEXTURE_SAMPLES||[];let bindings={},selected=-1,highlight=null,serial=0,loading=false,frameReady=false,pendingSample=null;
  const status=t=>$('material-state').textContent=t;
  const key=p=>p.workshopKey;
  const state=()=>bindings[ti]||(bindings[ti]={all:'',parts:{}});
@@ -40,19 +42,22 @@
  function buttons(){const has=library.has($('material-list').value);
   $('apply-all').disabled=!has||loading;$('apply-part').disabled=!has||selected<0||loading;
   $('clear-part').disabled=selected<0||loading;
+  $('property-samples').querySelectorAll('button').forEach(b=>b.disabled=loading);
  }
  window.propertyWorkshop={materialId,makeMaterial,rebuilt};
  // AO は第2UVを使う。共有ジオメトリを複製せず同一座標を設定する。
  const ensureUVs=()=>Object.values(GEO).forEach(g=>{if(g.attributes.uv&&!g.attributes.uv2)g.setAttribute('uv2',g.attributes.uv.clone());});
  const originalBuild=build;build=function(fit){ensureUVs();originalBuild(fit);ensureUVs();};
  ren.outputEncoding=THREE.sRGBEncoding;
- function openWorkshop(){if(!frame.src)frame.src='../deboko/?embedded=1';dialog.showModal();}
- $('open-workshop').onclick=openWorkshop;$('close-workshop').onclick=()=>dialog.close();
+ function sendSample(){if(frameReady&&pendingSample){frame.contentWindow.postMessage({type:'property-open-sample',id:pendingSample},location.origin);pendingSample=null;}}
+ function openWorkshop(sampleId){pendingSample=sampleId||null;if(!frame.src)frame.src='../deboko/?embedded=1';dialog.showModal();sendSample();}
+ $('open-workshop').onclick=()=>openWorkshop();$('close-workshop').onclick=()=>dialog.close();
+ $('edit-sample').onclick=()=>openWorkshop(library.get($('material-list').value)?.sampleId);
  const dataURL=blob=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});
  function release(item){Object.values(item.textures).forEach(t=>t.dispose());}
  async function loadItem(record){
   if(!record||typeof record.name!=='string'||!record.maps||!record.metadata)throw Error('素材データが不正です。');
-  const item={id:record.id,name:record.name.slice(0,100),maps:{},textures:{},metadata:record.metadata,
+  const item={id:record.id,name:record.name.slice(0,100),maps:{},textures:{},metadata:record.metadata,sampleId:sampleCatalog.some(s=>s.id===record.sampleId)?record.sampleId:undefined,
    repeat:Math.min(32,Math.max(.25,+record.repeat||1)),strength:Math.min(3,Math.max(0,Number.isFinite(record.strength)?record.strength:1))};
   try{
    for(const k of ['albedo','normal','orm']){
@@ -73,11 +78,28 @@
   if(id)$('material-list').value=id;showItem();
  }
  function showItem(){const item=library.get($('material-list').value);$('material-preview').hidden=!item;
+  $('edit-sample').hidden=!item?.sampleId;
   if(item){$('material-preview').src=item.maps.albedo;$('material-repeat').value=item.repeat;$('material-strength').value=item.strength;$('strength-value').value=item.strength;}
   buttons();
  }
  $('material-list').onchange=showItem;
+ async function sampleResponse(url){const r=await fetch(url);if(!r.ok)throw Error('サンプルを読み込めません。');return r;}
+ async function useSample(sample){
+  if(loading)return;const id='sample-'+sample.id;
+  if(library.has(id)){refreshLibrary(id);status('サンプル「'+sample.name+'」を選びました。');return;}
+  if(library.size>=24){status('素材は24個までです。');return;}
+  loading=true;buttons();status('サンプル「'+sample.name+'」を読み込み中…');
+  try{
+   const folder='samples/'+sample.id+'/',metadata=await (await sampleResponse(folder+'material.json')).json();
+   const maps=Object.fromEntries(await Promise.all(['albedo','normal','orm'].map(async k=>[k,await (await sampleResponse(folder+metadata.maps[k])).blob()])));
+   const item=await loadItem({id,sampleId:sample.id,name:sample.name,metadata,maps,repeat:1,strength:1});
+   library.set(id,item);refreshLibrary(id);status('サンプル「'+sample.name+'」を追加しました。貼る場所を選んでください。');
+  }catch(error){status('追加できませんでした：'+error.message);}
+  finally{loading=false;buttons();}
+ }
+ for(const sample of sampleCatalog){const button=document.createElement('button'),img=new Image(),label=document.createElement('span');button.type='button';button.dataset.sampleId=sample.id;img.src='samples/'+sample.thumbnail;img.alt='';img.loading='lazy';img.width=144;img.height=144;label.textContent=sample.name;button.append(img,label);button.onclick=()=>useSample(sample);$('property-samples').append(button);}
  addEventListener('message',async e=>{
+  if(e.origin===location.origin&&e.source===frame.contentWindow&&e.data?.type==='property-workshop-ready'){frameReady=true;sendSample();return;}
   if(e.origin!==location.origin||e.source!==frame.contentWindow||e.data?.type!=='property-material'||e.data.version!==1||loading)return;
   if(library.size>=24){status('素材は24個までです。制作データを保存してから、新しい制作を始めてください。');return;}
   loading=true;buttons();status('素材を読み込み中…');
@@ -108,7 +130,7 @@
   $('part-selection').textContent='選択中：パーツ '+(selected+1)+'（'+p.g+'）';buttons();dirty=true;
  });
  function saveBlob(blob,filename){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
- function project(){return {app:'property-workshop',version:1,shape:{ti,V:{...V},seed,hue,rule:$('lrule').value,pf:PF,ms:MS},bindings,materials:[...library.values()].map(({id,name,maps,metadata,repeat,strength})=>({id,name,maps,metadata,repeat,strength}))};}
+ function project(){return {app:'property-workshop',version:1,shape:{ti,V:{...V},seed,hue,rule:$('lrule').value,pf:PF,ms:MS},bindings,materials:[...library.values()].map(({id,name,maps,metadata,repeat,strength,sampleId})=>({id,name,maps,metadata,repeat,strength,sampleId}))};}
  $('save-project').onclick=()=>{saveBlob(new Blob([JSON.stringify(project())],{type:'application/json'}),'物件工房.json');status('形状・素材・貼り分けを制作データに保存しました。');};
  $('project-file').onchange=async e=>{
   const file=e.target.files[0];e.target.value='';if(!file||loading)return;const staged=new Map();loading=true;buttons();
