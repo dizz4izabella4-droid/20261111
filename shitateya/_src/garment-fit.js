@@ -3,7 +3,7 @@ export function fitChestPrimitive(input,body,front,clearance,api){
  const uv=input.uv?Array.from(input.uv):null;
  const originalCount=input.position.length/3,position=Array.from(input.position),color=Array.from(input.color),normal=Array.from(input.normal),joints=Array.from(input.joints),weights=Array.from(input.weights),maxDist=Array.from(input.maxDist),soft=input.soft?.map(a=>Array.from(a)),parents=[];
  let index=Array.from(input.index);
- const unit=body.H/1.533,margin=clearance+.003*unit,minY=body.J.spine[1]-.015*unit,maxY=body.J.neck[1]+.012*unit;
+ const unit=body.H/1.533,margin=clearance+.003*unit,minY=Math.min(body.J.spine[1]-.015*unit,(body.J.hips?.[1]??Infinity)+.015*unit),maxY=body.J.neck[1]+.012*unit;
  const eligible=v=>position[v*3+1]>minY&&position[v*3+1]<maxY;
  const append=ids=>{
   const v=position.length/3;parents.push(ids);

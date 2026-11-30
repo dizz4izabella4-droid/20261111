@@ -2,6 +2,25 @@
 const {getDesign,setDesign,getBody,refresh,ui,originalNormalize,originalParts,originalExport,parseGLB,packGLB,readAccessor}=api;
 api.setBodyReader(bytes=>analyzeBody(bytes,api));
 const envelopes=new WeakMap(),fittingCache=new WeakMap(),layerEnvelopes=new WeakMap();
+// Occlude skin covered by an opaque shirt or sleeve; keep neckline, wrists and hands.
+// Apply the same mask to the preview and exported body triangles, like the shoe mask.
+function hideCoveredSkin(position,index,parts,body,joints,weights){
+ if(!joints||!weights)return index;const ranges=[];
+ const opaque=kind=>{const f=getDesign().fabric,b=f?.bindings?.[kind],r=f?.materials?.find(r=>r.id===b?.id);return !r?.metadata?.alpha?.transparent;};
+ const top=opaque('top')?parts.find(p=>p.kind==='top')?.prims[0]:null,neck=[],hem=[];
+ if(top?.uv)for(let i=0;i<top.uv.length/2;i++){const point=Array.from(top.position.subarray(i*3,i*3+3));if(top.uv[i*2]<.00001)neck.push(point);if(top.uv[i*2]>.99999)hem.push(point);}
+ const ringY=(ring,x,z)=>{let best=Infinity,y=0;const a=Math.atan2(x-body.J.spine[0],z-body.J.spine[2]);for(const p of ring){const b=Math.atan2(p[0]-body.J.spine[0],p[2]-body.J.spine[2]),d=Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));if(d<best){best=d;y=p[1];}}return y;};
+ for(const part of parts){if(part.kind!=='sleeve'||!opaque('sleeve'))continue;const side=part.name.endsWith('_r')?'r':'l',start=body.J['upperarm_'+side],end=body.J['hand_'+side],axis=end.map((v,i)=>v-start[i]),length=Math.hypot(...axis);for(let k=0;k<3;k++)axis[k]/=length;
+  const samples=[];for(const p of part.prims){if(!p.uv)continue;let last=-Infinity;for(let i=0;i<p.uv.length;i+=2)last=Math.max(last,p.uv[i]);for(let i=0;i<p.uv.length/2;i++)if(p.uv[i*2]>=last-1e-5)samples.push(axis.reduce((s,v,k)=>s+(p.position[i*3+k]-start[k])*v,0));}
+  if(!samples.length)continue;samples.sort((a,b)=>a-b);ranges.push({side,start,axis,end:Math.min(length,samples[Math.floor(samples.length/2)])-.008});
+ }
+ if(!ranges.length&&!neck.length)return index;const covered=new Int8Array(position.length/3);
+ for(let i=0;i<covered.length;i++){let best=0;for(let k=1;k<4;k++)if(weights[i*4+k]>weights[i*4+best])best=k;const name=body.names[joints[i*4+best]];
+  if(neck.length&&hem.length&&['chest','spine','hips'].includes(name)){const x=position[i*3],y=position[i*3+1],z=position[i*3+2];if(y>ringY(hem,x,z)-.015&&y<ringY(neck,x,z)-.005)covered[i]=1;}
+  for(const r of ranges){if(name!=='upperarm_'+r.side&&name!=='forearm_'+r.side)continue;const t=r.axis.reduce((s,v,k)=>s+(position[i*3+k]-r.start[k])*v,0);if(t>=-.045&&t<r.end)covered[i]=1;}
+ }
+ const out=index.slice();for(let i=0;i<out.length;i+=3)if(covered[out[i]]&&covered[out[i+1]]&&covered[out[i+2]])out[i+1]=out[i+2]=out[i];return out;
+}
 function fitGarments(body,design,parts){
  if(!envelopes.has(body))envelopes.set(body,createChestEnvelope(body));
  let front=envelopes.get(body),surface=body.torsoTriangles||[];
@@ -23,7 +42,13 @@ function fitGarments(body,design,parts){
   }
   front=layer.front;surface=layer.surface;
  }
- return parts.map(part=>output.get(part)||part);
+ const originalTop=parts.find(p=>p.kind==='top')?.prims[0],fittedTop=output.get(parts.find(p=>p.kind==='top'))?.prims[0];
+ const hem=p=>{const points=[];if(p?.uv)for(let i=0;i<p.uv.length/2;i++)if(p.uv[i*2]>.99999)points.push({v:p.uv[i*2+1],p:Array.from(p.position.subarray(i*3,i*3+3))});return points;};
+ const oldHem=hem(originalTop),newHem=hem(fittedTop),nearest=(ring,v)=>ring.reduce((a,b)=>Math.min(Math.abs(b.v-v),1-Math.abs(b.v-v))<Math.min(Math.abs(a.v-v),1-Math.abs(a.v-v))?b:a).p;
+ return parts.map(part=>{const result=output.get(part)||part;if(part.kind!=='skirt'||!oldHem.length||!newHem.length)return result;
+  return {...result,prims:result.prims.map(p=>{if(!p.uv)return p;const position=p.position.slice();for(let i=0;i<p.uv.length/2;i++){const blend=Math.max(0,1-p.uv[i*2]/.12);if(!blend)continue;const a=nearest(oldHem,p.uv[i*2+1]),b=nearest(newHem,p.uv[i*2+1]);for(let k=0;k<3;k++)position[i*3+k]+=(b[k]-a[k]+(k===1?.003:0))*blend;}
+   const g=new api.BufferGeometry();g.setAttribute('position',new api.BufferAttribute(position,3));g.setIndex(new api.BufferAttribute(p.index,1));g.computeVertexNormals();const normal=g.attributes.normal.array.slice();g.dispose();return {...p,position,normal};})};
+ });
 }
 let cache=null;
 function generated(body,design){
@@ -41,12 +66,12 @@ api.setExport((body,parts)=>{
  const glb=parseGLB(bytes);
  // New garment vertices share the primary body mesh's frame and skin, including assembled GLBs.
  for(const node of glb.js.nodes)if(node.mesh!==undefined&&String(node.name||'').startsWith('cloth_')){node.skin=body.skinIndex??0;if(body.bodyMatrix)node.matrix=body.bodyMatrix;}
- if(!boxes.length)return packGLB(glb.js,glb.bin);
+
  for(const node of glb.js.nodes){
   if(node.mesh===undefined||String(node.name||'').startsWith('cloth_')||node.skin!==body.skinIndex)continue;
   for(const prim of glb.js.meshes[node.mesh].primitives){
    if(prim.indices===undefined)continue;
-   const position=readAccessor(glb,prim.attributes.POSITION),index=readAccessor(glb,prim.indices),masked=hideFeet(position,index,boxes);
+   const position=readAccessor(glb,prim.attributes.POSITION),index=readAccessor(glb,prim.indices),masked=hideCoveredSkin(position,hideFeet(position,index,boxes),parts,body,prim.attributes.JOINTS_0===undefined?null:readAccessor(glb,prim.attributes.JOINTS_0),prim.attributes.WEIGHTS_0===undefined?null:readAccessor(glb,prim.attributes.WEIGHTS_0));
    const a=glb.js.accessors[prim.indices],view=glb.js.bufferViews[a.bufferView],size=index.BYTES_PER_ELEMENT,stride=view.byteStride||size,offset=(view.byteOffset||0)+(a.byteOffset||0),data=new DataView(glb.bin.buffer,glb.bin.byteOffset);
    for(let k=0;k<masked.length;k++)data[size===4?'setUint32':size===2?'setUint16':'setUint8'](offset+k*stride,masked[k],true);
   }
@@ -59,7 +84,7 @@ api.afterRefresh(()=>{
  api.bodyMeshes().forEach(mesh=>{
   const g=mesh.geometry;if(!g.index||mesh.name!==body.g.js.nodes[body.nodeIndex].name)return;
   if(!g.userData.tailorOriginalIndex)g.userData.tailorOriginalIndex=g.index.array.slice();
-  g.index.array.set(hideFeet(g.attributes.position.array,g.userData.tailorOriginalIndex,boxes));g.index.needsUpdate=true;
+  g.index.array.set(hideCoveredSkin(g.attributes.position.array,hideFeet(g.attributes.position.array,g.userData.tailorOriginalIndex,boxes),api.getParts(),body,g.attributes.skinIndex?.array,g.attributes.skinWeight?.array));g.index.needsUpdate=true;
  });
 });
 function choose(kind,value){

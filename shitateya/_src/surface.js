@@ -1,6 +1,6 @@
 // Exact front surface queries in XY, indexed spatially; no breast-size search limit.
 export function createChestEnvelope(body){
- const cell=Math.max(.008,body.H*.01),bins=new Map(),ybins=new Map(),triangles=body.torsoTriangles||[],minY=body.J.spine[1]-.025,maxY=body.J.neck[1]+.015;
+ const cell=Math.max(.008,body.H*.01),bins=new Map(),ybins=new Map(),triangles=body.torsoTriangles||[],minY=Math.min(body.J.spine[1]-.025,body.J.hips?.[1]??Infinity),maxY=body.J.neck[1]+.015;
  for(const tri of triangles){const p=tri.points;if(Math.max(...p.map(v=>v[1]))<minY||Math.min(...p.map(v=>v[1]))>maxY)continue;
   for(let y=Math.floor(Math.min(...p.map(v=>v[1]))/cell);y<=Math.floor(Math.max(...p.map(v=>v[1]))/cell);y++){if(!ybins.has(y))ybins.set(y,[]);ybins.get(y).push(tri);}
   const den=(p[1][1]-p[2][1])*(p[0][0]-p[2][0])+(p[2][0]-p[1][0])*(p[0][1]-p[2][1]);if(Math.abs(den)<1e-12)continue;
