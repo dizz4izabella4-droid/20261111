@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>プロシージャルモデリング 形状自動生成</title>
+<title>物件・凸凹工房</title>
 <!-- 制作: dizz が制作した作品です（Procedural Modeling 第1版） -->
 <style>
 :root{--bg:#f4f5f8;--panel:#fff;--ink:#1d2330;--sub:#667;--line:#d8dce6;--acc:#2f6bff;--accink:#fff;--view:#e9edf5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -31,13 +31,15 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 textarea{width:100%;height:110px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;font:11px monospace}
 @media(max-width:760px){html,body{height:auto}#app{height:auto;min-height:100dvh;grid-template-columns:1fr;grid-template-rows:auto 48dvh auto auto}#left{order:1;border-right-width:0;border-bottom-width:1px;padding:8px 12px}#left h1,#left h2{display:none}#tpl{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}#tpl button{width:auto;white-space:nowrap;margin:0}#view{order:2;position:sticky;top:0;z-index:5;min-height:0}#stats{order:3;grid-column:1}#right{order:4;border-left-width:0;overflow:visible}button{min-height:40px}input[type=range]{height:32px}textarea{font-size:16px}.hint{display:none}}
 </style>
+<link rel="stylesheet" href="workshop.css">
 </head>
 <body>
 <div id="app">
- <aside id="left"><h1>形状自動生成</h1><h2>テンプレート</h2><div id="tpl"></div></aside>
+ <aside id="left"><h1>物件・凸凹工房</h1><h2>テンプレート</h2><div id="tpl"></div></aside>
  <div id="view"><canvas id="cv"></canvas></div>
  <aside id="right">
   <h1 id="tname"></h1>
+<section id="material-panel" aria-label="凸凹素材"></section>
   <div id="ctl"></div>
   <div class="btns"><button id="dice">🎲 乱数化</button><button id="seedn">シード+1</button><button id="wire">ワイヤー</button><button id="reset">初期値</button><button id="undo">↶ 戻す</button><button id="redo">↷ 進む</button><button id="spin">自動回転</button></div>
   <h2>モディファイア（上から順に適用）</h2><div class="btns"><select id="msel" style="font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px"></select><button id="madd">追加</button></div><div id="mlist"></div>
@@ -46,14 +48,14 @@ textarea{width:100%;height:110px;background:var(--bg);color:var(--ink);border:1p
   <div id="lbox" style="display:none"><h2>L-system ルール（1行1規則）</h2><div class="btns" id="lpre" style="margin:0 0 6px"></div><textarea id="lrule" spellcheck="false">axiom=A
 A=0.6:F![&+A][&-A]rA
 A=F![&+A][^-A]rA</textarea><div class="row" style="font-size:11px;color:var(--sub);margin-top:6px">記号: F前進 + - 左右 &amp; ^ 上下 rねじり !縮小 [ ]枝 A葉 B花 L平葉 '色相 &lt;&gt;太さ。同じ記号を複数行で書くと確率的に選ばれます（例 A=0.7:F[+A]）。無印は残り確率を均等配分。</div></div>
-  <h2>ギャラリー（保存して呼び出し）</h2><div class="btns"><button id="gsave">現在を保存</button></div><div class="btns" id="gal"></div>
-  <h2>設定JSON（コピー／貼り付けて読込）</h2>
+  <h2>ギャラリー（形状設定のみ）</h2><div class="btns"><button id="gsave">現在を保存</button></div><div class="btns" id="gal"></div>
+  <h2>形状設定JSON（コピー／貼り付けて読込）</h2>
   <textarea id="json" spellcheck="false"></textarea>
-  <div class="btns"><button id="jshow">現在値を表示</button><button id="jload">読み込む</button><button id="objx">OBJ書き出し</button><button id="bmerge">結合:OFF</button></div>
+  <div class="btns"><button id="jshow">現在値を表示</button><button id="jload">読み込む</button><button id="objx">OBJ（形状のみ）</button><button id="bmerge">結合:OFF</button></div>
  </aside>
  <div id="stats"><span id="sp">パーツ 0</span><span id="st">三角形 0</span><span id="sm">0 ms</span><span id="sz"></span><span id="warn"></span><span class="hint">ドラッグ：回転／ホイール・ピンチ：拡大</span></div>
 </div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../texture-app/vendor/three.min.js"></script>
 <script>
 /* 制作: dizz — プロシージャルモデリング第1版
    構成: テンプレート(params+gen) → Part[] → InstancedMesh。全生成器が同じ Part 形式を出力する。 */
@@ -244,7 +246,7 @@ const gnd=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.ShadowMaterial
 const grid=new THREE.GridHelper(40,40,0x7f8aa0,0x7f8aa0);grid.material.opacity=.25;grid.material.transparent=true;scene.add(grid);
 const root=new THREE.Group();scene.add(root);
 const GEO={box:new THREE.BoxGeometry(1,1,1),cyl:new THREE.CylinderGeometry(.5,.5,1,14),sph:new THREE.SphereGeometry(.5,14,10),cone:new THREE.ConeGeometry(.5,1,14)};
-const mat=new THREE.MeshLambertMaterial({color:0xffffff,flatShading:true,side:THREE.DoubleSide});
+const mat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.8,flatShading:true,side:THREE.DoubleSide});
 let wire=false,flat=true,shad=true,lit=0,mono=false;
 // ---- 状態 ----
 let ti=0,V={},seed=1,hue=0,hist=[],hp=-1,spin=false,pend=false;
@@ -252,13 +254,14 @@ const $=id=>document.getElementById(id);
 function defaults(){hue=0;V={g_twist:0,g_taper:0,g_noise:0,g_copies:1,g_scale:1};for(const k in T[ti].p)V[k]=T[ti].p[k][3]}
 function build(frame){
  dirty=true;$("pbox").style.display=T[ti].n==="回転体(断面編集)"?"block":"none";if(T[ti].n==="回転体(断面編集)")drawPF();$("lbox").style.display=T[ti].n==="L-system(自由記述)"?"block":"none";const t0=performance.now(),o=[];T[ti].g(V,rng(seed),o);mods(o);post(o);
- const over=o.length>MAXP;const parts=over?o.slice(0,MAXP):o;LAST=parts;
- root.children.slice().forEach(c=>{root.remove(c);c.dispose&&c.dispose()});
- const by={};parts.forEach(p=>(by[p.g]=by[p.g]||[]).push(p));
+ const over=o.length>MAXP;const parts=over?o.slice(0,MAXP):o;LAST=parts;parts.forEach((p,i)=>p.workshopKey=p.g+":"+i);
+ root.children.slice().forEach(c=>{root.remove(c);c.material.dispose();c.dispose&&c.dispose()});
+ const by={};parts.forEach((p,index)=>{const materialId=window.propertyWorkshop?.materialId(p)||"";const key=p.g+":"+materialId;(by[key]=by[key]||[]).push({p,index,materialId})});
  let tris=0;
- for(const g in by){const a=by[g],im=new THREE.InstancedMesh(GEO[g],mat.clone(),a.length);im.material.wireframe=wire;im.material.flatShading=flat;im.castShadow=im.receiveShadow=shad;
-  a.forEach((p,i)=>{im.setMatrixAt(i,p.m);im.setColorAt(i,mono?GR:hue?p.c.clone().offsetHSL(hue,0,0):p.c)});im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;root.add(im);
+ for(const key in by){const a=by[key],g=a[0].p.g,materialId=a[0].materialId,im=new THREE.InstancedMesh(GEO[g],window.propertyWorkshop?.makeMaterial(materialId)||mat.clone(),a.length);im.userData.partIndices=a.map(x=>x.index);im.material.wireframe=wire;im.material.flatShading=flat;im.castShadow=im.receiveShadow=shad;
+  a.forEach(({p},i)=>{im.setMatrixAt(i,p.m);im.setColorAt(i,materialId?new THREE.Color(1,1,1):mono?GR:hue?p.c.clone().offsetHSL(hue,0,0):p.c)});im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;root.add(im);
   tris+=a.length*(GEO[g].index?GEO[g].index.count/3:GEO[g].attributes.position.count/3)}
+ window.propertyWorkshop?.rebuilt();
  $("sp").textContent="パーツ "+parts.length;$("st").textContent="三角形 "+Math.round(tris);$("sm").textContent=(performance.now()-t0).toFixed(1)+" ms";
  const bb=new THREE.Box3(),vv=new THREE.Vector3();parts.forEach(p=>bb.expandByPoint(vv.setFromMatrixPosition(p.m)));if(parts.length){bb.getSize(vv);$("sz").textContent="概寸 "+vv.x.toFixed(1)+"×"+vv.y.toFixed(1)+"×"+vv.z.toFixed(1)}else $("sz").textContent="";
  $("warn").textContent=over?"⚠ 上限("+MAXP+")超過：生成を打ち切りました":"";
@@ -406,5 +409,7 @@ new ResizeObserver(size).observe(view);matchMedia("(prefers-color-scheme:dark)")
 (function loop(){if(spin&&!ptr.size)az+=.004;cam.position.set(tgt.x+dist*Math.cos(el)*Math.sin(az),tgt.y+dist*Math.sin(el),tgt.z+dist*Math.cos(el)*Math.cos(az));cam.lookAt(tgt);const k=[az,el,dist,tgt.x,tgt.y,tgt.z].join();if(dirty||k!==lk){lk=k;dirty=false;ren.render(scene,cam)}requestAnimationFrame(loop)})();
 size();pick(0);
 </script>
+<script src="../texture-app/vendor/GLTFExporter.js"></script>
+<script src="workshop.js"></script>
 </body>
 </html>
