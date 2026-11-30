@@ -13,7 +13,7 @@ await page.addInitScript(()=>{
  const observe=()=>{const p=document.getElementById('progress'),bar=p?.querySelector('[role="progressbar"]');if(p&&bar){const entry={hidden:p.hidden,value:Number(bar.getAttribute('aria-valuenow')),text:p.innerText,busy:document.getElementById('viewport').getAttribute('aria-busy')};const last=window.progressHistory.at(-1);if(JSON.stringify(last)!==JSON.stringify(entry))window.progressHistory.push(entry);}};
  new MutationObserver(observe).observe(document,{subtree:true,childList:true,attributes:true,characterData:true});
 });
-await page.route('**/assets/accessories.js',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text())+`\n{const install=window.installShitateyaAccessories;window.installShitateyaAccessories=api=>{window.loadingTestApi=api;return install(api);};}`});});
+await page.route('**/assets/accessories.js*',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text())+`\n{const install=window.installShitateyaAccessories;window.installShitateyaAccessories=api=>{window.loadingTestApi=api;return install(api);};}`});});
 const ready=()=>page.waitForFunction(()=>!document.getElementById('export').disabled&&document.getElementById('progress').hidden,null,{timeout:180000});
 try{
  await page.goto(process.env.TAILOR_URL||'http://127.0.0.1:5197/shitateya/',{waitUntil:'domcontentloaded'});

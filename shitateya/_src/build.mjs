@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 const root=new URL('.',import.meta.url),read=p=>readFileSync(new URL(p,root),'utf8');
 const three=new URL('./node_modules/three/',root);
@@ -20,3 +21,7 @@ mkdirSync(new URL('../assets/',root),{recursive:true});writeFileSync(new URL('..
 writeFileSync(new URL('../assets/THREE-LICENSE.txt',root),readFileSync(new URL('LICENSE',three)));
 
 await import('./patch-worker.mjs');
+// A new HTML build must request its matching script even in previously opened browsers.
+const htmlUrl=new URL('../index.html',root),version=createHash('sha256').update(out).digest('hex').slice(0,12);
+writeFileSync(htmlUrl,readFileSync(htmlUrl,'utf8').replace(/src="assets\/accessories\.js(?:\?v=[^"]*)?"/,'src="assets/accessories.js?v='+version+'"'));
+
