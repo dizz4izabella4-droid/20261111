@@ -53,3 +53,15 @@ node shitateya/tests/fitting-browser.mjs
 # 実際に使用する胴体を指定
 USER_BODY_GLB=/path/to/body.glb node shitateya/tests/user-body.mjs
 ```
+
+## 標準胴体と読み込み表示
+
+標準の胴体は `spare_body-4.glb` です。元ファイルをそのままHTMLへ内蔵し、従来の青い素体データと選択ボタンを置き換えています。「型・素体」→「標準の胴体」で戻せます。
+
+読み込み中は中央に進捗バーと「読み込み中…」を表示します。胴体の読み込み・計測、衣装の計算、最後の体型へのフィット・表示が完了するまで表示を保ちます。処理段階に応じた進捗を使い、計算前に画面を描画してから重い処理を始めます。失敗時はバーを閉じてエラーを表示し、元のモデルで操作を続けられます。
+
+```sh
+# 標準胴体の一致、進捗表示、書き出し、読み込み失敗からの復帰、スマホ幅を検証
+# 標準へ戻す検証には、body-fit.mjs で作成した output/body-fit/assembled.glb を使用
+USER_BODY_GLB=/path/to/spare_body-4.glb node shitateya/tests/loading-default.mjs
+```
