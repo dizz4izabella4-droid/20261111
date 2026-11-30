@@ -87,7 +87,7 @@ GALLERYの並び順は日付で決まるので、台帳の中の順番は気に�
 3. 日付を集計する：`python3 tools/build_history.py`
 4. `data/works.json` と `data/history.json` をコミット・push。GALLERY・ARCHIVE・BRAINの3画面に同時に出ます。
 
-採用後に自動集計（`tools/update-history.yml`）を入れた場合、3 は不要です（pushすると数十秒後に history.json が更新されます）。集計前でも作品は一覧に出て、日付欄は「未集計」になります。
+2026-12-01 から自動集計（`.github/workflows/update-history.yml`）が動いているので、3 は不要です（pushすると数十秒後に history.json が更新されます）。集計前でも作品は一覧に出て、日付欄は「未集計」になります。
 
 BRAINの木は台帳と日付から自動で描かれるので、作品ごとの配置作業はありません。
 
