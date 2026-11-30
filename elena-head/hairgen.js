@@ -206,9 +206,15 @@ function assemble(faceBuf, hair, adj) {
     if (minmax) { const mn = Array(n).fill(Infinity), mx = Array(n).fill(-Infinity); for (let i = 0; i < arr.length; i++) { const c = i % n; if (arr[i] < mn[c]) mn[c] = arr[i]; if (arr[i] > mx[c]) mx[c] = arr[i]; } a.min = mn; a.max = mx; }
     J.accessors.push(a); return J.accessors.length - 1; };
   J.accessors = J.accessors || []; J.bufferViews = J.bufferViews || []; J.materials = J.materials || []; J.meshes = J.meshes || []; J.nodes = J.nodes || [];
-  const nFace = J.materials.length;
+  /* 合体GLB(すでに 'Hair' ノードがある顔)を渡されたら、古い髪を外してから足す(髪が二重にならない) */
+  { const hs = []; J.nodes.forEach((n, i) => { if (n.name === 'Hair') hs.push(i); });
+    if (hs.length) { J.nodes.forEach(n => { if (n.children) n.children = n.children.filter(c => !hs.includes(c)); });
+      (J.scenes || []).forEach(s => { s.nodes = (s.nodes || []).filter(c => !hs.includes(c)); }); } }
+  /* 肌の調整は顔のメッシュが使う材質だけに掛ける(外した髪の材質には掛けない) */
+  const faceMatIdx = new Set(); { const walk = i => { const n = J.nodes[i]; if (n.mesh !== undefined) (J.meshes[n.mesh].primitives || []).forEach(p => { if (p.material !== undefined) faceMatIdx.add(p.material); }); (n.children || []).forEach(walk); };
+    (J.scenes[J.scene || 0].nodes || []).forEach(walk); }
   if ('skin_bright' in adj || 'skin_red' in adj) { const b = adj.skin_bright ?? 1, r = adj.skin_red ?? 0;
-    for (let i = 0; i < nFace; i++) { const m = J.materials[i]; m.pbrMetallicRoughness = m.pbrMetallicRoughness || {}; m.pbrMetallicRoughness.baseColorFactor = [b * (1 + r), b, b * (1 - r), 1]; } }
+    for (const i of faceMatIdx) { const m = J.materials[i]; m.pbrMetallicRoughness = m.pbrMetallicRoughness || {}; m.pbrMetallicRoughness.baseColorFactor = [b * (1 + r), b, b * (1 - r), 1]; } }
   if (hair) {
     const hc = hexRgb(hair.color).map(lin), cap = hexRgb(hair.color).map(v => lin(v * .3));
     const MAT = { hair: J.materials.length, scalp: J.materials.length + 1, tie: J.materials.length + 2 };

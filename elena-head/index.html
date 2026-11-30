@@ -133,8 +133,10 @@ canvas{touch-action:none}
  </div>
 
  <div class="step"><h2><b>4</b>書き出す</h2>
-  <div class="row"><button class="b p" id="export">GLBを書き出す</button><span class="note" id="expStat"></span></div>
-  <div class="note">顔＋髪＋調整を1つのGLBにします。アッセンブル！・傀儡などでそのまま使えます。</div>
+  <div class="row"><button class="b p" id="export">合体GLB（顔＋髪）を書き出す</button><span class="note" id="expStat"></span></div>
+  <div class="note">顔＋髪＋調整を1つのGLBにします。アッセンブル！・傀儡などでそのまま使えます。髪型アプリにも顔として読み込めます。</div>
+  <div class="row"><button class="b" id="exportFace">顔データ（顔だけのGLB）を書き出す</button><span class="note" id="expFStat"></span></div>
+  <div class="note">貼った絵・顔の形・肌の調整を焼き込んだ顔だけのGLBです。髪型アプリの「顔GLBを読む」に入れると、この顔に髪を作れます。この画面の「顔のGLBを開く」にも戻せます。</div>
  </div>
  </div>
 </div>
@@ -205,6 +207,7 @@ async function selectFace(id){const f=FACES.find(f=>f.id===id);if(!f)return;stat
  try{const buf=await (await fetch('faces/'+encodeURIComponent(f.file))).arrayBuffer();await setFace(buf,id,f.label)}catch(e){stat('顔の読み込みに失敗: '+e)}}
 async function setFace(buf,id,label){
  const root=await parseGLB(buf);
+ {const old=root.getObjectByName('Hair');if(old&&old.parent)old.parent.remove(old)}   /* 合体GLB(髪つき)を開いたら、髪は外して顔だけ使う */
  if(S.faceRoot)scene.remove(S.faceRoot);S.faceRoot=root;scene.add(root);S.faceBuf=buf;S.face=id;S.faceName=label;S.faceMats=[];
  let head=null;root.traverse(o=>{if(o.isMesh){if(!head||o.name==='Head')head=o;if(!S.faceMats.includes(o.material))S.faceMats.push(o.material)}});
  const pa=head.geometry.attributes.position;S.headPos=new Float32Array(pa.count*3);for(let i=0;i<pa.count;i++){S.headPos[i*3]=pa.getX(i);S.headPos[i*3+1]=pa.getY(i);S.headPos[i*3+2]=pa.getZ(i)}
@@ -332,14 +335,22 @@ let ct=0;$('col').oninput=()=>{clearTimeout(ct);ct=setTimeout(()=>{S.hairColor=$
 $('reset').onclick=()=>{for(const k in DEF){$(k).value=DEF[k];$(k).oninput()}
  if(S.paste){for(const k in PDEF){$(k).value=PDEF[k];$('v_'+k).textContent=PSL[k](PDEF[k])}document.querySelectorAll('#morphs input').forEach(r=>{r.value=0;r.oninput()});schedulePaste()}if(S.hairColor){S.hairColor=null;updateHair()}};
 /* ---- ④ 書き出し(このブラウザの中で、顔のGLBに髪と調整を足す) ---- */
+const saveGLB=(buf,name)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'model/gltf-binary'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+const safeName=n=>n.replace(/[\\/:*?"<>|()（）\s]/g,'_');
+/* 貼った絵・顔の形(モーフ)を焼き込んだ顔のGLB。髪は含まない */
+async function faceBase(){let base=S.faceBuf;
+ if(S.paste){const png=S.paste.canvas?new Uint8Array(await (await new Promise(ok=>S.paste.canvas.toBlob(ok,'image/png'))).arrayBuffer()):null;
+  base=PasteFace.rewriteGLB(S.faceBuf,png,Array.from(S.headMesh.morphTargetInfluences||[]))}
+ return base}
+const faceLabel=()=>(S.paste&&S.paste.file?S.paste.file.replace(/\.[^.]+$/,''):S.faceName);
 $('export').onclick=async()=>{if(!S.faceBuf)return;
- try{let base=S.faceBuf;
-  if(S.paste){const png=S.paste.canvas?new Uint8Array(await (await new Promise(ok=>S.paste.canvas.toBlob(ok,'image/png'))).arrayBuffer()):null;
-   base=PasteFace.rewriteGLB(S.faceBuf,png,Array.from(S.headMesh.morphTargetInfluences||[]))}
+ try{const base=await faceBase();
   const out=HairGen.assemble(base,hairForExport(),adj());const lab=document.querySelector('#hairs .card.on .t');
-  const name=((S.paste&&S.paste.file?S.paste.file.replace(/\.[^.]+$/,''):S.faceName)+'_'+(S.hair?(lab?lab.textContent:'髪'):'髪なし')+'_完成.glb').replace(/[\\/:*?"<>|()（）\s]/g,'_');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out],{type:'model/gltf-binary'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
-  $('expStat').textContent=name+'（'+(out.byteLength/1e6).toFixed(1)+'MB）'}catch(e){$('expStat').textContent='失敗: '+e}};
+  const name=safeName(faceLabel()+'_'+(S.hair?(lab?lab.textContent:'髪'):'髪なし')+'_完成.glb');
+  saveGLB(out,name);$('expStat').textContent=name+'（'+(out.byteLength/1e6).toFixed(1)+'MB）'}catch(e){$('expStat').textContent='失敗: '+e}};
+$('exportFace').onclick=async()=>{if(!S.faceBuf)return;
+ try{const a=adj(),out=HairGen.assemble(await faceBase(),null,{skin_bright:a.skin_bright,skin_red:a.skin_red});
+  const name=safeName(faceLabel()+'_顔.glb');saveGLB(out,name);$('expFStat').textContent=name+'（'+(out.byteLength/1e6).toFixed(1)+'MB）'}catch(e){$('expFStat').textContent='失敗: '+e}};
 if(/^(127\.0\.0\.1|localhost)$/.test(location.hostname))fetch('api/slots').then(r=>{S.server=r.ok}).catch(()=>{});
 if(MOB.matches)$('dens').value='0.15';
 drawHairs();loadFaces();
