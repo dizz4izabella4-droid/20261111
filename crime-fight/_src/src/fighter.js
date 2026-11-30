@@ -1,0 +1,178 @@
+/* ===== 格闘家（T・G 共通） ===== */
+const LANE_Z = .75, STAGE_L = -3.85, STAGE_R = 3.85, DT = 1 / 60;
+let MODE = 'T'; // 'T' 鉄拳風 / 'G' ギルティ風
+
+/* 通常技。hits の st=発生 act=持続（フレーム）、h=段、hs/bs=ヒット／ガード硬直。lvl はガトリングの段階 */
+const N = (pose, st, act, rec, o) => Object.assign({ pose, total: st + act + rec, hits: [Object.assign({ st, act, h: 'mid', hs: 16, bs: 10, push: .15 }, o.hit)] }, o, { hit: undefined });
+const NORMALS = {
+  T: {
+    jab: N('jab', 7, 3, 11, { name: 'ジャブ', lunge: .5, chain: { P: 'cross', K: 'fkick' }, hit: { dmg: 5, reach: .58, h: 'high', hs: 16, bs: 10, push: .12 } }),
+    cross: N('cross', 8, 3, 15, { name: 'ストレート', lunge: .7, chain: { K: 'hkick' }, hit: { dmg: 8, reach: .66, h: 'high', hs: 18, bs: 12, push: .22 } }),
+    fkick: N('fkick', 12, 4, 19, { name: '前蹴り', lunge: .4, hit: { dmg: 12, reach: .86, h: 'mid', hs: 22, bs: 14, push: .4 } }),
+    hkick: N('hkick', 13, 4, 22, { name: '上段回し蹴り', lunge: .3, hit: { dmg: 14, reach: .9, h: 'high', bs: 16, push: .5, down: true } }),
+    cpunch: N('cpunch', 8, 3, 12, { name: 'しゃがみジャブ', crouch: true, hit: { dmg: 5, reach: .56, h: 'low', hs: 14, bs: 10, push: .1 } }),
+    sweep: N('sweep', 13, 4, 24, { name: '足払い', crouch: true, hit: { dmg: 9, reach: .98, h: 'low', bs: 14, push: .3, down: true } }),
+    jkick: N('jkick', 6, 10, 4, { name: '飛び蹴り', air: true, hit: { dmg: 10, reach: .72, h: 'mid', hs: 20, bs: 12, push: .35 } }),
+    jpunch: N('jpunch', 5, 8, 4, { name: '飛びパンチ', air: true, hit: { dmg: 7, reach: .6, h: 'mid', hs: 16, bs: 10, push: .2 } }),
+  },
+  G: {
+    P: N('jab', 5, 3, 9, { name: 'P', lvl: 1, self: true, lunge: .4, hit: { dmg: 4, reach: .6, hs: 15, bs: 9, push: .1 } }),
+    K: N('fkick', 8, 4, 14, { name: 'K', lvl: 2, jc: true, lunge: .5, hit: { dmg: 8, reach: .86, hs: 18, bs: 11, push: .25, launch: true } }),
+    dP: N('cpunch', 5, 3, 9, { name: '2P', lvl: 1, self: true, crouch: true, hit: { dmg: 4, reach: .56, h: 'low', hs: 14, bs: 9, push: .1 } }),
+    dK: N('ckick', 7, 3, 14, { name: '2K', lvl: 2, jc: true, crouch: true, hit: { dmg: 6, reach: .92, h: 'low', hs: 16, bs: 10, push: .2 } }),
+    jP: N('jpunch', 5, 6, 8, { name: 'JP', lvl: 1, self: true, air: true, hit: { dmg: 5, reach: .62, h: 'over', hs: 15, bs: 9, push: .12 } }),
+    jK: N('jkick', 7, 8, 10, { name: 'JK', lvl: 2, jc: true, air: true, hit: { dmg: 7, reach: .78, h: 'over', hs: 17, bs: 10, push: .2 } }),
+    sP: N('upper', 9, 5, 16, { name: '覚醒・昇天拳', lvl: 4, hit: { dmg: 30, reach: .8, h: 'mid', hs: 40, bs: 20, push: .2, launch: true } }),
+  }
+};
+
+/* 撮った動きから作る技（3枠） */
+function makeMoveDef(m, P) {
+  const clip = m.clip.frames ? m.clip : parseMotion(m.clip), speed = m.speed || 1, a = analyzeMove(clip, P, speed);
+  return { name: m.name, mocap: true, clip, speed, c0: clipFrame0(clip), total: a.total, hits: a.hits, lvl: 3, summary: moveSummary(a) };
+}
+
+let FX = null; // 演出（game.js が設定）：spark, pop, sfx, flash, slowmo, superFlash
+class Fighter {
+  constructor(entry, side) {
+    this.entry = entry; this.side = side; this.name = entry.name; this.P = entry.P;
+    this.R = buildRig(entry.P); S.add(this.R.root);
+    this.full = prepareFull(entry.scene); this.R.root.add(entry.scene);
+    entry.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    this.moves = (entry.moves || []).map(m => m ? makeMoveDef(m, entry.P) : null);
+    this.cur = STANCE.slice(); this.tmp = STANCE.slice(); this.reset();
+  }
+  dispose() { this.R.root.remove(this.entry.scene); S.remove(this.R.root); }
+  reset(x) {
+    this.x = x != null ? x : this.side < 0 ? -1.1 : 1.1; this.y = 0; this.vx = 0; this.vy = 0; this.facing = this.side < 0 ? 1 : -1;
+    this.hp = 100; this.shownHp = 100; this.state = 'idle'; this.sf = 0; this.atk = null; this.stun = 0; this.inv = 0; this.combo = 0; this.comboDmg = 0;
+    this.back = false; this.crouch = false; this.walkPh = 0; this.jumps = 1; this.airDash = 1; this.tension = 0; this.wallBounced = false; this.air = false; this.lastFwd = 0;
+    this.R.root.rotation.y = this.facing > 0 ? Math.PI / 2 : -Math.PI / 2;
+  }
+  get grounded() { return this.y <= 0 && this.vy <= 0; }
+  free() { return ['idle', 'walk', 'walkB', 'crouch', 'dash', 'land'].includes(this.state) && !(this.state === 'land' && this.sf < 4); }
+  normals() { return NORMALS[MODE]; }
+  startAtk(def, opts) {
+    this.atk = { def, f: 0, done: [], contact: false, hitConfirm: false, self: 0, super: !!(opts && opts.super) };
+    this.state = 'attack'; this.lastFwd = 0; if (!def.air && this.grounded) this.vx = 0;
+    if (def.mocap && FX) FX.moveName(this, def.name); FX && FX.sfx('swing');
+  }
+  slotFor(inp) { const i = inp.d ? 2 : (this.facing > 0 ? inp.r : inp.l) ? 1 : 0; return this.moves[i] ? i : this.moves.findIndex(Boolean); }
+  update(inp, opp, canAct) {
+    const G = MODE === 'G', f = this.facing, fwd = f > 0 ? inp.r : inp.l, back = f > 0 ? inp.l : inp.r, NM = this.normals();
+    this.back = !!back; this.sf++; if (this.inv > 0) this.inv--;
+    if (!canAct && this.free()) { this.state = 'idle'; this.vx = 0; }
+    if (canAct && this.free() && this.grounded) {
+      if (opp && opp.state !== 'ko') this.facing = Math.sign(opp.x - this.x) || this.facing;
+      const F2 = this.facing, fw = F2 > 0 ? inp.r : inp.l, bk = F2 > 0 ? inp.l : inp.r;
+      if (G && inp.RC && this.tension >= 100) { this.tension = 0; const d = this.moves[0] ? Object.assign({}, this.moves[0], { hits: this.moves[0].hits.map(h => Object.assign({}, h, { dmg: Math.round(h.dmg * 2.2), launch: true })), name: '覚醒・' + this.moves[0].name }) : NM.sP; this.startAtk(d, { super: true }); this.inv = 20; FX && FX.superFlash(this); inp.RC = 0; }
+      else if (inp.S && this.slotFor(inp) >= 0) { this.startAtk(this.moves[this.slotFor(inp)]); inp.S = 0; }
+      else if (inp.P || inp.K) { this.startAtk(G ? NM[(inp.d ? 'd' : '') + (inp.P ? 'P' : 'K')] : NM[inp.P ? (inp.d ? 'cpunch' : 'jab') : (inp.d ? 'sweep' : 'fkick')]); inp.P = inp.K = 0; }
+      else if (inp.u) this.jump(fw, bk, G ? 5.8 : 4.4);
+      else if (G && inp.dashB) { this.state = 'backdash'; this.sf = 0; this.vx = -4.6 * F2; this.vy = 2.4; this.y = .01; this.inv = 10; }
+      else if (G && inp.dashF) { this.state = 'dash'; this.sf = 0; }
+      else if (inp.d) { if (this.state !== 'crouch') this.sf = 0; this.state = 'crouch'; this.vx = 0; }
+      else if (this.state === 'dash' && fw) { this.vx = 4.4 * F2; this.tension = Math.min(100, this.tension + .35); }
+      else if (fw) { this.state = 'walk'; this.vx = (G ? 2.1 : 1.55) * F2; if (G) this.tension = Math.min(100, this.tension + .12); }
+      else if (bk) { this.state = 'walkB'; this.vx = -(G ? 1.6 : 1.2) * F2; }
+      else { this.state = 'idle'; this.vx = 0; }
+    } else if (this.state === 'jump' && canAct) {
+      if (G && inp.uE && this.jumps > 0 && this.sf > 5) { this.jumps--; this.jump(fwd, back, 5.0); }
+      else if (G && (inp.dashF || inp.dashB) && this.airDash > 0 && this.y > .35) { this.airDash--; this.state = 'airdash'; this.sf = 0; this.vy = 0; this.vx = (inp.dashF ? 5.4 : -4.2) * f; }
+      else if (inp.S && this.slotFor(inp) >= 0) { this.startAtk(this.moves[this.slotFor(inp)]); inp.S = 0; }
+      else if ((inp.P || inp.K) && !this.airAtkUsed) { this.startAtk(G ? NM[inp.P ? 'jP' : 'jK'] : NM[inp.P ? 'jpunch' : 'jkick']); if (!G) this.airAtkUsed = true; inp.P = inp.K = 0; }
+    } else if (this.state === 'airdash') { if (this.sf >= 16) { this.state = 'jump'; this.vx *= .7; } }
+    else if (this.state === 'attack') this.stepAttack(inp, canAct);
+    else if (this.state === 'hit' || this.state === 'block') {
+      this.stun--; if (this.grounded) this.vx *= .82;
+      if (this.stun <= 0) {
+        if (!this.grounded && this.state === 'block') { this.state = 'jump'; this.sf = 10; }
+        else if (!this.grounded) { if (G) { this.state = 'jump'; this.inv = 10; this.vy = Math.max(this.vy, 2.2); this.vx = -this.facing * 1.4; this.airAtkUsed = true; this.jumps = 0; this.airDash = 0; this.endCombo(); FX && FX.pop(this, '受け身'); } else this.stun = 1; }
+        else { this.state = this.crouch && inp.d ? 'crouch' : 'idle'; this.endCombo(); }
+      }
+    } else if (this.state === 'down') { this.stun--; if (this.grounded) this.vx *= .85; if (this.stun <= 0 && this.hp > 0 && this.grounded) { this.state = 'getup'; this.stun = 20; this.inv = 26; } }
+    else if (this.state === 'getup') { this.stun--; if (this.stun <= 0) { this.state = 'idle'; this.endCombo(); } }
+    else if (this.state === 'ko') this.vx *= .92;
+    // 物理
+    const airborne = this.y > 0 || this.vy > 0;
+    if (airborne) {
+      let g = G ? 15 : 13;
+      if (this.state === 'airdash') g = 0;
+      else if (this.state === 'attack' && this.atk.def.mocap) g *= .35;
+      else if (this.state === 'hit' || this.state === 'down') g *= 1 + .05 * this.combo;
+      this.vy -= g * DT; this.y += this.vy * DT;
+      if (this.y <= 0) this.land();
+    }
+    this.x += this.vx * DT;
+    if (this.x < STAGE_L || this.x > STAGE_R) { this.x = Math.max(STAGE_L, Math.min(STAGE_R, this.x)); }
+    this.crouch = this.state === 'crouch' || (this.state === 'attack' && this.atk.def.crouch) || ((this.state === 'block' || this.state === 'hit') && this.crouchBlock);
+  }
+  jump(fw, bk, vy) { const dash = this.state === 'dash'; this.state = 'jump'; this.sf = 0; this.vy = vy; this.y = Math.max(this.y, .01); this.vx = fw ? (dash ? 2.8 : 1.8) * this.facing : bk ? -1.5 * this.facing : 0; this.airAtkUsed = false; this.atk = null; }
+  land() {
+    this.y = 0; this.vy = 0; const s = this.state; FX && FX.sfx('land');
+    if (s === 'jump' || s === 'airdash' || s === 'backdash') { this.state = 'land'; this.sf = 0; this.vx = 0; }
+    else if (s === 'attack' && !this.atk.def.mocap) { this.state = 'land'; this.sf = 0; this.atk = null; this.vx = 0; }
+    else if (s === 'hit') { if (this.air) { this.state = 'down'; this.stun = MODE === 'G' ? 30 : 40; this.sf = 0; } this.vx *= .4; }
+    else if (s === 'down' || s === 'ko') this.vx *= .4;
+    this.jumps = 1; this.airDash = 1; this.air = false; this.airAtkUsed = false;
+  }
+  endCombo() { this.combo = 0; this.comboDmg = 0; this.wallBounced = false; this.air = false; }
+  stepAttack(inp, canAct) {
+    const a = this.atk, d = a.def, G = MODE === 'G', NM = this.normals(), f = this.facing; a.f++;
+    if (d.mocap) { // 撮った動きの前進分だけ体を進める
+      const t = a.f / 60 * d.speed, J = sampleClip(d.clip, Math.min(t, d.clip.frames.length / d.clip.fps)), H = (J[JI.l_hip * 3 + 2] + J[JI.r_hip * 3 + 2]) / 2;
+      const fw = (H - d.c0.H.z) * this.P.hipY / Math.max(.3, d.c0.H.y - d.c0.ground);
+      this.x += (fw - this.lastFwd) * f; this.lastFwd = fw; if (this.grounded) this.vx = 0;
+    } else if (d.lunge && a.f < d.hits[0].st && this.grounded) this.vx = d.lunge * f; else if (this.grounded) this.vx *= .7;
+    if (canAct && d.hits.length && a.f >= d.hits[0].st) {
+      if (G && inp.RC && this.tension >= 50 && !a.super) { this.tension -= 50; this.atk = null; this.state = this.grounded ? 'idle' : 'jump'; this.vx = 0; FX && FX.rc(this); inp.RC = 0; return; }
+      let next = null;
+      if (!G && d.chain && (a.contact || a.f >= d.hits[0].st + d.hits[0].act)) { if (inp.P && d.chain.P) next = NM[d.chain.P]; else if (inp.K && d.chain.K) next = NM[d.chain.K]; }
+      if (G && a.contact) {
+        if (inp.S && this.slotFor(inp) >= 0 && (d.lvl || 0) < 3) next = this.moves[this.slotFor(inp)];
+        else if (inp.P || inp.K) { const c = this.grounded ? NM[(inp.d ? 'd' : '') + (inp.P ? 'P' : 'K')] : NM[inp.P ? 'jP' : 'jK']; if (c && (c.lvl > (d.lvl || 0) || (c === d && d.self && a.self < 1))) { next = c; if (c === d) a.self++; } }
+        else if (d.jc && a.hitConfirm && inp.u) { this.jumps = this.grounded ? 1 : Math.max(0, this.jumps - 1); this.jump(f > 0 ? inp.r : inp.l, f > 0 ? inp.l : inp.r, this.grounded ? 5.8 : 5.0); return; }
+      }
+      if (next) { const self = a.self; this.startAtk(next); if (next === d) this.atk.self = self; inp.P = inp.K = inp.S = 0; return; }
+    }
+    if (a.f >= d.total) { this.atk = null; this.state = this.grounded ? (d.crouch && inp.d ? 'crouch' : 'idle') : 'jump'; this.sf = 0; }
+  }
+  /* 表示 */
+  targetPose() {
+    const s = this.state, T = this.tmp;
+    const k = i => PK.indexOf(i);
+    if (s === 'idle' || s === 'getup' || s === 'land') { lerpA(T, STANCE, STANCE, 0); const b = Math.sin(this.sf * .09) * .06; T[k('lK')] += b; T[k('rK')] += b; if (s === 'getup') lerpA(T, POSES.crouch, STANCE, ease(1 - this.stun / 20)); if (s === 'land') lerpA(T, POSES.crouch, STANCE, ease(this.sf / 5)); return T; }
+    if (s === 'walk' || s === 'walkB') { this.walkPh += s === 'walk' ? .2 : -.17; const ph = this.walkPh; lerpA(T, STANCE, s === 'walkB' ? POSES.guard : STANCE, 1); T[9] += .22 * Math.sin(ph); T[11] += .25 * Math.max(0, Math.sin(ph + 1.2)); T[12] += .22 * Math.sin(ph + Math.PI); T[14] += .25 * Math.max(0, Math.sin(ph + Math.PI + 1.2)); return T; }
+    if (s === 'dash') { this.walkPh += .38; const ph = this.walkPh; lerpA(T, POSES.run, POSES.run, 0); T[9] = .5 + .7 * Math.sin(ph); T[11] = .6 + .7 * Math.max(0, Math.sin(ph + 1.4)); T[12] = .5 + .7 * Math.sin(ph + Math.PI); T[14] = .6 + .7 * Math.max(0, Math.sin(ph + Math.PI + 1.4)); T[3] = -.4 - .5 * Math.sin(ph); T[6] = -.4 + .5 * Math.sin(ph); return T; }
+    if (s === 'backdash') return lerpA(T, POSES.backdash, POSES.backdash, 0);
+    if (s === 'airdash') return lerpA(T, POSES.airdash, POSES.airdash, 0);
+    if (s === 'crouch') return lerpA(T, POSES.crouch, this.back ? POSES.cguard : POSES.crouch, 1);
+    if (s === 'jump') return lerpA(T, STANCE, POSES.jump, ease(Math.min(1, this.sf / 6)));
+    if (s === 'attack') { const a = this.atk, d = a.def; if (d.mocap) return lerpA(T, STANCE, STANCE, 0);
+      const h = d.hits[0], base = d.air ? POSES.jump : d.crouch ? POSES.crouch : STANCE, rec = d.total - h.st - h.act; let t;
+      if (a.f < h.st) t = ease(a.f / h.st); else if (a.f < h.st + h.act) t = 1; else t = 1 - ease((a.f - h.st - h.act) / Math.max(1, rec));
+      return lerpA(T, base, POSES[d.pose], t); }
+    if (s === 'hit') return lerpA(T, STANCE, this.air ? POSES.airhit : this.crouchBlock ? POSES.hitlow : POSES.hit, Math.min(1, (this.air ? 1 : this.stun / 8)));
+    if (s === 'block') return lerpA(T, this.crouchBlock ? POSES.cguard : POSES.guard, POSES.guard, 0);
+    if (s === 'down' || s === 'ko') return lerpA(T, POSES.airhit, POSES.down, ease(Math.min(1, this.sf / 20)));
+    if (s === 'win') return lerpA(T, STANCE, POSES.win, ease(Math.min(1, this.sf / 25)));
+    if (s === 'walkin') { this.walkPh += .14; const ph = this.walkPh; lerpA(T, POSES.walkin, POSES.walkin, 0); T[9] = .35 * Math.sin(ph); T[11] = .2 + .4 * Math.max(0, Math.sin(ph + 1.2)); T[12] = .35 * Math.sin(ph + Math.PI); T[14] = .2 + .4 * Math.max(0, Math.sin(ph + Math.PI + 1.2)); T[3] = -.35 * Math.sin(ph); T[6] = .35 * Math.sin(ph); return T; }
+    return lerpA(T, STANCE, STANCE, 0);
+  }
+  render() {
+    const T = this.targetPose(), k = this.state === 'attack' ? .55 : .3; lerpA(this.cur, this.cur, T, k);
+    applyPose(this.R, this.cur, this.y);
+    const r = this.R.root; r.position.set(this.x, 0, LANE_Z);
+    const ty = this.facing > 0 ? Math.PI / 2 : -Math.PI / 2; r.rotation.y += (ty - r.rotation.y) * .35;
+    const full = this.full; rigTargets(full, this.R); let hips = full.hipsLocal;
+    const a = this.atk;
+    if (this.state === 'attack' && a && a.def.mocap) {
+      const d = a.def, t = a.f / 60 * d.speed, w = Math.min(1, a.f / 4, (d.total - a.f) / 6);
+      for (const e of full.list) (e.Qp || (e.Qp = new THREE.Quaternion())).copy(e.Qb);
+      const J = sampleClip(d.clip, Math.min(t, d.clip.frames.length / d.clip.fps)), m = mocapTargets(full, J, this.P, d.c0);
+      for (const e of full.list) e.Qb.copy(e.Qp.slerp(e.Qb, w));
+      hips = hips.clone().lerp(m.hips.add(new THREE.Vector3(0, this.y, 0)), w);
+    }
+    applyTargets(full, this.R, hips);
+  }
+}

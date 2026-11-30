@@ -1,0 +1,258 @@
+/* ===== 画面：タイトル・計量・入場・トレーニング・結果 ===== */
+const LIMIT_KG = 15, MB = 1e6, kg = b => (b / MB).toFixed(1);
+const SAMPLE_GLB = 'assets/spare-body-sample.glb';
+const SAMPLE_MOVES = [['seiken', '正拳突き'], ['mawashi', '回し蹴り'], ['shoryu', '昇龍アッパー'], ['kugutsu-thrust', '傀儡・蟷螂突き']];
+let ENT = { p1: null, p2: null }; // いま選んでいる 1P / 2P
+try { const m = localStorage.getItem('crimeFight.mode'); if (m === 'T' || m === 'G') MODE = m; } catch (e) { }
+
+/* ---------- 保存（IndexedDB：crimeFight / glb） ---------- */
+function idb() { return new Promise((res, rej) => { const q = indexedDB.open('crimeFight', 1); q.onupgradeneeded = () => q.result.createObjectStore('glb'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
+async function idbGet(k) { try { const d = await idb(); return await new Promise(r => { const q = d.transaction('glb').objectStore('glb').get(k); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null); }); } catch (e) { return null; } }
+async function idbSet(k, v) { try { const d = await idb(); await new Promise(r => { const t = d.transaction('glb', 'readwrite'); v == null ? t.objectStore('glb').delete(k) : t.objectStore('glb').put(v, k); t.oncomplete = r; t.onerror = r; }); } catch (e) { } }
+
+/* ---------- キャラの読み込み ---------- */
+const parseScene = ab => new Promise((res, rej) => new THREE.GLTFLoader().parse(ab.slice(0), '', g => res(g.scene), e => rej(new Error('GLBを表示用に読めませんでした'))));
+async function entryFromAB(ab, fallbackName) {
+  const g = GLB.parse(ab), fd = GLB.getFighter(g), P = propFromJSON(g.json), scene = await parseScene(ab);
+  return { name: fd ? fd.name : fallbackName, P, scene, moves: fd ? (fd.moves || []).concat([null, null, null]).slice(0, 3) : [null, null, null], fighter: fd, ab, weight: ab.byteLength };
+}
+let sampleAB = null, sampleMoveJSON = {};
+async function loadSampleMoves() { for (const [id] of SAMPLE_MOVES) if (!sampleMoveJSON[id]) sampleMoveJSON[id] = await (await fetch('assets/moves/' + id + '.json')).json(); }
+async function sampleEntry(name) {
+  if (!sampleAB) sampleAB = await (await fetch(SAMPLE_GLB)).arrayBuffer();
+  await loadSampleMoves();
+  const e = await entryFromAB(sampleAB, name || 'スペアボディ'); e.sample = true;
+  e.moves = SAMPLE_MOVES.slice(0, 3).map(([id, n]) => ({ name: n, speed: 1, clip: sampleMoveJSON[id] }));
+  return e;
+}
+async function freshEntry(e) { // 同じキャラを別の場面でも使えるよう、表示用の scene を作り直す
+  if (e.sample) { const n = await sampleEntry(e.name); n.moves = e.moves; return n; }
+  const n = await entryFromAB(e.ab, e.name); n.moves = e.moves; n.name = e.name; n.fighter = e.fighter; return n;
+}
+function download(ab, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ab], { type: 'model/gltf-binary' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
+const safeName = s => (s || 'fighter').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40);
+
+/* ---------- 画面の切り替え ---------- */
+const SCREENS = {};
+function screen(name) { document.body.className = document.body.className.replace(/\bscr-\w+/g, '').trim() + ' scr-' + name; document.querySelectorAll('.ov').forEach(o => o.classList.toggle('on', o.id === 'ov-' + name)); }
+let viewObj = null; // 計量・入場で表示する GLB
+function showView(scene) { if (viewObj) S.remove(viewObj); viewObj = scene; if (scene) { scene.position.set(0, .12, LANE_Z); scene.rotation.y = 0; scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); S.add(scene); } }
+const platform = new THREE.Group(); {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(.9, .12, .7), new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: .4, metalness: .6 })); m.position.y = .06; m.castShadow = m.receiveShadow = true; platform.add(m);
+  const t = new THREE.Mesh(new THREE.BoxGeometry(.82, .012, .62), new THREE.MeshStandardMaterial({ color: 0x8a939e, roughness: .3, metalness: .8 })); t.position.y = .125; platform.add(t);
+  platform.position.set(0, 0, LANE_Z); platform.visible = false; S.add(platform);
+}
+function clearPlay() { if (P1) { P1.dispose(); P2.dispose(); P1 = P2 = null; } camOverride = null; hideMsg(); }
+
+/* ---------- タイトル ---------- */
+SCREENS.title = async () => {
+  document.body.classList.remove('training', 'modeG');
+  clearPlay(); showView(null); platform.visible = false; game = { mode: 'title' }; screen('title'); drawTitle();
+};
+function drawTitle() {
+  document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('sel', b.dataset.m === MODE));
+  document.querySelectorAll('#diff button').forEach((b, i) => b.classList.toggle('sel', i === diff));
+  const card = (e, el) => { if (!e) { el.innerHTML = '<span class="nm">読み込み中…</span>'; return; }
+    el.innerHTML = '<span class="nm">' + esc(e.name) + '</span><span class="wt">' + (e.sample ? '見本' : kg(e.weight) + ' kg') + '</span>' +
+      '<ol class="mvs">' + e.moves.map((m, i) => '<li>' + ['技', '前＋技', '下＋技'][i] + '：' + (m ? esc(m.name) : '<i>空き</i>') + '</li>').join('') + '</ol>'; };
+  card(ENT.p1, $('c1card')); card(ENT.p2, $('c2card'));
+  $('save1').style.display = ENT.p1 && !ENT.p1.sample ? '' : 'none'; $('reset2').style.display = ENT.p2 && !ENT.p2.sample ? '' : 'none';
+  $('howT').style.display = MODE === 'T' ? '' : 'none'; $('howG').style.display = MODE === 'G' ? '' : 'none';
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+document.querySelectorAll('#modes button').forEach(b => b.onclick = () => { MODE = b.dataset.m; try { localStorage.setItem('crimeFight.mode', MODE); } catch (e) { } drawTitle(); });
+document.querySelectorAll('#diff button').forEach((b, i) => b.onclick = () => { diff = i; try { localStorage.setItem('crimeFight.diff', i); } catch (e) { } drawTitle(); });
+$('start').onclick = async () => { audio(); if (!ENT.p1 || !ENT.p2) return; screen('play'); startMatch(await freshEntry(ENT.p1), await freshEntry(ENT.p2)); };
+$('train').onclick = async () => { audio(); if (!ENT.p1) return; SCREENS.training(); };
+$('load1').onclick = () => $('f1').click(); $('load2').onclick = () => $('f2').click();
+$('save1').onclick = () => { if (ENT.p1 && !ENT.p1.sample) download(ENT.p1.ab, safeName(ENT.p1.name) + '.fighter.glb'); };
+$('reset2').onclick = async () => { await idbSet('p2', null); ENT.p2 = await sampleEntry(); drawTitle(); };
+['1', '2'].forEach(n => { const inp = $('f' + n); inp.onchange = async () => { const f = inp.files[0]; inp.value = ''; if (!f) return; audio(); await importFile(f, 'p' + n); }; });
+async function importFile(f, slot) {
+  const st = $('st'); st.textContent = '読み込み中…（大きいファイルは時間がかかります）';
+  try {
+    const ab = await f.arrayBuffer(), g = GLB.parse(ab), fd = GLB.getFighter(g); propFromJSON(g.json);
+    if (fd && ab.byteLength <= LIMIT_KG * MB) { // 計量済みのファイル：そのまま入場
+      const e = await entryFromAB(ab, fd.name); ENT[slot] = e; await idbSet(slot, { blob: new Blob([ab]), name: e.name }); st.textContent = '';
+      if (slot === 'p1') SCREENS.entry(e); else drawTitle();
+    } else { st.textContent = ''; SCREENS.weigh(ab, f.name.replace(/\.glb$/i, '').replace(/\.fighter$/i, ''), slot, fd); }
+  } catch (e) { st.textContent = '読み込めませんでした：' + e.message; }
+}
+
+/* ---------- 計量 ---------- */
+const OPTS = [
+  ['dedupe', '重なった部品の複製を外す', '見た目は変わりません'],
+  ['strip', 'ゲームで使わない情報を外す（揺れの設定・予備の色）', '見た目は変わりません'],
+  ['hidden', '見えない面を削る（服の下の体・髪の内側）', 'ほぼ変わりません'],
+  ['outline', '髪の輪郭線を外す', '線が消えます'],
+  ['images', '画像を半分の大きさにする', '少しぼやけます'],
+  ['coarse', '髪を粗くする', '毛先が減ります'],
+];
+let W = null; // 計量中の状態
+SCREENS.weigh = async (ab, name, slot, fd) => {
+  clearPlay(); screen('weigh'); platform.visible = true; game = { mode: 'weigh' };
+  const g = GLB.parse(ab), info = GLB.analyze(g);
+  W = { g, info, ab, name: fd ? fd.name : name, slot, fd, opt: {}, vis: null, imgs: null, built: null, weight: ab.byteLength, busy: false, src: name };
+  // 見込み（重さの減り方）
+  const by = c => info.prims.filter(c).reduce((s, p) => s + p.bytes, 0);
+  W.est = { dedupe: by(p => p.dupOf), outline: by(p => p.cat === 'outline' && !p.dupOf), coarse: by(p => p.cat === 'hair' && !p.dupOf) * .4, images: info.images.reduce((s, i) => s + i.bytes, 0) * .55, strip: null, hidden: null };
+  $('wName').value = W.name; $('wPass').classList.remove('on'); $('wStatus').textContent = '';
+  camOverride = () => { const t = performance.now() / 1000; camPos.lerp(new THREE.Vector3(Math.sin(t * .25) * .9, 1.15, LANE_Z + 2.7), .05); camLook.lerp(new THREE.Vector3(0, .95, LANE_Z), .08); cam.position.copy(camPos); cam.lookAt(camLook); };
+  drawWeigh(); readout(ab.byteLength, true);
+  try { showView(await parseScene(ab)); } catch (e) { $('wStatus').textContent = e.message; }
+};
+function drawWeigh() {
+  $('wOpts').innerHTML = OPTS.map(([k, label, note]) => { const e = W.est[k]; return '<label class="opt' + (W.opt[k] ? ' on' : '') + '"><input type="checkbox" data-k="' + k + '"' + (W.opt[k] ? ' checked' : '') + '><span><b>' + label + '</b><small>' + note + '</small></span><em>' + (e == null ? (k === 'hidden' ? '調べます' : '') : '−' + kg(e) + ' kg') + '</em></label>'; }).join('');
+  $('wOpts').querySelectorAll('input').forEach(i => i.onchange = () => toggleOpt(i.dataset.k, i.checked));
+}
+let rollT = null;
+function readout(bytes, instant) {
+  const el = $('wKg'), to = bytes / MB, from = parseFloat(el.textContent) || to;
+  clearInterval(rollT); let k = 0; const N = instant ? 1 : 24;
+  rollT = setInterval(() => { k++; const v = from + (to - from) * ease(k / N) + (k < N ? (Math.random() - .5) * .3 : 0); el.textContent = Math.max(0, v).toFixed(1); if (k % 3 === 0 && k < N) sfx('beep'); if (k >= N) { clearInterval(rollT); el.textContent = to.toFixed(1); judge(bytes); } }, 40);
+  $('wBar').style.width = Math.min(100, to / (LIMIT_KG * 2) * 100) + '%'; $('wBar').classList.toggle('over', to > LIMIT_KG);
+}
+function judge(bytes) {
+  const over = bytes / MB - LIMIT_KG, pass = over <= 0, was = $('wPass').classList.contains('on');
+  $('wJudge').textContent = pass ? '計量パス' : '計量オーバー　あと ' + over.toFixed(1) + ' kg';
+  $('wJudge').className = pass ? 'pass' : 'over';
+  $('wPass').classList.toggle('on', pass); if (pass && !was) sfx('stamp');
+}
+async function toggleOpt(k, on) {
+  if (W.busy) { drawWeigh(); return; }
+  W.busy = true; W.opt[k] = on; const st = $('wStatus');
+  try {
+    if (on && k === 'hidden' && !W.vis) { st.textContent = '見えない面を調べています… 0%'; W.vis = await GLB.visibility(W.g, W.info, R, p => st.textContent = '見えない面を調べています… ' + Math.round(p * 100) + '%');
+      W.est.hidden = W.info.prims.reduce((s, p) => { const v = W.vis[p.key]; return s + (v ? p.bytes * (1 - v.kept / v.nt) : 0); }, 0); }
+    if (on && k === 'images' && !W.imgs) { st.textContent = '画像を縮小しています…'; W.imgs = await GLB.shrinkImages(W.g); }
+    st.textContent = '計量しています…'; await new Promise(r => setTimeout(r, 30));
+    W.built = GLB.build(W.g, W.info, W.opt, W.vis, W.opt.images ? W.imgs : null);
+    if (W.est.strip == null && W.opt.strip) { const o = Object.assign({}, W.opt, { strip: false }); W.est.strip = GLB.build(W.g, W.info, o, W.vis, W.opt.images ? W.imgs : null).byteLength - W.built.byteLength; }
+    W.weight = W.built.byteLength; readout(W.weight); st.textContent = '';
+    showView(await parseScene(W.built));
+  } catch (e) { st.textContent = 'うまく削れませんでした：' + e.message; W.opt[k] = !on; }
+  W.busy = false; drawWeigh();
+}
+$('wCancel').onclick = () => { showView(null); SCREENS.title(); };
+$('wGo').onclick = async () => {
+  if (W.weight > LIMIT_KG * MB) return;
+  const name = ($('wName').value || '').trim().slice(0, 16) || W.name;
+  const now = new Date().toISOString(), base = W.built || W.ab;
+  const data = Object.assign({}, W.fd || {}, { format: 'crime-fight-fighter-v1', name, weightKg: +(base.byteLength / MB).toFixed(2), limitKg: LIMIT_KG, source: W.src, created: (W.fd && W.fd.created) || now, updated: now, moves: (W.fd && W.fd.moves) || [null, null, null] });
+  const ab = GLB.setFighter(base, data), e = await entryFromAB(ab, name);
+  ENT[W.slot] = e; await idbSet(W.slot, { blob: new Blob([ab]), name }); showView(null); platform.visible = false;
+  if (W.slot === 'p1') SCREENS.entry(e); else SCREENS.title();
+};
+
+/* ---------- 入場 ---------- */
+SCREENS.entry = async (e) => {
+  clearPlay(); screen('entry'); game = { mode: 'entry' }; showView(null); platform.visible = false;
+  const f = new Fighter(await freshEntry(e), -1); f.reset(-3.2); f.state = 'walkin'; f.facing = 1; P1 = f;
+  P2 = { render() { }, dispose() { }, x: 0, y: 0, tension: 0, hp: 100, combo: 0, state: 'idle' }; // 入場は1人
+  $('eName').textContent = e.name; $('eKg').textContent = kg(e.weight) + ' kg　計量パス'; $('eBtns').classList.remove('on'); $('eTitle').classList.remove('on');
+  const t0 = performance.now(); sfx('super');
+  camOverride = () => { const t = (performance.now() - t0) / 1000; const x = Math.min(0, -3.2 + t * 1.25);
+    if (P1 && P1.state === 'walkin') { P1.x = x; if (x >= 0) { P1.state = 'idle'; P1.sf = 0; $('eTitle').classList.add('on'); sfx('stamp'); setTimeout(() => $('eBtns').classList.add('on'), 600); } }
+    if (P1 && P1.state !== 'walkin') P1.R.root.rotation.y += (.5 - P1.R.root.rotation.y) * .08;
+    camPos.lerp(new THREE.Vector3(x * .6, 1.25, LANE_Z + 2.6), .06); camLook.lerp(new THREE.Vector3(x * .9, 1.0, LANE_Z), .08); cam.position.copy(camPos); cam.lookAt(camLook); };
+};
+$('eFight').onclick = async () => { const e1 = await freshEntry(ENT.p1), e2 = await freshEntry(ENT.p2); clearPlay(); screen('play'); startMatch(e1, e2); };
+$('eTrain').onclick = () => SCREENS.training();
+
+/* ---------- トレーニング ---------- */
+let REG = null;
+SCREENS.training = async () => {
+  const e1 = await freshEntry(ENT.p1), e2 = await sampleEntry('練習相手'); e2.moves = [null, null, null].map((_, i) => ENT.p2 ? ENT.p2.moves[i] : null);
+  clearPlay(); screen('play'); startTraining(e1, e2); document.body.classList.add('training'); drawDummy(); drawSlots(); $('trInfo').textContent = '技を当てると、ここにダメージが出ます';
+};
+function drawDummy() { $('dummy').innerHTML = '相手：' + Object.entries(DUMMY).map(([k, v]) => '<button data-k="' + k + '" class="' + (k === dummyMode ? 'sel' : '') + '">' + v + '</button>').join(''); $('dummy').querySelectorAll('button').forEach(b => b.onclick = () => { dummyMode = b.dataset.k; drawDummy(); }); }
+function drawSlots() {
+  const e = ENT.p1;
+  $('slots').innerHTML = [0, 1, 2].map(i => { const m = e.moves[i], d = P1 && P1.moves[i];
+    return '<div class="slot"><b>' + ['技1（技）', '技2（前＋技）', '技3（下＋技）'][i] + '</b><span class="nm">' + (m ? esc(m.name) : '<i>空き</i>') + '</span><small>' + (d ? d.summary : '') + '</small>' +
+      '<div class="row"><button data-a="file" data-i="' + i + '">動きを読み込む</button><button data-a="sample" data-i="' + i + '">見本</button>' + (m ? '<button data-a="del" data-i="' + i + '">外す</button>' : '') + '</div></div>'; }).join('');
+  $('slots').querySelectorAll('button').forEach(b => b.onclick = () => { const i = +b.dataset.i; if (b.dataset.a === 'file') { REG = { slot: i }; $('fm').click(); } else if (b.dataset.a === 'sample') sampleMenu(i); else { e.moves[i] = null; P1.moves[i] = null; e.dirty = true; drawSlots(); } });
+}
+function sampleMenu(i) {
+  $('smpl').innerHTML = '<b>見本の動き</b>' + SAMPLE_MOVES.map(([id, n]) => '<button data-id="' + id + '">' + n + '</button>').join('') + '<button data-id="">閉じる</button>'; $('smpl').classList.add('on');
+  $('smpl').querySelectorAll('button').forEach(b => b.onclick = async () => { $('smpl').classList.remove('on'); if (!b.dataset.id) return; await loadSampleMoves(); openReg(i, sampleMoveJSON[b.dataset.id], SAMPLE_MOVES.find(x => x[0] === b.dataset.id)[1]); });
+}
+$('fm').onchange = async () => { const f = $('fm').files[0]; $('fm').value = ''; if (!f || !REG) return; try { openReg(REG.slot, JSON.parse(await f.text()), f.name.replace(/\.json$/i, '')); } catch (e) { $('trInfo').textContent = '読み込めませんでした：' + e.message; } };
+function openReg(slot, json, name) {
+  let clip; try { clip = parseMotion(json); } catch (e) { $('trInfo').textContent = e.message; return; }
+  const sec = clip.frames.length / clip.fps;
+  REG = { slot, clip, sec, name: json.name || name };
+  $('rLen').max = Math.min(MOVE_MAX_SEC, sec).toFixed(1); $('rLen').value = Math.min(MOVE_MAX_SEC, sec).toFixed(1); $('rStart').max = Math.max(0, sec - .3).toFixed(1); $('rStart').value = 0;
+  $('rSpeed').value = '1'; $('rName').value = REG.name.slice(0, 16); $('rSec').textContent = '動きの長さ ' + sec.toFixed(1) + '秒' + (sec > MOVE_MAX_SEC ? '（技は3秒まで。使う区間を選んでください）' : '');
+  $('reg').classList.add('on'); $('trPanel').classList.remove('open'); updReg();
+}
+function updReg() {
+  const st = +$('rStart').value, len = Math.min(+$('rLen').value, REG.sec - st), sp = +$('rSpeed').value;
+  REG.trim = trimClip(REG.clip, st, len); REG.speed = sp;
+  REG.def = makeMoveDef({ name: $('rName').value || REG.name, speed: sp, clip: REG.trim }, P1.P);
+  $('rInfo').textContent = '区間 ' + st.toFixed(1) + '〜' + (st + len).toFixed(1) + '秒（' + len.toFixed(1) + '秒）　' + REG.def.summary;
+  REG.previewT = 0;
+}
+['rStart', 'rLen', 'rSpeed', 'rName'].forEach(id => $(id).oninput = updReg);
+$('rTry').onclick = () => { if (REG && REG.def && P1 && P1.free()) P1.startAtk(REG.def); };
+$('rCancel').onclick = () => { $('reg').classList.remove('on'); REG = null; };
+$('rOk').onclick = () => {
+  const e = ENT.p1, i = REG.slot, name = ($('rName').value || REG.name).trim().slice(0, 16);
+  e.moves[i] = { name, speed: REG.speed, clip: clipToJSON(REG.trim) }; P1.moves[i] = makeMoveDef(e.moves[i], P1.P); e.dirty = true;
+  $('reg').classList.remove('on'); REG = null; drawSlots(); $('trPanel').classList.add('open'); $('trInfo').textContent = '「' + name + '」を登録しました。' + ['技', '前＋技', '下＋技'][i] + 'で出ます';
+};
+$('trExit').onclick = async () => {
+  const e = ENT.p1;
+  if (e.sample) { $('xMsg').textContent = '見本のキャラは保存されません（このあいだだけ使えます）。自分のキャラを取り込むと、技も一緒に保存できます。'; $('xSave').style.display = 'none'; }
+  else {
+    const data = Object.assign({}, e.fighter || {}, { format: 'crime-fight-fighter-v1', name: e.name, moves: e.moves, updated: new Date().toISOString() });
+    e.ab = GLB.setFighter(e.ab, data); e.fighter = data; e.weight = e.ab.byteLength; await idbSet('p1', { blob: new Blob([e.ab]), name: e.name }); e.dirty = false;
+    $('xMsg').textContent = '技を記録しました（この端末のデータを上書き）。ほかの端末で遊ぶときは、ファイルに書き出して持っていけます。'; $('xSave').style.display = '';
+  }
+  $('ov-exit').classList.add('on');
+};
+$('xSave').onclick = () => download(ENT.p1.ab, safeName(ENT.p1.name) + '.fighter.glb');
+$('xFight').onclick = async () => { $('ov-exit').classList.remove('on'); const e1 = await freshEntry(ENT.p1), e2 = await freshEntry(ENT.p2); clearPlay(); screen('play'); startMatch(e1, e2); };
+$('xTitle').onclick = () => { $('ov-exit').classList.remove('on'); SCREENS.title(); };
+
+/* ---------- 結果 ---------- */
+SCREENS.result = (w) => {
+  $('rTitle').textContent = w === P1 ? 'YOU WIN' : w === P2 ? 'YOU LOSE' : 'DRAW';
+  $('rSub').textContent = (w ? w.name + ' の勝利' : '引き分け') + '（' + game.wins[0] + ' - ' + game.wins[1] + '）';
+  $('ov-result').classList.add('on');
+};
+$('again').onclick = async () => { $('ov-result').classList.remove('on'); const e1 = await freshEntry(ENT.p1), e2 = await freshEntry(ENT.p2); clearPlay(); screen('play'); startMatch(e1, e2); };
+$('toTrain').onclick = () => { $('ov-result').classList.remove('on'); SCREENS.training(); };
+$('toTitle').onclick = () => { $('ov-result').classList.remove('on'); SCREENS.title(); };
+$('quit').onclick = () => { if (game.mode === 'training') $('trExit').onclick(); else SCREENS.title(); };
+
+/* ---------- ループ ---------- */
+function resize() { R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); document.body.classList.toggle('portrait', innerHeight > innerWidth && MOBILE); }
+addEventListener('resize', resize); resize();
+let acc = 0, last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000); last = now;
+  const playing = P1 && P1.update && ['intro', 'fight', 'ko', 'training'].includes(game.mode);
+  if (playing) { acc += dt * (game.mode === 'ko' && slowT > 0 ? .3 : 1); while (acc >= DT) { acc -= DT; if (hitstop > 0) { hitstop--; continue; } if (slowT > 0) slowT--; step(); } }
+  else if (P1 && P1.update) { acc += dt; while (acc >= DT) { acc -= DT; P1.sf++; if (P2.update) P2.sf++; } }
+  if (P1) { P1.render(); P2.render(); }
+  for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.userData.t += dt; const t = s.userData.t / s.userData.life; s.scale.setScalar(s.userData.s * (.5 + t)); s.material.opacity = 1 - t; if (t >= 1) { S.remove(s); s.material.dispose(); sparks.splice(i, 1); } }
+  { const pa = dust.geometry.attributes.position; for (let i = 0; i < pa.count; i += 3) { pa.setY(i, pa.getY(i) + .0006); if (pa.getY(i) > 3) pa.setY(i, .1); } pa.needsUpdate = true; }
+  if (viewObj && game.mode === 'weigh') viewObj.rotation.y += dt * .3;
+  updateCamera(); if (P1 && P1.update && game.mode !== 'entry') drawHud(); R.render(S, cam);
+}
+requestAnimationFrame(frame);
+
+/* ---------- 起動 ---------- */
+(async () => {
+  SCREENS.title();
+  try {
+    const s1 = await idbGet('p1'), s2 = await idbGet('p2');
+    const fromSaved = async s => { if (!s) return null; const ab = await s.blob.arrayBuffer(), g = GLB.parse(ab); if (!GLB.getFighter(g)) return null; return entryFromAB(ab, s.name); };
+    ENT.p1 = (await fromSaved(s1).catch(() => null)) || await sampleEntry('スペアボディ（見本）');
+    ENT.p2 = (await fromSaved(s2).catch(() => null)) || await sampleEntry('スペアボディ');
+  } catch (e) { $('st').textContent = '見本を読み込めませんでした：' + e.message; }
+  if (game.mode === 'title') drawTitle();
+})();
+// 確認用（テストスクリプトから状態を読む）
+window.CF_DEBUG = { get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, IN, step: () => { if (hitstop > 0) hitstop--; else step(); }, setDummy: m => dummyMode = m };

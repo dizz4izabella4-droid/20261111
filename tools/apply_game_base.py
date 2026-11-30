@@ -22,6 +22,7 @@ TARGETS = [
     'kumiwake-bou/index.html',
     'glass-breaker/index.html',
     'glass-breaker-fps/index.html',
+    'crime-fight/index.html',
     'dentaku-drill/index.html',
     'nogyo-keihi-drill/index.html',
     'nobiru-hige/index.html',
