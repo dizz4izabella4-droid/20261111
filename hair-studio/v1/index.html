@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hair Studio – アニメ髪（旧版）</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💇</text></svg>">
+<style>
+:root{--bg:#e9ecf2;--panel:#ffffffe6;--pb:#fff;--text:#1d2330;--sub:#5b6577;--line:#cfd5e0;--acc:#d2577a;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#161922;--panel:#1c212ce6;--pb:#1c212c;--text:#e8ebf2;--sub:#98a2b6;--line:#343b4b;--acc:#ff8fb0;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{position:fixed;left:12px;top:calc(12px + env(safe-area-inset-top,0px));width:330px;max-height:calc(100% - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:auto;overscroll-behavior:contain;background:var(--panel);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px;padding:0 14px 12px;z-index:4}
+.hd{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;height:48px;margin:0 -14px;padding:0 14px;background:var(--pb);border-radius:14px 14px 0 0}
+.hd h1{font-size:15px;margin:0;flex:1;white-space:nowrap}
+#mode{width:auto;flex:0 0 auto;font-size:12px;padding:3px 6px}
+#ptg{font-size:12px;padding:4px 10px;white-space:nowrap}
+#exp{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600;font-size:12px;padding:5px 12px;white-space:nowrap}
+#presets{position:sticky;top:48px;z-index:3;display:flex;gap:6px;overflow-x:auto;margin:0 -14px;padding:6px 14px;background:var(--pb);scrollbar-width:none}#presets::-webkit-scrollbar{display:none}
+#presets button{flex:0 0 auto;border-radius:999px;font-size:12px;padding:6px 12px;white-space:nowrap}
+#presets button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+details.grp{border-bottom:1px solid var(--line);padding:2px 0 8px}details.grp>summary{list-style:none;cursor:pointer;padding:8px 0 2px}details.grp>summary::-webkit-details-marker{display:none}
+details.grp>summary::after{content:' ▸';color:var(--sub)}details.grp[open]>summary::after{content:' ▾'}
+.tabs{position:sticky;top:92px;z-index:3;display:flex;flex-wrap:wrap;gap:4px;margin:0 -14px 4px;padding:4px 14px 8px;background:var(--pb);border-bottom:1px solid var(--line)}
+.tabs button{flex:1 1 auto;padding:7px 4px;font-size:12px;white-space:nowrap}
+.tabs button.on{background:var(--acc);border-color:var(--acc);color:var(--pb)}
+.tab{display:none}.tab.on{display:block}
+.gt{font-size:11px;color:var(--acc);margin-top:12px;letter-spacing:.04em;font-weight:600}
+label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--sub);margin-top:7px}
+label b{color:var(--text);font-weight:500;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc);margin:2px 0}
+select,button,input[type=color]{font:inherit;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+select{width:100%}button{cursor:pointer}button:hover{border-color:var(--acc)}
+input[type=color]{padding:0;width:44px;height:28px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.sub{color:var(--sub);font-size:11px;margin-top:6px}
+textarea{width:100%;height:64px;margin-top:6px;font:11px monospace;color:inherit;background:transparent;border:1px solid var(--line);border-radius:8px}
+#stat{margin-top:10px;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
+#panel.shut{overflow:hidden;padding-bottom:0;width:auto}#panel.shut>:not(.hd){display:none}#panel.shut .hd{border-radius:14px}
+#vbar{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:12px;z-index:4;display:flex;gap:6px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(10px)}
+#vbar button{padding:4px 10px;font-size:12px}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:90vw;padding:10px 16px;border-radius:12px;background:var(--pb);border:1px solid var(--line);font-size:13px;z-index:9;display:none}
+@media (max-width:640px){
+ #panel{left:0;right:0;top:auto;bottom:0;width:auto;max-height:none;height:44vh;height:44dvh;border-radius:16px 16px 0 0;border-bottom:0}
+ #panel.tall{height:86vh;height:86dvh}#panel.shut{height:auto}
+ .hd{height:50px;border-radius:16px 16px 0 0;gap:6px}.hd h1{font-size:14px}#presets{top:50px}.tabs{top:94px}#exp{min-height:36px;padding:5px 14px;font-size:13px}
+ #panel.shut .hd{border-radius:16px 16px 0 0;height:calc(50px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px)}
+ button,select{min-height:36px}input[type=range]{height:30px}select,input{font-size:16px}
+ #vbar{top:calc(8px + env(safe-area-inset-top,0px));left:8px;right:8px;gap:4px;padding:5px;justify-content:space-between}#vbar button{min-height:34px;padding:4px 6px;font-size:11px;flex:1 1 auto}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="panel">
+ <div class="hd"><h1>Hair Studio（旧版）</h1>
+  <select id="mode" title="表現モード"><option value="new">アニメ（新）</option><option value="anime" selected>アニメ（旧版）</option><option value="real">リアル</option></select>
+  <button id="exp" title="髪のGLBと設定を書き出す">⤓ 書き出す</button>
+  <button id="ptg">◀</button></div>
+ <div id="presets"></div>
+ <div class="tabs" id="tabs"></div>
+ <div id="tabHold"></div>
+ <div id="stat">準備中…</div>
+</div>
+<div id="vbar"></div>
+<div id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
+<script src="../anime-gen.js"></script>
+<script>
+/* =====================================================================
+   Hair Studio – アニメ髪（v3）
+   基本単位 = 毛束（ロック）メッシュ。先がとがった平たい束を重ねて形を作る。
+   影は「髪全体の塊」から作ったなめらかな法線で付ける（体積場の勾配）。
+   リアル版（ストランド式）は real/ に残してある。
+   ===================================================================== */
+const $=id=>document.getElementById(id),TAU=Math.PI*2,H=[.9,1.05,1];
+const sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+const lerp=(a,b,t)=>a+(b-a)*t;
+const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>Math.hypot(a[0],a[1],a[2]),nrm=a=>{const l=len(a)||1;return[a[0]/l,a[1]/l,a[2]/l]};
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const madd=(a,b,k)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k];
+const vmix=(a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t)];
+/* 極座標：th=頭頂からの角度、ph=方位（π/2=正面+Z、3π/2=後ろ） */
+const dirA=(th,ph)=>[-Math.cos(ph)*Math.sin(th),Math.cos(th),Math.sin(ph)*Math.sin(th)];
+const dFront=ph=>Math.abs(((ph-Math.PI/2+3*Math.PI)%TAU)-Math.PI);
+const UP=[0,1,0];
+
+/* ---------------- three.js ---------------- */
+const renderer=new THREE.WebGLRenderer({canvas:$('cv'),antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(30,1,.1,80);
+const ctl=new THREE.OrbitControls(camera,renderer.domElement);
+ctl.enableDamping=true;ctl.autoRotate=false;ctl.autoRotateSpeed=1.2;ctl.target.set(0,-.9,0);ctl.maxDistance=40;
+const VIEWS={front:[0,.25,1],q:[.75,.25,.75],side:[1,.15,0],back:[.25,.2,-1]};
+function themeBg(){scene.background=new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()||'#e9ecf2')}
+themeBg();matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>setTimeout(themeBg,0));
+scene.add(new THREE.HemisphereLight(0xffffff,0x7a7f90,.5));
+const key=new THREE.DirectionalLight(0xffffff,.55);scene.add(key);scene.add(key.target);
+
+/* ---------------- 頭と体（仮のマネキン／顔GLB） ---------------- */
+const skinM=new THREE.MeshStandardMaterial({color:0xf2cdb8,roughness:.7});
+const MAN=[];const addM=(g,m,x,y,z,sx=1,sy=1,sz=1)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);scene.add(o);MAN.push(o);return o};
+const manHead=addM(new THREE.SphereGeometry(1,96,64),skinM,0,0,0,...H);
+const eyeM=new THREE.MeshStandardMaterial({color:0x2a1d3a,roughness:.4});
+addM(new THREE.SphereGeometry(1,24,16),eyeM,-.32,.02,.88,.09,.12,.04);addM(new THREE.SphereGeometry(1,24,16),eyeM,.32,.02,.88,.09,.12,.04);
+const neck=addM(new THREE.CylinderGeometry(.38,.44,1.5,48),skinM,0,-1.3,-.05);
+const torso=addM(new THREE.SphereGeometry(1,96,64),new THREE.MeshStandardMaterial({color:0x8790ad,roughness:.85}),0,-2.55,-.05,1.5,.75,.62);
+let HEAD=null,headGrp=null;
+const HXF={C:[0,.165,.003],s:10,top:[0,.297,0],name:'(標準の頭)'};
+/* ---------------- パラメータ（既定値・プリセット・生成は anime-gen.js の AnimeHair） ---------------- */
+const PDEF=AnimeHair.PDEF,ODEF=AnimeHair.ODEF,STYLES=AnimeHair.STYLES;
+const P={};for(const k in PDEF)P[k]=PDEF[k][4];
+const COL={...AnimeHair.COL0},OPT={...ODEF};
+let style='pony',seed=11;
+
+const M=AnimeHair.materials(),U=M.U,hairMat=M.hairMat,olMat=M.olMat,headOlMat=M.headOlMat,GM=M.GM,GMF=M.GMF;
+let faceToon=true;
+function applyFaceMats(){const sw=o=>{if(!o.isMesh||o.userData.ol)return;const m=o.userData.orig||o.material;
+  if(faceToon){if(!o.userData.orig){o.userData.orig=m;o.material=new THREE.MeshToonMaterial({color:m.color?m.color.clone():new THREE.Color(1,1,1),map:m.map||null,gradientMap:GMF,vertexColors:!!m.vertexColors})}}
+  else if(o.userData.orig){o.material=o.userData.orig;o.userData.orig=null}};
+ MAN.forEach(sw);if(headGrp)headGrp.traverse(sw)}
+function updateColors(){AnimeHair.applyUniforms(M,P,COL);if(window.olGroup)olGroup.visible=P.ow>.01}
+const syncUniforms=()=>updateColors();
+/* ---------------- 組み立て ---------------- */
+const PARTS=['shell','bangs','side','back','tail','ahoge'],PNAME={shell:'下地',bangs:'前髪',side:'触覚',back:'後ろ髪',tail:'テール',ahoge:'アホ毛'};
+const hairGroup=new THREE.Group(),olGroup=new THREE.Group();window.olGroup=olGroup;scene.add(hairGroup,olGroup);
+let lastBuild=null;
+function clearGroup(g){while(g.children.length){const o=g.children.pop();if(o.geometry&&!o.userData.shared)o.geometry.dispose()}}
+let lastRes=null,ornNow=null;
+function build(){const t0=performance.now(),res=AnimeHair.build({mode:'anime',style,seed,params:P,options:OPT,colors:COL},HEAD,M);
+ clearGroup(hairGroup);clearGroup(olGroup);if(ornNow){scene.remove(ornNow);ornNow.traverse(o=>{if(o.geometry&&!o.userData.ol)o.geometry.dispose()})}
+ const mm=AnimeHair.meshes(res,M);mm.hair.children.slice().forEach(o=>hairGroup.add(o));mm.ol.children.slice().forEach(o=>{o.userData.shared=true;olGroup.add(o)});
+ ornNow=res.orn;scene.add(ornNow);lastRes=res;olGroup.visible=P.ow>.01;measure();layout();
+ $('stat').textContent=`${STYLES[style].name} ／ 毛束 ${res.locks} 本 ／ 約 ${(res.tris/1000).toFixed(1)}k 三角形 ／ ${Math.round(performance.now()-t0)} ms`}
+let bt=0;const rebuild=()=>{clearTimeout(bt);bt=setTimeout(()=>{try{build()}catch(e){console.error(e);$('stat').textContent='生成エラー：'+e.message}},50)};
+const REBUILD=new Set(['root','strand','bell','tuck','hts','puff','rlift','messy','bgsub','bgvol','bgin','bggap','sdin','split','fsh','step','loose','amt','blen','flare','curl','vol','tieH','tieW','tlen','tamt','tflare','tcurl','tieR','bglen','bgn','bgpart','bgflow','bgjag','bgw','sdlen','sdn','aho','lw','lt','twist','grp']);
+
+/* ---------------- 顔GLB ---------------- */
+function faceMsg(t){const e=$('faceInfo');if(e)e.textContent=t}
+function loadHead(buf,label){new THREE.GLTFLoader().parse(buf,'',g=>{
+ try{const root=g.scene,ms=[];root.traverse(o=>{if(o.isMesh)ms.push(o)});const vc=o=>o.geometry.attributes.position.count;
+  const head=ms.find(o=>o.name==='Head')||ms.filter(o=>/head|face|skull|顔|頭/i.test(o.name)).sort((a,b)=>vc(b)-vc(a))[0]||ms.sort((a,b)=>vc(b)-vc(a))[0];
+  const pa=head.geometry.attributes.position,arr=new Float32Array(pa.count*3);for(let i=0;i<pa.count;i++){arr[i*3]=pa.getX(i);arr[i*3+1]=pa.getY(i);arr[i*3+2]=pa.getZ(i)}
+  HEAD=AnimeHair.headTable(arr);const C=HEAD.C,s=HEAD.s;Object.assign(HXF,{C,s,top:HEAD.top,name:label||head.name||'head'});
+  if(headGrp)scene.remove(headGrp);headGrp=root;root.scale.setScalar(s);root.position.set(-C[0]*s,-C[1]*s,-C[2]*s);
+  const hm=[];root.traverse(o=>{if(o.isMesh&&o.material)hm.push(o)});
+  hm.forEach(o=>{const m=o.material;if(m.map){m.map.encoding=THREE.LinearEncoding;m.map.needsUpdate=true}m.metalness=0;m.roughness=.7;
+   if(o.geometry.attributes.normal){const ol=new THREE.Mesh(o.geometry,headOlMat);ol.userData.ol=true;o.add(ol)}});
+  scene.add(root);MAN.forEach(o=>{if(o!==torso&&o!==neck)o.visible=false});
+  neck.position.y=HEAD.neckY;torso.position.y=HEAD.torsoY;
+  faceMsg('読込済：'+HXF.name);applyFaceMats()}catch(e){HEAD=null;console.error(e);faceMsg('読込に失敗：顔のメッシュが見つかりません')}
+ rebuild()},e=>{console.error(e);faceMsg('読込に失敗：GLBを開けません');rebuild()})}
+let FACES=[];const FBASE='../../elena-head/faces/';
+async function loadFace(id){if(id==='none'){HEAD=null;if(headGrp){scene.remove(headGrp);headGrp=null}MAN.forEach(o=>o.visible=true);neck.position.y=-1.3;torso.position.y=-2.55;faceMsg('標準の頭（仮のマネキン）');rebuild();return}
+ const f=FACES.find(x=>x.id===id);if(!f)return;faceMsg('読込中…');
+ try{const r=await fetch(FBASE+f.file);if(!r.ok)throw 0;loadHead(await r.arrayBuffer(),f.label)}catch(e){faceMsg('この環境では顔ファイルを取得できません（GLBをドロップしてください）');rebuild()}}
+async function initFaces(){const se=$('face');try{const r=await fetch(FBASE+'faces.json');if(!r.ok)throw 0;FACES=await r.json()}catch(e){FACES=[]}
+ se.innerHTML='';[['none','標準の頭（仮）']].concat(FACES.map(f=>[f.id,f.label+'　'+(f.note||'')])).forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;se.appendChild(o)});
+ const def=FACES.find(f=>f.id==='sample2')||FACES[0];se.value=def?def.id:'none';await loadFace(se.value)}
+
+/* ---------------- 書き出し（GLB＋設定JSON） ---------------- */
+function exportCfg(){return JSON.stringify({version:3,mode:'anime',style,seed,params:P,options:OPT,colors:COL},null,1)}
+function importCfg(t){try{const o=JSON.parse(t);if(o.style&&STYLES[o.style])style=o.style;if(o.seed!==undefined)seed=o.seed|0;Object.assign(P,o.params||{});Object.assign(OPT,o.options||{});Object.assign(COL,o.colors||{});refreshUI();syncUniforms();build()}catch(e){toast('設定の読込に失敗しました')}}
+function bakedGroup(withOutline){const G=new THREE.Group();G.name='Hair';const arr=AnimeHair.bake(lastRes,M,HXF,withOutline),mats={};let tris=0;
+ const mat=new THREE.MeshStandardMaterial({name:'hair',vertexColors:true,roughness:.6,metalness:0});
+ arr.forEach(a=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(a.P,3));g.setAttribute('normal',new THREE.BufferAttribute(a.N,3));
+  if(a.C){const c=new Float32Array(a.C.length);for(let i=0;i<c.length;i++)c[i]=a.C[i]/255;g.setAttribute('color',new THREE.BufferAttribute(c,3))}
+  if(a.UV)g.setAttribute('uv',new THREE.BufferAttribute(a.UV,2));g.setIndex(new THREE.BufferAttribute(a.I,1));
+  let m=mat;if(a.matDef){const d=a.matDef;m=mats[d.name]||(mats[d.name]=d.unlit?new THREE.MeshBasicMaterial({name:d.name,color:new THREE.Color().fromArray(d.color)}):new THREE.MeshStandardMaterial({name:d.name,color:new THREE.Color().fromArray(d.color),roughness:.5}))}
+  const mm=new THREE.Mesh(g,m);mm.name=a.name;G.add(mm);tris+=a.I.length/3});
+ G.userData=Object.assign(AnimeHair.meta(lastRes,HXF,HXF.name),{triangles:tris});return{G,tris}}
+const CRCT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=u=>{let c=~0;for(let i=0;i<u.length;i++)c=CRCT[(c^u[i])&255]^(c>>>8);return~c>>>0};
+function makeZip(files){const enc=new TextEncoder(),chunks=[],cen=[];let off=0;
+ for(const[name,data]of files){const nb=enc.encode(name),crc=crc32(data),h=new DataView(new ArrayBuffer(30));
+  h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,nb.length,true);chunks.push(new Uint8Array(h.buffer),nb,data);
+  const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,nb.length,true);c.setUint32(42,off,true);
+  cen.push(new Uint8Array(c.buffer),nb);off+=30+nb.length+data.length}
+ const csz=cen.reduce((a,b)=>a+b.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,csz,true);e.setUint32(16,off,true);
+ return new Blob([...chunks,...cen,new Uint8Array(e.buffer)],{type:'application/zip'})}
+let exportOutline=true;
+async function exportHair(kind){try{const files=[];
+  if(kind!=='json'){const{G,tris}=bakedGroup(exportOutline),buf=await new Promise(ok=>new THREE.GLTFExporter().parse(G,ok,{binary:true}));files.push(['hair_anime.glb',new Uint8Array(buf)]);
+   toast(`出力：${tris.toLocaleString()} 三角形／GLB ${(buf.byteLength/1e6).toFixed(1)}MB（髪のみ・頭部と同じ原点・メートル単位）`)}
+  if(kind!=='glb')files.push(['hair-settings.json',new TextEncoder().encode(exportCfg())]);
+  let dl=null;try{dl=typeof claude!=='undefined'&&claude.use?await claude.use('downloads'):null}catch(e){dl=null}
+  if(dl)await dl.save({filename:'hair-anime-export.zip',data:makeZip(files)});
+  else for(const[n,d]of files){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([d]));a.download=n;document.body.appendChild(a);a.click();a.remove();await new Promise(r=>setTimeout(r,300))}
+ }catch(e){toast(e&&e.code==='declined'?'保存をキャンセルしました':'書き出しに失敗：'+((e&&e.message)||e))}}
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',4500)}
+
+/* ---------------- UI ---------------- */
+const TABS=[
+ ['髪型',[['後ろ髪',['amt','blen','step','flare','curl','vol','hts','bell','tuck','root','#hem']],['ボリューム・ふんわり感',['puff','rlift','messy']],['結び目・テール',['tieH','tieW','tieR','hsplit','tlen','tamt','tflare','tlift','tcurl']],['髪飾り',['#orn','ornS']],['束の並び・初期化',['#style']]]],
+ ['前髪・顔まわり',[['前髪',['#bang','bglen','bgn','bgsub','bgw','bggap','bgvol','bgin','bgpart','bgflow','bgjag']],['触覚・アホ毛・後れ毛',['sdlen','sdn','sdw','sdin','#sdcut','aho','loose']],['束の形',['lw','lt','twist','split']]]],
+ ['色・塗り',[['髪色',['#color']],['影',['sh1','sh2','edge','shCool','soft','grp','det','blade','strand','aok','inner','line','fsh']],['天使の輪',['rs','ring2','rp','rw','rj']],['光・輪郭線',['rim','lh','lv','ow','#olc']]]],
+ ['表示・出力',[['顔モデル',['#face']],['視点',['#view']],['書き出し',['#export']],['設定',['#cfg']]]]];
+const mk=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!==undefined)e.textContent=txt;return e};
+const fmt=(k,v)=>PDEF[k][3]>=1?String(Math.round(v)):(+v).toFixed(PDEF[k][3]<.01?3:2);
+const SL={};
+function slider(k){const[lab,mn,mx,stp]=PDEF[k],lb=mk('label'),b=mk('b'),i=mk('input');i.type='range';i.min=mn;i.max=mx;i.step=stp;i.value=P[k];b.textContent=fmt(k,P[k]);lb.append(lab,b);
+ i.oninput=()=>{P[k]=+i.value;b.textContent=fmt(k,P[k]);syncUniforms();if(REBUILD.has(k))rebuild()};SL[k]={i,b};return[lb,i]}
+function colorRow(key,label,sw){const r=mk('div','row');r.append(mk('span','sub',label));const c=mk('input');c.type='color';c.value=COL[key];c.oninput=()=>{COL[key]=c.value;updateColors();if(key==='orn')rebuild()};r.appendChild(c);SL['c_'+key]={c};
+ (sw||[]).forEach(([n,v,t2])=>{const b=mk('button',null,n);b.onclick=()=>{COL[key]=v;c.value=v;if(t2){COL.tip=t2;SL.c_tip.c.value=t2}updateColors()};r.appendChild(b)});return r}
+function special(id){const W=mk('div');
+ if(id==='#style'){const r=mk('div','row'),b1=mk('button',null,'🎲 束の並びを変える'),b2=mk('button',null,'初期値に戻す');b1.onclick=()=>{seed=(Math.random()*1e6)|0;rebuild()};b2.onclick=()=>applyStyle(style,true);r.append(b1,b2);W.append(r)}
+ if(id==='#color'){W.append(colorRow('col','根元',[['黒','#26222e','#4b4766'],['茶','#7a4a3a','#d9a07e'],['金','#e0b45a','#fff0b8'],['銀','#b9bccb','#eef1ff'],['ピンク','#e48aa5','#ffd2de'],['青','#3d5ab8','#8fb6ff']]),colorRow('tip','毛先'))}
+ if(id==='#olc')W.append(colorRow('olc','輪郭線の色'));
+ const sel=(key,opts,label)=>{const lb=mk('label',null,label),s=mk('select');opts.forEach(([v,t])=>{const o=mk('option',null,t);o.value=v;s.appendChild(o)});s.value=OPT[key];s.onchange=()=>{OPT[key]=s.value;rebuild()};SL['o_'+key]={s};W.append(lb,s)};
+ const chk=(key,label)=>{const r=mk('div','row'),cb=mk('input');cb.type='checkbox';cb.checked=!!OPT[key];cb.onchange=()=>{OPT[key]=cb.checked?1:0;rebuild()};SL['o_'+key]={cb};r.append(cb,label);W.appendChild(r)};
+ if(id==='#bang')sel('bang',[['std','標準（とがった束）'],['pattsun','ぱっつん（切りそろえ）'],['see','シースルー（すき間あり）'],['center','センター分け'],['side','流し前髪']],'前髪の種類');
+ if(id==='#hem')chk('hemCut','裾を切りそろえる');
+ if(id==='#sdcut')chk('sdCut','触覚を切りそろえる（姫毛）');
+ if(id==='#orn'){sel('orn',[['none','なし'],['band','ゴム'],['clasp','筒形の留め具'],['ribbon','リボン']],'結び目の髪飾り');chk('pin','ヘアピン（前髪の横）');W.append(colorRow('orn','髪飾りの色',[['黒','#1c1c24'],['赤','#c43b55'],['金','#d9b25a'],['白','#f2f0f5'],['紺','#2b3a6e']]))}
+ if(id==='#face'){const s=mk('select');s.id='face';s.onchange=()=>loadFace(s.value);const i=mk('div','sub');i.id='faceInfo';
+  const r=mk('div','row'),cb=mk('input');cb.type='checkbox';cb.checked=faceToon;cb.onchange=()=>{faceToon=cb.checked;applyFaceMats()};r.append(cb,'顔もアニメ塗りにする');
+  const f=mk('input');f.type='file';f.accept='.glb';f.style.fontSize='11px';f.onchange=e=>{const x=e.target.files[0];if(x)x.arrayBuffer().then(b=>loadHead(b,x.name))};
+  W.append(s,i,r,mk('div','sub','手持ちの顔GLBを読む（画面へのドロップでも可）'),f)}
+ if(id==='#view'){const r=mk('div','row');[['正面','front'],['斜め','q'],['横','side'],['後ろ','back']].forEach(([t,v])=>{const b=mk('button',null,t);b.onclick=()=>setView(v);r.appendChild(b)});
+  const r2=mk('div','row'),cb=mk('input');cb.type='checkbox';cb.checked=lightFollow;cb.onchange=()=>lightFollow=cb.checked;r2.append(cb,'光をカメラに合わせて動かす');W.append(r,r2)}
+ if(id==='#export'){const r=mk('div','row'),cb=mk('input');cb.type='checkbox';cb.checked=exportOutline;cb.onchange=()=>exportOutline=cb.checked;r.append(cb,'輪郭線メッシュも入れる');
+  const r2=mk('div','row'),b1=mk('button',null,'GLB＋設定を書き出す'),b2=mk('button',null,'GLBのみ');b1.onclick=()=>exportHair('all');b2.onclick=()=>exportHair('glb');r2.append(b1,b2);
+  W.append(r,r2,mk('div','sub','髪だけを出力します。頭部モデルと同じ原点・メートル単位。法線はセル塗り用のなめらかな法線、色は頂点カラーに焼き込み'))}
+ if(id==='#cfg'){const ta=mk('textarea');ta.placeholder='設定JSON';const r=mk('div','row'),b1=mk('button',null,'設定を出力'),b2=mk('button',null,'設定を読込');b1.onclick=()=>ta.value=exportCfg();b2.onclick=()=>importCfg(ta.value);r.append(b1,b2);W.append(r,ta)}
+ return W}
+function buildUI(){const bar=$('tabs'),hold=$('tabHold'),pr=$('presets');
+ Object.entries(STYLES).forEach(([k,v])=>{const b=mk('button',null,v.short||v.name);b.title=v.name;b.dataset.st=k;b.onclick=()=>applyStyle(k);pr.appendChild(b)});
+ TABS.forEach(([tn,grps],ti)=>{const b=mk('button',null,tn),tab=mk('div','tab');bar.appendChild(b);hold.appendChild(tab);
+  grps.forEach(([gn,ids],gi)=>{const d=mk('details','grp'),su=mk('summary','gt',gn);d.appendChild(su);if(!gi||!mob())d.open=true;ids.forEach(id=>{if(id[0]==='#')d.appendChild(special(id));else d.append(...slider(id))});tab.appendChild(d)});
+  b.onclick=()=>{bar.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));hold.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===tab))};if(!ti)b.click()})}
+function refreshUI(){for(const k in PDEF)if(SL[k]){SL[k].i.value=P[k];SL[k].b.textContent=fmt(k,P[k])}for(const k in OPT){const e=SL['o_'+k];if(!e)continue;if(e.s)e.s.value=OPT[k];if(e.cb)e.cb.checked=!!OPT[k]}for(const k in COL)if(SL['c_'+k])SL['c_'+k].c.value=COL[k];document.querySelectorAll('#presets button').forEach(b=>b.classList.toggle('on',b.dataset.st===style))}
+function applyStyle(id,reset){style=id;const st=STYLES[id];for(const k in PDEF)P[k]=PDEF[k][4];Object.assign(P,st.v);Object.assign(OPT,ODEF,st.o||{});Object.assign(COL,st.col||{});refreshUI();syncUniforms();build()}
+$('mode').onchange=e=>{const v=e.target.value;if(v==='real')location.href='../real/';if(v==='new')location.href='../'};
+
+/* ---------------- カメラ・レイアウト・光 ---------------- */
+let lightFollow=true,zoomed=false;const TF=Math.tan(15*Math.PI/180),PNL=$('panel'),mob=()=>matchMedia('(max-width:640px)').matches;let shut=false,tall=false;
+let BOX={c:[0,-.8,0],h:4.6,w:3};
+function measure(){const b=new THREE.Box3().setFromObject(hairGroup);b.expandByPoint(new THREE.Vector3(0,1.15,0));b.expandByPoint(new THREE.Vector3(0,-1.6,0));
+ const c=b.getCenter(new THREE.Vector3());BOX={c:[0,c.y,0],h:(b.max.y-b.min.y)*1.12,w:Math.max(b.max.x-b.min.x,b.max.z-b.min.z)*1.1}}
+function fitDist(){const W=innerWidth,Hh=innerHeight,r=PNL.getBoundingClientRect();let aw=W,ah=Hh;if(!shut){if(mob())ah=Math.max(260,r.top-56);else aw=Math.max(240,W-r.right)}
+ return Math.max(BOX.h*Hh/(2*TF*ah),BOX.w*Hh/(2*TF*aw))+BOX.w*.5}
+function setView(k){zoomed=false;const v=new THREE.Vector3(...VIEWS[k]).normalize().multiplyScalar(fitDist());camera.position.copy(ctl.target).add(v);ctl.update()}
+function layout(){const W=innerWidth,Hh=innerHeight,r=PNL.getBoundingClientRect();let x=0,y=0;if(!shut){if(mob())y=Math.max(0,Hh-r.top-56)/2;else x=-r.right/2}
+ if(x||y)camera.setViewOffset(W,Hh,x,y,W,Hh);else camera.clearViewOffset();
+ const dy=BOX.c[1]-ctl.target.y;ctl.target.y=BOX.c[1];camera.position.y+=dy;
+ if(!zoomed){const d=camera.position.clone().sub(ctl.target).normalize();camera.position.copy(ctl.target).addScaledVector(d,fitDist())}ctl.update()}
+$('cv').addEventListener('wheel',()=>zoomed=true,{passive:true});$('cv').addEventListener('touchstart',e=>{if(e.touches.length>1)zoomed=true},{passive:true});
+function applyPanel(){PNL.classList.toggle('tall',tall&&!shut&&mob());PNL.classList.toggle('shut',shut);$('ptg').textContent=mob()?(shut?'開く ▲':tall?'縮める ▼':'広げる ▲'):(shut?'▶ 開く':'◀');layout()}
+$('ptg').onclick=()=>{if(mob()){if(shut){shut=false;tall=false}else if(!tall)tall=true;else{tall=false;shut=true}}else shut=!shut;applyPanel()};
+(function(){const vb=$('vbar');[['正面','front'],['斜め','q'],['横','side'],['後ろ','back']].forEach(([t,v])=>{const b=mk('button',null,t);b.onclick=()=>setView(v);vb.appendChild(b)});
+ const ar=mk('button',null,'回転 OFF');ar.onclick=()=>{ctl.autoRotate=!ctl.autoRotate;ar.textContent='回転 '+(ctl.autoRotate?'ON':'OFF')};vb.appendChild(ar);
+ $('exp').onclick=async e=>{e.target.disabled=true;await exportHair('all');e.target.disabled=false}})();
+function resize(){renderer.setSize(innerWidth,innerHeight,false);renderer.getDrawingBufferSize(U.uRes.value);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();applyPanel()}
+addEventListener('resize',resize);
+['dragover','drop'].forEach(t=>addEventListener(t,ev=>{ev.preventDefault();if(t==='drop'){const f=ev.dataTransfer.files[0];if(f&&/\.glb$/i.test(f.name)){faceMsg('読込中…');f.arrayBuffer().then(b=>loadHead(b,f.name))}else toast('.glb ファイルをドロップしてください')}}));
+const tmpV=new THREE.Vector3();
+function updateLight(){let L;if(lightFollow)L=AnimeHair.followLight(M,P,camera,ctl.target);else{L=new THREE.Vector3(Math.sin(P.lh)*Math.cos(P.lv),Math.sin(P.lv),Math.cos(P.lh)*Math.cos(P.lv));U.uL.value.copy(L);U.uLr.value.set(-L.x,.25,-L.z).normalize()}
+ key.position.copy(L).multiplyScalar(10);key.target.position.set(0,0,0)}
+
+buildUI();syncUniforms();applyStyle('pony');resize();setView('q');initFaces();
+(function loop(){requestAnimationFrame(loop);ctl.update();updateLight();renderer.render(scene,camera)})();
+</script>
+</body>
+</html>
