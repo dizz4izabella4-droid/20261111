@@ -89,12 +89,12 @@ const GDEF={
  len:['長さ（裾の高さ。0≒目の高さ）',-1.2,5,.01,1.1],front:['前下がり（－で前上がり）',-1,1,.01,.2],
  bulge:['ふくらみ',0,1,.01,.5],bulgeAt:['ふくらむ位置（小さいほど上）',.1,1,.01,.45],tuck:['毛先：内巻き（＋）／外ハネ（－）',-1,1,.01,.3],
  wave:['うねり',0,1,.01,0],tipVar:['毛先の長さのばらつき',0,1,.01,.4],tipSharp:['毛先のとがり',0,1,.01,.7],sub:['毛先を割る本数',1,4,1,1],messy:['毛先の散り',0,1,.01,.1],
- curve:['まっすぐ（0）↔ 曲線（1）',0,1,.01,.7],bangW:['前髪の幅（度。0=前髪なし）',0,200,1,0],lenF:['前の長さ（前髪）',-1.2,3,.01,-.22],bangSoft:['前髪から横へのつながりの幅（度）',5,120,1,35],bangSub:['前髪の毛先を割る本数',1,4,1,1],bangWm:['前髪の束の太さ（倍）',.5,2,.01,1],bangPart:['前髪の分け目の効き',0,1,.01,1],w:['束の太さ',.02,.45,.005,.18],t:['束の厚み',.15,1,.01,.38],split:['毛先の割れ',0,1,.01,.2],
+ curve:['まっすぐ（0）↔ 曲線（1）',0,1,.01,.7],bangW:['前髪の幅（度。0=前髪なし）',0,200,1,0],lenF:['前の長さ（前髪）',-1.2,3,.01,-.22],bangSoft:['前髪から横へのつながりの幅（度）',5,120,1,35],bangSub:['前髪の毛先を割る本数',1,4,1,1],bangWm:['前髪の束の太さ（倍）',.5,2,.01,1],bangPart:['前髪の分け目の効き',0,1,.01,1],sideW:['サイドの広がり（－ですぼめる）',-1,1,.01,0],sideFwd:['サイドを顔側へ寄せる',0,1,.01,0],w:['束の太さ',.02,.45,.005,.18],t:['束の厚み',.15,1,.01,.38],split:['毛先の割れ',0,1,.01,.2],
  tieTh:['結び目の高さ（0=頭頂）',.3,2.3,.01,1.9],tiePh:['結び目の向き（180=後ろ）',-180,180,1,180],tieR:['結び目の太さ',.04,.25,.005,.1],
  tlen:['テールの長さ',.5,5,.01,2.2],tamt:['テールの束の数',4,60,1,24],tflare:['テールの広がり',0,1,.01,.3],tcurl:['テールのカール',-1,1,.01,.2],tlift:['テールの持ち上がり',0,1,.01,.3],
  aho:['本数',1,3,1,1]};
 /* 種類ごとの既定値と、使う項目 */
-const GK={root:['n','layers','rT0','rT1','rPh','rW'],flow:['fDown','fWhorl','fSweep','fPart','exit','lift','vol'],shape:['curve','bangW','lenF','bangSoft','bangSub','bangWm','bangPart','len','front','bulge','bulgeAt','tuck','wave','tipVar','tipSharp','sub','messy'],lock:['w','t','split'],tie:['tieTh','tiePh','tieR','tlen','tamt','tflare','tcurl','tlift']};
+const GK={root:['n','layers','rT0','rT1','rPh','rW'],flow:['fDown','fWhorl','fSweep','fPart','exit','lift','vol'],shape:['curve','bangW','lenF','bangSoft','bangSub','bangWm','bangPart','sideW','sideFwd','len','front','bulge','bulgeAt','tuck','wave','tipVar','tipSharp','sub','messy'],lock:['w','t','split'],tie:['tieTh','tiePh','tieR','tlen','tamt','tflare','tcurl','tlift']};
 const GTYPES={
  hang:{name:'下ろす髪',sec:['root','flow','shape','lock'],d:{}},
  bangs:{name:'前髪',sec:['root','flow','shape','lock'],d:{n:16,layers:2,rT0:.12,rT1:.8,rPh:0,rW:110,fWhorl:.2,fPart:.45,exit:.95,lift:.35,vol:.5,len:-.22,front:0,bulge:.15,bulgeAt:.3,tuck:.25,tipVar:.45,tipSharp:.75,sub:2,w:.2,split:.1}},
@@ -443,7 +443,7 @@ function gRoots(g,n,salt,r){const out=[],c=phOf(g.rPh),W=g.rW*D2R,t0=Math.min(g.
 function bangWt(g,th0,ph0,s,F){if(!(g.bangW>0))return 0;let q=dirA(th0,ph0),pv=null;for(let i=0;i<60&&toTP(q)[0]<.9;i++){const v=flowAt(q,g,s,pv,F);pv=v;q=nrm(madd(q,v,.035))}
  return 1-sm(g.bangW/2,g.bangW/2+g.bangSoft,dFront(toTP(q)[1])/D2R)}
 function gLock(L,g,th0,ph0,s,ly,r,F,part,sb){const Y=LY[ly],lv=LV[ly],rnd=r(),pts=[];
- const bw=sb&&sb.bw!==undefined?sb.bw:bangWt(g,th0,ph0,s,F);if(g.layBang&&ly!=='mid'&&r()>bw*1.4)return;const ex=lerp(g.exit,.95,bw)+(rnd-.5)*.08,gl=lerp(g.len,g.lenF,bw);let d=dirA(th0,ph0),lam=0,prev=null;
+ const bw=sb&&sb.bw!==undefined?sb.bw:bangWt(g,th0,ph0,s,F);if(g.layBang&&ly!=='mid'&&r()>bw*2.2)return;const ex=lerp(g.exit,.95,bw)+(rnd-.5)*.08,gl=lerp(g.len,g.lenF,sm(.4,.85,bw));let d=dirA(th0,ph0),lam=0,prev=null;
  for(let i=0;i<140;i++){const th=toTP(d)[0];
   const o=.012+(.02+.17*g.vol)*lv*(.35+.65*sm(0,1.2,th))*(.25+.75*sm(0,.18,lam))+g.lift*.07*lv*Math.sin(Math.PI*Math.min(1,lam/.6));
   if(i%2===0||th>=ex||lam>ex*1.8+.6)pts.push(madd(surf(d),d,o));if(th>=ex||lam>ex*1.8+.6)break;
@@ -453,17 +453,17 @@ function gLock(L,g,th0,ph0,s,ly,r,F,part,sb){const Y=LY[ly],lv=LV[ly],rnd=r(),pt
  const lt=pts.length>1?nrm(sub(E,pts[pts.length-2])):hd,latK=dot(lt,sd),mo=(r()-.5)*g.messy,md=(r()-.5)*g.messy,wo=r()*6;
  if(Ls>.05){const PT=Math.max(8,Math.round(Ls/.08)),bA=g.bulgeAt,fr=(part==='back'?1-.5*sm(.5,.75,wF):1)*(1-.85*bw),Lc=Math.min(1.2,Ls),off=mul(g.tipOff,1);off[0]*=s;
   const HH=[];for(let j=1;j<=PT;j++){const t=j/PT,y0=E[1]-Ls*t,b=(1-Math.pow(1-Math.min(1,t/bA),2))*(1-.5*sm(bA,1,t)),tk=sm(.55,1,t);
-   const R=rE+g.bulge*.4*lv*b*fr-lerp(g.tuck,.3,bw)*.25*tk*tk*Lc+mo*.08*sm(.7,1,t),y=y0+Math.abs(g.tuck)*.08*sm(.8,1,t)*Lc;
+   const dF=dFront(Math.atan2(E[2],-E[0]))/D2R,sk=sm(35,70,dF)*(1-sm(115,160,dF))*(1-bw),R=rE+g.bulge*.4*lv*b*fr+g.sideW*.35*lv*sk*Math.sin(Math.PI*Math.min(1,t*1.1))-lerp(g.tuck,.3,bw)*.25*tk*tk*Lc+mo*.08*sm(.7,1,t),y=y0+Math.abs(g.tuck)*.08*sm(.8,1,t)*Lc;
    const lat=latK*.3*Ls*t*(1-.5*t)+s*g.fSweep*.25*Ls*t+g.wave*.07*Math.sin(t*Ls*5+wo)*sm(0,.2,t)+md*.08*sm(.7,1,t),k=Math.pow(t,1.5);
-   HH.push([hd[0]*R+sd[0]*lat+off[0]*k,y+off[1]*k,hd[2]*R+sd[2]*lat+off[2]*k])}
+   const fw=g.sideFwd*sk*(.25+.35*sm(0,.6,t))*Lc,fz=[0,0,1];HH.push([hd[0]*R+sd[0]*lat+off[0]*k-hd[0]*fw*.35,y+off[1]*k,hd[2]*R+sd[2]*lat+off[2]*k+fw]);if(0)HH.push([hd[0]*R+sd[0]*lat+off[0]*k,y+off[1]*k,hd[2]*R+sd[2]*lat+off[2]*k])}
   const T1=HH[HH.length-1];HH.forEach((q,j)=>{const t=(j+1)/PT;pts.push(pushOut(vmix(vmix(E,T1,t),q,g.curve),.03))})}
  if(pts.length<3)return;
  if(sb&&sb.so){const n=pts.length,q=pts.map(p=>p.slice());for(let i=0;i<n;i++){const T=nrm(sub(q[Math.min(n-1,i+1)],q[Math.max(0,i-1)])),O=nrm(q[i]),Sd=nrm(cross(T,O)),u=i/(n-1);pts[i]=pushOut(madd(q[i],Sd,sb.so*sm(.25,1,u)),.02)}}
- L.push({ly,part,pts,w:g.w*LWm[ly]*P.lw*(sb?sb.wm:1)*lerp(1,g.bangWm,bw),t:g.t,tip:g.cut?'cut':'point',ts:g.cut?1:.95-.6*g.tipSharp,ctr:headCtr,layer:Y.dark,rnd,bulge:.05,cres:.9})}
+ L.push({ly,part,pts,w:g.w*LWm[ly]*P.lw*(sb?sb.wm:1)*lerp(1,g.bangWm,sm(0,.45,bw))*(1+.25*sm(.05,.3,bw)*(1-sm(.5,.9,bw))),t:g.t,tip:g.cut?'cut':'point',ts:g.cut?1:.95-.6*g.tipSharp,ctr:headCtr,layer:Y.dark,rnd,bulge:.05,cres:.9})}
 function gHang(L,g,r,F,info){const part=g.type==='bangs'?'bangs':g.type==='side'?'side':'back',S=Math.max(1,Math.round(g.sub)),sides=g.mirror?[1,-1]:[1];
  for(const[ly,k,salt]of LSET[Math.max(1,Math.min(3,Math.round(g.layers)))])for(const s of sides){const gg=Object.assign({},g,s<0?{rPh:-g.rPh}:{});if(g.rMode==='point')gg._pc=dirA(Math.max(.002,gg.rT0),phOf(gg.rPh));
   for(const[th0,ph0]of gRoots(gg,Math.max(1,Math.round(g.n*k*F.amt)),salt,r)){const n0=L.length;
-   const bw=bangWt(gg,th0,ph0,s,F),S2=bw>.5?Math.max(1,Math.round(g.bangSub)):S;
+   const bw=bangWt(gg,th0,ph0,s,F),S2=bw>.12?Math.max(1,Math.round(g.bangSub)):S;
    if(S2===1)gLock(L,gg,th0,ph0,s,ly,r,F,part,{wm:1,dl:0,bw});
    else{const lead=Math.floor(r()*S2),sd=r()*1e9|0;for(let q=0;q<S2;q++)gLock(L,gg,th0,ph0,s,ly,rng(sd),F,part,{wm:1.35/S2,dl:q===lead?-.03:(bw>.5?.02+.06*r():.05+.1*r()),bw,so:(q-(S2-1)/2)*g.w*lerp(1,g.bangWm,bw)*.75})}
    if(s>0)for(let i=n0;i<L.length;i++){const p=L[i].pts;info.tip=add(info.tip,p[p.length-1]);info.root=add(info.root,p[0]);info.c++}}}}
