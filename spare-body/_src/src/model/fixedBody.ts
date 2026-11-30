@@ -1,6 +1,6 @@
 // 新型女性: a fixed body made in Blender (tools/body-pick, 2026-11-29) and shipped as a skinned GLB with
 // the same 59 bone names / parents as the generated bodies. It is read into a BodyMesh so the viewer,
-// preview poses, softness and the 傀儡 export work unchanged. Its shape does not follow the sliders.
+// preview poses, softness and the 傀儡 export work on the imported mesh.
 // The GLB has no head (neck cut, capped); a head is attached separately at the head bone.
 import { BONE_NAMES, type BodyMesh, type BodyPart, type BoneInfo, type BoneName } from './body';
 import type { V3 } from './parts';

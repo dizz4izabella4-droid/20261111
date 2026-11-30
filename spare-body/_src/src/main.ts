@@ -1,12 +1,14 @@
 // スペアボディ: shape a full body with sliders, save / open the settings, export the skinned GLB that
 // 傀儡 (kugutsu) animates.
 import './style.css';
-import { defaultSkinTexture, isNewFemaleSkin, newFemaleSkinTexture, normalizeSkinTexture, type SkinTextureSettings } from './model/skinTexture';
+import { defaultSkinTexture, isPassCode, isNewFemaleSkin, newFemaleSkinTexture, normalizeSkinTexture, type SkinTextureSettings } from './model/skinTexture';
 import { loadNewFemale } from './model/fixedBody';
+import { createFixedChestEditor, FIXED_CHEST_SECTIONS, normalizeFixedChest, type FixedChestSettings } from './model/fixedChest';
+import { BODY_SHAPE_GROUPS, createFixedShapeEditor, FIXED_SHAPE_GROUPS, fixedShapeParams } from './model/fixedShape';
 import { skinTexturePanel } from './ui/skinTexturePanel';
 import { normalizeFacePhoto, facePhotoGeometry, facePngBytes, type FacePhoto } from './model/facePhoto';
 import { facePhotoPanel } from './ui/facePhotoPanel';
-import { GROUPS, PRESETS, BODY_PRESETS, FIXED_BODY_PRESETS, clampParams, presetParams, type BodyParams, type BodyPresetName, type PresetName } from './model/params';
+import { PRESETS, BODY_PRESETS, FIXED_BODY_PRESETS, clampParams, presetParams, type BodyParams, type BodyPresetName, type PresetName } from './model/params';
 import { buildBody, type BodyMesh } from './model/body';
 import { exportBodyGlb, type ExportSkin } from './export/exportBody';
 
@@ -39,6 +41,8 @@ export interface SettingsJson {
   preset?: PresetName;
   bodyPreset?: BodyPresetName;
   params?: Record<string, number>;
+  newFemaleShape?: 1;
+  newFemaleChest?: FixedChestSettings;
   softness?: SoftnessSettings;
   facePhoto?: FacePhoto | null;
   skinTexture?: SkinTextureSettings;
@@ -52,20 +56,22 @@ function defaultPreset(): PresetName {
 
 if (new URLSearchParams(location.search).has('shots')) document.body.classList.add('shots');
 
-const state: { name: string; preset: PresetName; bodyPreset: BodyPresetName; params: BodyParams; softness: SoftnessSettings; facePhoto: FacePhoto | null; skinTexture: SkinTextureSettings } = {
+const state: { name: string; preset: PresetName; bodyPreset: BodyPresetName; params: BodyParams; newFemaleChest: FixedChestSettings; softness: SoftnessSettings; facePhoto: FacePhoto | null; skinTexture: SkinTextureSettings } = {
   facePhoto: null,
-  skinTexture: defaultSkinTexture(),
+  skinTexture: newFemaleSkinTexture(),
   name: 'spare_body',
   preset: defaultPreset(),
-  bodyPreset: 'female',
-  params: presetParams('female'),
+  bodyPreset: 'newFemale',
+  params: fixedShapeParams(),
+  newFemaleChest: normalizeFixedChest(),
   softness: defaultSoftness(),
 };
 const viewer = new Viewer(document.getElementById('c') as HTMLCanvasElement);
 let current: BodyMesh | null = null;
-/** 新型女性: fixed mesh, loaded on first use */
-let fixedBody: BodyMesh | null = null;
+let editFixedBody: ((p: BodyParams, chest: FixedChestSettings) => BodyMesh) | undefined;
+let fixedBodyLoading = false;
 const isFixed = () => FIXED_BODY_PRESETS.includes(state.bodyPreset);
+const isSliderVersion = () => state.bodyPreset === 'newFemaleFit';
 const isNewFemale = (name: string | undefined) => name === 'newFemale' || name === 'newFemaleFit';
 let currentSoftness: SoftnessField | null = null;
 
@@ -75,17 +81,28 @@ function rebuild(): void {
   // fixed sleeve with linear skinning. Other pose controls still use the rig.
   const fixed = isFixed();
   showFixedShape(fixed);
-  if (fixed && !fixedBody) {
+  if (fixed && !editFixedBody) {
+    current = null;
+    glbBtn.disabled = true;
+    if (fixedBodyLoading) return;
+    fixedBodyLoading = true;
     heightInfo.textContent = '新型女性を読み込み中…';
     loadNewFemale().then((b) => {
-      // the colour spot for the nipples (the fixed body has none of its own) comes from the fitted slider body
-      b.nipples ??= buildBody(clampParams(presetParams('newFemaleFit')), 'light').nipples;
-      fixedBody = b; if (isFixed()) rebuild();
-    }).catch((e) => { warningsEl.hidden = false; warningsEl.textContent = e instanceof Error ? e.message : String(e); });
+      const editChest = createFixedChestEditor(b);
+      const editShape = createFixedShapeEditor(b);
+      editFixedBody = (p, chest) => editShape(editChest(chest), p);
+      if (isFixed()) rebuild();
+    }).catch((e) => {
+      if (!isFixed()) return;
+      heightInfo.textContent = '新型女性を読み込めませんでした。';
+      warningsEl.hidden = false;
+      warningsEl.textContent = e instanceof Error ? e.message : String(e);
+    }).finally(() => { fixedBodyLoading = false; });
     return;
   }
   const params = previewPose.armElevation == null ? state.params : { ...state.params, armAngle: previewPose.armElevation };
-  current = fixed ? fixedBody! : buildBody(params, state.preset);
+  current = fixed ? editFixedBody!(state.params, state.newFemaleChest) : buildBody(params, state.preset);
+  glbBtn.disabled = false;
   viewer.setBody(current);
   // A fixed mesh cannot be regenerated with raised shoulders, so the rig raises the arm instead.
   viewer.setPose(fixed ? previewPose : { ...previewPose, armElevation: null });
@@ -171,17 +188,19 @@ glbBtn.title = '骨格と柔らかさのデータを GLB で書き出します�
 glbBtn.addEventListener('click', async () => {
   // A shape slider may have queued a rebuild in the same frame as the click.
   if (pending) { pending = false; rebuild(); }
+  if (!current) return;
   const fixed = isFixed();
-  const bindBody = fixed || previewPose.armElevation == null ? current : buildBody(state.params, state.preset);
-  const face = !fixed && state.facePhoto ? { ...facePhotoGeometry(bindBody!, state.params), png: facePngBytes(state.facePhoto) } : undefined;
-  if (!bindBody) return;
+  const { bodyPreset, params, name, softness, skinTexture } = state;
+  const extras = isSliderVersion() ? { bodyPreset, newFemaleShape: 1, newFemaleChest: { ...state.newFemaleChest } } : { bodyPreset };
+  const bindBody = fixed || previewPose.armElevation == null ? current : buildBody(params, state.preset);
+  const face = !fixed && state.facePhoto ? { ...facePhotoGeometry(bindBody, params), png: facePngBytes(state.facePhoto) } : undefined;
   // The skin goes into the GLB when it is shown (サンプル・新型女性の肌・選んだ画像のどれでも).
   let skin: ExportSkin | undefined;
-  if (state.skinTexture.enabled && state.skinTexture.source && !state.skinTexture.paintEnabled) {
-    try { skin = { ...(await skinImageBytes(state.skinTexture.source)), name: state.skinTexture.name || '肌テクスチャ', repeat: state.skinTexture.repeat }; }
+  if (skinTexture.enabled && skinTexture.source && !skinTexture.paintEnabled) {
+    try { skin = { ...(await skinImageBytes(skinTexture.source)), name: skinTexture.name || '肌テクスチャ', repeat: skinTexture.repeat }; }
     catch { fileMsg.textContent = '肌テクスチャを変換できなかったため、肌なしで書き出しました。'; }
   }
-  download(exportBodyGlb(bindBody, state.params, safeName(state.name), state.softness, face, { bodyPreset: state.bodyPreset }, skin), `${safeName(state.name)}.glb`, 'model/gltf-binary');
+  download(exportBodyGlb(bindBody, params, safeName(name), softness, face, extras, skin), `${safeName(name)}.glb`, 'model/gltf-binary');
 });
 fileLine.append(saveBtn, openLabel, glbBtn);
 const fileMsg = document.createElement('div');
@@ -270,7 +289,7 @@ const updatePose = (next: PreviewPose) => {
   const elevationChanged = previewPose.armElevation !== next.armElevation;
   previewPose = next;
   if (elevationChanged) scheduleRebuild();
-  else viewer.setPose({ ...next, armElevation: null });
+  else viewer.setPose(isFixed() ? next : { ...next, armElevation: null });
   for (const [key, control] of Object.entries(poseControls)) control.set(next[key as keyof PreviewPose] ?? (key === 'armElevation' ? state.params.armAngle : 0));
 };
 const poseButtons = document.createElement('div'); poseButtons.className = 'line'; poseHost.appendChild(poseButtons);
@@ -343,14 +362,14 @@ note.textContent = '大項目 → 中項目 → 小項目の順に開いて調�
 shapeHost.appendChild(note);
 const treeHost = document.createElement('div');
 shapeHost.appendChild(treeHost);
+function changeShape(key: string, value: number): void {
+  state.params[key] = value;
+  if (key === 'armAngle' && previewPose.armElevation == null) poseControls.armElevation?.set(value);
+  scheduleRebuild();
+}
 const controls: Record<string, ParamControl> = paramTree(
   treeHost,
-  GROUPS.map(group => group.key === 'arm' ? {
-    ...group,
-    // Retain schema values for saved files, but omit the accepted hand shape
-    // from editable controls, including hand dimensions that rescale fingers.
-    sections: group.sections.filter(section => !['hand', 'thumb', 'index', 'middle', 'ring', 'pinky', 'fingerShape'].includes(section.key)),
-  } : group.key === 'breast' ? {
+  BODY_SHAPE_GROUPS.map(group => group.key === 'breast' ? {
     ...group,
     sections: group.sections.map(section => ({ ...section, params: section.params.map(def => ({ ...def, rangeCenter: state.params[def.key] })) })),
   } : group.key === 'torso' ? {
@@ -360,19 +379,65 @@ const controls: Record<string, ParamControl> = paramTree(
       : section),
   } : group),
   state.params,
-  (key, v) => {
-    state.params[key] = v;
-    if (key === 'armAngle' && previewPose.armElevation == null) poseControls.armElevation?.set(v);
-    scheduleRebuild();
-  },
+  changeShape,
   [],
 );
+const fixedShape = document.createElement('div');
+fixedShape.hidden = true;
+shapeHost.insertBefore(fixedShape, treeHost);
 const fixedNote = document.createElement('p');
-fixedNote.className = 'note'; fixedNote.id = 'fixedShapeNote'; fixedNote.hidden = true;
-fixedNote.textContent = '新型女性は Blender で作った決まった形です（頭なし・首の切り口まで）。スライダーでは形が変わりません。形を調整したいときは「新型女性（スライダー版・近似）」を選んでください。曲げの確認・柔らかさ・色塗り・傀儡用の書き出しは使えます。';
-shapeHost.insertBefore(fixedNote, treeHost);
+fixedNote.className = 'note'; fixedNote.id = 'fixedShapeNote';
+fixedNote.textContent = '元の「新型女性」の形から調整します。乳輪と乳頭の立体形状を確認するには、盛り上がりや突出量を上げてください。';
+const chestGate = document.createElement('form');
+
+chestGate.innerHTML = '<div class="line"><label for="chestCode">胸まわりの詳細設定</label><input id="chestCode" type="password" inputmode="numeric" autocomplete="off"><button class="btn" type="submit">開く</button></div>';
+const chestStatus = document.createElement('span');
+chestStatus.setAttribute('role', 'status');
+chestGate.appendChild(chestStatus);
+const chestDetails = document.createElement('div');
+chestDetails.hidden = true;
+fixedShape.append(chestGate, chestDetails);
+chestDetails.appendChild(fixedNote);
+chestGate.addEventListener('submit', event => {
+  event.preventDefault();
+  const code = chestGate.querySelector('input')!;
+  if (!isPassCode(code.value)) {
+    chestStatus.textContent = 'パスコードが違います。';
+    code.select();
+    return;
+  }
+  code.value = '';
+  chestGate.hidden = true;
+  chestDetails.hidden = false;
+  zoomChest.focus();
+});
+const chestActions = line('', chestDetails);
+const zoomChest = document.createElement('button');
+zoomChest.type = 'button'; zoomChest.className = 'btn'; zoomChest.textContent = '胸まわりを拡大';
+zoomChest.addEventListener('click', () => { if (current) viewer.focusChest(); });
+const resetChest = document.createElement('button');
+resetChest.type = 'button'; resetChest.className = 'btn'; resetChest.textContent = '胸まわりをすべて元に戻す';
+resetChest.addEventListener('click', () => {
+  state.newFemaleChest = normalizeFixedChest();
+  for (const [key, control] of Object.entries(chestControls)) control.set(state.newFemaleChest[key]);
+  scheduleRebuild();
+});
+chestActions.append(zoomChest, resetChest);
+const chestControls = paramTree(chestDetails, [{ key: 'fixedChest', label: '胸まわりの微調整', sections: FIXED_CHEST_SECTIONS }],
+  state.newFemaleChest, (key, value) => { state.newFemaleChest[key] = value; scheduleRebuild(); }, ['fixedChest']);
+chestDetails.querySelector('details.g2')?.setAttribute('open', '');
+const resetShape = document.createElement('button');
+resetShape.type = 'button'; resetShape.className = 'btn'; resetShape.textContent = '胸まわり以外を元に戻す';
+line('', fixedShape).appendChild(resetShape);
+const fixedControls = paramTree(fixedShape, FIXED_SHAPE_GROUPS, fixedShapeParams(), changeShape, [], 'fixed_');
+resetShape.addEventListener('click', () => {
+  state.params = fixedShapeParams();
+  for (const [key, control] of Object.entries(fixedControls)) control.set(state.params[key]);
+  if (previewPose.armElevation == null) poseControls.armElevation.set(state.params.armAngle);
+  scheduleRebuild();
+});
 function showFixedShape(fixed: boolean): void {
-  fixedNote.hidden = !fixed; treeHost.hidden = fixed;
+  fixedShape.hidden = !isSliderVersion(); treeHost.hidden = fixed; note.hidden = fixed;
   const face = document.getElementById('facePhotoTools');
   if (face) face.hidden = fixed;
 }
@@ -384,7 +449,9 @@ shapeHost.appendChild(unitNote);
 document.querySelectorAll<HTMLButtonElement>('#viewButtons button').forEach((b) => b.addEventListener('click', () => viewer.setView(b.dataset.view as ViewName)));
 
 function settings(): SettingsJson {
-  return { format: SETTINGS_FORMAT, name: state.name, preset: state.preset, bodyPreset: state.bodyPreset, params: { ...state.params }, softness: structuredClone(state.softness), facePhoto: state.facePhoto ? structuredClone(state.facePhoto) : null, skinTexture: { ...state.skinTexture } };
+  return { format: SETTINGS_FORMAT, name: state.name, preset: state.preset, bodyPreset: state.bodyPreset, params: { ...state.params },
+    ...(isSliderVersion() ? { newFemaleShape: 1 as const, newFemaleChest: { ...state.newFemaleChest } } : {}),
+    softness: structuredClone(state.softness), facePhoto: state.facePhoto ? structuredClone(state.facePhoto) : null, skinTexture: { ...state.skinTexture } };
 }
 
 function applySettings(j: SettingsJson): void {
@@ -394,7 +461,10 @@ function applySettings(j: SettingsJson): void {
   state.name = j.name ? safeName(j.name) : state.name;
   state.preset = j.preset && j.preset in PRESETS ? j.preset : state.preset;
   state.bodyPreset = j.bodyPreset && j.bodyPreset in BODY_PRESETS ? j.bodyPreset : 'female';
-  state.params = clampParams({ ...presetParams(state.bodyPreset), ...(j.params ?? {}) });
+  if (state.bodyPreset === 'newFemale' && (j.newFemaleShape === 1 || j.newFemaleChest)) state.bodyPreset = 'newFemaleFit';
+  state.params = isFixed() ? fixedShapeParams(j.newFemaleShape === 1 ? j.params : undefined)
+    : clampParams({ ...presetParams(state.bodyPreset), ...(j.params ?? {}) });
+  state.newFemaleChest = normalizeFixedChest(isSliderVersion() ? j.newFemaleChest : undefined);
   state.softness = normalizeSoftness(j.softness);
   state.facePhoto = facePhoto;
   state.skinTexture = skinTexture;
@@ -405,8 +475,14 @@ function applySettings(j: SettingsJson): void {
   nameIn.value = state.name;
   presetSel.value = state.preset;
   bodySel.value = state.bodyPreset;
-  const defaults = presetParams(state.bodyPreset);
-  for (const [k, c] of Object.entries(controls)) { c.setDefault?.(defaults[k]); c.set(state.params[k]); }
+  if (isFixed()) {
+    for (const [key, control] of Object.entries(fixedControls)) control.set(state.params[key]);
+  } else {
+    const defaults = presetParams(state.bodyPreset);
+    for (const [k, c] of Object.entries(controls)) { c.setDefault?.(defaults[k]); c.set(state.params[k]); }
+  }
+  poseControls.armElevation.set(previewPose.armElevation ?? state.params.armAngle);
+  for (const [key, control] of Object.entries(chestControls)) control.set(state.newFemaleChest[key]);
   rebuild();
 }
 
@@ -436,7 +512,7 @@ window.addEventListener('drop', async (e) => {
   else fileMsg.textContent = '体の設定ファイル（.spare.json）をドラッグしてください。';
 });
 
-rebuild();
+applySettings({ bodyPreset: state.bodyPreset });
 
 // automation hook used by `npm run shots`
 declare global {

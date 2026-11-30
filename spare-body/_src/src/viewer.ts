@@ -163,6 +163,21 @@ export class Viewer {
     this.needsRender = true;
   }
 
+  focusChest(): void {
+    const centers = this.body?.nipples?.pos;
+    if (!centers?.length) return;
+    this.setView('front');
+    const y = (centers[0][1] + centers[1][1]) / 2;
+    const z = (centers[0][2] + centers[1][2]) / 2;
+    const distance = 0.72 / Math.min(1, this.camera.aspect);
+    this.camera.position.set(0, y, z + distance);
+    this.controls.target.set(0, y, z);
+    this.camera.zoom = 1;
+    this.camera.updateProjectionMatrix();
+    this.controls.update();
+    this.needsRender = true;
+  }
+
   /** Fit the entire rest pose in narrow preview windows; manual zoom remains available. */
   private fitBody(): void {
     if (this.bodyBounds.isEmpty()) return;

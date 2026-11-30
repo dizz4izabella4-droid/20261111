@@ -11,12 +11,12 @@ function round(v: number, step: number): number {
 }
 
 /** slider + numeric input (two-way bound) + unit + reset button */
-export function paramRow(parent: HTMLElement, def: ParamDef, value: number, onChange: (v: number) => void): ParamControl {
+export function paramRow(parent: HTMLElement, def: ParamDef, value: number, onChange: (v: number) => void, idPrefix = ''): ParamControl {
   const scale = UNIT_SCALE[def.unit];
-  const step = UNIT_STEP[def.unit];
+  const step = def.step ?? UNIT_STEP[def.unit];
   const row = document.createElement('div');
   row.className = 'row';
-  const id = `p_${def.key}`;
+  const id = `p_${idPrefix}${def.key}`;
   const label = document.createElement('label');
   label.htmlFor = id;
   label.textContent = def.label;
@@ -107,6 +107,7 @@ export function paramTree(
   values: Record<string, number>,
   onChange: (key: string, v: number) => void,
   openGroups: string[] = [],
+  idPrefix = '',
 ): Record<string, ParamControl> {
   const controls: Record<string, ParamControl> = {};
   for (const g of groups) {
@@ -133,7 +134,7 @@ export function paramTree(
         h.textContent = s.label;
         dg.appendChild(h);
       }
-      for (const d of s.params) controls[d.key] = paramRow(host, { ...d, def: values[d.key] }, values[d.key], (v) => onChange(d.key, v));
+      for (const d of s.params) controls[d.key] = paramRow(host, { ...d, def: values[d.key] }, values[d.key], (v) => onChange(d.key, v), idPrefix);
     }
     parent.appendChild(dg);
   }
