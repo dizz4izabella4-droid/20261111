@@ -89,12 +89,12 @@ const GDEF={
  len:['長さ（裾の高さ。0≒目の高さ）',-1.2,5,.01,1.1],front:['前下がり（－で前上がり）',-1,1,.01,.2],
  bulge:['ふくらみ',0,1,.01,.5],bulgeAt:['ふくらむ位置（小さいほど上）',.1,1,.01,.45],tuck:['毛先：内巻き（＋）／外ハネ（－）',-1,1,.01,.3],
  wave:['うねり',0,1,.01,0],tipVar:['毛先の長さのばらつき',0,1,.01,.4],tipSharp:['毛先のとがり',0,1,.01,.7],sub:['毛先を割る本数',1,4,1,1],messy:['毛先の散り',0,1,.01,.1],
- w:['束の太さ',.02,.45,.005,.18],t:['束の厚み',.15,1,.01,.38],split:['毛先の割れ',0,1,.01,.2],
+ curve:['まっすぐ（0）↔ 曲線（1）',0,1,.01,.7],w:['束の太さ',.02,.45,.005,.18],t:['束の厚み',.15,1,.01,.38],split:['毛先の割れ',0,1,.01,.2],
  tieTh:['結び目の高さ（0=頭頂）',.3,2.3,.01,1.9],tiePh:['結び目の向き（180=後ろ）',-180,180,1,180],tieR:['結び目の太さ',.04,.25,.005,.1],
  tlen:['テールの長さ',.5,5,.01,2.2],tamt:['テールの束の数',4,60,1,24],tflare:['テールの広がり',0,1,.01,.3],tcurl:['テールのカール',-1,1,.01,.2],tlift:['テールの持ち上がり',0,1,.01,.3],
  aho:['本数',1,3,1,1]};
 /* 種類ごとの既定値と、使う項目 */
-const GK={root:['n','layers','rT0','rT1','rPh','rW'],flow:['fDown','fWhorl','fSweep','fPart','exit','lift','vol'],shape:['len','front','bulge','bulgeAt','tuck','wave','tipVar','tipSharp','sub','messy'],lock:['w','t','split'],tie:['tieTh','tiePh','tieR','tlen','tamt','tflare','tcurl','tlift']};
+const GK={root:['n','layers','rT0','rT1','rPh','rW'],flow:['fDown','fWhorl','fSweep','fPart','exit','lift','vol'],shape:['curve','len','front','bulge','bulgeAt','tuck','wave','tipVar','tipSharp','sub','messy'],lock:['w','t','split'],tie:['tieTh','tiePh','tieR','tlen','tamt','tflare','tcurl','tlift']};
 const GTYPES={
  hang:{name:'下ろす髪',sec:['root','flow','shape','lock'],d:{}},
  bangs:{name:'前髪',sec:['root','flow','shape','lock'],d:{n:16,layers:2,rT0:.12,rT1:.8,rPh:0,rW:110,fWhorl:.2,fPart:.45,exit:.95,lift:.35,vol:.5,len:-.22,front:0,bulge:.15,bulgeAt:.3,tuck:.25,tipVar:.45,tipSharp:.75,sub:2,w:.2,split:.1}},
@@ -104,7 +104,7 @@ const GTYPES={
 const GOPT={rMode:'fill',mirror:0,cut:0,orn:'none',on:1};
 const GGDEF={wTh:['つむじの位置（頭頂からの角度）',0,1.4,.01,.35],wPh:['つむじの向き（180=後ろ）',-180,180,1,180],
  partPh:['分け目の位置（0=中央・＋＝正面から見て右）',-60,60,1,0],partStr:['分け目の強さ',0,1,.01,.35],partEnd:['分け目の長さ',.2,1.4,.01,.8],
- crown:['頭頂のふた',0,1,1,1],capVol:['ふたの浮き',0,1,.01,.6],amt:['全体の量（倍率）',.3,2,.01,1]};
+ blend:['段差の補正（なじませ）',0,1,.01,.6],smooth:['線のなめらかさ',0,1,.01,.6],seg:['断面の細かさ（角の数）',8,16,2,12],crown:['頭頂のふた',0,1,1,1],capVol:['ふたの浮き',0,1,.01,.6],amt:['全体の量（倍率）',.3,2,.01,1]};
 const gNew=(type,o)=>{const g={type,name:GTYPES[type].name};for(const k in GDEF)g[k]=GDEF[k][4];Object.assign(g,GOPT,GTYPES[type].d,o||{});g.tipOff=(o&&o.tipOff)||[0,0,0];return g};
 const gGlob=o=>{const G={};for(const k in GGDEF)G[k]=GGDEF[k][4];for(const k in (o||{}))if(k in GGDEF&&Number.isFinite(+o[k]))G[k]=+o[k];return G};
 function normGroups(a){return(a||[]).filter(g=>g&&GTYPES[g.type]).map(g=>{const o={};for(const k in g){if(k in GDEF){if(Number.isFinite(+g[k]))o[k]=+g[k]}else o[k]=g[k]}
@@ -351,13 +351,13 @@ function faceShadow(L){if(P.fsh<=0)return null;const pos=[],idx=[];
    const d=nrm(q),c=madd(surf(d),d,.006),sd=nrm(cross(UP,d)),w=lk.w*(lk.tip==='point'?1-.85*sm(.4,1,u):1)*.95,b=pos.length/3;
    pos.push(...madd(c,sd,-w),...madd(c,sd,w));if(prev>=0)idx.push(prev,b,prev+1,prev+1,b,b+1);prev=b}}
  if(!idx.length)return null;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);return g}
-const K=8;
+let K=8;
 function resample(pts,step){const d=[0];for(let i=1;i<pts.length;i++)d.push(d[i-1]+len(sub(pts[i],pts[i-1])));
- const Lt=d[d.length-1],M=Math.max(10,Math.min(44,Math.round(Lt/step))),out=[],src=[];let j=0;
+ const Lt=d[d.length-1],M=Math.max(10,Math.min(step<.08?90:44,Math.round(Lt/step))),out=[],src=[];let j=0;
  for(let i=0;i<=M;i++){const s=Lt*i/M;while(j<pts.length-2&&d[j+1]<s)j++;const k=(s-d[j])/((d[j+1]-d[j])||1);out.push(vmix(pts[j],pts[j+1],k));src.push(j+k)}return{out,src,Lt}}
 function wprof(lk,u){const root=.72+.28*sm(0,.12,u),body=1+lk.bulge*Math.sin(Math.PI*Math.min(1,u/.85));
  if(lk.tip==='gather')return root*body*(1-.55*sm(.45,1,u));if(lk.tip==='cut')return root*body;const ts=lk.ts||.5;return root*body*(u<ts?1:Math.pow(Math.max(0,1-(u-ts)/(1-ts)),.9))}
-function buildLock(lk,B){const{out:P0,src}=resample(lk.pts,.1),M=P0.length-1,base=B.pos.length/3,FR=[];
+function buildLock(lk,B){const{out:P0,src}=resample(lk.pts,lk.ly?.06:.1),M=P0.length-1,base=B.pos.length/3,FR=[];
  let Nprev=null;
  for(let i=0;i<=M;i++){const u=i/M,p=P0[i],T=nrm(sub(P0[Math.min(M,i+1)],P0[Math.max(0,i-1)]));
   const c=lk.ctr(Math.round(src[i]),p);let O=sub(p,c);O=sub(O,mul(T,dot(O,T)));if(len(O)<1e-5)O=Nprev||[0,0,1];O=nrm(O);
@@ -447,12 +447,13 @@ function gLock(L,g,th0,ph0,s,ly,r,F,part,sb){const Y=LY[ly],lv=LV[ly],rnd=r(),ex
  const hem=-g.len-g.front*(wF-.5)*1.2-g.tipVar*.3*r()-(sb?sb.dl:0)+(ly==='in'?.03:0),Ls=E[1]-hem;
  const lt=pts.length>1?nrm(sub(E,pts[pts.length-2])):hd,latK=dot(lt,sd),mo=(r()-.5)*g.messy,md=(r()-.5)*g.messy,wo=r()*6;
  if(Ls>.05){const PT=Math.max(8,Math.round(Ls/.08)),bA=g.bulgeAt,fr=part==='back'?1-.5*sm(.5,.75,wF):1,Lc=Math.min(1.2,Ls),off=mul(g.tipOff,1);off[0]*=s;
-  for(let j=1;j<=PT;j++){const t=j/PT,y0=E[1]-Ls*t,b=(1-Math.pow(1-Math.min(1,t/bA),2))*(1-.5*sm(bA,1,t)),tk=sm(.55,1,t);
+  const HH=[];for(let j=1;j<=PT;j++){const t=j/PT,y0=E[1]-Ls*t,b=(1-Math.pow(1-Math.min(1,t/bA),2))*(1-.5*sm(bA,1,t)),tk=sm(.55,1,t);
    const R=rE+g.bulge*.4*lv*b*fr-g.tuck*.25*tk*tk*Lc+mo*.08*sm(.7,1,t),y=y0+Math.abs(g.tuck)*.08*sm(.8,1,t)*Lc;
    const lat=latK*.3*Ls*t*(1-.5*t)+s*g.fSweep*.25*Ls*t+g.wave*.07*Math.sin(t*Ls*5+wo)*sm(0,.2,t)+md*.08*sm(.7,1,t),k=Math.pow(t,1.5);
-   pts.push(pushOut([hd[0]*R+sd[0]*lat+off[0]*k,y+off[1]*k,hd[2]*R+sd[2]*lat+off[2]*k],.03))}}
+   HH.push([hd[0]*R+sd[0]*lat+off[0]*k,y+off[1]*k,hd[2]*R+sd[2]*lat+off[2]*k])}
+  const T1=HH[HH.length-1];HH.forEach((q,j)=>{const t=(j+1)/PT;pts.push(pushOut(vmix(vmix(E,T1,t),q,g.curve),.03))})}
  if(pts.length<3)return;
- L.push({part,pts,w:g.w*LWm[ly]*P.lw*(sb?sb.wm:1),t:g.t,tip:g.cut?'cut':'point',ts:g.cut?1:.95-.6*g.tipSharp,ctr:headCtr,layer:Y.dark,rnd,bulge:.05,cres:.9})}
+ L.push({ly,part,pts,w:g.w*LWm[ly]*P.lw*(sb?sb.wm:1),t:g.t,tip:g.cut?'cut':'point',ts:g.cut?1:.95-.6*g.tipSharp,ctr:headCtr,layer:Y.dark,rnd,bulge:.05,cres:.9})}
 function gHang(L,g,r,F,info){const part=g.type==='bangs'?'bangs':g.type==='side'?'side':'back',S=Math.max(1,Math.round(g.sub)),sides=g.mirror?[1,-1]:[1];
  for(const[ly,k,salt]of LSET[Math.max(1,Math.min(3,Math.round(g.layers)))])for(const s of sides){const gg=s<0?Object.assign({},g,{rPh:-g.rPh}):g;
   for(const[th0,ph0]of gRoots(gg,Math.max(1,Math.round(g.n*k*F.amt)),salt,r)){const n0=L.length;
@@ -466,6 +467,22 @@ function gTie(L,g,r,F,info){const mk=deg=>{const d=dirA(g.tieTh,phOf(deg));retur
   const o0=OPT.orn;OPT.orn=g.orn;ties.forEach((T,i)=>{const ax=genTail(L,T,r,i),t=nrm(sub(ax.AX[2],ax.AX[0]));
    if(OPT.orn==='ribbon')ribbonAt(madd(T.p,ax.o,P.tieR+.04),ax.o,P.ornS,COL.orn);else if(OPT.orn!=='none')ornAtTie(T,t,ax.o);if(!i)info.tip=ax.AX[ax.AX.length-1]});OPT.orn=o0});
  info.tie=ties[0].p;info.c=1}
+/* 段差の補正：全束を包むなめらかな外形（頭からの高さの場）を作り、束をそこへ寄せる。奥の層は少し内側へ */
+function envelope(L,k){if(k<=0)return;const NT=36,NP=72,N=NT*NP,mx=new Float32Array(N).fill(-9);
+ const cell=d=>{const th=Math.acos(Math.max(-1,Math.min(1,d[1]))),ph=(Math.atan2(d[2],-d[0])+TAU)%TAU;return Math.min(NT-1,th/Math.PI*NT|0)*NP+Math.min(NP-1,ph/TAU*NP|0)};
+ const hOf=p=>{const l=len(p)||1,d=mul(p,1/l);return[l-len(surf(d)),d,l]},act=lk=>lk.ly&&lk.part!=='tail';
+ for(const lk of L)if(act(lk))for(const p of lk.pts){if(p[1]<-1.3)continue;const[h,d]=hOf(p),c=cell(d);if(h>mx[c])mx[c]=h}
+ let v=Float32Array.from(mx,x=>x>-9?x:0),w=Float32Array.from(mx,x=>x>-9?1:0);
+ const pass=(rt,rp)=>{const nv=new Float32Array(N),nw=new Float32Array(N);for(let i=0;i<NT;i++)for(let j=0;j<NP;j++){let a=0,b=0;
+   for(let di=-rt;di<=rt;di++){const ii=i+di;if(ii<0||ii>=NT)continue;for(let dj=-rp;dj<=rp;dj++){const c=ii*NP+(j+dj+NP)%NP;a+=v[c]*w[c];b+=w[c]}}nv[i*NP+j]=b?a/b:0;nw[i*NP+j]=b?1:0}v=nv;w=nw};
+ pass(2,3);pass(2,3);
+ const GAP={in:.035,mid:.014,out:0};
+ for(const lk of L){if(!act(lk))continue;const n=lk.pts.length;lk.pts=lk.pts.map((p,i)=>{if(!i)return p;const[h,d,l]=hOf(p),c=cell(d);if(!w[c])return p;
+   const wt=k*sm(0,.2,i/n)*(1-sm(-1.1,-1.3,p[1])),t=v[c]-GAP[lk.ly];return mul(d,l+(lerp(h,t,wt)-h))})}}
+/* 線のなめらかさ：等間隔に取り直して、根元と毛先を固定したままならす */
+function smoothLocks(L,k){if(k<=0)return;const it=Math.round(2+k*10);for(const lk of L){if(!lk.ly)continue;let p=resample(lk.pts,.05).out;
+  for(let s=0;s<it;s++){const q=p.map(x=>x.slice());for(let i=1;i<p.length-1;i++)q[i]=vmix(p[i],vmix(p[i-1],p[i+1],.5),.5);p=q}
+  lk.pts=p.map((x,i)=>i?pushOut(x,.025):x)}}
 function genGroups(L,r){const pp=phOf(glob.partPh),hp=[-Math.cos(pp),0,Math.sin(pp)],F={W:dirA(Math.max(.001,glob.wTh),phOf(glob.wPh)),hp,n:nrm(cross(UP,hp)),ps:glob.partStr,pe:glob.partEnd,amt:glob.amt},infos=[];
  groups.forEach((g,gi)=>{const info={tip:[0,0,0],root:[0,0,0],c:0,tie:null};infos.push(info);if(!g.on)return;const i0=L.length;
   if(g.type==='tie')gTie(L,g,r,F,info);else if(g.type==='ahoge')withP({aho:g.aho,lw:P.lw*g.w/.07},()=>genAhoge(L,r));else gHang(L,g,r,F,info);
@@ -474,12 +491,13 @@ function genGroups(L,r){const pp=phOf(glob.partPh),hp=[-Math.cos(pp),0,Math.sin(
   if(g.split>0&&g.type!=='ahoge'){const sub_=L.splice(i0);withP({split:g.split},()=>splitEnds(sub_,r));L.push(...sub_)}});
  return infos}
  const r=rng(seed),L=[],TP=st.tails?tiePoints(st):[];let ginfo=null;
- if(groups){ginfo=genGroups(L,r)}else{
+ if(groups){ginfo=genGroups(L,r);envelope(L,glob.blend);smoothLocks(L,glob.smooth)}else{
  if(st.mode==='tie')genScalpTie(L,st,TP,r);else if(st.mode==='half')genScalpHalf(L,st,TP,r);else genScalpHang(L,st,r);
  TP.forEach((T,i)=>{const ax=genTail(L,T,r,i),t=nrm(sub(ax.AX[2],ax.AX[0]));
   if(OPT.orn==='ribbon')ribbonAt(madd(T.p,ax.o,P.tieR+.04),ax.o,P.ornS,COL.orn);else if(OPT.orn!=='none')ornAtTie(T,t,ax.o)});
  if(OPT.pin)hairpins();
  genBangs(L,r);genSide(L,r);genAhoge(L,r);genLoose(L,r);splitEnds(L,r);}
+ K=groups?Math.round(glob.seg/2)*2:8;
  const G={};PARTS.forEach(p=>G[p]={pos:[],nor:[],uv:[],aux:[],idx:[]});
  buildShell(G.shell);if(groups?glob.crown:st.mode!=='tie')withP({vol:groups?glob.capVol:P.vol},()=>buildCrown(G.shell));L.forEach(lk=>buildLock(lk,G[lk.part]));
  volumeField(PARTS.map(p=>G[p]).filter(B=>B.pos.length),P.grp);

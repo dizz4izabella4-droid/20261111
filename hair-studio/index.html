@@ -274,6 +274,7 @@ function globalTab(T){const d0=sec('始めの形',true),r=mk('div','row'),s=mk('
  const b=mk('button',null,'この形から作り直す');b.onclick=()=>{if(groups.length&&!confirm('今のグループを捨てて「'+A.TEMPLATES[s.value].name+'」から作り直しますか？'))return;const t=A.fromTemplate(s.value);glob=t.glob;groups=t.groups;sel=0;refreshAll();rebuild()};
  r.append(s,b);d0.append(r,mk('div','hint','始めの形はグループの組み合わせです。読み込んだあと、グループごとに自由に作り替えられます'));T.appendChild(d0);
  const d1=sec('つむじ・分け目',true);['wTh','wPh','partPh','partStr','partEnd'].forEach(k=>d1.append(...slider(GL,k,GGDEF[k],onGL)));d1.append(mk('div','hint','青＝つむじ、緑＝分け目のハンドルもドラッグできます'));T.appendChild(d1);
+ const dq=sec('仕上げ（段差・なめらかさ）',true);['blend','smooth','seg'].forEach(k=>dq.append(...slider(GL,k,GGDEF[k],onGL)));T.appendChild(dq);
  const d2=sec('全体');d2.append(...slider(GL,'amt',GGDEF.amt,onGL),check(GL,'crown','頭頂にふたをする（根元のすき間を隠す）',onGL),...slider(GL,'capVol',GGDEF.capVol,onGL));
  ['lw','lt','twist'].forEach(k=>d2.append(...slider(PP,k,PDEF[k],onP)));const r2=mk('div','row'),bs=mk('button',null,'🎲 束の並びを変える');bs.onclick=()=>{seed=(Math.random()*1e6)|0;rebuild()};r2.append(bs);d2.append(r2);T.appendChild(d2)}
 function colorRow(key,label,sw){const r=mk('div','row');r.append(mk('span','sub',label));const c=mk('input');c.type='color';c.value=COL[key];c.oninput=()=>{COL[key]=c.value;updateColors();if(key==='orn')rebuild()};r.appendChild(c);VALS.push(()=>c.value=COL[key]);
