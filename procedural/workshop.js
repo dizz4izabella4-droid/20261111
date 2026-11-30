@@ -50,7 +50,7 @@
  const originalBuild=build;build=function(fit){ensureUVs();originalBuild(fit);ensureUVs();};
  ren.outputEncoding=THREE.sRGBEncoding;
  function sendSample(){if(frameReady&&pendingSample){frame.contentWindow.postMessage({type:'property-open-sample',id:pendingSample},location.origin);pendingSample=null;}}
- function openWorkshop(sampleId){pendingSample=sampleId||null;if(!frame.src)frame.src='../deboko/?embedded=1';dialog.showModal();sendSample();}
+ function openWorkshop(sampleId){pendingSample=sampleId||null;if(!frame.src)frame.src='../deboko/?embedded=1&v=samples16';dialog.showModal();sendSample();}
  $('open-workshop').onclick=()=>openWorkshop();$('close-workshop').onclick=()=>dialog.close();
  $('edit-sample').onclick=()=>openWorkshop(library.get($('material-list').value)?.sampleId);
  const dataURL=blob=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});
