@@ -42,6 +42,17 @@ async def main():
     chk('前＋D で投げ', r is True, r)
     r = await pg.evaluate("""(()=>{__F.setup(.6,'stand');const D=CF_DEBUG,I=D.IN,P1=D.P1;P1.tension=100;__F.press('K','');for(let i=0;i<14;i++){D.step();if(i===0)__F.clear()}window.__press(I,'P');window.__press(I,'HP');window.__press(I,'LK');let low=100;for(let i=0;i<14;i++){D.step();low=Math.min(low,P1.tension)}__F.clear();return{t:low,state:P1.state}})()""")
     chk('P＋K＋S の同時押しで RC（テンション50消費）', r['t'] <= 55, r)
+    print('== G：地走り炎（↓↘→＋P）・必殺技キャンセル・必殺ボタン0.8倍')
+    QCF = "const D=CF_DEBUG,I=D.IN,P1=D.P1,P2=D.P2,f=P1.facing>0,F=f?'r':'l';I.touch.d=1;I.touch.hold={};D.step();I.touch[F]=1;D.step();I.touch.d=0;I.touch.hold={};D.step();I.buf.P=8;"
+    r = await pg.evaluate("(()=>{__F.setup(1.2,'stand');" + QCF + "let n='';for(let i=0;i<10;i++){D.step();if(D.P1.state==='attack'&&D.P1.atk)n=D.P1.atk.def.name}__F.clear();return n})()")
+    chk('↓↘→＋P → 地走り炎', r == '地走り炎', r)
+    dc = await pg.evaluate("(()=>{__F.setup(1.2,'stand');" + QCF + "for(let i=0;i<80;i++){D.step();if(i===0)__F.clear();if(P2.hp<100)break}return +(100-P2.hp).toFixed(2)})()")
+    dm = await pg.evaluate("(()=>{__F.setup(1.2,'stand');const D=CF_DEBUG,P2=D.P2;D.IN.buf.Q=8;for(let i=0;i<80;i++){D.step();if(i===0)__F.clear();if(P2.hp<100)break}return +(100-P2.hp).toFixed(2)})()")
+    chk('必殺ボタンは0.8倍（コマンドは等倍）', 0 < dm < dc, {'button': dm, 'command': dc})
+    r = await pg.evaluate("""(()=>{__F.setup(.6,'stand');const D=CF_DEBUG,P2=D.P2;__F.press('HP','');let n=[];for(let i=0;i<60;i++){D.step();if(i===0)__F.clear();if(i===8)D.IN.buf.Q=8;const a=D.P1.atk;if(D.P1.state==='attack'&&a&&n[n.length-1]!==a.def.name)n.push(a.def.name)}__F.clear();return n})()""")
+    chk('5K→地走り炎へ必殺技キャンセルできる（発生が遅いのでコンボにはならない）', r == ['5K', '地走り炎'], r)
+    r = await pg.evaluate("""(()=>{__F.setup(.6,'stand');const D=CF_DEBUG,P2=D.P2;__F.press('K','');let n=[],mc=0;for(let i=0;i<70;i++){D.step();if(i===0)__F.clear();if(i===12)D.IN.buf.Q=8;const a=D.P1.atk;if(D.P1.state==='attack'&&a&&n[n.length-1]!==a.def.name)n.push(a.def.name);mc=Math.max(mc,P2.combo)}__F.clear();return{n,mc}})()""")
+    chk('5HS→地走り炎はキャンセルでつながる', r['n'] == ['5HS', '地走り炎'] and r['mc'] >= 2, r)
     await pg.close()
     pg = await open_mode(b, 'T', errs)
     print('== T：4ボタン（左P・右P・左K・右K）・投げ（左P＋左K／右P＋右K）')
@@ -50,5 +61,17 @@ async def main():
     for pair in [('P', 'LK'), ('HP', 'K')]:
       r = await pg.evaluate("""([a,b])=>{__F.setup(.6,'stand');const D=CF_DEBUG,I=D.IN;window.__press(I,a);window.__press(I,b);let s=false;for(let i=0;i<30;i++){D.step();if(D.P2.state==='thrown'){s=true;break}}__F.clear();return s}""", list(pair))
       chk(f'{pair[0]}＋{pair[1]} 同時で投げ', r is True, r)
+    print('== T：風神拳（→ N ↓↘＋右P）・雷神拳（最速入力）・キャンセル不可')
+    CMD = """([same, guard])=>{__F.setup(.6, guard ? 'guard' : 'stand');const D=CF_DEBUG,I=D.IN,P1=D.P1,P2=D.P2,f=P1.facing>0,F=f?'r':'l';
+      const set=(fw,dn)=>{I.touch[F]=fw;I.touch.d=dn;I.touch.hold={}};
+      set(1,0);D.step();set(0,0);D.step();set(0,1);D.step();set(1,1);if(same){I.buf.HP=8}D.step();if(!same){I.buf.HP=8;D.step()}set(0,0);
+      let n='',t=0,hitAt=0,f1=0,f2=0;for(;t<120;t++){if(P1.state==='attack'&&P1.atk)n=n||P1.atk.def.name;if(!hitAt&&(P2.state==='hit'||P2.state==='block'))hitAt=t;if(hitAt&&!f1&&P1.free())f1=t;if(hitAt&&!f2&&P2.free())f2=t;if(f1&&f2)break;D.step()}
+      __F.clear();return{n,res:P2.state,adv:f1&&f2?f2-f1:null}}"""
+    r = await pg.evaluate(CMD, [False, True]); chk('→ N ↓↘＋右P → 風神拳・ガード -10', r['n'] == '風神拳' and r['adv'] == -10, r)
+    r = await pg.evaluate(CMD, [True, True]); chk('↘と右Pが同じフレーム → 雷神拳・ガード +5', r['n'] == '雷神拳' and r['adv'] == 5, r)
+    r = await pg.evaluate("""(()=>{__F.setup(.6,'stand');const D=CF_DEBUG;D.IN.buf.Q=8;let n='';for(let i=0;i<20;i++){D.step();if(i===0)__F.clear();if(D.P1.state==='attack'&&D.P1.atk)n=D.P1.atk.def.name}__F.clear();return n})()""")
+    chk('必殺ボタン → 風神拳', r == '風神拳', r)
+    r = await pg.evaluate("""(()=>{__F.setup(.6,'stand');const D=CF_DEBUG;__F.press('P','');let n=[];for(let i=0;i<40;i++){D.step();if(i===0)__F.clear();if(i===9)D.IN.buf.Q=8;const a=D.P1.atk;if(D.P1.state==='attack'&&a&&n[n.length-1]!==a.def.name)n.push(a.def.name)}__F.clear();return n})()""")
+    chk('ジャブが当たっても必殺技へキャンセルできない（鉄拳どおり）', r == ['ジャブ'], r)
     print(f'結果: PASS {ok} / FAIL {ng}', 'エラー:', errs[:5] or 'なし'); await b.close()
 asyncio.run(main())

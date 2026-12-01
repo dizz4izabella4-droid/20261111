@@ -66,6 +66,15 @@ function mkSpecials(G) {
   };
 }
 const SPECIALS = { T: mkSpecials(false), G: mkSpecials(true) };
+/* キャンセルの実験用に、各モード1つだけ必殺技を入れる（2026-12-01）。挙動は元ネタ準拠、数値はオリジナル。ほかの必殺技は止めている（コードは残す） */
+const SP_SAMPLE = { S: ['hadou'], T: ['wgf', 'ewgf'], G: ['gunflame'] };
+// T：風神拳（→ N ↓↘＋右P）。上段・浮かせ・ガードされると -10。通常技からはキャンセルできない（鉄拳どおり）
+SPECIALS.T.wgf = N('upper', 14, 2, 30, { name: '風神拳', sp: true, key: 'wgf', hit: { dmg: 14, reach: .78, h: 'high', hs: 30, bs: -10 + 2 + 30, push: .1, launch: true } });
+// T：雷神拳（↘と右Pを同じフレーム＝最速入力）。発生が早く、ガードされても +5
+SPECIALS.T.ewgf = N('upper', 10, 2, 25, { name: '雷神拳', sp: true, key: 'ewgf', hit: { dmg: 13, reach: .78, h: 'high', hs: 30, bs: 5 + 2 + 25, push: .1, launch: true } });
+// G：地走り炎（↓↘→＋P）。地面を走る炎の飛び道具。通常技から必殺技キャンセルできる
+SPECIALS.G.gunflame = { name: '地走り炎', pose: 'cpunch', sp: true, key: 'gunflame', lvl: 3, total: 46, hits: [], anim: { st: 13, act: 8 },
+  proj: { at: 13, speed: 4.2, life: 95, name: '地走り炎', dmg: 7, h: 'mid', hs: 22, bs: 16, push: .25, chip: 1, ground: true } };
 const CMD = { dp: [6, 2, 3], hadou: [2, 3, 6], tatsu: [2, 1, 4] };
 
 /* 必殺技の枠に入れた自分の技（i：0＝裂空弾の枠 1＝天衝拳の枠 2＝旋風二段脚の枠）。強化版はダメージ1.3倍・出だし6F無敵 */
@@ -118,12 +127,17 @@ class Fighter {
     return true;
   }
   special(inp) {
-    if (basicOnly()) return null;
-    const SP = SPECIALS[MODE]; let k = typeof inp.SP === 'string' ? inp.SP : null; this.lastSpBtn = !!(k && inp.SPbtn); // ボタン1つで出した（モダン）
+    const SP = SPECIALS[MODE], allow = SP_SAMPLE[MODE]; let k = typeof inp.SP === 'string' ? inp.SP : null; this.lastSpBtn = !!(k && inp.SPbtn); // ボタン1つで出した（モダン）
+    if (k && allow && !allow.includes(k)) k = allow[0]; // ボタンで出すときは、そのモードのサンプルの技
+    if (!k && MODE === 'T') { // 風神拳：→ N ↓↘＋右P。↘が入ったのと同じフレームに右Pなら雷神拳
+      if (inp.btn === 'HP' && this.motion([6, 5, 2, 3])) { const H = this.hist, n = H.length; k = H[n - 1] === 3 && H[n - 2] !== 3 ? 'ewgf' : 'wgf'; }
+      if (!k) return null;
+    }
+    if (!k && MODE === 'G') { if (inp.btn === 'P' && this.motion(CMD.hadou)) k = 'gunflame'; else return null; }
     if (!k) { if (inp.P && this.motion(CMD.dp)) k = 'dp'; else if (inp.P && this.motion(CMD.hadou)) k = 'hadou'; else if ((MODE === 'S' ? inp.P : inp.K) && this.motion(CMD.tatsu)) k = 'tatsu'; }
-    if (!k || (k === 'dp' && !this.grounded)) return null;
+    if (!k || (k === 'dp' && !this.grounded) || (allow && !allow.includes(k))) return null;
     const own = !BASIC_ONLY && this.spMoves && this.spMoves[SP_KEYS.indexOf(k)]; if (own) return own; // 自分の技が入っていればそちら
-    if (k === 'hadou' && FX && FX.hasProj(this)) return null;
+    if ((k === 'hadou' || k === 'gunflame') && FX && FX.hasProj(this)) return null;
     return SP[k];
   }
   slotFor(inp) { const i = inp.d ? 2 : (this.facing > 0 ? inp.r : inp.l) ? 1 : 0; return this.moves[i] ? i : this.moves.findIndex(Boolean); }
@@ -138,7 +152,9 @@ class Fighter {
       if (inp.btn === 'D' && (fwd || back) && this.grounded && this.free()) { inp.T = 1; inp.btn = ''; }
       inp.P = inp.btn === 'P' ? 1 : 0; inp.K = inp.btn && inp.btn !== 'P' ? 1 : 0; inp.HP = inp.LK = inp.D = 0;
     } else { inp.btn = inp.P ? 'P' : inp.HP ? 'HP' : inp.LK ? 'LK' : inp.K ? 'K' : ''; inp.P = inp.P || inp.HP ? 1 : 0; inp.K = inp.K || inp.LK ? 1 : 0; } // 強弱をまとめて、どの強さかは inp.btn に
-    if (basicOnly()) inp.S = inp.SP = inp.X = inp.AS = 0;
+    if (basicOnly()) inp.S = inp.X = inp.AS = 0;
+    if (SF && SP_SAMPLE.S && inp.X) { inp.X = 0; inp.SP = 'hadou'; inp.SPbtn = 1; } // S：いまは超必殺技も止めている（SP＋強も飛び道具）
+    if (!SF && inp.Q) { inp.SP = SP_SAMPLE[MODE][0]; inp.SPbtn = 1; inp.Q = 0; } // T・G の「必殺」ボタン（威力0.8倍）
     if (this.recF) this.recF--; if (this.thrInv > 0) this.thrInv--;
     if (this.endComboNext && !this.recF) { this.endComboNext = false; if (this.state !== 'hit' && this.state !== 'down') this.endCombo(); }
     this.back = !!back; this.sf++; if (this.inv > 0) this.inv--;
@@ -258,7 +274,7 @@ class Fighter {
     if (canAct && d.hits.length && a.f >= d.hits[0].st) {
       if (G && inp.RC && this.tension >= 50 && !a.super) { this.tension -= 50; this.atk = null; this.state = this.grounded ? 'idle' : 'jump'; this.vx = 0; FX && FX.rc(this); inp.RC = 0; return; }
       let next = null;
-      if (a.contact && !d.sp && !d.mocap && !a.super && !d.nocancel && (inp.P || inp.K || inp.SP)) next = this.special(inp);
+      if (MODE !== 'T' && a.contact && !d.sp && !d.mocap && !a.super && !d.nocancel && (inp.P || inp.K || inp.SP)) next = this.special(inp);
       if (!next && MODE === 'S' && d.rapid && a.contact && inp.btn === 'L') next = NM[(inp.d ? 'd' : '') + 'L']; // 弱は連打キャンセル可 // 必殺技でキャンセル
       if (!next && !G && d.chain && (a.contact || a.f >= d.hits[0].st + d.hits[0].act)) { if (inp.P && d.chain.P && (MODE !== 'S' || inp.btn === 'P')) next = NM[d.chain.P]; else if (inp.K && d.chain.K && (MODE !== 'S' || inp.btn === 'K')) next = NM[d.chain.K]; }
       if (!next && G && a.contact) {

@@ -177,6 +177,10 @@ body.modeG #btns #bP{left:0;bottom:86px}body.modeG #btns #bHP{left:80px;bottom:9
 body.modeG #btns #bK{left:40px;bottom:8px;background:rgba(190,40,30,.85)}body.modeG #btns #bD{left:120px;bottom:16px;background:rgba(230,150,20,.9)}
 body.vlay.modeG #btns{width:196px}body.vlay.modeG #btns button{width:58px;height:58px}
 body.vlay.modeG #btns #bP{left:0;bottom:82px}body.vlay.modeG #btns #bHP{left:69px;bottom:92px}body.vlay.modeG #btns #bLK{left:138px;bottom:82px}body.vlay.modeG #btns #bK{left:34px;bottom:8px}body.vlay.modeG #btns #bD{left:103px;bottom:14px}
+
+/* T・G の「必殺」ボタン（サンプルの必殺技。威力0.8倍）。S は SP ボタンがあるので出さない */
+#bQ{display:none}body.modeT #bQ,body.modeG #bQ{display:block}#spBtns #bQ{position:static;width:64px!important;height:40px!important;font-size:12px!important;border-radius:20px;background:rgba(230,170,20,.9);color:#1e1608}
+body.vlay #spBtns #bQ{flex:0 0 27%;height:44px!important;font-size:13px!important}
 /* スマホを横にしたとき：縦にしてもらう */
 #turn{display:none;position:fixed;inset:0;z-index:100;background:#0e0b08;color:var(--ink);align-items:center;justify-content:center;text-align:center;font-size:18px;font-weight:800;line-height:1.7;padding:20px}
 body.turn #turn{display:flex}#turn span{font-size:44px;display:block}
@@ -518,7 +522,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div class="sabar" id="s1"><i></i><b></b></div><div class="sabar" id="s2"><i></i><b></b></div><div id="inLog"></div><div class="bns" id="bn1"></div><div class="bns" id="bn2"></div><div id="cutin"></div><div id="flash"></div><div id="score"></div><div id="tally"></div><div id="demo"><span class="blink">DEMO PLAY ・ PRESS START</span></div>
 <div id="msg"></div><div id="sub"></div><div id="pop"></div>
 <div class="combo" id="c1"></div><div class="combo" id="c2"></div><div class="mv" id="mv1"></div><div class="mv" id="mv2"></div>
-<div id="touch"><div id="pad"><div id="knob"></div></div><div id="btns"><button id="bP">弱P</button><button id="bHP">強P</button><button id="bLK">弱K</button><button id="bK">強K</button><button id="bD">D</button></div><div id="spBtns"><button id="bT">投げ</button><button id="bAS">アシスト</button><button id="bPR">パリィ</button><button id="bRC">RC</button></div></div>
+<div id="touch"><div id="pad"><div id="knob"></div></div><div id="btns"><button id="bP">弱P</button><button id="bHP">強P</button><button id="bLK">弱K</button><button id="bK">強K</button><button id="bD">D</button></div><div id="spBtns"><button id="bT">投げ</button><button id="bQ">必殺</button><button id="bAS">アシスト</button><button id="bPR">パリィ</button><button id="bRC">RC</button></div></div>
 <div id="rot">横向きにすると広く見えます</div>
 <div id="turn"><div><span>📱</span>スマホは<b>縦向き</b>で遊びます。<br>画面を縦にしてください。</div></div>
 
@@ -1295,6 +1299,15 @@ function mkSpecials(G) {
   };
 }
 const SPECIALS = { T: mkSpecials(false), G: mkSpecials(true) };
+/* キャンセルの実験用に、各モード1つだけ必殺技を入れる（2026-12-01）。挙動は元ネタ準拠、数値はオリジナル。ほかの必殺技は止めている（コードは残す） */
+const SP_SAMPLE = { S: ['hadou'], T: ['wgf', 'ewgf'], G: ['gunflame'] };
+// T：風神拳（→ N ↓↘＋右P）。上段・浮かせ・ガードされると -10。通常技からはキャンセルできない（鉄拳どおり）
+SPECIALS.T.wgf = N('upper', 14, 2, 30, { name: '風神拳', sp: true, key: 'wgf', hit: { dmg: 14, reach: .78, h: 'high', hs: 30, bs: -10 + 2 + 30, push: .1, launch: true } });
+// T：雷神拳（↘と右Pを同じフレーム＝最速入力）。発生が早く、ガードされても +5
+SPECIALS.T.ewgf = N('upper', 10, 2, 25, { name: '雷神拳', sp: true, key: 'ewgf', hit: { dmg: 13, reach: .78, h: 'high', hs: 30, bs: 5 + 2 + 25, push: .1, launch: true } });
+// G：地走り炎（↓↘→＋P）。地面を走る炎の飛び道具。通常技から必殺技キャンセルできる
+SPECIALS.G.gunflame = { name: '地走り炎', pose: 'cpunch', sp: true, key: 'gunflame', lvl: 3, total: 46, hits: [], anim: { st: 13, act: 8 },
+  proj: { at: 13, speed: 4.2, life: 95, name: '地走り炎', dmg: 7, h: 'mid', hs: 22, bs: 16, push: .25, chip: 1, ground: true } };
 const CMD = { dp: [6, 2, 3], hadou: [2, 3, 6], tatsu: [2, 1, 4] };
 
 /* 必殺技の枠に入れた自分の技（i：0＝裂空弾の枠 1＝天衝拳の枠 2＝旋風二段脚の枠）。強化版はダメージ1.3倍・出だし6F無敵 */
@@ -1347,12 +1360,17 @@ class Fighter {
     return true;
   }
   special(inp) {
-    if (basicOnly()) return null;
-    const SP = SPECIALS[MODE]; let k = typeof inp.SP === 'string' ? inp.SP : null; this.lastSpBtn = !!(k && inp.SPbtn); // ボタン1つで出した（モダン）
+    const SP = SPECIALS[MODE], allow = SP_SAMPLE[MODE]; let k = typeof inp.SP === 'string' ? inp.SP : null; this.lastSpBtn = !!(k && inp.SPbtn); // ボタン1つで出した（モダン）
+    if (k && allow && !allow.includes(k)) k = allow[0]; // ボタンで出すときは、そのモードのサンプルの技
+    if (!k && MODE === 'T') { // 風神拳：→ N ↓↘＋右P。↘が入ったのと同じフレームに右Pなら雷神拳
+      if (inp.btn === 'HP' && this.motion([6, 5, 2, 3])) { const H = this.hist, n = H.length; k = H[n - 1] === 3 && H[n - 2] !== 3 ? 'ewgf' : 'wgf'; }
+      if (!k) return null;
+    }
+    if (!k && MODE === 'G') { if (inp.btn === 'P' && this.motion(CMD.hadou)) k = 'gunflame'; else return null; }
     if (!k) { if (inp.P && this.motion(CMD.dp)) k = 'dp'; else if (inp.P && this.motion(CMD.hadou)) k = 'hadou'; else if ((MODE === 'S' ? inp.P : inp.K) && this.motion(CMD.tatsu)) k = 'tatsu'; }
-    if (!k || (k === 'dp' && !this.grounded)) return null;
+    if (!k || (k === 'dp' && !this.grounded) || (allow && !allow.includes(k))) return null;
     const own = !BASIC_ONLY && this.spMoves && this.spMoves[SP_KEYS.indexOf(k)]; if (own) return own; // 自分の技が入っていればそちら
-    if (k === 'hadou' && FX && FX.hasProj(this)) return null;
+    if ((k === 'hadou' || k === 'gunflame') && FX && FX.hasProj(this)) return null;
     return SP[k];
   }
   slotFor(inp) { const i = inp.d ? 2 : (this.facing > 0 ? inp.r : inp.l) ? 1 : 0; return this.moves[i] ? i : this.moves.findIndex(Boolean); }
@@ -1367,7 +1385,9 @@ class Fighter {
       if (inp.btn === 'D' && (fwd || back) && this.grounded && this.free()) { inp.T = 1; inp.btn = ''; }
       inp.P = inp.btn === 'P' ? 1 : 0; inp.K = inp.btn && inp.btn !== 'P' ? 1 : 0; inp.HP = inp.LK = inp.D = 0;
     } else { inp.btn = inp.P ? 'P' : inp.HP ? 'HP' : inp.LK ? 'LK' : inp.K ? 'K' : ''; inp.P = inp.P || inp.HP ? 1 : 0; inp.K = inp.K || inp.LK ? 1 : 0; } // 強弱をまとめて、どの強さかは inp.btn に
-    if (basicOnly()) inp.S = inp.SP = inp.X = inp.AS = 0;
+    if (basicOnly()) inp.S = inp.X = inp.AS = 0;
+    if (SF && SP_SAMPLE.S && inp.X) { inp.X = 0; inp.SP = 'hadou'; inp.SPbtn = 1; } // S：いまは超必殺技も止めている（SP＋強も飛び道具）
+    if (!SF && inp.Q) { inp.SP = SP_SAMPLE[MODE][0]; inp.SPbtn = 1; inp.Q = 0; } // T・G の「必殺」ボタン（威力0.8倍）
     if (this.recF) this.recF--; if (this.thrInv > 0) this.thrInv--;
     if (this.endComboNext && !this.recF) { this.endComboNext = false; if (this.state !== 'hit' && this.state !== 'down') this.endCombo(); }
     this.back = !!back; this.sf++; if (this.inv > 0) this.inv--;
@@ -1487,7 +1507,7 @@ class Fighter {
     if (canAct && d.hits.length && a.f >= d.hits[0].st) {
       if (G && inp.RC && this.tension >= 50 && !a.super) { this.tension -= 50; this.atk = null; this.state = this.grounded ? 'idle' : 'jump'; this.vx = 0; FX && FX.rc(this); inp.RC = 0; return; }
       let next = null;
-      if (a.contact && !d.sp && !d.mocap && !a.super && !d.nocancel && (inp.P || inp.K || inp.SP)) next = this.special(inp);
+      if (MODE !== 'T' && a.contact && !d.sp && !d.mocap && !a.super && !d.nocancel && (inp.P || inp.K || inp.SP)) next = this.special(inp);
       if (!next && MODE === 'S' && d.rapid && a.contact && inp.btn === 'L') next = NM[(inp.d ? 'd' : '') + 'L']; // 弱は連打キャンセル可 // 必殺技でキャンセル
       if (!next && !G && d.chain && (a.contact || a.f >= d.hits[0].st + d.hits[0].act)) { if (inp.P && d.chain.P && (MODE !== 'S' || inp.btn === 'P')) next = NM[d.chain.P]; else if (inp.K && d.chain.K && (MODE !== 'S' || inp.btn === 'K')) next = NM[d.chain.K]; }
       if (!next && G && a.contact) {
@@ -1686,7 +1706,7 @@ function sfx(kind) {
 
 /* ---------- 入力（キーボード・タッチ・ゲームパッド。2回押しでダッシュ。P＋K同時押しで投げ） ---------- */
 let VS2 = false; try { VS2 = localStorage.getItem('crimeFight.vs') === '2'; } catch (e) { } // 同じ端末で2人対戦
-const KMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', KeyJ: 'P', KeyZ: 'P', KeyI: 'HP', KeyK: 'LK', KeyX: 'LK', KeyO: 'K', KeyC: 'K', KeyL: 'D', KeyU: 'T', KeyB: 'T', Space: 'RC', Semicolon: 'RC', KeyV: 'RC', KeyH: 'PR', ShiftLeft: 'AS', ShiftRight: 'AS' };
+const KMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', KeyJ: 'P', KeyZ: 'P', KeyI: 'HP', KeyK: 'LK', KeyX: 'LK', KeyO: 'K', KeyC: 'K', KeyL: 'D', KeyP: 'Q', KeyU: 'T', KeyB: 'T', Space: 'RC', Semicolon: 'RC', KeyV: 'RC', KeyH: 'PR', ShiftLeft: 'AS', ShiftRight: 'AS' };
 // 4ボタン（2026-12-01）：J/Z＝弱P、I＝強P、K/X＝弱K、O/C＝強K。必殺技・技・スーパーアーツ・アシストのキーは BASIC_ONLY のあいだ外している
 // 2人対戦のとき：1P＝WASD、F＝弱P V＝強P G＝弱K B＝強K、T＝投げ、R＝RC、E＝パリィ ／ 2P＝矢印、J＝弱P M＝強P K＝弱K ,＝強K、I＝投げ、O＝RC、U＝パリィ
 // 必殺技ボタン：A＝裂空弾（hadou）、B＝天衝拳（dp）、C＝旋風二段脚（tatsu）
@@ -1694,8 +1714,8 @@ const KMAP2 = { KeyA: [0, 'l'], KeyD: [0, 'r'], KeyW: [0, 'u'], KeyS: [0, 'd'], 
   ArrowLeft: [1, 'l'], ArrowRight: [1, 'r'], ArrowUp: [1, 'u'], ArrowDown: [1, 'd'], KeyJ: [1, 'P'], KeyM: [1, 'HP'], KeyK: [1, 'LK'], Comma: [1, 'K'], KeyI: [1, 'T'], KeyO: [1, 'RC'], KeyU: [1, 'PR'] };
 function keyOf(code) { if (VS2) return KMAP2[code] || null; const k = KMAP[code]; return k ? [0, k] : null; }
 // S：PR＝ドライブパリィ（押している間）、X＝スーパーアーツ
-const BTN = ['P', 'HP', 'LK', 'K', 'D', 'S', 'RC', 'T', 'A', 'B', 'C', 'X', 'PRe'], SPB = { A: 'hadou', B: 'dp', C: 'tatsu' };
-function mkIN() { return { keys: {}, touch: { l: 0, r: 0, u: 0, d: 0, hold: {} }, buf: { P: 0, HP: 0, LK: 0, K: 0, D: 0, S: 0, RC: 0, T: 0, A: 0, B: 0, C: 0, X: 0, PRe: 0 }, prev: { l: 0, r: 0, u: 0, PR: 0 }, tap: { l: -99, r: -99 }, last: { P: -99, K: -99 }, frame: 0, padPrev: {} }; }
+const BTN = ['P', 'HP', 'LK', 'K', 'D', 'Q', 'S', 'RC', 'T', 'A', 'B', 'C', 'X', 'PRe'], SPB = { A: 'hadou', B: 'dp', C: 'tatsu' };
+function mkIN() { return { keys: {}, touch: { l: 0, r: 0, u: 0, d: 0, hold: {} }, buf: { P: 0, HP: 0, LK: 0, K: 0, D: 0, Q: 0, S: 0, RC: 0, T: 0, A: 0, B: 0, C: 0, X: 0, PRe: 0 }, prev: { l: 0, r: 0, u: 0, PR: 0 }, tap: { l: -99, r: -99 }, last: { P: -99, K: -99 }, frame: 0, padPrev: {} }; }
 const INS = [mkIN(), mkIN()], IN = INS[0];
 // 同時押し（4F以内）。元ネタどおり：S＝弱＋中で投げ／T＝左P＋左K・右P＋右Kで投げ／G＝P＋K＋S で RC（投げは 前・後ろ＋D）
 const COMBO_PRESS = { S: [[['P', 'HP'], 'T']], T: [[['P', 'LK'], 'T'], [['HP', 'K'], 'T']], G: [[['P', 'HP', 'LK'], 'RC']] };
@@ -1705,7 +1725,7 @@ addEventListener('keydown', e => { if (typing(e)) return; const m = keyOf(e.code
 addEventListener('keyup', e => { INS[0].keys[e.code] = 0; INS[1].keys[e.code] = 0; });
 addEventListener('blur', () => { for (const I of INS) for (const k in I.keys) I.keys[k] = 0; });
 // ゲームパッド（標準配列）：十字キー／左スティック、□(X)=弱P △(Y)=強P ×(A)=弱K ○(B)=強K、L1=投げ R1=RC
-const PADB = { 2: 'P', 3: 'HP', 0: 'LK', 1: 'K', 7: 'D', 4: 'T', 5: 'RC' }; // S：SELECT(8)＝ドライブパリィ（押している間）、R3(11)＝スーパーアーツ
+const PADB = { 2: 'P', 3: 'HP', 0: 'LK', 1: 'K', 7: 'D', 6: 'Q', 4: 'T', 5: 'RC' }; // L2＝必殺（T・G） // S：SELECT(8)＝ドライブパリィ（押している間）、R3(11)＝スーパーアーツ
 function readPad(i, h, noPress) {
   let gp = null; try { const l = navigator.getGamepads ? navigator.getGamepads() : []; gp = [...l].filter(Boolean)[i] || null; } catch (e) { }
   const I = INS[i]; if (!gp) return;
@@ -1752,7 +1772,7 @@ function touchTick(T) { const H = T.hold || (T.hold = {}); for (const k in H) if
   pad.addEventListener('pointermove', e => { if (e.pointerId === pid) set(e); });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => pad.addEventListener(n, e => { if (e.pointerId === pid) clear(); }));
   { const b = $('bAS'); b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); IN.touch.AS = 1; b.classList.add('on'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => { IN.touch.AS = 0; b.classList.remove('on'); })); }
-  [['bP', 'P'], ['bHP', 'HP'], ['bLK', 'LK'], ['bK', 'K'], ['bD', 'D'], ['bT', 'T'], ['bRC', 'RC']].forEach(([id, k]) => { const b = $(id);
+  [['bP', 'P'], ['bHP', 'HP'], ['bLK', 'LK'], ['bK', 'K'], ['bD', 'D'], ['bQ', 'Q'], ['bT', 'T'], ['bRC', 'RC']].forEach(([id, k]) => { const b = $(id);
     b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); press(IN, k); b.classList.add('on'); });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => b.classList.remove('on'))); });
   { const b = $('bPR'); b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); IN.touch.PR = 1; press(IN, 'PRe'); b.classList.add('on'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => { IN.touch.PR = 0; b.classList.remove('on'); })); }
@@ -1907,7 +1927,7 @@ function landHit(a, d, h, name, dir, hx, o) {
   if (SF) pr *= d.comboMul || 1;
   d.lastPr = pr;
   const rage = !G && a.rage ? 1.15 : 1;
-  const dmg = Math.max(1, Math.round(h.dmg * pr * (counter ? (SF ? 1.2 : 1.3) : punish ? 1.2 : 1) * rage * (SF && o && o.assist ? .8 : 1))); // S：ボタン1つで出した必殺技は8割
+  const dmg = Math.max(1, Math.round(h.dmg * pr * (counter ? (SF ? 1.2 : 1.3) : punish ? 1.2 : 1) * rage * (o && o.assist ? .8 : 1))); // ボタン1つで出した必殺技は8割（S の SP・T と G の「必殺」ボタン。コマンドなら等倍）
   d.hp = Math.max(0, d.hp - dmg); d.comboDmg = (inCombo ? d.comboDmg : 0) + dmg; d.crouchBlock = d.crouch; d.atk = null;
   if (G) { a.tension = Math.min(100, a.tension + (sup ? 0 : 5)); d.tension = Math.min(100, d.tension + 2); d.burst = Math.min(100, d.burst + dmg * .6); }
   game.lastHit = { by: a, name, dmg, combo: d.combo, total: d.comboDmg }; onScore(a, dmg);
@@ -1948,9 +1968,9 @@ function landHit(a, d, h, name, dir, hx, o) {
 /* ---------- 飛び道具 ---------- */
 const PROJ = [];
 function fireProj(f, p) {
-  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: FXT.hit || sparkTex, color: f === P1 ? 0x6ac8ff : 0xff8a3c, transparent: true, depthTest: false, blending: THREE.AdditiveBlending }));
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: FXT.hit || sparkTex, color: p.ground ? 0xff5a1e : f === P1 ? 0x6ac8ff : 0xff8a3c, transparent: true, depthTest: false, blending: THREE.AdditiveBlending }));
   m.scale.setScalar(.55); m.renderOrder = 19; S.add(m);
-  PROJ.push({ assist: !!(f.atk && f.atk.assist), fin: f.atk && f.atk.def.sa ? 'SA' : f.atk && f.atk.def.ex ? 'EX' : 'SP', big: !!p.big, owner: f, x: f.x + f.facing * (p.box ? p.box.spawn * BR : .55), y: p.box ? (p.box.y0 + p.box.y1) / 2 * BR : f.y + 1.05, dir: f.facing, life: p.life || 100, p, m }); sfx('swing');
+  PROJ.push({ assist: !!(f.atk && f.atk.assist), fin: f.atk && f.atk.def.sa ? 'SA' : f.atk && f.atk.def.ex ? 'EX' : 'SP', big: !!p.big, owner: f, x: f.x + f.facing * (p.box ? p.box.spawn * BR : .55), y: p.box ? (p.box.y0 + p.box.y1) / 2 * BR : p.ground ? .3 : f.y + 1.05, dir: f.facing, life: p.life || 100, p, m }); sfx('swing');
 }
 function projBoxHit(q, d) { const b = q.p.box, hw = b.w / 2 * BR, y0 = b.y0 * BR, y1 = b.y1 * BR; return hurtBoxes(d).some(h => q.x - hw <= h[1] && q.x + hw >= h[0] && y0 <= h[3] && y1 >= h[2]); }
 function clearProj() { while (PROJ.length) { const q = PROJ.pop(); S.remove(q.m); q.m.material.dispose(); } }
@@ -1964,7 +1984,7 @@ function stepProj() {
     if (gone) { S.remove(q.m); q.m.material.dispose(); PROJ.splice(i, 1); }
   }
 }
-function renderProj(t) { for (const q of PROJ) { q.m.position.set(q.x, q.y, LANE_Z + .1); q.m.material.rotation = t * 8; q.m.scale.setScalar((q.big ? 1.1 : .5) + .08 * Math.sin(t * 30)); } }
+function renderProj(t) { for (const q of PROJ) { q.m.position.set(q.x, q.y, LANE_Z + .1); q.m.material.rotation = q.p.ground ? 0 : t * 8; if (q.p.ground) q.m.scale.set(.55 + .1 * Math.sin(t * 40 + q.x * 9), .75 + .25 * Math.abs(Math.sin(t * 23 + q.x * 7)), 1); else q.m.scale.setScalar((q.big ? 1.1 : .5) + .08 * Math.sin(t * 30)); } } // 地走り炎は地面で揺れる炎
 
 /* ---------- CPU ---------- */
 const DIFF = [{ react: .15, think: [24, 40] }, { react: .4, think: [12, 26] }, { react: .7, think: [6, 14] }];
@@ -1978,7 +1998,7 @@ function cpuInput(me, op, ai) {
   if (MODE === 'G') { const rnd = Math.random; if (inp.K) { const r = rnd(); inp.K = 0; if (r < .3) inp.HP = 1; else if (r < .65) inp.LK = 1; else if (r < .9) inp.K = 1; else inp.D = 1; } }
   if (!basicOnly()) return inp;
   const rnd = Math.random;
-  if (inp.SP) { if (inp.SP === 'dp') { inp.HP = 1; inp.d = 1; } else if (inp.SP === 'tatsu') inp.K = 1; else inp.HP = 1; inp.SP = 0; }
+  if (inp.SP) inp.SP = SP_SAMPLE[MODE][0]; // 必殺技はサンプルの1つだけ（コマンド扱い＝等倍）
   if (inp.S) { inp.HP = 1; inp.S = 0; } inp.X = 0;
   if (inp.P && !inp.HP && rnd() < .35) { inp.P = 0; inp.HP = 1; }
   if (inp.K && !inp.LK && rnd() < .4) { inp.K = 0; inp.LK = 1; }
@@ -2098,7 +2118,7 @@ function startMatch(e1, e2) {
   game = { mode: 'intro', round: 1, wins: [0, 0], winTypes: [[], []], t: 0, time: 60, ai: { t: 0, hold: {}, q: [] } }; startRound();
 }
 const BTN_LABELS = { S: ['弱', '中', '強', 'SP'], T: ['左P', '右P', '左K', '右K'], G: ['P', 'K', 'S', 'HS'] };
-function setModeClass() { document.body.classList.toggle('basic', basicOnly()); ['bP', 'bHP', 'bLK', 'bK'].forEach((id, i) => $(id).textContent = BTN_LABELS[MODE][i]); document.body.classList.toggle('modeG', MODE === 'G'); document.body.classList.toggle('modeS', MODE === 'S'); $('bRC').textContent = MODE === 'S' ? 'インパクト' : 'RC'; }
+function setModeClass() { document.body.classList.toggle('basic', basicOnly()); ['bP', 'bHP', 'bLK', 'bK'].forEach((id, i) => $(id).textContent = BTN_LABELS[MODE][i]); document.body.classList.toggle('modeG', MODE === 'G'); document.body.classList.toggle('modeT', MODE === 'T'); document.body.classList.toggle('modeS', MODE === 'S'); $('bRC').textContent = MODE === 'S' ? 'インパクト' : 'RC'; }
 function startRound() { clearProj(); P1.reset(); P2.reset(); game.mode = 'intro'; game.t = 0; game.time = MODE === 'T' ? 60 : 99; game.ai = { t: 20, hold: {}, q: [] }; drawWins(); game.firstBy = null; game.finish = ''; const fin = game.wins[0] === 1 && game.wins[1] === 1; show(fin ? 'FINAL ROUND' : 'ROUND ' + game.round, fin ? '最終ラウンド' : '第' + game.round + 'ラウンド'); }
 function drawWins() { [$('w1'), $('w2')].forEach((w, i) => w.innerHTML = [0, 1].map(k => '<i class="' + (game.wins[i] > k ? 'on' : '') + '">' + ((game.winTypes && game.winTypes[i][k]) || '') + '</i>').join('')); }
 function endRound(winner, why) {
@@ -2565,7 +2585,7 @@ function sMoveList(row) {
     return '発生' + ((h.st || 0) + 1) + '・' + (h.down ? 'ダウン' : 'ヒット' + adv(h.hs - act - rec)) + '・ガード' + adv(h.bs - act - rec) + '・' + Math.round(h.dmg * SF_HP_SCALE) + (LVJ[h.h] ? '・' + LVJ[h.h] : ''); };
   const N = [['L', '弱'], ['dL', '↓＋弱'], ['M', '中'], ['dM', '↓＋中'], ['H', '強'], ['dH', '↓＋強'], ['fM', '→＋中'], ['jL', '空中で弱'], ['jM', '空中で中'], ['jH', '空中で強']];
   let h = '<h3>通常技（赤）</h3><table>' + N.map(([k, key]) => row(NM[k].name, key, fr(NM[k]))).join('') + row('投げ', '投げボタン（弱＋強K…パンチとキック同時）', '発生5・1200') + '</table>';
-  h += '<h3>必殺技（SP ボタンは威力0.8倍、コマンドは等倍）</h3><table>' + row(SP.hadou.name, 'SP ／ ↓↘→＋攻撃', '飛び道具・発生14・ヒット+1・ガード-4・600') + row(SP.dp.name, '→＋SP ／ →↓↘＋攻撃', '対空・1〜8F無敵・' + fr(SP.dp)) + row(SP.tatsu.name, '←＋SP ／ ↓↙←＋攻撃', '突進・ダウン・ガード-6・900') + row(NM.sa3.name, 'SP＋強（ゲージ3本）', '1〜10F無敵・' + fr(NM.sa3)) + '</table>';
+  h += '<h3>必殺技（サンプル1つ。SP ボタンは威力0.8倍、コマンドは等倍）</h3><table>' + row(SP.hadou.name, 'SP ／ ↓↘→＋攻撃', '飛び道具・発生14・ヒット+1・ガード-4・600。C○の通常技からキャンセルできる') + '</table>';
   return h;
 }
 function openMoves() {
@@ -2574,6 +2594,8 @@ function openMoves() {
   h += '<h3>基本</h3><table>' + row('移動・ジャンプ・しゃがみ', '←→ ↑ ↓（WASD）', '下がるとガード、↙でしゃがみガード') + row('ダッシュ', '→→', MODE === 'T' ? '' : '←←でバックステップ') + row('投げ', 'P＋K同時（U）', '←を押しながらで後ろ投げ。つかまれたら投げで投げ抜け') + row('ジャストガード', '当たる直前に ←', 'ガードの硬直が短くなる') + '</table>';
   if (MODE !== 'S') h += '<h3>通常技</h3><table>' + Object.keys(NM_KEY).filter(k => NMs[k] && NMs[k].hits[0]).map(k => { const d = NMs[k], h0 = d.hits[0]; return row(d.name, NM_KEY[k], '発生' + (h0.st + 1) + 'F・' + (LV[h0.h] || '') + (h0.down ? '・ダウン' : h0.launch ? '・浮かせ' : '')); }).join('') + '</table>';
   if (MODE === 'S') h += sMoveList(row);
+  else if (MODE === 'T') h += '<h3>必殺技（サンプル）</h3><table>' + row('風神拳', '→ N ↓↘＋右P ／ 必殺ボタン（0.8倍）', '発生15・上段・浮かせ・ガード-10') + row('雷神拳', '↘と右Pを同じフレームに', '発生11・ガード+5（最速入力）') + '</table><p class="how">鉄拳と同じく、通常技から必殺技へのキャンセルはできない。</p>';
+  else if (MODE === 'G') h += '<h3>必殺技（サンプル）</h3><table>' + row('地走り炎', '↓↘→＋P ／ 必殺ボタン（0.8倍）', '地面を走る炎・発生14。通常技から必殺技キャンセルできる') + '</table>';
   else if (!basicOnly()) h += '<h3>必殺技</h3><table>' + SP_KEYS.map((k, i) => { const own = (e.specials || [])[i]; return row(own ? own.name + '（自分の技）' : SP[k].name, ['I ／ ↓↘→J', 'O ／ →↓↘J', 'P ／ ↓↙←K'][i], own ? SP_SLOT_NAMES[i] + 'の枠' : ['飛び道具', '出だし無敵の対空', '前進2段・ダウン'][i]); }).join('') + '</table>';
   if (!BASIC_ONLY) h += '<h3>技1〜3（自分の技）</h3><table>' + [0, 1, 2].map(i => row((e.moves || [])[i] ? e.moves[i].name : '空き', ['L', '→＋L', '↓＋L'][i], '')).join('') + '</table>';
   h += '<h3>キー</h3><table>' + row('弱P・強P', 'J ／ I', 'スマホは右上の2つ') + row('弱K・強K', 'K ／ O', 'スマホは右下の2つ') + '</table>';

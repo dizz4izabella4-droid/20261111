@@ -23,7 +23,7 @@ function sfx(kind) {
 
 /* ---------- 入力（キーボード・タッチ・ゲームパッド。2回押しでダッシュ。P＋K同時押しで投げ） ---------- */
 let VS2 = false; try { VS2 = localStorage.getItem('crimeFight.vs') === '2'; } catch (e) { } // 同じ端末で2人対戦
-const KMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', KeyJ: 'P', KeyZ: 'P', KeyI: 'HP', KeyK: 'LK', KeyX: 'LK', KeyO: 'K', KeyC: 'K', KeyL: 'D', KeyU: 'T', KeyB: 'T', Space: 'RC', Semicolon: 'RC', KeyV: 'RC', KeyH: 'PR', ShiftLeft: 'AS', ShiftRight: 'AS' };
+const KMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', KeyJ: 'P', KeyZ: 'P', KeyI: 'HP', KeyK: 'LK', KeyX: 'LK', KeyO: 'K', KeyC: 'K', KeyL: 'D', KeyP: 'Q', KeyU: 'T', KeyB: 'T', Space: 'RC', Semicolon: 'RC', KeyV: 'RC', KeyH: 'PR', ShiftLeft: 'AS', ShiftRight: 'AS' };
 // 4ボタン（2026-12-01）：J/Z＝弱P、I＝強P、K/X＝弱K、O/C＝強K。必殺技・技・スーパーアーツ・アシストのキーは BASIC_ONLY のあいだ外している
 // 2人対戦のとき：1P＝WASD、F＝弱P V＝強P G＝弱K B＝強K、T＝投げ、R＝RC、E＝パリィ ／ 2P＝矢印、J＝弱P M＝強P K＝弱K ,＝強K、I＝投げ、O＝RC、U＝パリィ
 // 必殺技ボタン：A＝裂空弾（hadou）、B＝天衝拳（dp）、C＝旋風二段脚（tatsu）
@@ -31,8 +31,8 @@ const KMAP2 = { KeyA: [0, 'l'], KeyD: [0, 'r'], KeyW: [0, 'u'], KeyS: [0, 'd'], 
   ArrowLeft: [1, 'l'], ArrowRight: [1, 'r'], ArrowUp: [1, 'u'], ArrowDown: [1, 'd'], KeyJ: [1, 'P'], KeyM: [1, 'HP'], KeyK: [1, 'LK'], Comma: [1, 'K'], KeyI: [1, 'T'], KeyO: [1, 'RC'], KeyU: [1, 'PR'] };
 function keyOf(code) { if (VS2) return KMAP2[code] || null; const k = KMAP[code]; return k ? [0, k] : null; }
 // S：PR＝ドライブパリィ（押している間）、X＝スーパーアーツ
-const BTN = ['P', 'HP', 'LK', 'K', 'D', 'S', 'RC', 'T', 'A', 'B', 'C', 'X', 'PRe'], SPB = { A: 'hadou', B: 'dp', C: 'tatsu' };
-function mkIN() { return { keys: {}, touch: { l: 0, r: 0, u: 0, d: 0, hold: {} }, buf: { P: 0, HP: 0, LK: 0, K: 0, D: 0, S: 0, RC: 0, T: 0, A: 0, B: 0, C: 0, X: 0, PRe: 0 }, prev: { l: 0, r: 0, u: 0, PR: 0 }, tap: { l: -99, r: -99 }, last: { P: -99, K: -99 }, frame: 0, padPrev: {} }; }
+const BTN = ['P', 'HP', 'LK', 'K', 'D', 'Q', 'S', 'RC', 'T', 'A', 'B', 'C', 'X', 'PRe'], SPB = { A: 'hadou', B: 'dp', C: 'tatsu' };
+function mkIN() { return { keys: {}, touch: { l: 0, r: 0, u: 0, d: 0, hold: {} }, buf: { P: 0, HP: 0, LK: 0, K: 0, D: 0, Q: 0, S: 0, RC: 0, T: 0, A: 0, B: 0, C: 0, X: 0, PRe: 0 }, prev: { l: 0, r: 0, u: 0, PR: 0 }, tap: { l: -99, r: -99 }, last: { P: -99, K: -99 }, frame: 0, padPrev: {} }; }
 const INS = [mkIN(), mkIN()], IN = INS[0];
 // 同時押し（4F以内）。元ネタどおり：S＝弱＋中で投げ／T＝左P＋左K・右P＋右Kで投げ／G＝P＋K＋S で RC（投げは 前・後ろ＋D）
 const COMBO_PRESS = { S: [[['P', 'HP'], 'T']], T: [[['P', 'LK'], 'T'], [['HP', 'K'], 'T']], G: [[['P', 'HP', 'LK'], 'RC']] };
@@ -42,7 +42,7 @@ addEventListener('keydown', e => { if (typing(e)) return; const m = keyOf(e.code
 addEventListener('keyup', e => { INS[0].keys[e.code] = 0; INS[1].keys[e.code] = 0; });
 addEventListener('blur', () => { for (const I of INS) for (const k in I.keys) I.keys[k] = 0; });
 // ゲームパッド（標準配列）：十字キー／左スティック、□(X)=弱P △(Y)=強P ×(A)=弱K ○(B)=強K、L1=投げ R1=RC
-const PADB = { 2: 'P', 3: 'HP', 0: 'LK', 1: 'K', 7: 'D', 4: 'T', 5: 'RC' }; // S：SELECT(8)＝ドライブパリィ（押している間）、R3(11)＝スーパーアーツ
+const PADB = { 2: 'P', 3: 'HP', 0: 'LK', 1: 'K', 7: 'D', 6: 'Q', 4: 'T', 5: 'RC' }; // L2＝必殺（T・G） // S：SELECT(8)＝ドライブパリィ（押している間）、R3(11)＝スーパーアーツ
 function readPad(i, h, noPress) {
   let gp = null; try { const l = navigator.getGamepads ? navigator.getGamepads() : []; gp = [...l].filter(Boolean)[i] || null; } catch (e) { }
   const I = INS[i]; if (!gp) return;
@@ -89,7 +89,7 @@ function touchTick(T) { const H = T.hold || (T.hold = {}); for (const k in H) if
   pad.addEventListener('pointermove', e => { if (e.pointerId === pid) set(e); });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => pad.addEventListener(n, e => { if (e.pointerId === pid) clear(); }));
   { const b = $('bAS'); b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); IN.touch.AS = 1; b.classList.add('on'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => { IN.touch.AS = 0; b.classList.remove('on'); })); }
-  [['bP', 'P'], ['bHP', 'HP'], ['bLK', 'LK'], ['bK', 'K'], ['bD', 'D'], ['bT', 'T'], ['bRC', 'RC']].forEach(([id, k]) => { const b = $(id);
+  [['bP', 'P'], ['bHP', 'HP'], ['bLK', 'LK'], ['bK', 'K'], ['bD', 'D'], ['bQ', 'Q'], ['bT', 'T'], ['bRC', 'RC']].forEach(([id, k]) => { const b = $(id);
     b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); press(IN, k); b.classList.add('on'); });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => b.classList.remove('on'))); });
   { const b = $('bPR'); b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); IN.touch.PR = 1; press(IN, 'PRe'); b.classList.add('on'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => { IN.touch.PR = 0; b.classList.remove('on'); })); }
@@ -244,7 +244,7 @@ function landHit(a, d, h, name, dir, hx, o) {
   if (SF) pr *= d.comboMul || 1;
   d.lastPr = pr;
   const rage = !G && a.rage ? 1.15 : 1;
-  const dmg = Math.max(1, Math.round(h.dmg * pr * (counter ? (SF ? 1.2 : 1.3) : punish ? 1.2 : 1) * rage * (SF && o && o.assist ? .8 : 1))); // S：ボタン1つで出した必殺技は8割
+  const dmg = Math.max(1, Math.round(h.dmg * pr * (counter ? (SF ? 1.2 : 1.3) : punish ? 1.2 : 1) * rage * (o && o.assist ? .8 : 1))); // ボタン1つで出した必殺技は8割（S の SP・T と G の「必殺」ボタン。コマンドなら等倍）
   d.hp = Math.max(0, d.hp - dmg); d.comboDmg = (inCombo ? d.comboDmg : 0) + dmg; d.crouchBlock = d.crouch; d.atk = null;
   if (G) { a.tension = Math.min(100, a.tension + (sup ? 0 : 5)); d.tension = Math.min(100, d.tension + 2); d.burst = Math.min(100, d.burst + dmg * .6); }
   game.lastHit = { by: a, name, dmg, combo: d.combo, total: d.comboDmg }; onScore(a, dmg);
@@ -285,9 +285,9 @@ function landHit(a, d, h, name, dir, hx, o) {
 /* ---------- 飛び道具 ---------- */
 const PROJ = [];
 function fireProj(f, p) {
-  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: FXT.hit || sparkTex, color: f === P1 ? 0x6ac8ff : 0xff8a3c, transparent: true, depthTest: false, blending: THREE.AdditiveBlending }));
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: FXT.hit || sparkTex, color: p.ground ? 0xff5a1e : f === P1 ? 0x6ac8ff : 0xff8a3c, transparent: true, depthTest: false, blending: THREE.AdditiveBlending }));
   m.scale.setScalar(.55); m.renderOrder = 19; S.add(m);
-  PROJ.push({ assist: !!(f.atk && f.atk.assist), fin: f.atk && f.atk.def.sa ? 'SA' : f.atk && f.atk.def.ex ? 'EX' : 'SP', big: !!p.big, owner: f, x: f.x + f.facing * (p.box ? p.box.spawn * BR : .55), y: p.box ? (p.box.y0 + p.box.y1) / 2 * BR : f.y + 1.05, dir: f.facing, life: p.life || 100, p, m }); sfx('swing');
+  PROJ.push({ assist: !!(f.atk && f.atk.assist), fin: f.atk && f.atk.def.sa ? 'SA' : f.atk && f.atk.def.ex ? 'EX' : 'SP', big: !!p.big, owner: f, x: f.x + f.facing * (p.box ? p.box.spawn * BR : .55), y: p.box ? (p.box.y0 + p.box.y1) / 2 * BR : p.ground ? .3 : f.y + 1.05, dir: f.facing, life: p.life || 100, p, m }); sfx('swing');
 }
 function projBoxHit(q, d) { const b = q.p.box, hw = b.w / 2 * BR, y0 = b.y0 * BR, y1 = b.y1 * BR; return hurtBoxes(d).some(h => q.x - hw <= h[1] && q.x + hw >= h[0] && y0 <= h[3] && y1 >= h[2]); }
 function clearProj() { while (PROJ.length) { const q = PROJ.pop(); S.remove(q.m); q.m.material.dispose(); } }
@@ -301,7 +301,7 @@ function stepProj() {
     if (gone) { S.remove(q.m); q.m.material.dispose(); PROJ.splice(i, 1); }
   }
 }
-function renderProj(t) { for (const q of PROJ) { q.m.position.set(q.x, q.y, LANE_Z + .1); q.m.material.rotation = t * 8; q.m.scale.setScalar((q.big ? 1.1 : .5) + .08 * Math.sin(t * 30)); } }
+function renderProj(t) { for (const q of PROJ) { q.m.position.set(q.x, q.y, LANE_Z + .1); q.m.material.rotation = q.p.ground ? 0 : t * 8; if (q.p.ground) q.m.scale.set(.55 + .1 * Math.sin(t * 40 + q.x * 9), .75 + .25 * Math.abs(Math.sin(t * 23 + q.x * 7)), 1); else q.m.scale.setScalar((q.big ? 1.1 : .5) + .08 * Math.sin(t * 30)); } } // 地走り炎は地面で揺れる炎
 
 /* ---------- CPU ---------- */
 const DIFF = [{ react: .15, think: [24, 40] }, { react: .4, think: [12, 26] }, { react: .7, think: [6, 14] }];
@@ -315,7 +315,7 @@ function cpuInput(me, op, ai) {
   if (MODE === 'G') { const rnd = Math.random; if (inp.K) { const r = rnd(); inp.K = 0; if (r < .3) inp.HP = 1; else if (r < .65) inp.LK = 1; else if (r < .9) inp.K = 1; else inp.D = 1; } }
   if (!basicOnly()) return inp;
   const rnd = Math.random;
-  if (inp.SP) { if (inp.SP === 'dp') { inp.HP = 1; inp.d = 1; } else if (inp.SP === 'tatsu') inp.K = 1; else inp.HP = 1; inp.SP = 0; }
+  if (inp.SP) inp.SP = SP_SAMPLE[MODE][0]; // 必殺技はサンプルの1つだけ（コマンド扱い＝等倍）
   if (inp.S) { inp.HP = 1; inp.S = 0; } inp.X = 0;
   if (inp.P && !inp.HP && rnd() < .35) { inp.P = 0; inp.HP = 1; }
   if (inp.K && !inp.LK && rnd() < .4) { inp.K = 0; inp.LK = 1; }
@@ -435,7 +435,7 @@ function startMatch(e1, e2) {
   game = { mode: 'intro', round: 1, wins: [0, 0], winTypes: [[], []], t: 0, time: 60, ai: { t: 0, hold: {}, q: [] } }; startRound();
 }
 const BTN_LABELS = { S: ['弱', '中', '強', 'SP'], T: ['左P', '右P', '左K', '右K'], G: ['P', 'K', 'S', 'HS'] };
-function setModeClass() { document.body.classList.toggle('basic', basicOnly()); ['bP', 'bHP', 'bLK', 'bK'].forEach((id, i) => $(id).textContent = BTN_LABELS[MODE][i]); document.body.classList.toggle('modeG', MODE === 'G'); document.body.classList.toggle('modeS', MODE === 'S'); $('bRC').textContent = MODE === 'S' ? 'インパクト' : 'RC'; }
+function setModeClass() { document.body.classList.toggle('basic', basicOnly()); ['bP', 'bHP', 'bLK', 'bK'].forEach((id, i) => $(id).textContent = BTN_LABELS[MODE][i]); document.body.classList.toggle('modeG', MODE === 'G'); document.body.classList.toggle('modeT', MODE === 'T'); document.body.classList.toggle('modeS', MODE === 'S'); $('bRC').textContent = MODE === 'S' ? 'インパクト' : 'RC'; }
 function startRound() { clearProj(); P1.reset(); P2.reset(); game.mode = 'intro'; game.t = 0; game.time = MODE === 'T' ? 60 : 99; game.ai = { t: 20, hold: {}, q: [] }; drawWins(); game.firstBy = null; game.finish = ''; const fin = game.wins[0] === 1 && game.wins[1] === 1; show(fin ? 'FINAL ROUND' : 'ROUND ' + game.round, fin ? '最終ラウンド' : '第' + game.round + 'ラウンド'); }
 function drawWins() { [$('w1'), $('w2')].forEach((w, i) => w.innerHTML = [0, 1].map(k => '<i class="' + (game.wins[i] > k ? 'on' : '') + '">' + ((game.winTypes && game.winTypes[i][k]) || '') + '</i>').join('')); }
 function endRound(winner, why) {

@@ -271,7 +271,7 @@ function sMoveList(row) {
     return '発生' + ((h.st || 0) + 1) + '・' + (h.down ? 'ダウン' : 'ヒット' + adv(h.hs - act - rec)) + '・ガード' + adv(h.bs - act - rec) + '・' + Math.round(h.dmg * SF_HP_SCALE) + (LVJ[h.h] ? '・' + LVJ[h.h] : ''); };
   const N = [['L', '弱'], ['dL', '↓＋弱'], ['M', '中'], ['dM', '↓＋中'], ['H', '強'], ['dH', '↓＋強'], ['fM', '→＋中'], ['jL', '空中で弱'], ['jM', '空中で中'], ['jH', '空中で強']];
   let h = '<h3>通常技（赤）</h3><table>' + N.map(([k, key]) => row(NM[k].name, key, fr(NM[k]))).join('') + row('投げ', '投げボタン（弱＋強K…パンチとキック同時）', '発生5・1200') + '</table>';
-  h += '<h3>必殺技（SP ボタンは威力0.8倍、コマンドは等倍）</h3><table>' + row(SP.hadou.name, 'SP ／ ↓↘→＋攻撃', '飛び道具・発生14・ヒット+1・ガード-4・600') + row(SP.dp.name, '→＋SP ／ →↓↘＋攻撃', '対空・1〜8F無敵・' + fr(SP.dp)) + row(SP.tatsu.name, '←＋SP ／ ↓↙←＋攻撃', '突進・ダウン・ガード-6・900') + row(NM.sa3.name, 'SP＋強（ゲージ3本）', '1〜10F無敵・' + fr(NM.sa3)) + '</table>';
+  h += '<h3>必殺技（サンプル1つ。SP ボタンは威力0.8倍、コマンドは等倍）</h3><table>' + row(SP.hadou.name, 'SP ／ ↓↘→＋攻撃', '飛び道具・発生14・ヒット+1・ガード-4・600。C○の通常技からキャンセルできる') + '</table>';
   return h;
 }
 function openMoves() {
@@ -280,6 +280,8 @@ function openMoves() {
   h += '<h3>基本</h3><table>' + row('移動・ジャンプ・しゃがみ', '←→ ↑ ↓（WASD）', '下がるとガード、↙でしゃがみガード') + row('ダッシュ', '→→', MODE === 'T' ? '' : '←←でバックステップ') + row('投げ', 'P＋K同時（U）', '←を押しながらで後ろ投げ。つかまれたら投げで投げ抜け') + row('ジャストガード', '当たる直前に ←', 'ガードの硬直が短くなる') + '</table>';
   if (MODE !== 'S') h += '<h3>通常技</h3><table>' + Object.keys(NM_KEY).filter(k => NMs[k] && NMs[k].hits[0]).map(k => { const d = NMs[k], h0 = d.hits[0]; return row(d.name, NM_KEY[k], '発生' + (h0.st + 1) + 'F・' + (LV[h0.h] || '') + (h0.down ? '・ダウン' : h0.launch ? '・浮かせ' : '')); }).join('') + '</table>';
   if (MODE === 'S') h += sMoveList(row);
+  else if (MODE === 'T') h += '<h3>必殺技（サンプル）</h3><table>' + row('風神拳', '→ N ↓↘＋右P ／ 必殺ボタン（0.8倍）', '発生15・上段・浮かせ・ガード-10') + row('雷神拳', '↘と右Pを同じフレームに', '発生11・ガード+5（最速入力）') + '</table><p class="how">鉄拳と同じく、通常技から必殺技へのキャンセルはできない。</p>';
+  else if (MODE === 'G') h += '<h3>必殺技（サンプル）</h3><table>' + row('地走り炎', '↓↘→＋P ／ 必殺ボタン（0.8倍）', '地面を走る炎・発生14。通常技から必殺技キャンセルできる') + '</table>';
   else if (!basicOnly()) h += '<h3>必殺技</h3><table>' + SP_KEYS.map((k, i) => { const own = (e.specials || [])[i]; return row(own ? own.name + '（自分の技）' : SP[k].name, ['I ／ ↓↘→J', 'O ／ →↓↘J', 'P ／ ↓↙←K'][i], own ? SP_SLOT_NAMES[i] + 'の枠' : ['飛び道具', '出だし無敵の対空', '前進2段・ダウン'][i]); }).join('') + '</table>';
   if (!BASIC_ONLY) h += '<h3>技1〜3（自分の技）</h3><table>' + [0, 1, 2].map(i => row((e.moves || [])[i] ? e.moves[i].name : '空き', ['L', '→＋L', '↓＋L'][i], '')).join('') + '</table>';
   h += '<h3>キー</h3><table>' + row('弱P・強P', 'J ／ I', 'スマホは右上の2つ') + row('弱K・強K', 'K ／ O', 'スマホは右下の2つ') + '</table>';

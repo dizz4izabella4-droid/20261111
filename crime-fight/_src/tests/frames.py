@@ -113,13 +113,14 @@ async def main():
     r = await pg.evaluate("""(()=>{__F.setup(.6,'guard');const D=CF_DEBUG;D.IN.buf.T=8;let s='';for(let i=0;i<40;i++){D.step();if(i===0)__F.clear();if(D.P2.state==='thrown'){s='thrown';break}}__F.clear();return s})()""")
     chk('投げがガードに勝つ', r == 'thrown')
     print('== 必殺技（SP＋方向）・超必殺技（SP＋強）')
-    for lab, btns, d, want in [('SP', ['K'], '', '裂空弾'), ('→＋SP', ['K'], 'f', '天衝拳'), ('←＋SP', ['K'], 'b', '旋風突'), ('SP＋強', ['K', 'LK'], '', '超必殺技 紅蓮')]:
+    # いまはキャンセルの実験用に、S の必殺技は飛び道具1つだけ（SP はどの方向でも、SP＋強も飛び道具）
+    for lab, btns, d, want in [('SP', ['K'], '', '裂空弾'), ('→＋SP', ['K'], 'f', '裂空弾'), ('←＋SP', ['K'], 'b', '裂空弾'), ('SP＋強', ['K', 'LK'], '', '裂空弾')]:
       r = await pg.evaluate("""([btns,d])=>{__F.setup(1.2,'stand');const D=CF_DEBUG;__F.press(btns[0],d);btns.slice(1).forEach(b=>D.IN.buf[b]=8);let n='';for(let i=0;i<6;i++){D.step();if(D.P1.state==='attack'&&D.P1.atk)n=D.P1.atk.def.name}__F.clear();return n}""", [btns, d])
       chk(f'{lab} → {want}', r == want, r)
-    r = await pg.evaluate("""(()=>{__F.setup(.6,'stand');const D=CF_DEBUG;D.P1.sa=0;const s0=D.P1.sa;__F.press('K','');D.IN.buf.LK=8;let n='';for(let i=0;i<6;i++){D.step();if(D.P1.state==='attack'&&D.P1.atk)n=D.P1.atk.def.name}__F.clear();return n+' sa前='+s0+' sa後='+D.P1.sa.toFixed(2)})()""")
-    chk('ゲージ0では超必殺技が出ない', not r.startswith('超必殺技'), r)
-    r = await pg.evaluate("""(()=>{__F.setup(.6,'stand');const D=CF_DEBUG,P2=D.P2;__F.press('HP','');let n='';for(let i=0;i<40;i++){D.step();if(i===0)__F.clear();if(i===6){D.IN.buf.K=8;D.IN.touch[D.P1.facing>0?'l':'r']=1}if(D.P1.state==='attack'&&D.P1.atk)n=D.P1.atk.def.name}__F.clear();return [n,P2.combo]})()""")
-    chk('5中→←＋SP（突進）がキャンセルでつながる', r[0] == '旋風突' and r[1] >= 2, r)
+    r = await pg.evaluate("""(()=>{__F.setup(.6,'stand');const D=CF_DEBUG,P2=D.P2;__F.press('HP','d');let n='',mc=0;for(let i=0;i<70;i++){D.step();if(i===0){__F.clear();D.IN.touch.d=1}if(i===8){D.IN.touch.d=0;D.IN.buf.K=8}if(D.P1.state==='attack'&&D.P1.atk)n=D.P1.atk.def.name;mc=Math.max(mc,P2.combo)}__F.clear();return [n,mc]})()""")
+    chk('2中→SP（飛び道具）がキャンセルでつながる', r[0] == '裂空弾' and r[1] >= 2, r)
+    r = await pg.evaluate("""(()=>{__F.setup(.6,'stand');const D=CF_DEBUG,P2=D.P2;__F.press('LK','d');let n='';for(let i=0;i<40;i++){D.step();if(i===0){__F.clear();D.IN.touch.d=1}if(i===10){D.IN.touch.d=0;D.IN.buf.K=8}if(D.P1.state==='attack'&&D.P1.atk)n=D.P1.atk.def.name}__F.clear();return n})()""")
+    chk('2強（C×）からはキャンセルできない', r != '裂空弾', r)
     print('== 体格・移動（6-7。体格比→m は ×1.8）')
     mv = await pg.evaluate("""(()=>{const D=CF_DEBUG,I=D.IN,P1=D.P1,out={};
       for (const [key, sgn] of [['walkF', 1], ['walkB', -1]]) { __F.setup(3,'stand'); const f=P1.facing>0; I.touch[(f===(sgn>0))?'r':'l']=1; for(let i=0;i<5;i++)D.step(); const x0=P1.x; for(let i=0;i<20;i++)D.step(); out[key]=+(sgn*(P1.x-x0)/20*P1.facing/1.8).toFixed(4); __F.clear(); }
