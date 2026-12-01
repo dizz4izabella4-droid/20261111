@@ -52,6 +52,8 @@ SCREENS.title = async () => {
 function drawTitle() {
   document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('sel', b.dataset.m === MODE));
   document.querySelectorAll('#diff button').forEach((b, i) => b.classList.toggle('sel', i === diff));
+  document.querySelectorAll('#vs button').forEach(b => b.classList.toggle('sel', (b.dataset.v === '2') === VS2));
+  $('diff').style.visibility = VS2 ? 'hidden' : ''; $('p2lbl').textContent = VS2 ? '2P（人）' : '2P（CPU）'; $('how2').style.display = VS2 ? '' : 'none';
   const card = (e, el) => { if (!e) { el.innerHTML = '<span class="nm">読み込み中…</span>'; return; }
     el.innerHTML = '<span class="nm">' + esc(e.name) + '</span><span class="wt">' + (e.sample ? '見本' : kg(e.weight) + ' kg') + '</span>' +
       '<ol class="mvs">' + e.moves.map((m, i) => '<li>' + ['技', '前＋技', '下＋技'][i] + '：' + (m ? esc(m.name) : '<i>空き</i>') + '</li>').join('') + '</ol>'; };
@@ -61,6 +63,7 @@ function drawTitle() {
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 document.querySelectorAll('#modes button').forEach(b => b.onclick = () => { MODE = b.dataset.m; try { localStorage.setItem('crimeFight.mode', MODE); } catch (e) { } drawTitle(); });
+document.querySelectorAll('#vs button').forEach(b => b.onclick = () => { VS2 = b.dataset.v === '2'; try { localStorage.setItem('crimeFight.vs', VS2 ? '2' : '1'); } catch (e) { } drawTitle(); });
 document.querySelectorAll('#diff button').forEach((b, i) => b.onclick = () => { diff = i; try { localStorage.setItem('crimeFight.diff', i); } catch (e) { } drawTitle(); });
 $('start').onclick = async () => { audio(); if (!ENT.p1 || !ENT.p2) return; screen('play'); startMatch(await freshEntry(ENT.p1), await freshEntry(ENT.p2)); };
 $('train').onclick = async () => { audio(); if (!ENT.p1) return; SCREENS.training(); };
@@ -217,7 +220,7 @@ $('xTitle').onclick = () => { $('ov-exit').classList.remove('on'); SCREENS.title
 
 /* ---------- 結果 ---------- */
 SCREENS.result = (w) => {
-  $('rTitle').textContent = w === P1 ? 'YOU WIN' : w === P2 ? 'YOU LOSE' : 'DRAW';
+  $('rTitle').textContent = VS2 ? (w === P1 ? '1P WIN' : w === P2 ? '2P WIN' : 'DRAW') : w === P1 ? 'YOU WIN' : w === P2 ? 'YOU LOSE' : 'DRAW';
   $('rSub').textContent = (w ? w.name + ' の勝利' : '引き分け') + '（' + game.wins[0] + ' - ' + game.wins[1] + '）';
   $('ov-result').classList.add('on');
 };
@@ -255,4 +258,4 @@ requestAnimationFrame(frame);
   if (game.mode === 'title') drawTitle();
 })();
 // 確認用（テストスクリプトから状態を読む）
-window.CF_DEBUG = { get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, IN, step: () => { if (hitstop > 0) hitstop--; else step(); }, setDummy: m => dummyMode = m };
+window.CF_DEBUG = { get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, IN, INS, step: () => { if (hitstop > 0) hitstop--; else step(); }, setDummy: m => dummyMode = m };

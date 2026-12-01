@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
 <title>事件現場ファイト</title>
 <style>
 :root{--ink:#fff8ec;--dim:#c9bfae;--gold:#f2c500;--red:#e8453c;--blue:#4aa8ff;--panel:rgba(22,18,14,.88)}
@@ -26,6 +26,8 @@ body.scr-play.touch #touch{display:block}body.scr-play.portrait #rot{display:blo
 .p2 .bar i,.p2 .tbar i{left:0;right:auto}.p2 .nm,.p2 .wins{text-align:right}
 .tbar{display:none;position:relative;height:7px;margin-top:4px;background:rgba(0,0,0,.5);border:1px solid #9cc8ff;transform:skewX(-14deg);overflow:hidden}
 body.modeG .tbar{display:block}
+.bbar{display:none;position:relative;height:4px;margin-top:2px;background:rgba(0,0,0,.5);transform:skewX(-14deg);overflow:hidden}body.modeG .bbar{display:block}
+.bbar i{position:absolute;top:0;bottom:0;right:0;background:#2a6a8a}.p2 .bbar i{left:0;right:auto}.bbar i.full{background:#5ad8ff;animation:glow .6s infinite alternate}
 .tbar i{position:absolute;top:0;bottom:0;right:0;background:#3c8cff}.tbar i.half{background:#5ec8ff}.tbar i.full{background:linear-gradient(90deg,#ff3c64,#ffd23c,#3cff9c);animation:glow .6s infinite alternate}
 @keyframes glow{to{filter:brightness(1.5)}}
 .wins{margin-top:4px;height:12px}.wins i{display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid #f5ecd8;margin:0 3px 0 0;background:rgba(0,0,0,.4)}.wins i.on{background:var(--gold)}
@@ -36,7 +38,7 @@ body.modeG .tbar{display:block}
 #msg.on{opacity:1;transform:scale(1)}#msg.fight{color:var(--gold)}#msg.ko{color:var(--red)}
 #sub{position:fixed;left:0;right:0;top:calc(34% + clamp(56px,13vw,124px));text-align:center;font-size:16px;font-weight:700;text-shadow:0 1px 4px #000;pointer-events:none}
 #pop{position:fixed;left:0;right:0;top:22%;text-align:center;font-size:28px;font-weight:900;font-style:italic;color:#fff;-webkit-text-stroke:2px #2a1a08;opacity:0;pointer-events:none}
-#pop.on{animation:pop .8s ease-out}#pop.ct{color:#ff8a3c}#pop.rc{color:#ff5c7c}#pop.sp{color:#ffd23c;font-size:44px}
+#pop.on{animation:pop .8s ease-out}#pop.ct{color:#ff8a3c}#pop.rc{color:#ff5c7c}#pop.sp{color:#ffd23c;font-size:44px}#pop.bs{color:#5ad8ff}
 @keyframes pop{0%{opacity:0;transform:scale(1.6)}15%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
 .combo{position:fixed;top:92px;font-size:15px;font-weight:800;font-style:italic;text-shadow:0 2px 3px #000;opacity:0;transition:opacity .3s;pointer-events:none}
 .combo.on{opacity:1}.combo b{font-size:42px;color:var(--gold);margin-right:4px}.combo small{display:block;font-size:12px;color:var(--dim);font-style:normal}
@@ -46,6 +48,7 @@ body.modeG .tbar{display:block}
 .mv.on{animation:mv 1.4s ease-out}@keyframes mv{0%{opacity:0;transform:translateX(-20px)}12%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
 #flash{position:fixed;inset:0;pointer-events:none;opacity:0}
 #flash.rc{animation:rc .5s ease-out;background:radial-gradient(circle,rgba(255,60,100,.0) 30%,rgba(255,60,100,.45) 60%,rgba(255,60,100,0) 75%)}
+#flash.burst{animation:rc .5s ease-out;background:radial-gradient(circle,rgba(90,216,255,0) 25%,rgba(90,216,255,.5) 55%,rgba(90,216,255,0) 75%)}
 #flash.super{animation:sp .8s ease-out;background:rgba(0,0,0,.6)}
 @keyframes rc{0%{opacity:1;transform:scale(.3)}100%{opacity:0;transform:scale(1.8)}}@keyframes sp{0%,60%{opacity:1}100%{opacity:0}}
 /* タッチ */
@@ -56,7 +59,8 @@ body.modeG .tbar{display:block}
 #btns button{position:absolute;width:70px;height:70px;border-radius:50%;padding:0;font-size:14px;font-weight:900;color:#fff;border:3px solid rgba(255,255,255,.75);touch-action:none;box-shadow:0 3px 10px rgba(0,0,0,.4)}
 #bP{left:0;bottom:8px;background:rgba(214,72,52,.72)}#bK{left:64px;bottom:72px;background:rgba(52,118,214,.72)}#bS{right:0;bottom:8px;background:rgba(230,170,20,.8)}
 #bRC{right:0;top:0;width:54px!important;height:54px!important;font-size:12px!important;background:rgba(120,120,120,.5);display:none}
-body.modeG #bRC{display:block}#bRC.ready{background:rgba(255,60,100,.8)}
+body.modeG #bRC{display:block}
+#bT{left:0;top:0;width:54px!important;height:54px!important;font-size:12px!important;background:rgba(150,80,200,.72)}#bRC.ready{background:rgba(255,60,100,.8)}
 #btns button.on{transform:scale(.92);filter:brightness(1.3)}
 #rot{position:fixed;left:0;right:0;bottom:200px;text-align:center;font-size:14px;color:var(--dim);text-shadow:0 1px 3px #000;pointer-events:none}
 /* トレーニング */
@@ -91,7 +95,7 @@ body.modeG #bRC{display:block}#bRC.ready{background:rgba(255,60,100,.8)}
 .fc .mvs{margin:6px 0 8px;padding:0;list-style:none;font-size:11.5px;color:var(--dim);line-height:1.5}.fc .mvs i{opacity:.6}
 .fc button{padding:5px 9px;font-size:12px;margin:2px 2px 0 0}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-#diff{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--dim)}
+#diff,#vs{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--dim)}#vs{margin-bottom:6px}
 .how{font-size:12px;line-height:1.75;color:var(--dim);margin:10px 0 0}.how b{color:var(--ink)}
 #st{font-size:12px;color:var(--gold);min-height:1.2em;margin-top:6px}
 .two{display:flex;gap:8px;margin-top:10px}.two button{flex:1}
@@ -340,14 +344,14 @@ a.back{color:var(--dim);font-size:12px}
 <body class="scr-title">
 <canvas id="c"></canvas>
 <div id="hud">
- <div class="side p1"><div class="nm" id="n1"></div><div class="bar"><i class="dmg" id="d1"></i><i class="cur" id="h1"></i></div><div class="tbar"><i id="t1"></i></div><div class="wins" id="w1"></div></div>
+ <div class="side p1"><div class="nm" id="n1"></div><div class="bar"><i class="dmg" id="d1"></i><i class="cur" id="h1"></i></div><div class="tbar"><i id="t1"></i></div><div class="bbar"><i id="b1"></i></div><div class="wins" id="w1"></div></div>
  <div id="mid"><div id="timer">60</div><button id="quit">やめる</button></div>
- <div class="side p2"><div class="nm" id="n2"></div><div class="bar"><i class="dmg" id="d2"></i><i class="cur" id="h2"></i></div><div class="tbar"><i id="t2"></i></div><div class="wins" id="w2"></div></div>
+ <div class="side p2"><div class="nm" id="n2"></div><div class="bar"><i class="dmg" id="d2"></i><i class="cur" id="h2"></i></div><div class="tbar"><i id="t2"></i></div><div class="bbar"><i id="b2"></i></div><div class="wins" id="w2"></div></div>
 </div>
 <div id="flash"></div>
 <div id="msg"></div><div id="sub"></div><div id="pop"></div>
 <div class="combo" id="c1"></div><div class="combo" id="c2"></div><div class="mv" id="mv1"></div><div class="mv" id="mv2"></div>
-<div id="touch"><div id="pad"><div id="knob"></div></div><div id="btns"><button id="bP">パンチ</button><button id="bK">キック</button><button id="bS">技</button><button id="bRC">RC</button></div></div>
+<div id="touch"><div id="pad"><div id="knob"></div></div><div id="btns"><button id="bP">パンチ</button><button id="bK">キック</button><button id="bS">技</button><button id="bT">投げ</button><button id="bRC">RC</button></div></div>
 <div id="rot">横向きにすると広く見えます</div>
 
 <div id="trPanel">
@@ -372,13 +376,15 @@ a.back{color:var(--dim);font-size:12px}
  <div id="modes"><button data-m="T"><b>T</b><small>鉄拳風　一撃が重い。上段・中段・下段の読み合い</small></button><button data-m="G"><b>G</b><small>ギルティ風　ダッシュ・空中コンボ・ロマンキャンセル</small></button></div>
  <div class="slots2">
   <div class="fc"><b>1P（あなた）</b><div id="c1card"></div><button id="load1">キャラを取り込む</button><button id="save1">ファイルに書き出す</button><input type="file" id="f1" accept=".glb" hidden></div>
-  <div class="fc"><b>2P（CPU）</b><div id="c2card"></div><button id="load2">相手を取り込む</button><button id="reset2">見本に戻す</button><input type="file" id="f2" accept=".glb" hidden></div>
+  <div class="fc"><b id="p2lbl">2P（CPU）</b><div id="c2card"></div><button id="load2">相手を取り込む</button><button id="reset2">見本に戻す</button><input type="file" id="f2" accept=".glb" hidden></div>
  </div>
+ <div class="row"><div id="vs">対戦：<button data-v="1">1人（CPU）</button><button data-v="2">2人（同じ端末）</button></div></div>
  <div class="row"><div id="diff">CPU：<button>やさしい</button><button>ふつう</button><button>つよい</button></div></div>
  <div id="st"></div>
  <div class="two"><button class="big" id="start">対戦開始</button><button id="train" style="flex:.6">トレーニング</button></div>
- <p class="how" id="howT"><b>T</b>：←→移動（下がるとガード）／↓しゃがみ／↑ジャンプ／<b>J</b>パンチ <b>K</b>キック <b>L</b>技（→＋L・↓＋Lで技2・技3）。パンチ→パンチ→キックでつながる。しゃがむと上段をかわせ、跳ぶと足払いをかわせる。</p>
- <p class="how" id="howG"><b>G</b>：→→ダッシュ、←←バックステップ、空中で↑二段ジャンプ・→→空中ダッシュ。<b>J</b>P→<b>K</b>K→<b>L</b>技の順につながる（ガトリング）。Kを当てると浮く→↑で追いかけて空中コンボ。<b>Space</b>：テンション50%でロマンキャンセル、100%で覚醒必殺技。</p>
+ <p class="how" id="howT"><b>T</b>：←→移動（下がるとガード）／↓しゃがみ／↑ジャンプ／<b>J</b>パンチ <b>K</b>キック <b>L</b>技（→＋L・↓＋Lで技2・技3）／<b>J＋K同時</b>（または<b>U</b>）で投げ（←を押しながらで後ろ投げ。つかまれたら投げを入れて投げ抜け）／→→ダッシュ中にJ・Kでダッシュ攻撃。パンチ→パンチ→キックでつながる。しゃがむと上段をかわせ、跳ぶと足払いをかわせる。</p>
+ <p class="how" id="howG"><b>G</b>：→→ダッシュ、←←バックステップ、空中で↑二段ジャンプ・→→空中ダッシュ。<b>J</b>P→<b>K</b>K→<b>L</b>技の順につながる（ガトリング）。Kを当てると浮く→↑で追いかけて空中コンボ。<b>Space</b>：テンション50%でロマンキャンセル、100%で覚醒必殺技。食らっている間・ガード中は、青いゲージが満タンならバースト（相手を吹き飛ばす）。投げ・ダッシュ攻撃はTと同じ。</p>
+ <p class="how" id="how2"><b>2人対戦</b>：1P＝<b>WASD</b>移動、<b>F</b>パンチ <b>G</b>キック <b>H</b>技 <b>T</b>投げ <b>R</b>RC／2P＝<b>矢印</b>移動、<b>J</b>パンチ <b>K</b>キック <b>L</b>技 <b>I</b>投げ <b>O</b>RC。ゲームパッドもつなげば使えます（□P ×K △技 ○投げ R1 RC）。スマホの画面ボタンは1Pだけです。</p>
  <p class="how">キャラは「３Dキャラクター制作」「スペアボディ」で書き出したGLB。取り込むと計量があり、<b>15kg（15MB）以下</b>にすると参戦できます。技はトレーニングで、「モーション」で撮った動きから3つまで覚えられます。キャラと技は1つのファイル（.fighter.glb）にまとまります。</p>
 </div></div>
 
@@ -1030,6 +1036,8 @@ const POSES = {
   hitlow: pose({ sp: .5, hd: .25, lK: .8, rK: .6, lS: .5, rS: .4 }, STANCE),
   airhit: pose({ sp: -.6, hd: -.5, lS: .1, lSo: .9, lE: .4, rS: 0, rSo: .9, rE: .3, lH: .6, lK: .9, rH: .3, rK: .5, lA: .5, rA: .5 }, STANCE),
   down: pose({ pit: -1.5, sp: -.05, hd: -.1, lS: .4, lSo: 1.1, lE: .4, rS: .3, rSo: 1.2, rE: .3, lH: .15, lHo: .1, lK: .25, rH: .05, rHo: .1, rK: .1, lA: .6, rA: .6 }),
+  grab: pose({ sp: .3, tw: 0, lS: 1.5, lSo: .18, lE: .5, rS: 1.5, rSo: .18, rE: .5, lK: .3, rK: .35 }, STANCE),
+  burst: pose({ sp: -.25, hd: -.3, lS: .4, lSo: 1.5, lE: .1, rS: .4, rSo: 1.5, rE: .1, lK: .25, rK: .25 }, STANCE),
   win: pose({ sp: -.08, tw: -.1, rS: 2.9, rSo: .1, rE: .2, lS: .5, lE: 1.8, lH: .15, lK: .15, rH: -.15, rK: .1 }),
   walkin: pose({ sp: .02, tw: 0, hd: 0, lS: .1, lSo: .12, lE: .3, rS: .1, rSo: .12, rE: .3, lH: 0, lK: .1, rH: 0, rK: .1 }),
 };
@@ -1231,6 +1239,8 @@ const NORMALS = {
     sweep: N('sweep', 13, 4, 24, { name: '足払い', crouch: true, hit: { dmg: 9, reach: .98, h: 'low', bs: 14, push: .3, down: true } }),
     jkick: N('jkick', 6, 10, 4, { name: '飛び蹴り', air: true, hit: { dmg: 10, reach: .72, h: 'mid', hs: 20, bs: 12, push: .35 } }),
     jpunch: N('jpunch', 5, 8, 4, { name: '飛びパンチ', air: true, hit: { dmg: 7, reach: .6, h: 'mid', hs: 16, bs: 10, push: .2 } }),
+    dashP: N('cross', 10, 4, 18, { name: 'ダッシュストレート', slide: true, lunge: 2.6, hit: { dmg: 13, reach: .72, h: 'mid', hs: 20, bs: 12, push: .45 } }),
+    dashK: N('sweep', 11, 5, 26, { name: 'スライディング', slide: true, crouch: true, lunge: 3.2, hit: { dmg: 12, reach: .98, h: 'low', bs: 16, push: .4, down: true } }),
   },
   G: {
     P: N('jab', 5, 3, 9, { name: 'P', lvl: 1, self: true, lunge: .4, hit: { dmg: 4, reach: .6, hs: 15, bs: 9, push: .1 } }),
@@ -1239,6 +1249,8 @@ const NORMALS = {
     dK: N('ckick', 7, 3, 14, { name: '2K', lvl: 2, jc: true, crouch: true, hit: { dmg: 6, reach: .92, h: 'low', hs: 16, bs: 10, push: .2 } }),
     jP: N('jpunch', 5, 6, 8, { name: 'JP', lvl: 1, self: true, air: true, hit: { dmg: 5, reach: .62, h: 'over', hs: 15, bs: 9, push: .12 } }),
     jK: N('jkick', 7, 8, 10, { name: 'JK', lvl: 2, jc: true, air: true, hit: { dmg: 7, reach: .78, h: 'over', hs: 17, bs: 10, push: .2 } }),
+    dashP: N('cross', 7, 4, 14, { name: 'ダッシュP', lvl: 2, slide: true, lunge: 3.4, hit: { dmg: 9, reach: .74, hs: 18, bs: 10, push: .3 } }),
+    dashK: N('sweep', 9, 5, 20, { name: 'スライディング', lvl: 2, slide: true, crouch: true, lunge: 3.6, hit: { dmg: 10, reach: .98, h: 'low', bs: 12, push: .3, down: true } }),
     sP: N('upper', 9, 5, 16, { name: '覚醒・昇天拳', lvl: 4, hit: { dmg: 30, reach: .8, h: 'mid', hs: 40, bs: 20, push: .2, launch: true } }),
   }
 };
@@ -1257,13 +1269,13 @@ class Fighter {
     this.full = prepareFull(entry.scene); this.R.root.add(entry.scene);
     entry.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
     this.moves = (entry.moves || []).map(m => m ? makeMoveDef(m, entry.P) : null);
-    this.cur = STANCE.slice(); this.tmp = STANCE.slice(); this.reset();
+    this.cur = STANCE.slice(); this.tmp = STANCE.slice(); this.burst = 100; this.reset();
   }
   dispose() { this.R.root.remove(this.entry.scene); S.remove(this.R.root); }
   reset(x) {
     this.x = x != null ? x : this.side < 0 ? -1.1 : 1.1; this.y = 0; this.vx = 0; this.vy = 0; this.facing = this.side < 0 ? 1 : -1;
     this.hp = 100; this.shownHp = 100; this.state = 'idle'; this.sf = 0; this.atk = null; this.stun = 0; this.inv = 0; this.combo = 0; this.comboDmg = 0;
-    this.back = false; this.crouch = false; this.walkPh = 0; this.jumps = 1; this.airDash = 1; this.tension = 0; this.wallBounced = false; this.air = false; this.lastFwd = 0;
+    this.back = false; this.crouch = false; this.walkPh = 0; this.jumps = 1; this.airDash = 1; this.tension = 0; this.wallBounced = false; this.air = false; this.lastFwd = 0; this.thr = null; this.thrownBy = null;
     this.R.root.rotation.y = this.facing > 0 ? Math.PI / 2 : -Math.PI / 2;
   }
   get grounded() { return this.y <= 0 && this.vy <= 0; }
@@ -1278,18 +1290,25 @@ class Fighter {
   update(inp, opp, canAct) {
     const G = MODE === 'G', f = this.facing, fwd = f > 0 ? inp.r : inp.l, back = f > 0 ? inp.l : inp.r, NM = this.normals();
     this.back = !!back; this.sf++; if (this.inv > 0) this.inv--;
+    if (this.thr && this.state !== 'throw') { const t = this.thr.tgt; if (t && t.state === 'thrown') { t.state = 'idle'; t.thrownBy = null; } this.thr = null; }
+    if (G && this.state !== 'ko' && this.burst < 100 && canAct) this.burst = Math.min(100, this.burst + .05);
+    if (G && canAct && inp.RC && this.burst >= 100 && (this.state === 'hit' || this.state === 'block') && this.hp > 0) { // バースト（食らい中・ガード中だけ）
+      this.burst = 0; this.state = 'burst'; this.sf = 0; this.inv = 40; this.atk = null; this.vx = 0; this.vy = Math.max(this.vy, 0); this.endCombo(); inp.RC = 0; FX && FX.burst(this);
+    }
     if (!canAct && this.free()) { this.state = 'idle'; this.vx = 0; }
     if (canAct && this.free() && this.grounded) {
       if (opp && opp.state !== 'ko') this.facing = Math.sign(opp.x - this.x) || this.facing;
       const F2 = this.facing, fw = F2 > 0 ? inp.r : inp.l, bk = F2 > 0 ? inp.l : inp.r;
-      if (G && inp.RC && this.tension >= 100) { this.tension = 0; const d = this.moves[0] ? Object.assign({}, this.moves[0], { hits: this.moves[0].hits.map(h => Object.assign({}, h, { dmg: Math.round(h.dmg * 2.2), launch: true })), name: '覚醒・' + this.moves[0].name }) : NM.sP; this.startAtk(d, { super: true }); this.inv = 20; FX && FX.superFlash(this); inp.RC = 0; }
+      if (inp.T) { this.startThrow(!!bk); inp.T = inp.P = inp.K = 0; }
+      else if (this.state === 'dash' && (inp.P || inp.K)) { this.startAtk(NM[inp.P ? 'dashP' : 'dashK']); inp.P = inp.K = 0; }
+      else if (G && inp.RC && this.tension >= 100) { this.tension = 0; const d = this.moves[0] ? Object.assign({}, this.moves[0], { hits: this.moves[0].hits.map(h => Object.assign({}, h, { dmg: Math.round(h.dmg * 2.2), launch: true })), name: '覚醒・' + this.moves[0].name }) : NM.sP; this.startAtk(d, { super: true }); this.inv = 20; FX && FX.superFlash(this); inp.RC = 0; }
       else if (inp.S && this.slotFor(inp) >= 0) { this.startAtk(this.moves[this.slotFor(inp)]); inp.S = 0; }
       else if (inp.P || inp.K) { this.startAtk(G ? NM[(inp.d ? 'd' : '') + (inp.P ? 'P' : 'K')] : NM[inp.P ? (inp.d ? 'cpunch' : 'jab') : (inp.d ? 'sweep' : 'fkick')]); inp.P = inp.K = 0; }
       else if (inp.u) this.jump(fw, bk, G ? 5.8 : 4.4);
       else if (G && inp.dashB) { this.state = 'backdash'; this.sf = 0; this.vx = -4.6 * F2; this.vy = 2.4; this.y = .01; this.inv = 10; }
-      else if (G && inp.dashF) { this.state = 'dash'; this.sf = 0; }
+      else if (inp.dashF) { this.state = 'dash'; this.sf = 0; }
       else if (inp.d) { if (this.state !== 'crouch') this.sf = 0; this.state = 'crouch'; this.vx = 0; }
-      else if (this.state === 'dash' && fw) { this.vx = 4.4 * F2; this.tension = Math.min(100, this.tension + .35); }
+      else if (this.state === 'dash' && fw) { this.vx = (G ? 4.4 : 3.3) * F2; this.tension = Math.min(100, this.tension + .35); }
       else if (fw) { this.state = 'walk'; this.vx = (G ? 2.1 : 1.55) * F2; if (G) this.tension = Math.min(100, this.tension + .12); }
       else if (bk) { this.state = 'walkB'; this.vx = -(G ? 1.6 : 1.2) * F2; }
       else { this.state = 'idle'; this.vx = 0; }
@@ -1299,7 +1318,10 @@ class Fighter {
       else if (inp.S && this.slotFor(inp) >= 0) { this.startAtk(this.moves[this.slotFor(inp)]); inp.S = 0; }
       else if ((inp.P || inp.K) && !this.airAtkUsed) { this.startAtk(G ? NM[inp.P ? 'jP' : 'jK'] : NM[inp.P ? 'jpunch' : 'jkick']); if (!G) this.airAtkUsed = true; inp.P = inp.K = 0; }
     } else if (this.state === 'airdash') { if (this.sf >= 16) { this.state = 'jump'; this.vx *= .7; } }
-    else if (this.state === 'attack') this.stepAttack(inp, canAct);
+    else if (this.state === 'attack') { const a = this.atk; if (canAct && inp.T && a.f <= 4 && !a.def.air && !a.def.mocap && this.grounded && (a.def === NM.jab || a.def === NM.fkick || a.def === NM.P || a.def === NM.K || a.def === NM.cpunch || a.def === NM.sweep || a.def === NM.dP || a.def === NM.dK)) { this.startThrow(!!back); inp.T = inp.P = inp.K = 0; } else this.stepAttack(inp, canAct); }
+    else if (this.state === 'throw') this.stepThrow(opp);
+    else if (this.state === 'thrown') { if (canAct && inp.T && this.sf <= 14 && this.thrownBy) { const t = this.thrownBy; inp.T = 0; FX && FX.tech(t, this); } }
+    else if (this.state === 'burst') { if (this.sf === 7 && opp && FX) FX.burstHit(this, opp); if (this.sf >= 34) { if (this.grounded) this.state = 'idle'; else { this.state = 'jump'; this.airAtkUsed = true; this.jumps = 0; this.airDash = 0; } this.sf = 0; } }
     else if (this.state === 'hit' || this.state === 'block') {
       this.stun--; if (this.grounded) this.vx *= .82;
       if (this.stun <= 0) {
@@ -1311,27 +1333,49 @@ class Fighter {
     else if (this.state === 'getup') { this.stun--; if (this.stun <= 0) { this.state = 'idle'; this.endCombo(); } }
     else if (this.state === 'ko') this.vx *= .92;
     // 物理
-    const airborne = this.y > 0 || this.vy > 0;
+    const airborne = this.state !== 'thrown' && (this.y > 0 || this.vy > 0);
     if (airborne) {
       let g = G ? 15 : 13;
-      if (this.state === 'airdash') g = 0;
+      if (this.state === 'airdash' || (this.state === 'burst' && this.sf < 24)) { g = 0; this.vy = 0; }
       else if (this.state === 'attack' && this.atk.def.mocap) g *= .35;
       else if (this.state === 'hit' || this.state === 'down') g *= 1 + .05 * this.combo;
       this.vy -= g * DT; this.y += this.vy * DT;
       if (this.y <= 0) this.land();
     }
-    this.x += this.vx * DT;
+    if (this.state !== 'thrown') this.x += this.vx * DT;
     if (this.x < STAGE_L || this.x > STAGE_R) { this.x = Math.max(STAGE_L, Math.min(STAGE_R, this.x)); }
     this.crouch = this.state === 'crouch' || (this.state === 'attack' && this.atk.def.crouch) || ((this.state === 'block' || this.state === 'hit') && this.crouchBlock);
   }
   jump(fw, bk, vy) { const dash = this.state === 'dash'; this.state = 'jump'; this.sf = 0; this.vy = vy; this.y = Math.max(this.y, .01); this.vx = fw ? (dash ? 2.8 : 1.8) * this.facing : bk ? -1.5 * this.facing : 0; this.airAtkUsed = false; this.atk = null; }
   land() {
     this.y = 0; this.vy = 0; const s = this.state; FX && FX.sfx('land');
-    if (s === 'jump' || s === 'airdash' || s === 'backdash') { this.state = 'land'; this.sf = 0; this.vx = 0; }
+    if (s === 'burst') { this.vx = 0; }
+    else if (s === 'jump' || s === 'airdash' || s === 'backdash') { this.state = 'land'; this.sf = 0; this.vx = 0; }
     else if (s === 'attack' && !this.atk.def.mocap) { this.state = 'land'; this.sf = 0; this.atk = null; this.vx = 0; }
     else if (s === 'hit') { if (this.air) { this.state = 'down'; this.stun = MODE === 'G' ? 30 : 40; this.sf = 0; } this.vx *= .4; }
     else if (s === 'down' || s === 'ko') this.vx *= .4;
     this.jumps = 1; this.airDash = 1; this.air = false; this.airAtkUsed = false;
+  }
+  /* 投げ：発生5〜7F・間合い0.75m。つかんだら14F以内に相手が投げを入れると投げ抜け */
+  startThrow(back) { this.state = 'throw'; this.sf = 0; this.vx = 0; this.atk = null; this.thr = { f: 0, back, tgt: null, hold: 0 }; FX && FX.sfx('swing'); }
+  stepThrow(opp) {
+    const t = this.thr; if (!t) { this.state = 'idle'; return; } t.f++; const f = this.facing;
+    if (!t.tgt) {
+      if (t.f >= 5 && t.f <= 7 && opp) {
+        const dx = (opp.x - this.x) * f, ok = dx > -.05 && dx < .78 && opp.y < .05 && opp.inv <= 0 && !['hit', 'block', 'down', 'getup', 'ko', 'thrown', 'burst'].includes(opp.state);
+        if (ok && opp.state === 'throw' && opp.thr && !opp.thr.tgt && opp.thr.f <= 7) { FX && FX.tech(this, opp); return; } // 投げ同士は相殺
+        if (ok) { t.tgt = opp; opp.state = 'thrown'; opp.sf = 0; opp.atk = null; opp.thr = null; opp.vx = 0; opp.vy = 0; opp.thrownBy = this; opp.endCombo(); FX && FX.sfx('block'); }
+      }
+      if (!t.tgt && t.f >= 32) { this.thr = null; this.state = 'idle'; this.sf = 0; }
+      return;
+    }
+    const o = t.tgt; if (o.state !== 'thrown') { this.thr = null; this.state = 'idle'; return; }
+    t.hold++; const k = Math.min(1, t.hold / 22);
+    if (t.back) { const a = Math.PI * k; o.x = this.x + f * .55 * Math.cos(a); o.y = .95 * Math.sin(a); }
+    else { o.x = this.x + f * (.55 + .25 * k); o.y = .45 * Math.sin(Math.PI * k); }
+    o.x = Math.max(STAGE_L, Math.min(STAGE_R, o.x));
+    if (t.hold === 22) { o.thrownBy = null; FX && FX.throwHit(this, o, t.back); }
+    if (t.hold >= 38) { this.thr = null; this.state = 'idle'; this.sf = 0; }
   }
   endCombo() { this.combo = 0; this.comboDmg = 0; this.wallBounced = false; this.air = false; }
   stepAttack(inp, canAct) {
@@ -1340,7 +1384,7 @@ class Fighter {
       const t = a.f / 60 * d.speed, J = sampleClip(d.clip, Math.min(t, d.clip.frames.length / d.clip.fps)), H = (J[JI.l_hip * 3 + 2] + J[JI.r_hip * 3 + 2]) / 2;
       const fw = (H - d.c0.H.z) * this.P.hipY / Math.max(.3, d.c0.H.y - d.c0.ground);
       this.x += (fw - this.lastFwd) * f; this.lastFwd = fw; if (this.grounded) this.vx = 0;
-    } else if (d.lunge && a.f < d.hits[0].st && this.grounded) this.vx = d.lunge * f; else if (this.grounded) this.vx *= .7;
+    } else if (d.lunge && a.f < d.hits[0].st + (d.slide ? d.hits[0].act : 0) && this.grounded) this.vx = d.lunge * f; else if (this.grounded) this.vx *= .7;
     if (canAct && d.hits.length && a.f >= d.hits[0].st) {
       if (G && inp.RC && this.tension >= 50 && !a.super) { this.tension -= 50; this.atk = null; this.state = this.grounded ? 'idle' : 'jump'; this.vx = 0; FX && FX.rc(this); inp.RC = 0; return; }
       let next = null;
@@ -1369,6 +1413,9 @@ class Fighter {
       const h = d.hits[0], base = d.air ? POSES.jump : d.crouch ? POSES.crouch : STANCE, rec = d.total - h.st - h.act; let t;
       if (a.f < h.st) t = ease(a.f / h.st); else if (a.f < h.st + h.act) t = 1; else t = 1 - ease((a.f - h.st - h.act) / Math.max(1, rec));
       return lerpA(T, base, POSES[d.pose], t); }
+    if (s === 'throw') { const t = this.thr, k = t && t.tgt ? 1 : t ? (t.f < 6 ? ease(t.f / 6) : t.f < 10 ? 1 : 1 - ease((t.f - 10) / 22)) : 0; if (t && t.tgt && t.hold > 18) return lerpA(T, POSES.grab, POSES.upper, ease(Math.min(1, (t.hold - 18) / 6))); return lerpA(T, STANCE, POSES.grab, k); }
+    if (s === 'thrown') return lerpA(T, POSES.hit, POSES.airhit, ease(Math.min(1, this.sf / 20)));
+    if (s === 'burst') return lerpA(T, POSES.crouch, POSES.burst, ease(Math.min(1, this.sf / 7)));
     if (s === 'hit') return lerpA(T, STANCE, this.air ? POSES.airhit : this.crouchBlock ? POSES.hitlow : POSES.hit, Math.min(1, (this.air ? 1 : this.stun / 8)));
     if (s === 'block') return lerpA(T, this.crouchBlock ? POSES.cguard : POSES.guard, POSES.guard, 0);
     if (s === 'down' || s === 'ko') return lerpA(T, POSES.airhit, POSES.down, ease(Math.min(1, this.sf / 20)));
@@ -1418,26 +1465,44 @@ function sfx(kind) {
   else if (kind === 'stamp') { tone(140, 60, .3, .9); noise(.15, 500, .8, .7); }
 }
 
-/* ---------- 入力（キーボード・タッチ。2回押しでダッシュ） ---------- */
-const KMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', KeyJ: 'P', KeyZ: 'P', KeyK: 'K', KeyX: 'K', KeyL: 'S', KeyC: 'S', Space: 'RC', Semicolon: 'RC', KeyV: 'RC' };
-const IN = { keys: {}, touch: { l: 0, r: 0, u: 0, d: 0 }, buf: { P: 0, K: 0, S: 0, RC: 0 }, prev: { l: 0, r: 0, u: 0 }, tap: { l: -99, r: -99 }, frame: 0 };
+/* ---------- 入力（キーボード・タッチ・ゲームパッド。2回押しでダッシュ。P＋K同時押しで投げ） ---------- */
+let VS2 = false; try { VS2 = localStorage.getItem('crimeFight.vs') === '2'; } catch (e) { } // 同じ端末で2人対戦
+const KMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', KeyJ: 'P', KeyZ: 'P', KeyK: 'K', KeyX: 'K', KeyL: 'S', KeyC: 'S', KeyU: 'T', KeyB: 'T', Space: 'RC', Semicolon: 'RC', KeyV: 'RC' };
+// 2人対戦のとき：1P＝WASD＋F/G/H、T＝投げ、R＝RC ／ 2P＝矢印＋J/K/L、I＝投げ、O＝RC
+const KMAP2 = { KeyA: [0, 'l'], KeyD: [0, 'r'], KeyW: [0, 'u'], KeyS: [0, 'd'], KeyF: [0, 'P'], KeyG: [0, 'K'], KeyH: [0, 'S'], KeyT: [0, 'T'], KeyR: [0, 'RC'],
+  ArrowLeft: [1, 'l'], ArrowRight: [1, 'r'], ArrowUp: [1, 'u'], ArrowDown: [1, 'd'], KeyJ: [1, 'P'], KeyK: [1, 'K'], KeyL: [1, 'S'], KeyI: [1, 'T'], KeyO: [1, 'RC'] };
+function keyOf(code) { if (VS2) return KMAP2[code] || null; const k = KMAP[code]; return k ? [0, k] : null; }
+const BTN = ['P', 'K', 'S', 'RC', 'T'];
+function mkIN() { return { keys: {}, touch: { l: 0, r: 0, u: 0, d: 0 }, buf: { P: 0, K: 0, S: 0, RC: 0, T: 0 }, prev: { l: 0, r: 0, u: 0 }, tap: { l: -99, r: -99 }, last: { P: -99, K: -99 }, frame: 0, padPrev: {} }; }
+const INS = [mkIN(), mkIN()], IN = INS[0];
+function press(I, k) { I.buf[k] = 8; if (k === 'P' || k === 'K') { const o = k === 'P' ? 'K' : 'P'; if (I.frame - I.last[o] <= 4) I.buf.T = 8; I.last[k] = I.frame; } }
 function typing(e) { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT'); }
-addEventListener('keydown', e => { if (typing(e)) return; const k = KMAP[e.code]; if (!k) return; e.preventDefault(); audio(); if (k.length > 1 || 'PKS'.includes(k)) { if (!IN.keys[e.code]) IN.buf[k] = 8; } IN.keys[e.code] = 1; });
-addEventListener('keyup', e => { IN.keys[e.code] = 0; });
-addEventListener('blur', () => { for (const k in IN.keys) IN.keys[k] = 0; });
-function readHuman(facing) {
-  const h = { l: IN.touch.l, r: IN.touch.r, u: IN.touch.u, d: IN.touch.d };
-  for (const c in IN.keys) if (IN.keys[c]) { const k = KMAP[c]; if ('lrud'.includes(k)) h[k] = 1; }
-  IN.frame++;
-  h.uE = h.u && !IN.prev.u;
+addEventListener('keydown', e => { if (typing(e)) return; const m = keyOf(e.code); if (!m) return; e.preventDefault(); audio(); const I = INS[m[0]], k = m[1]; if (BTN.includes(k) && !I.keys[e.code]) press(I, k); I.keys[e.code] = 1; });
+addEventListener('keyup', e => { INS[0].keys[e.code] = 0; INS[1].keys[e.code] = 0; });
+addEventListener('blur', () => { for (const I of INS) for (const k in I.keys) I.keys[k] = 0; });
+// ゲームパッド（標準配列）：十字キー／左スティック、□(X)=P ×(A)=K △(Y)=技 ○(B)=投げ R1・R2=RC
+const PADB = { 2: 'P', 0: 'K', 3: 'S', 1: 'T', 5: 'RC', 7: 'RC' };
+function readPad(i, h) {
+  let gp = null; try { const l = navigator.getGamepads ? navigator.getGamepads() : []; gp = [...l].filter(Boolean)[i] || null; } catch (e) { }
+  const I = INS[i]; if (!gp) return;
+  const b = n => gp.buttons[n] && gp.buttons[n].pressed, ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
+  if (b(14) || ax < -.5) h.l = 1; if (b(15) || ax > .5) h.r = 1; if (b(12) || ay < -.6) h.u = 1; if (b(13) || ay > .6) h.d = 1;
+  for (const n in PADB) { const on = b(+n); if (on && !I.padPrev[n]) press(I, PADB[n]); I.padPrev[n] = on; }
+}
+function readHuman(facing, pi) {
+  const I = INS[pi || 0], h = pi ? { l: 0, r: 0, u: 0, d: 0 } : { l: I.touch.l, r: I.touch.r, u: I.touch.u, d: I.touch.d };
+  for (const c in I.keys) if (I.keys[c]) { const m = keyOf(c); if (m && m[0] === (pi || 0) && 'lrud'.includes(m[1])) h[m[1]] = 1; }
+  readPad(pi || 0, h);
+  I.frame++;
+  h.uE = h.u && !I.prev.u;
   const dash = { l: 0, r: 0 };
-  for (const d of ['l', 'r']) if (h[d] && !IN.prev[d]) { if (IN.frame - IN.tap[d] < 14) dash[d] = 1; IN.tap[d] = IN.frame; }
+  for (const d of ['l', 'r']) if (h[d] && !I.prev[d]) { if (I.frame - I.tap[d] < 14) dash[d] = 1; I.tap[d] = I.frame; }
   h.dashF = facing > 0 ? dash.r : dash.l; h.dashB = facing > 0 ? dash.l : dash.r;
-  IN.prev = { l: h.l, r: h.r, u: h.u };
-  for (const b of ['P', 'K', 'S', 'RC']) h[b] = IN.buf[b] > 0 ? 1 : 0;
+  I.prev = { l: h.l, r: h.r, u: h.u };
+  for (const b of BTN) h[b] = I.buf[b] > 0 ? 1 : 0;
   return h;
 }
-function afterHuman(h) { for (const b of ['P', 'K', 'S', 'RC']) { if (IN.buf[b] > 0 && !h[b]) IN.buf[b] = 0; else if (IN.buf[b] > 0) IN.buf[b]--; } }
+function afterHuman(h, pi) { const I = INS[pi || 0]; for (const b of BTN) { if (I.buf[b] > 0 && !h[b]) I.buf[b] = 0; else if (I.buf[b] > 0) I.buf[b]--; } }
 (function touchUI() {
   const pad = $('pad'), knob = $('knob'); let pid = null;
   function set(e) { const r = pad.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), R = r.width / 2, len = Math.hypot(dx, dy);
@@ -1448,8 +1513,8 @@ function afterHuman(h) { for (const b of ['P', 'K', 'S', 'RC']) { if (IN.buf[b] 
   pad.addEventListener('pointerdown', e => { e.preventDefault(); audio(); pid = e.pointerId; try { pad.setPointerCapture(pid); } catch (_) { } set(e); });
   pad.addEventListener('pointermove', e => { if (e.pointerId === pid) set(e); });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => pad.addEventListener(n, e => { if (e.pointerId === pid) clear(); }));
-  [['bP', 'P'], ['bK', 'K'], ['bS', 'S'], ['bRC', 'RC']].forEach(([id, k]) => { const b = $(id);
-    b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); IN.buf[k] = 8; b.classList.add('on'); });
+  [['bP', 'P'], ['bK', 'K'], ['bS', 'S'], ['bT', 'T'], ['bRC', 'RC']].forEach(([id, k]) => { const b = $(id);
+    b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); press(IN, k); b.classList.add('on'); });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => b.classList.remove('on'))); });
   addEventListener('touchstart', () => document.body.classList.add('touch'), { passive: true, once: true });
   if (MOBILE) document.body.classList.add('touch');
@@ -1466,6 +1531,23 @@ FX = {
   pop: (f, t) => popText(t),
   moveName: (f, n) => { const e = $(f === P1 ? 'mv1' : 'mv2'); if (!e) return; e.textContent = n; e.className = 'mv'; void e.offsetWidth; e.className = 'mv on'; },
   rc: f => { sfx('rc'); rcT = 24; rcWho = f === P1 ? P2 : P1; popText('ロマンキャンセル', 'rc'); const r = $('flash'); r.className = ''; void r.offsetWidth; r.className = 'rc'; spark(f.x, 1.0, false, true, 0xff3c64); },
+  tech: (a, d) => { for (const p of [a, d]) { const t = p.thr && p.thr.tgt; p.thr = null; p.thrownBy = null; p.state = 'block'; p.stun = 16; p.crouchBlock = false; p.atk = null; p.y = 0; p.vy = 0; if (t && t.state === 'thrown') t.state = 'idle'; }
+    const s = Math.sign(d.x - a.x) || a.facing; a.vx = -s * 2.6; d.vx = s * 2.6; hitstop = 4; sfx('block'); spark((a.x + d.x) / 2, 1.1, true, true); popText('投げ抜け'); },
+  throwHit: (a, d, back) => {
+    const G = MODE === 'G', dmg = G ? 14 : 18, dir = back ? -a.facing : a.facing, live = game.mode === 'fight' || game.mode === 'training';
+    if (live) { d.hp = Math.max(0, d.hp - dmg); d.combo = 1; d.comboDmg = dmg; game.lastHit = { by: a, name: back ? '後ろ投げ' : '投げ', dmg, combo: 1, total: dmg }; if (G) { a.tension = Math.min(100, a.tension + 10); d.burst = Math.min(100, d.burst + dmg * .6); } }
+    hitstop = 8; shake = .09; sfx('heavy'); spark(d.x, d.y + .6, false, true);
+    if (d.hp <= 0 && game.mode === 'fight') { d.state = 'ko'; d.sf = 0; d.vx = dir * 2.6; d.vy = 2.4; d.y = Math.max(d.y, .01); hitstop = 16; endRound(a, 'ko'); return; }
+    if (d.hp <= 0) d.hp = 1;
+    d.state = 'down'; d.sf = 0; d.stun = G ? 34 : 50; d.air = true; d.vx = dir * 2.2; d.vy = 2.4; d.y = Math.max(d.y, .01); popText(back ? '後ろ投げ' : '投げ');
+  },
+  burst: f => { sfx('rc'); const r = $('flash'); r.className = ''; void r.offsetWidth; r.className = 'burst'; popText('バースト', 'bs'); spark(f.x, f.y + 1, false, true, 0x5ad8ff); hitstop = 6; },
+  burstHit: (f, o) => {
+    if (o.inv > 0 || ['ko', 'down', 'getup'].includes(o.state) || Math.abs(o.x - f.x) > 1.7 || Math.abs(o.y - f.y) > 1.8) return;
+    if (o.thr) { const t = o.thr.tgt; if (t && t.state === 'thrown') t.state = 'idle'; o.thr = null; }
+    const s = Math.sign(o.x - f.x) || -f.facing; o.state = 'hit'; o.air = true; o.atk = null; o.sf = 0; o.vy = 5.2; o.vx = s * 3.2; o.y = Math.max(o.y, .02); o.stun = 34; o.combo = 1; o.comboDmg = 0;
+    hitstop = 10; shake = .1; sfx('heavy'); spark((f.x + o.x) / 2, f.y + 1, false, true, 0x5ad8ff);
+  },
   superFlash: f => { sfx('super'); superT = 40; superWho = f; hitstop = 0; const r = $('flash'); r.className = ''; void r.offsetWidth; r.className = 'super'; popText('覚醒', 'sp'); },
 };
 
@@ -1475,7 +1557,7 @@ function checkHit(a, d) {
   const def = at.def, G = MODE === 'G';
   def.hits.forEach((h, k) => {
     if (at.done[k] || at.f < h.st || at.f >= h.st + h.act) return;
-    if (d.inv > 0 || d.state === 'down' || d.state === 'ko' || d.state === 'getup') return;
+    if (d.inv > 0 || d.state === 'down' || d.state === 'ko' || d.state === 'getup' || d.state === 'thrown') return;
     const dx = (d.x - a.x) * a.facing; if (dx < -.1 || dx - .18 > h.reach) return;
     const dAir = d.y > .08, ht = h.h;
     if (!G && ht === 'high' && d.crouch && !dAir) return;
@@ -1498,7 +1580,7 @@ function checkHit(a, d) {
     const pr = G ? Math.max(.3, 1 - .09 * (d.combo - 1)) : Math.max(.5, 1 - .12 * (d.combo - 1));
     const dmg = Math.max(1, Math.round(h.dmg * pr * (counter ? 1.3 : 1)));
     d.hp = Math.max(0, d.hp - dmg); d.comboDmg = (inCombo ? d.comboDmg : 0) + dmg; d.crouchBlock = d.crouch; d.atk = null;
-    if (G) { a.tension = Math.min(100, a.tension + (at.super ? 0 : 5)); d.tension = Math.min(100, d.tension + 2); }
+    if (G) { a.tension = Math.min(100, a.tension + (at.super ? 0 : 5)); d.tension = Math.min(100, d.tension + 2); d.burst = Math.min(100, d.burst + dmg * .6); }
     game.lastHit = { by: a, name: def.name, dmg, combo: d.combo, total: d.comboDmg };
     if (d.hp <= 0 && game.mode !== 'training') {
       d.state = 'ko'; d.sf = 0; d.vx = a.facing * 2.6; d.vy = dAir ? 1.2 : 2.4; d.y = Math.max(d.y, .01); hitstop = 16; shake = .12; spark(hx, hy, false, true); endRound(a, 'ko'); return;
@@ -1524,8 +1606,11 @@ function checkHit(a, d) {
 const DIFF = [{ react: .15, think: [24, 40] }, { react: .4, think: [12, 26] }, { react: .7, think: [6, 14] }];
 let diff = 1; try { const v = localStorage.getItem('crimeFight.diff'); if (v != null && +v >= 0 && +v <= 2) diff = +v; } catch (e) { }
 function cpuInput(me, op) {
-  const a = game.ai, inp = { l: 0, r: 0, u: 0, d: 0, P: 0, K: 0, S: 0, RC: 0, uE: 0, dashF: 0, dashB: 0 }, D = DIFF[diff], G = MODE === 'G';
+  const a = game.ai, inp = { l: 0, r: 0, u: 0, d: 0, P: 0, K: 0, S: 0, RC: 0, T: 0, uE: 0, dashF: 0, dashB: 0 }, D = DIFF[diff], G = MODE === 'G';
   const dist = Math.abs(op.x - me.x), f = me.facing, FW = f > 0 ? 'r' : 'l', BK = f > 0 ? 'l' : 'r', rnd = Math.random;
+  // 投げ抜け・バースト
+  if (me.state === 'thrown') { if (me.sf === (diff === 2 ? 6 : 9) && rnd() < [.12, .3, .55][diff]) inp.T = 1; return inp; }
+  if (G && me.state === 'hit' && me.burst >= 100 && me.combo >= 3 && rnd() < [.01, .03, .06][diff]) { inp.RC = 1; return inp; }
   // 相手の出だしに反応
   if (op.state === 'attack' && op.atk && op.atk.f === 1 && op.atk.def.hits[0] && dist < op.atk.def.hits[0].reach + .6 && rnd() < D.react) {
     const h = op.atk.def.hits[0].h; a.hold = h === 'low' ? { d: 1, [BK]: 1 } : (!G && h === 'high' && rnd() < .5) ? { d: 1 } : { [BK]: 1 }; a.t = op.atk.def.hits[0].st + op.atk.def.hits[0].act + 3; a.q = [];
@@ -1542,7 +1627,7 @@ function cpuInput(me, op) {
   const r = rnd(), T = () => D.think[0] + rnd() * (D.think[1] - D.think[0]) | 0; a.hold = {};
   if (G && me.tension >= 100 && dist < 1 && rnd() < .3) { inp.RC = 1; a.t = 30; return inp; }
   if (dist > 1.3) {
-    if (G && r < .35) { inp.dashF = 1; a.hold = { [FW]: 1 }; a.t = 12 + rnd() * 12 | 0; }
+    if (r < (G ? .35 : .15)) { inp.dashF = 1; a.hold = { [FW]: 1 }; a.t = 12 + rnd() * 12 | 0; if (rnd() < .45) a.q = [{ t: 8 + rnd() * 6 | 0, b: rnd() < .5 ? 'P' : 'K' }]; }
     else if (r < .75) { a.hold = { [FW]: 1 }; a.t = 10 + rnd() * 14 | 0; }
     else if (r < .88) { a.hold = { u: 1, [FW]: 1 }; inp.uE = 1; a.t = 4; if (G) a.q = [{ t: 14, b: 'K' }]; }
     else a.t = T();
@@ -1559,7 +1644,8 @@ function cpuInput(me, op) {
     else if (r < .55 && me.moves.some(Boolean)) { a.q = [{ t: 1, b: 'S' }]; a.t = T(); }
     else if (r < .63) { a.hold = { d: 1 }; a.q = [{ t: 2, b: 'P', d: 1 }]; a.t = 10; }
     else if (r < .7) { a.hold = { d: 1 }; a.q = [{ t: 2, b: 'K', d: 1 }]; a.t = 12; }
-    else if (r < .88) { a.hold = rnd() < .6 ? { [BK]: 1 } : { d: 1, [BK]: 1 }; a.t = T(); }
+    else if (r < .78 && op.grounded && op.state !== 'block') { a.q = [{ t: 1, b: 'T' }]; a.t = T(); }
+    else if (r < .9) { a.hold = rnd() < .6 ? { [BK]: 1 } : { d: 1, [BK]: 1 }; a.t = T(); }
     else if (G && r < .94) { inp.dashB = 1; a.t = 20; }
     else { a.hold = { [BK]: 1 }; a.t = 8; }
   }
@@ -1604,23 +1690,23 @@ function startTraining(e1, e2) {
   game = { mode: 'training', t: 0, time: 0, wins: [0, 0], ai: { t: 0, hold: {}, q: [] } }; hideMsg(); P1.tension = P2.tension = MODE === 'G' ? 100 : 0;
 }
 function step() {
-  const H = readHuman(P1.facing), inpH = Object.assign({}, H);
-  const tr = game.mode === 'training', canAct = game.mode === 'fight' || tr;
-  const inpC = tr ? dummyInput(P2, P1) : cpuInput(P2, P1);
-  if (superT > 0) { superT--; afterHuman(inpH); return; }
+  const H = readHuman(P1.facing, 0), inpH = Object.assign({}, H);
+  const tr = game.mode === 'training', canAct = game.mode === 'fight' || tr, human2 = VS2 && !tr;
+  const inpC = tr ? dummyInput(P2, P1) : human2 ? Object.assign({}, readHuman(P2.facing, 1)) : cpuInput(P2, P1);
+  if (superT > 0) { superT--; afterHuman(inpH, 0); if (human2) afterHuman(inpC, 1); return; }
   const half = rcT > 0 && (game.t & 1); if (rcT > 0) rcT--; // ロマンキャンセルの間は相手だけ半分の速さ
-  if (!(half && rcWho === P1)) P1.update(inpH, P2, canAct); afterHuman(inpH);
-  if (!(half && rcWho === P2)) P2.update(inpC, P1, canAct);
+  if (!(half && rcWho === P1)) P1.update(inpH, P2, canAct); afterHuman(inpH, 0);
+  if (!(half && rcWho === P2)) P2.update(inpC, P1, canAct); if (human2) afterHuman(inpC, 1);
   if (canAct) { checkHit(P1, P2); if (game.mode === 'fight' || tr) checkHit(P2, P1); }
   // 押し合い
   const dx = P2.x - P1.x, minD = .42;
-  if (Math.abs(dx) < minD && Math.abs(P1.y - P2.y) < .9 && P1.state !== 'ko' && P2.state !== 'ko') {
+  if (Math.abs(dx) < minD && Math.abs(P1.y - P2.y) < .9 && P1.state !== 'ko' && P2.state !== 'ko' && P1.state !== 'thrown' && P2.state !== 'thrown') {
     const o = (minD - Math.abs(dx)) / 2 * (dx >= 0 ? 1 : -1); P1.x -= o; P2.x += o;
     [P1, P2].forEach(p => p.x = Math.max(STAGE_L, Math.min(STAGE_R, p.x)));
     if (Math.abs(P2.x - P1.x) < minD - .01) { const l = P1.x < P2.x ? P1 : P2, r = l === P1 ? P2 : P1; if (l.x <= STAGE_L + .01) r.x = l.x + minD; else l.x = r.x - minD; }
   }
   game.t++;
-  if (tr) { [P1, P2].forEach(p => { if (p.free() && p.combo === 0 && p.hp < 100) p.hp = Math.min(100, p.hp + 1.5); if (MODE === 'G' && p.free()) p.tension = Math.min(100, p.tension + .5); }); }
+  if (tr) { [P1, P2].forEach(p => { if (p.free() && p.combo === 0 && p.hp < 100) p.hp = Math.min(100, p.hp + 1.5); if (MODE === 'G' && p.free()) { p.tension = Math.min(100, p.tension + .5); p.burst = Math.min(100, p.burst + .5); } }); }
   else if (game.mode === 'intro') { if (game.t === 70) show('FIGHT!', '', 'fight'); if (game.t >= 110) { hideMsg(); game.mode = 'fight'; game.t = 0; } }
   else if (game.mode === 'fight') { if (game.t % 60 === 0) { game.time--; if (game.time <= 0) endRound(P1.hp > P2.hp ? P1 : P2.hp > P1.hp ? P2 : null, 'time'); } }
   else if (game.mode === 'ko') { if (game.t === 80) { const w = game.winner; if (w && w.state !== 'ko') { w.state = 'win'; w.sf = 0; w.atk = null; w.vx = 0; } } if (game.t >= 200) afterRound(); }
@@ -1643,7 +1729,8 @@ function updateCamera() {
 }
 function drawHud() {
   if (!P1) return;
-  [[P1, 'h1', 'd1', 't1', 'c1'], [P2, 'h2', 'd2', 't2', 'c2']].forEach(([p, h, d, t, c]) => {
+  [[P1, 'h1', 'd1', 't1', 'c1', 'b1'], [P2, 'h2', 'd2', 't2', 'c2', 'b2']].forEach(([p, h, d, t, c, bu]) => {
+    $(bu).style.width = p.burst + '%'; $(bu).classList.toggle('full', p.burst >= 100);
     $(h).style.width = p.hp + '%'; if (p.shownHp > p.hp && !(p.state === 'hit' || p.state === 'down')) p.shownHp = Math.max(p.hp, p.shownHp - .6); else if (p.shownHp < p.hp) p.shownHp = p.hp;
     $(d).style.width = p.shownHp + '%'; $(h).classList.toggle('low', p.hp <= 25);
     $(t).style.width = p.tension + '%'; $(t).classList.toggle('full', p.tension >= 100); $(t).classList.toggle('half', p.tension >= 50);
@@ -1651,7 +1738,7 @@ function drawHud() {
     if (other.combo >= 2) { ce.innerHTML = '<b>' + other.combo + '</b> HIT<small>' + other.comboDmg + ' ダメージ</small>'; ce.className = 'combo on'; } else if (ce.className === 'combo on' && other.combo === 0) ce.className = 'combo';
   });
   $('timer').textContent = game.mode === 'training' ? '∞' : Math.max(0, game.time | 0);
-  $('bRC').classList.toggle('ready', P1.tension >= 50);
+  $('bRC').classList.toggle('ready', P1.tension >= 50 || (P1.burst >= 100 && (P1.state === 'hit' || P1.state === 'block')));
   if (game.mode === 'training' && game.lastHit) { const l = game.lastHit; $('trInfo').textContent = (l.by === P1 ? '' : '相手：') + l.name + '　' + l.dmg + 'ダメージ' + (l.combo > 1 ? '　' + l.combo + 'HIT 合計' + l.total : ''); }
 }
 
@@ -1710,6 +1797,8 @@ SCREENS.title = async () => {
 function drawTitle() {
   document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('sel', b.dataset.m === MODE));
   document.querySelectorAll('#diff button').forEach((b, i) => b.classList.toggle('sel', i === diff));
+  document.querySelectorAll('#vs button').forEach(b => b.classList.toggle('sel', (b.dataset.v === '2') === VS2));
+  $('diff').style.visibility = VS2 ? 'hidden' : ''; $('p2lbl').textContent = VS2 ? '2P（人）' : '2P（CPU）'; $('how2').style.display = VS2 ? '' : 'none';
   const card = (e, el) => { if (!e) { el.innerHTML = '<span class="nm">読み込み中…</span>'; return; }
     el.innerHTML = '<span class="nm">' + esc(e.name) + '</span><span class="wt">' + (e.sample ? '見本' : kg(e.weight) + ' kg') + '</span>' +
       '<ol class="mvs">' + e.moves.map((m, i) => '<li>' + ['技', '前＋技', '下＋技'][i] + '：' + (m ? esc(m.name) : '<i>空き</i>') + '</li>').join('') + '</ol>'; };
@@ -1719,6 +1808,7 @@ function drawTitle() {
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 document.querySelectorAll('#modes button').forEach(b => b.onclick = () => { MODE = b.dataset.m; try { localStorage.setItem('crimeFight.mode', MODE); } catch (e) { } drawTitle(); });
+document.querySelectorAll('#vs button').forEach(b => b.onclick = () => { VS2 = b.dataset.v === '2'; try { localStorage.setItem('crimeFight.vs', VS2 ? '2' : '1'); } catch (e) { } drawTitle(); });
 document.querySelectorAll('#diff button').forEach((b, i) => b.onclick = () => { diff = i; try { localStorage.setItem('crimeFight.diff', i); } catch (e) { } drawTitle(); });
 $('start').onclick = async () => { audio(); if (!ENT.p1 || !ENT.p2) return; screen('play'); startMatch(await freshEntry(ENT.p1), await freshEntry(ENT.p2)); };
 $('train').onclick = async () => { audio(); if (!ENT.p1) return; SCREENS.training(); };
@@ -1875,7 +1965,7 @@ $('xTitle').onclick = () => { $('ov-exit').classList.remove('on'); SCREENS.title
 
 /* ---------- 結果 ---------- */
 SCREENS.result = (w) => {
-  $('rTitle').textContent = w === P1 ? 'YOU WIN' : w === P2 ? 'YOU LOSE' : 'DRAW';
+  $('rTitle').textContent = VS2 ? (w === P1 ? '1P WIN' : w === P2 ? '2P WIN' : 'DRAW') : w === P1 ? 'YOU WIN' : w === P2 ? 'YOU LOSE' : 'DRAW';
   $('rSub').textContent = (w ? w.name + ' の勝利' : '引き分け') + '（' + game.wins[0] + ' - ' + game.wins[1] + '）';
   $('ov-result').classList.add('on');
 };
@@ -1913,7 +2003,7 @@ requestAnimationFrame(frame);
   if (game.mode === 'title') drawTitle();
 })();
 // 確認用（テストスクリプトから状態を読む）
-window.CF_DEBUG = { get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, IN, step: () => { if (hitstop > 0) hitstop--; else step(); }, setDummy: m => dummyMode = m };
+window.CF_DEBUG = { get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, IN, INS, step: () => { if (hitstop > 0) hitstop--; else step(); }, setDummy: m => dummyMode = m };
 
 })();
 </script>

@@ -26,6 +26,8 @@ body.scr-play.touch #touch{display:block}body.scr-play.portrait #rot{display:blo
 .p2 .bar i,.p2 .tbar i{left:0;right:auto}.p2 .nm,.p2 .wins{text-align:right}
 .tbar{display:none;position:relative;height:7px;margin-top:4px;background:rgba(0,0,0,.5);border:1px solid #9cc8ff;transform:skewX(-14deg);overflow:hidden}
 body.modeG .tbar{display:block}
+.bbar{display:none;position:relative;height:4px;margin-top:2px;background:rgba(0,0,0,.5);transform:skewX(-14deg);overflow:hidden}body.modeG .bbar{display:block}
+.bbar i{position:absolute;top:0;bottom:0;right:0;background:#2a6a8a}.p2 .bbar i{left:0;right:auto}.bbar i.full{background:#5ad8ff;animation:glow .6s infinite alternate}
 .tbar i{position:absolute;top:0;bottom:0;right:0;background:#3c8cff}.tbar i.half{background:#5ec8ff}.tbar i.full{background:linear-gradient(90deg,#ff3c64,#ffd23c,#3cff9c);animation:glow .6s infinite alternate}
 @keyframes glow{to{filter:brightness(1.5)}}
 .wins{margin-top:4px;height:12px}.wins i{display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid #f5ecd8;margin:0 3px 0 0;background:rgba(0,0,0,.4)}.wins i.on{background:var(--gold)}
@@ -36,7 +38,7 @@ body.modeG .tbar{display:block}
 #msg.on{opacity:1;transform:scale(1)}#msg.fight{color:var(--gold)}#msg.ko{color:var(--red)}
 #sub{position:fixed;left:0;right:0;top:calc(34% + clamp(56px,13vw,124px));text-align:center;font-size:16px;font-weight:700;text-shadow:0 1px 4px #000;pointer-events:none}
 #pop{position:fixed;left:0;right:0;top:22%;text-align:center;font-size:28px;font-weight:900;font-style:italic;color:#fff;-webkit-text-stroke:2px #2a1a08;opacity:0;pointer-events:none}
-#pop.on{animation:pop .8s ease-out}#pop.ct{color:#ff8a3c}#pop.rc{color:#ff5c7c}#pop.sp{color:#ffd23c;font-size:44px}
+#pop.on{animation:pop .8s ease-out}#pop.ct{color:#ff8a3c}#pop.rc{color:#ff5c7c}#pop.sp{color:#ffd23c;font-size:44px}#pop.bs{color:#5ad8ff}
 @keyframes pop{0%{opacity:0;transform:scale(1.6)}15%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
 .combo{position:fixed;top:92px;font-size:15px;font-weight:800;font-style:italic;text-shadow:0 2px 3px #000;opacity:0;transition:opacity .3s;pointer-events:none}
 .combo.on{opacity:1}.combo b{font-size:42px;color:var(--gold);margin-right:4px}.combo small{display:block;font-size:12px;color:var(--dim);font-style:normal}
@@ -46,6 +48,7 @@ body.modeG .tbar{display:block}
 .mv.on{animation:mv 1.4s ease-out}@keyframes mv{0%{opacity:0;transform:translateX(-20px)}12%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
 #flash{position:fixed;inset:0;pointer-events:none;opacity:0}
 #flash.rc{animation:rc .5s ease-out;background:radial-gradient(circle,rgba(255,60,100,.0) 30%,rgba(255,60,100,.45) 60%,rgba(255,60,100,0) 75%)}
+#flash.burst{animation:rc .5s ease-out;background:radial-gradient(circle,rgba(90,216,255,0) 25%,rgba(90,216,255,.5) 55%,rgba(90,216,255,0) 75%)}
 #flash.super{animation:sp .8s ease-out;background:rgba(0,0,0,.6)}
 @keyframes rc{0%{opacity:1;transform:scale(.3)}100%{opacity:0;transform:scale(1.8)}}@keyframes sp{0%,60%{opacity:1}100%{opacity:0}}
 /* タッチ */
@@ -56,7 +59,8 @@ body.modeG .tbar{display:block}
 #btns button{position:absolute;width:70px;height:70px;border-radius:50%;padding:0;font-size:14px;font-weight:900;color:#fff;border:3px solid rgba(255,255,255,.75);touch-action:none;box-shadow:0 3px 10px rgba(0,0,0,.4)}
 #bP{left:0;bottom:8px;background:rgba(214,72,52,.72)}#bK{left:64px;bottom:72px;background:rgba(52,118,214,.72)}#bS{right:0;bottom:8px;background:rgba(230,170,20,.8)}
 #bRC{right:0;top:0;width:54px!important;height:54px!important;font-size:12px!important;background:rgba(120,120,120,.5);display:none}
-body.modeG #bRC{display:block}#bRC.ready{background:rgba(255,60,100,.8)}
+body.modeG #bRC{display:block}
+#bT{left:0;top:0;width:54px!important;height:54px!important;font-size:12px!important;background:rgba(150,80,200,.72)}#bRC.ready{background:rgba(255,60,100,.8)}
 #btns button.on{transform:scale(.92);filter:brightness(1.3)}
 #rot{position:fixed;left:0;right:0;bottom:200px;text-align:center;font-size:14px;color:var(--dim);text-shadow:0 1px 3px #000;pointer-events:none}
 /* トレーニング */
@@ -91,7 +95,7 @@ body.modeG #bRC{display:block}#bRC.ready{background:rgba(255,60,100,.8)}
 .fc .mvs{margin:6px 0 8px;padding:0;list-style:none;font-size:11.5px;color:var(--dim);line-height:1.5}.fc .mvs i{opacity:.6}
 .fc button{padding:5px 9px;font-size:12px;margin:2px 2px 0 0}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-#diff{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--dim)}
+#diff,#vs{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--dim)}#vs{margin-bottom:6px}
 .how{font-size:12px;line-height:1.75;color:var(--dim);margin:10px 0 0}.how b{color:var(--ink)}
 #st{font-size:12px;color:var(--gold);min-height:1.2em;margin-top:6px}
 .two{display:flex;gap:8px;margin-top:10px}.two button{flex:1}
@@ -129,14 +133,14 @@ a.back{color:var(--dim);font-size:12px}
 <body class="scr-title">
 <canvas id="c"></canvas>
 <div id="hud">
- <div class="side p1"><div class="nm" id="n1"></div><div class="bar"><i class="dmg" id="d1"></i><i class="cur" id="h1"></i></div><div class="tbar"><i id="t1"></i></div><div class="wins" id="w1"></div></div>
+ <div class="side p1"><div class="nm" id="n1"></div><div class="bar"><i class="dmg" id="d1"></i><i class="cur" id="h1"></i></div><div class="tbar"><i id="t1"></i></div><div class="bbar"><i id="b1"></i></div><div class="wins" id="w1"></div></div>
  <div id="mid"><div id="timer">60</div><button id="quit">やめる</button></div>
- <div class="side p2"><div class="nm" id="n2"></div><div class="bar"><i class="dmg" id="d2"></i><i class="cur" id="h2"></i></div><div class="tbar"><i id="t2"></i></div><div class="wins" id="w2"></div></div>
+ <div class="side p2"><div class="nm" id="n2"></div><div class="bar"><i class="dmg" id="d2"></i><i class="cur" id="h2"></i></div><div class="tbar"><i id="t2"></i></div><div class="bbar"><i id="b2"></i></div><div class="wins" id="w2"></div></div>
 </div>
 <div id="flash"></div>
 <div id="msg"></div><div id="sub"></div><div id="pop"></div>
 <div class="combo" id="c1"></div><div class="combo" id="c2"></div><div class="mv" id="mv1"></div><div class="mv" id="mv2"></div>
-<div id="touch"><div id="pad"><div id="knob"></div></div><div id="btns"><button id="bP">パンチ</button><button id="bK">キック</button><button id="bS">技</button><button id="bRC">RC</button></div></div>
+<div id="touch"><div id="pad"><div id="knob"></div></div><div id="btns"><button id="bP">パンチ</button><button id="bK">キック</button><button id="bS">技</button><button id="bT">投げ</button><button id="bRC">RC</button></div></div>
 <div id="rot">横向きにすると広く見えます</div>
 
 <div id="trPanel">
@@ -161,13 +165,15 @@ a.back{color:var(--dim);font-size:12px}
  <div id="modes"><button data-m="T"><b>T</b><small>鉄拳風　一撃が重い。上段・中段・下段の読み合い</small></button><button data-m="G"><b>G</b><small>ギルティ風　ダッシュ・空中コンボ・ロマンキャンセル</small></button></div>
  <div class="slots2">
   <div class="fc"><b>1P（あなた）</b><div id="c1card"></div><button id="load1">キャラを取り込む</button><button id="save1">ファイルに書き出す</button><input type="file" id="f1" accept=".glb" hidden></div>
-  <div class="fc"><b>2P（CPU）</b><div id="c2card"></div><button id="load2">相手を取り込む</button><button id="reset2">見本に戻す</button><input type="file" id="f2" accept=".glb" hidden></div>
+  <div class="fc"><b id="p2lbl">2P（CPU）</b><div id="c2card"></div><button id="load2">相手を取り込む</button><button id="reset2">見本に戻す</button><input type="file" id="f2" accept=".glb" hidden></div>
  </div>
+ <div class="row"><div id="vs">対戦：<button data-v="1">1人（CPU）</button><button data-v="2">2人（同じ端末）</button></div></div>
  <div class="row"><div id="diff">CPU：<button>やさしい</button><button>ふつう</button><button>つよい</button></div></div>
  <div id="st"></div>
  <div class="two"><button class="big" id="start">対戦開始</button><button id="train" style="flex:.6">トレーニング</button></div>
- <p class="how" id="howT"><b>T</b>：←→移動（下がるとガード）／↓しゃがみ／↑ジャンプ／<b>J</b>パンチ <b>K</b>キック <b>L</b>技（→＋L・↓＋Lで技2・技3）。パンチ→パンチ→キックでつながる。しゃがむと上段をかわせ、跳ぶと足払いをかわせる。</p>
- <p class="how" id="howG"><b>G</b>：→→ダッシュ、←←バックステップ、空中で↑二段ジャンプ・→→空中ダッシュ。<b>J</b>P→<b>K</b>K→<b>L</b>技の順につながる（ガトリング）。Kを当てると浮く→↑で追いかけて空中コンボ。<b>Space</b>：テンション50%でロマンキャンセル、100%で覚醒必殺技。</p>
+ <p class="how" id="howT"><b>T</b>：←→移動（下がるとガード）／↓しゃがみ／↑ジャンプ／<b>J</b>パンチ <b>K</b>キック <b>L</b>技（→＋L・↓＋Lで技2・技3）／<b>J＋K同時</b>（または<b>U</b>）で投げ（←を押しながらで後ろ投げ。つかまれたら投げを入れて投げ抜け）／→→ダッシュ中にJ・Kでダッシュ攻撃。パンチ→パンチ→キックでつながる。しゃがむと上段をかわせ、跳ぶと足払いをかわせる。</p>
+ <p class="how" id="howG"><b>G</b>：→→ダッシュ、←←バックステップ、空中で↑二段ジャンプ・→→空中ダッシュ。<b>J</b>P→<b>K</b>K→<b>L</b>技の順につながる（ガトリング）。Kを当てると浮く→↑で追いかけて空中コンボ。<b>Space</b>：テンション50%でロマンキャンセル、100%で覚醒必殺技。食らっている間・ガード中は、青いゲージが満タンならバースト（相手を吹き飛ばす）。投げ・ダッシュ攻撃はTと同じ。</p>
+ <p class="how" id="how2"><b>2人対戦</b>：1P＝<b>WASD</b>移動、<b>F</b>パンチ <b>G</b>キック <b>H</b>技 <b>T</b>投げ <b>R</b>RC／2P＝<b>矢印</b>移動、<b>J</b>パンチ <b>K</b>キック <b>L</b>技 <b>I</b>投げ <b>O</b>RC。ゲームパッドもつなげば使えます（□P ×K △技 ○投げ R1 RC）。スマホの画面ボタンは1Pだけです。</p>
  <p class="how">キャラは「３Dキャラクター制作」「スペアボディ」で書き出したGLB。取り込むと計量があり、<b>15kg（15MB）以下</b>にすると参戦できます。技はトレーニングで、「モーション」で撮った動きから3つまで覚えられます。キャラと技は1つのファイル（.fighter.glb）にまとまります。</p>
 </div></div>
 

@@ -14,6 +14,8 @@ const NORMALS = {
     sweep: N('sweep', 13, 4, 24, { name: '足払い', crouch: true, hit: { dmg: 9, reach: .98, h: 'low', bs: 14, push: .3, down: true } }),
     jkick: N('jkick', 6, 10, 4, { name: '飛び蹴り', air: true, hit: { dmg: 10, reach: .72, h: 'mid', hs: 20, bs: 12, push: .35 } }),
     jpunch: N('jpunch', 5, 8, 4, { name: '飛びパンチ', air: true, hit: { dmg: 7, reach: .6, h: 'mid', hs: 16, bs: 10, push: .2 } }),
+    dashP: N('cross', 10, 4, 18, { name: 'ダッシュストレート', slide: true, lunge: 2.6, hit: { dmg: 13, reach: .72, h: 'mid', hs: 20, bs: 12, push: .45 } }),
+    dashK: N('sweep', 11, 5, 26, { name: 'スライディング', slide: true, crouch: true, lunge: 3.2, hit: { dmg: 12, reach: .98, h: 'low', bs: 16, push: .4, down: true } }),
   },
   G: {
     P: N('jab', 5, 3, 9, { name: 'P', lvl: 1, self: true, lunge: .4, hit: { dmg: 4, reach: .6, hs: 15, bs: 9, push: .1 } }),
@@ -22,6 +24,8 @@ const NORMALS = {
     dK: N('ckick', 7, 3, 14, { name: '2K', lvl: 2, jc: true, crouch: true, hit: { dmg: 6, reach: .92, h: 'low', hs: 16, bs: 10, push: .2 } }),
     jP: N('jpunch', 5, 6, 8, { name: 'JP', lvl: 1, self: true, air: true, hit: { dmg: 5, reach: .62, h: 'over', hs: 15, bs: 9, push: .12 } }),
     jK: N('jkick', 7, 8, 10, { name: 'JK', lvl: 2, jc: true, air: true, hit: { dmg: 7, reach: .78, h: 'over', hs: 17, bs: 10, push: .2 } }),
+    dashP: N('cross', 7, 4, 14, { name: 'ダッシュP', lvl: 2, slide: true, lunge: 3.4, hit: { dmg: 9, reach: .74, hs: 18, bs: 10, push: .3 } }),
+    dashK: N('sweep', 9, 5, 20, { name: 'スライディング', lvl: 2, slide: true, crouch: true, lunge: 3.6, hit: { dmg: 10, reach: .98, h: 'low', bs: 12, push: .3, down: true } }),
     sP: N('upper', 9, 5, 16, { name: '覚醒・昇天拳', lvl: 4, hit: { dmg: 30, reach: .8, h: 'mid', hs: 40, bs: 20, push: .2, launch: true } }),
   }
 };
@@ -40,13 +44,13 @@ class Fighter {
     this.full = prepareFull(entry.scene); this.R.root.add(entry.scene);
     entry.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
     this.moves = (entry.moves || []).map(m => m ? makeMoveDef(m, entry.P) : null);
-    this.cur = STANCE.slice(); this.tmp = STANCE.slice(); this.reset();
+    this.cur = STANCE.slice(); this.tmp = STANCE.slice(); this.burst = 100; this.reset();
   }
   dispose() { this.R.root.remove(this.entry.scene); S.remove(this.R.root); }
   reset(x) {
     this.x = x != null ? x : this.side < 0 ? -1.1 : 1.1; this.y = 0; this.vx = 0; this.vy = 0; this.facing = this.side < 0 ? 1 : -1;
     this.hp = 100; this.shownHp = 100; this.state = 'idle'; this.sf = 0; this.atk = null; this.stun = 0; this.inv = 0; this.combo = 0; this.comboDmg = 0;
-    this.back = false; this.crouch = false; this.walkPh = 0; this.jumps = 1; this.airDash = 1; this.tension = 0; this.wallBounced = false; this.air = false; this.lastFwd = 0;
+    this.back = false; this.crouch = false; this.walkPh = 0; this.jumps = 1; this.airDash = 1; this.tension = 0; this.wallBounced = false; this.air = false; this.lastFwd = 0; this.thr = null; this.thrownBy = null;
     this.R.root.rotation.y = this.facing > 0 ? Math.PI / 2 : -Math.PI / 2;
   }
   get grounded() { return this.y <= 0 && this.vy <= 0; }
@@ -61,18 +65,25 @@ class Fighter {
   update(inp, opp, canAct) {
     const G = MODE === 'G', f = this.facing, fwd = f > 0 ? inp.r : inp.l, back = f > 0 ? inp.l : inp.r, NM = this.normals();
     this.back = !!back; this.sf++; if (this.inv > 0) this.inv--;
+    if (this.thr && this.state !== 'throw') { const t = this.thr.tgt; if (t && t.state === 'thrown') { t.state = 'idle'; t.thrownBy = null; } this.thr = null; }
+    if (G && this.state !== 'ko' && this.burst < 100 && canAct) this.burst = Math.min(100, this.burst + .05);
+    if (G && canAct && inp.RC && this.burst >= 100 && (this.state === 'hit' || this.state === 'block') && this.hp > 0) { // バースト（食らい中・ガード中だけ）
+      this.burst = 0; this.state = 'burst'; this.sf = 0; this.inv = 40; this.atk = null; this.vx = 0; this.vy = Math.max(this.vy, 0); this.endCombo(); inp.RC = 0; FX && FX.burst(this);
+    }
     if (!canAct && this.free()) { this.state = 'idle'; this.vx = 0; }
     if (canAct && this.free() && this.grounded) {
       if (opp && opp.state !== 'ko') this.facing = Math.sign(opp.x - this.x) || this.facing;
       const F2 = this.facing, fw = F2 > 0 ? inp.r : inp.l, bk = F2 > 0 ? inp.l : inp.r;
-      if (G && inp.RC && this.tension >= 100) { this.tension = 0; const d = this.moves[0] ? Object.assign({}, this.moves[0], { hits: this.moves[0].hits.map(h => Object.assign({}, h, { dmg: Math.round(h.dmg * 2.2), launch: true })), name: '覚醒・' + this.moves[0].name }) : NM.sP; this.startAtk(d, { super: true }); this.inv = 20; FX && FX.superFlash(this); inp.RC = 0; }
+      if (inp.T) { this.startThrow(!!bk); inp.T = inp.P = inp.K = 0; }
+      else if (this.state === 'dash' && (inp.P || inp.K)) { this.startAtk(NM[inp.P ? 'dashP' : 'dashK']); inp.P = inp.K = 0; }
+      else if (G && inp.RC && this.tension >= 100) { this.tension = 0; const d = this.moves[0] ? Object.assign({}, this.moves[0], { hits: this.moves[0].hits.map(h => Object.assign({}, h, { dmg: Math.round(h.dmg * 2.2), launch: true })), name: '覚醒・' + this.moves[0].name }) : NM.sP; this.startAtk(d, { super: true }); this.inv = 20; FX && FX.superFlash(this); inp.RC = 0; }
       else if (inp.S && this.slotFor(inp) >= 0) { this.startAtk(this.moves[this.slotFor(inp)]); inp.S = 0; }
       else if (inp.P || inp.K) { this.startAtk(G ? NM[(inp.d ? 'd' : '') + (inp.P ? 'P' : 'K')] : NM[inp.P ? (inp.d ? 'cpunch' : 'jab') : (inp.d ? 'sweep' : 'fkick')]); inp.P = inp.K = 0; }
       else if (inp.u) this.jump(fw, bk, G ? 5.8 : 4.4);
       else if (G && inp.dashB) { this.state = 'backdash'; this.sf = 0; this.vx = -4.6 * F2; this.vy = 2.4; this.y = .01; this.inv = 10; }
-      else if (G && inp.dashF) { this.state = 'dash'; this.sf = 0; }
+      else if (inp.dashF) { this.state = 'dash'; this.sf = 0; }
       else if (inp.d) { if (this.state !== 'crouch') this.sf = 0; this.state = 'crouch'; this.vx = 0; }
-      else if (this.state === 'dash' && fw) { this.vx = 4.4 * F2; this.tension = Math.min(100, this.tension + .35); }
+      else if (this.state === 'dash' && fw) { this.vx = (G ? 4.4 : 3.3) * F2; this.tension = Math.min(100, this.tension + .35); }
       else if (fw) { this.state = 'walk'; this.vx = (G ? 2.1 : 1.55) * F2; if (G) this.tension = Math.min(100, this.tension + .12); }
       else if (bk) { this.state = 'walkB'; this.vx = -(G ? 1.6 : 1.2) * F2; }
       else { this.state = 'idle'; this.vx = 0; }
@@ -82,7 +93,10 @@ class Fighter {
       else if (inp.S && this.slotFor(inp) >= 0) { this.startAtk(this.moves[this.slotFor(inp)]); inp.S = 0; }
       else if ((inp.P || inp.K) && !this.airAtkUsed) { this.startAtk(G ? NM[inp.P ? 'jP' : 'jK'] : NM[inp.P ? 'jpunch' : 'jkick']); if (!G) this.airAtkUsed = true; inp.P = inp.K = 0; }
     } else if (this.state === 'airdash') { if (this.sf >= 16) { this.state = 'jump'; this.vx *= .7; } }
-    else if (this.state === 'attack') this.stepAttack(inp, canAct);
+    else if (this.state === 'attack') { const a = this.atk; if (canAct && inp.T && a.f <= 4 && !a.def.air && !a.def.mocap && this.grounded && (a.def === NM.jab || a.def === NM.fkick || a.def === NM.P || a.def === NM.K || a.def === NM.cpunch || a.def === NM.sweep || a.def === NM.dP || a.def === NM.dK)) { this.startThrow(!!back); inp.T = inp.P = inp.K = 0; } else this.stepAttack(inp, canAct); }
+    else if (this.state === 'throw') this.stepThrow(opp);
+    else if (this.state === 'thrown') { if (canAct && inp.T && this.sf <= 14 && this.thrownBy) { const t = this.thrownBy; inp.T = 0; FX && FX.tech(t, this); } }
+    else if (this.state === 'burst') { if (this.sf === 7 && opp && FX) FX.burstHit(this, opp); if (this.sf >= 34) { if (this.grounded) this.state = 'idle'; else { this.state = 'jump'; this.airAtkUsed = true; this.jumps = 0; this.airDash = 0; } this.sf = 0; } }
     else if (this.state === 'hit' || this.state === 'block') {
       this.stun--; if (this.grounded) this.vx *= .82;
       if (this.stun <= 0) {
@@ -94,27 +108,49 @@ class Fighter {
     else if (this.state === 'getup') { this.stun--; if (this.stun <= 0) { this.state = 'idle'; this.endCombo(); } }
     else if (this.state === 'ko') this.vx *= .92;
     // 物理
-    const airborne = this.y > 0 || this.vy > 0;
+    const airborne = this.state !== 'thrown' && (this.y > 0 || this.vy > 0);
     if (airborne) {
       let g = G ? 15 : 13;
-      if (this.state === 'airdash') g = 0;
+      if (this.state === 'airdash' || (this.state === 'burst' && this.sf < 24)) { g = 0; this.vy = 0; }
       else if (this.state === 'attack' && this.atk.def.mocap) g *= .35;
       else if (this.state === 'hit' || this.state === 'down') g *= 1 + .05 * this.combo;
       this.vy -= g * DT; this.y += this.vy * DT;
       if (this.y <= 0) this.land();
     }
-    this.x += this.vx * DT;
+    if (this.state !== 'thrown') this.x += this.vx * DT;
     if (this.x < STAGE_L || this.x > STAGE_R) { this.x = Math.max(STAGE_L, Math.min(STAGE_R, this.x)); }
     this.crouch = this.state === 'crouch' || (this.state === 'attack' && this.atk.def.crouch) || ((this.state === 'block' || this.state === 'hit') && this.crouchBlock);
   }
   jump(fw, bk, vy) { const dash = this.state === 'dash'; this.state = 'jump'; this.sf = 0; this.vy = vy; this.y = Math.max(this.y, .01); this.vx = fw ? (dash ? 2.8 : 1.8) * this.facing : bk ? -1.5 * this.facing : 0; this.airAtkUsed = false; this.atk = null; }
   land() {
     this.y = 0; this.vy = 0; const s = this.state; FX && FX.sfx('land');
-    if (s === 'jump' || s === 'airdash' || s === 'backdash') { this.state = 'land'; this.sf = 0; this.vx = 0; }
+    if (s === 'burst') { this.vx = 0; }
+    else if (s === 'jump' || s === 'airdash' || s === 'backdash') { this.state = 'land'; this.sf = 0; this.vx = 0; }
     else if (s === 'attack' && !this.atk.def.mocap) { this.state = 'land'; this.sf = 0; this.atk = null; this.vx = 0; }
     else if (s === 'hit') { if (this.air) { this.state = 'down'; this.stun = MODE === 'G' ? 30 : 40; this.sf = 0; } this.vx *= .4; }
     else if (s === 'down' || s === 'ko') this.vx *= .4;
     this.jumps = 1; this.airDash = 1; this.air = false; this.airAtkUsed = false;
+  }
+  /* 投げ：発生5〜7F・間合い0.75m。つかんだら14F以内に相手が投げを入れると投げ抜け */
+  startThrow(back) { this.state = 'throw'; this.sf = 0; this.vx = 0; this.atk = null; this.thr = { f: 0, back, tgt: null, hold: 0 }; FX && FX.sfx('swing'); }
+  stepThrow(opp) {
+    const t = this.thr; if (!t) { this.state = 'idle'; return; } t.f++; const f = this.facing;
+    if (!t.tgt) {
+      if (t.f >= 5 && t.f <= 7 && opp) {
+        const dx = (opp.x - this.x) * f, ok = dx > -.05 && dx < .78 && opp.y < .05 && opp.inv <= 0 && !['hit', 'block', 'down', 'getup', 'ko', 'thrown', 'burst'].includes(opp.state);
+        if (ok && opp.state === 'throw' && opp.thr && !opp.thr.tgt && opp.thr.f <= 7) { FX && FX.tech(this, opp); return; } // 投げ同士は相殺
+        if (ok) { t.tgt = opp; opp.state = 'thrown'; opp.sf = 0; opp.atk = null; opp.thr = null; opp.vx = 0; opp.vy = 0; opp.thrownBy = this; opp.endCombo(); FX && FX.sfx('block'); }
+      }
+      if (!t.tgt && t.f >= 32) { this.thr = null; this.state = 'idle'; this.sf = 0; }
+      return;
+    }
+    const o = t.tgt; if (o.state !== 'thrown') { this.thr = null; this.state = 'idle'; return; }
+    t.hold++; const k = Math.min(1, t.hold / 22);
+    if (t.back) { const a = Math.PI * k; o.x = this.x + f * .55 * Math.cos(a); o.y = .95 * Math.sin(a); }
+    else { o.x = this.x + f * (.55 + .25 * k); o.y = .45 * Math.sin(Math.PI * k); }
+    o.x = Math.max(STAGE_L, Math.min(STAGE_R, o.x));
+    if (t.hold === 22) { o.thrownBy = null; FX && FX.throwHit(this, o, t.back); }
+    if (t.hold >= 38) { this.thr = null; this.state = 'idle'; this.sf = 0; }
   }
   endCombo() { this.combo = 0; this.comboDmg = 0; this.wallBounced = false; this.air = false; }
   stepAttack(inp, canAct) {
@@ -123,7 +159,7 @@ class Fighter {
       const t = a.f / 60 * d.speed, J = sampleClip(d.clip, Math.min(t, d.clip.frames.length / d.clip.fps)), H = (J[JI.l_hip * 3 + 2] + J[JI.r_hip * 3 + 2]) / 2;
       const fw = (H - d.c0.H.z) * this.P.hipY / Math.max(.3, d.c0.H.y - d.c0.ground);
       this.x += (fw - this.lastFwd) * f; this.lastFwd = fw; if (this.grounded) this.vx = 0;
-    } else if (d.lunge && a.f < d.hits[0].st && this.grounded) this.vx = d.lunge * f; else if (this.grounded) this.vx *= .7;
+    } else if (d.lunge && a.f < d.hits[0].st + (d.slide ? d.hits[0].act : 0) && this.grounded) this.vx = d.lunge * f; else if (this.grounded) this.vx *= .7;
     if (canAct && d.hits.length && a.f >= d.hits[0].st) {
       if (G && inp.RC && this.tension >= 50 && !a.super) { this.tension -= 50; this.atk = null; this.state = this.grounded ? 'idle' : 'jump'; this.vx = 0; FX && FX.rc(this); inp.RC = 0; return; }
       let next = null;
@@ -152,6 +188,9 @@ class Fighter {
       const h = d.hits[0], base = d.air ? POSES.jump : d.crouch ? POSES.crouch : STANCE, rec = d.total - h.st - h.act; let t;
       if (a.f < h.st) t = ease(a.f / h.st); else if (a.f < h.st + h.act) t = 1; else t = 1 - ease((a.f - h.st - h.act) / Math.max(1, rec));
       return lerpA(T, base, POSES[d.pose], t); }
+    if (s === 'throw') { const t = this.thr, k = t && t.tgt ? 1 : t ? (t.f < 6 ? ease(t.f / 6) : t.f < 10 ? 1 : 1 - ease((t.f - 10) / 22)) : 0; if (t && t.tgt && t.hold > 18) return lerpA(T, POSES.grab, POSES.upper, ease(Math.min(1, (t.hold - 18) / 6))); return lerpA(T, STANCE, POSES.grab, k); }
+    if (s === 'thrown') return lerpA(T, POSES.hit, POSES.airhit, ease(Math.min(1, this.sf / 20)));
+    if (s === 'burst') return lerpA(T, POSES.crouch, POSES.burst, ease(Math.min(1, this.sf / 7)));
     if (s === 'hit') return lerpA(T, STANCE, this.air ? POSES.airhit : this.crouchBlock ? POSES.hitlow : POSES.hit, Math.min(1, (this.air ? 1 : this.stun / 8)));
     if (s === 'block') return lerpA(T, this.crouchBlock ? POSES.cguard : POSES.guard, POSES.guard, 0);
     if (s === 'down' || s === 'ko') return lerpA(T, POSES.airhit, POSES.down, ease(Math.min(1, this.sf / 20)));

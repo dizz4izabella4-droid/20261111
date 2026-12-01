@@ -67,6 +67,8 @@ const POSES = {
   hitlow: pose({ sp: .5, hd: .25, lK: .8, rK: .6, lS: .5, rS: .4 }, STANCE),
   airhit: pose({ sp: -.6, hd: -.5, lS: .1, lSo: .9, lE: .4, rS: 0, rSo: .9, rE: .3, lH: .6, lK: .9, rH: .3, rK: .5, lA: .5, rA: .5 }, STANCE),
   down: pose({ pit: -1.5, sp: -.05, hd: -.1, lS: .4, lSo: 1.1, lE: .4, rS: .3, rSo: 1.2, rE: .3, lH: .15, lHo: .1, lK: .25, rH: .05, rHo: .1, rK: .1, lA: .6, rA: .6 }),
+  grab: pose({ sp: .3, tw: 0, lS: 1.5, lSo: .18, lE: .5, rS: 1.5, rSo: .18, rE: .5, lK: .3, rK: .35 }, STANCE),
+  burst: pose({ sp: -.25, hd: -.3, lS: .4, lSo: 1.5, lE: .1, rS: .4, rSo: 1.5, rE: .1, lK: .25, rK: .25 }, STANCE),
   win: pose({ sp: -.08, tw: -.1, rS: 2.9, rSo: .1, rE: .2, lS: .5, lE: 1.8, lH: .15, lK: .15, rH: -.15, rK: .1 }),
   walkin: pose({ sp: .02, tw: 0, hd: 0, lS: .1, lSo: .12, lE: .3, rS: .1, rSo: .12, rE: .3, lH: 0, lK: .1, rH: 0, rK: .1 }),
 };
