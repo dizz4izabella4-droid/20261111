@@ -319,3 +319,14 @@ window.CF_DEBUG = { get P1() { return P1; }, get P2() { return P2; }, get game()
   if (!off && !standalone) h.classList.add('on');
   $('helloOk').onclick = () => { try { if ($('helloOff').checked) localStorage.setItem('crimeFight.hideHello', '1'); } catch (e) { } h.classList.remove('on'); };
 })();
+
+/* ===== iOSの標準動作を抑える（ダブルタップ拡大・ピンチ・長押しメニュー）===== */
+(function () {
+  const ed = e => /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '');
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+  document.addEventListener('contextmenu', e => { if (!ed(e)) e.preventDefault(); });
+  document.addEventListener('dblclick', e => { if (!ed(e)) e.preventDefault(); }, { passive: false });
+  let last = 0;
+  document.addEventListener('touchend', e => { const n = Date.now(); if (n - last < 350 && !ed(e)) e.preventDefault(); last = n; }, { passive: false });
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+})();

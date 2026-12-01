@@ -424,6 +424,9 @@ a.back{color:var(--dim);font-size:12px}
 </head>
 <body class="scr-title">
 <style>
+html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-text-size-adjust:100%}
+body{-webkit-user-select:none;user-select:none}
+input,textarea{-webkit-user-select:text;user-select:text}
 #hello{position:fixed;inset:0;z-index:9999;background:rgba(5,6,10,.94);display:none;align-items:center;justify-content:center;padding:max(14px,env(safe-area-inset-top)) 18px;color:#eee;font-family:inherit}
 #hello.on{display:flex}
 #hello .box{max-width:520px;width:100%;border:2px solid #f5c542;background:#10131c;padding:16px 18px;box-shadow:0 0 24px #f5c54255}
@@ -2596,6 +2599,17 @@ window.CF_DEBUG = { get P1() { return P1; }, get P2() { return P2; }, get game()
   addEventListener('resize', rot); rot();
   if (!off && !standalone) h.classList.add('on');
   $('helloOk').onclick = () => { try { if ($('helloOff').checked) localStorage.setItem('crimeFight.hideHello', '1'); } catch (e) { } h.classList.remove('on'); };
+})();
+
+/* ===== iOSの標準動作を抑える（ダブルタップ拡大・ピンチ・長押しメニュー）===== */
+(function () {
+  const ed = e => /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '');
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+  document.addEventListener('contextmenu', e => { if (!ed(e)) e.preventDefault(); });
+  document.addEventListener('dblclick', e => { if (!ed(e)) e.preventDefault(); }, { passive: false });
+  let last = 0;
+  document.addEventListener('touchend', e => { const n = Date.now(); if (n - last < 350 && !ed(e)) e.preventDefault(); last = n; }, { passive: false });
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 })();
 
 /* ---- arcade.js ---- */
