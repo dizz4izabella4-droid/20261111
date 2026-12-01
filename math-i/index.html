@@ -51,10 +51,14 @@ svg text{fill:var(--fg);font-size:14px;text-anchor:middle}
 .av.talk{animation:talk .4s,bob 3s .4s ease-in-out infinite}
 @keyframes talk{30%{transform:scale(1.18) rotate(-6deg)}60%{transform:scale(.95)}}
 .ln.as{background:var(--card);border:1px dashed var(--mu);border-radius:12px 4px 12px 12px;text-align:right;font-size:14px;color:var(--mu)}.ln.as.old{background:transparent}.ln.tr{font-size:15px}.ai{font-size:18px;margin:0 4px}
-svg text.big{font-size:44px}.bd{font-size:12px;font-weight:700;color:var(--mu);letter-spacing:.05em;margin-bottom:2px}#sb button{border:1px solid var(--ln);background:var(--card);border-radius:20px;padding:2px 9px;margin-left:6px;cursor:pointer;font-size:16px}.ro{margin-top:6px;font-weight:700;color:var(--ac);font-size:14px;line-height:1.7}
+svg text.big{font-size:44px}.bd{font-size:12px;font-weight:700;color:var(--mu);letter-spacing:.05em;margin-bottom:2px}#sb button{border:1px solid var(--ln);background:var(--card);border-radius:20px;padding:6px 11px;margin-left:6px;cursor:pointer;font-size:16px}.ro{margin-top:6px;font-weight:700;color:var(--ac);font-size:14px;line-height:1.7}
+.qz{background:var(--card);border:1px solid var(--ac);border-radius:14px;padding:12px 14px;margin-top:10px;animation:up .5s both}.qz:not(.on){display:none}.qo{display:grid;gap:8px;margin:8px 0}.qo button{border:1px solid var(--ln);background:var(--bg);color:var(--fg);border-radius:10px;padding:10px 12px;font:inherit;text-align:left;cursor:pointer}.qo button.ok{border-color:var(--ac);background:var(--hl)}.qo button.ng{opacity:.45}.qr{font-size:14px;line-height:1.7}
+.hbx{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:10px 14px;margin-top:10px}.hbn{font-weight:700;font-size:18px;color:var(--ac)}.hbn small{font-size:12px;color:var(--mu);font-weight:400}.wk{display:flex;justify-content:space-between;margin:6px 0 8px}.dt{display:flex;flex-direction:column;align-items:center;font-size:18px;line-height:1.3;width:13%;border-radius:10px;padding:2px 0;color:var(--mu)}.dt small{font-size:11px}.dt.on{color:inherit}.dt.today{outline:2px solid var(--ac)}.hbm{font-size:14px;margin-bottom:2px}
+.toast{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ac);color:var(--bg);padding:10px 18px;border-radius:22px;font-size:14px;font-weight:700;z-index:9;white-space:nowrap;max-width:92vw;animation:tin .4s both,tout .5s 3s forwards}@keyframes tin{from{opacity:0;margin-bottom:-14px}}@keyframes tout{to{opacity:0}}
+.rsb{border:1px solid var(--ln);background:transparent;color:var(--mu);border-radius:20px;padding:6px 14px;font:inherit;font-size:12px;cursor:pointer}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important}}
 </style></head><body><main>
-<h1>数学I 偉人と学ぶ<span id="sb"><button id="bt" onclick="tb()" title="アシスタントのミミ">🐰</button><button id="hm" onclick="SFX.tab();home=1;draw()" title="先生を選ぶ">🏠</button><button id="mu" onclick="tg()" title="効果音">🔊</button><button id="bm" onclick="bg()" title="BGM" style="opacity:.45">🎵</button></span></h1><p class="sub">偉人が先生。図で見て、ゆっくり、納得するまで。</p>
+<h1>数学I 偉人と学ぶ<span id="sb"><button id="bt" onclick="tb()" title="アシスタントのミミ" aria-label="アシスタントのミミ">🐰</button><button id="hm" onclick="SFX.tab();home=1;draw()" title="先生を選ぶ" aria-label="先生を選ぶ">🏠</button><button id="mu" onclick="tg()" title="効果音" aria-label="効果音">🔊</button><button id="bm" onclick="bg()" title="BGM" aria-label="BGM" style="opacity:.45">🎵</button></span></h1><p class="sub">偉人が先生。図で見て、ゆっくり、納得するまで。</p><div id="hl" class="hint" style="margin:-6px 0 8px"></div>
 <div id="tabs"></div><div id="v"></div>
 </main>
 <script>
@@ -89,7 +93,7 @@ const L=[
 ['連立と共通部分','2つの条件をどちらも満たす範囲＝<b>共通部分</b>。数直線を2本重ねて、線が重なる所を読む。<p>例：x＞−1 かつ x≦3 なら <b>−1＜x≦3</b>。</p>']]},
 {n:'集合と命題',g:['ジョン・ベン','19世紀・ベン図の考案者','⭕'],s:[
 ['集合とベン図','ものの集まりが<b>集合</b>。重なりを図にしたのがベン図だ。<p><b>A∩B</b>（共通部分）＝ どちらにも入る。<b>A∪B</b>（和集合）＝ どちらかに入る。</p><p>「∩はand、∪はor」と覚えよう。</p>',venn],
-['補集合','全体Uの中で<b>Aに入らないもの</b>が補集合 Ā。<p>ド・モルガンの法則：<b>A∩Bの補集合 ＝ Āの∪B̄</b>、<b>A∪Bの補集合 ＝ Ā∩B̄</b>。「全体を否定すると ∩と∪が入れかわる」。ベン図を塗って確かめるのが一番確実。</p>'],
+['補集合','全体Uの中で<b>Aに入らないもの</b>が補集合 Ā。<p>ド・モルガンの法則：<b>A∩Bの補集合 ＝ Ā∪B̄</b>、<b>A∪Bの補集合 ＝ Ā∩B̄</b>。「全体を否定すると ∩と∪が入れかわる」。ベン図を塗って確かめるのが一番確実。</p>'],
 ['命題と包含関係','「pならばq」が<b>真</b>とは、pを満たすものがすべてqも満たすこと。ベン図ではPがQの<b>中に入る</b>。<p>このとき pはqであるための<b>十分条件</b>、qはpであるための<b>必要条件</b>。</p><p>反例が1つあれば偽。</p>',sub]]},
 {n:'2次関数',g:['ルネ・デカルト','17世紀・座標の発明者','🧭'],s:[
 ['放物線 y＝ax²','式を座標に描くのがデカルトの発明だ。y＝x² は原点が頂点の<b>放物線</b>。<p>a＞0 なら下に凸（∪）、a＜0 なら上に凸（∩）。|a|が大きいほど細くとがる。</p>',gr(1,0,0)],
@@ -110,13 +114,13 @@ const M=a=>['まとめ ✔','お疲れさま！この単元の要点はこの3�
 [['(a＋b)²＝a²＋2ab＋b² は面積の足し算','展開＝全部の組み合わせをかける','因数分解＝かけてc・たしてbの2数を探す（2x²…はたすきがけ）'],['√a×√b＝√(ab)。平方数は外へ出す','たし算は同じ√どうしだけ','分母の√は、分母分子に同じ数をかけて有理化'],['x＞a は白丸、x≧a は黒丸','負の数でかけ・わると不等号の向きが逆','連立は数直線の重なりを読む'],['∩はand、∪はor','補集合は「全体からひく」。否定すると∩と∪が入れかわる','P⇒Q が真＝PがQの中（Pは十分条件）'],['y＝a(x−p)²＋q の頂点は (p, q)','平方完成で頂点を見つける','D＝b²−4ac の符号で、x軸との共有点が 2・1・0 個'],['sin＝対/斜、cos＝隣/斜、tan＝対/隣','30°・45°・60° は三角定規の辺の比から','正弦定理は角と対辺のペア、余弦定理は2辺と間の角'],['平均は外れ値に引っぱられ、中央値は動かない','箱ひげ図の箱＝Q1〜Q3','分散＝偏差²の平均、標準偏差はその√'],['|x|は原点からの距離','|x|＜a は −a＜x＜a（あいだ）','|x|＞a は x＜−a, a＜x（外側）'],['y＜0 はグラフがx軸より下','＜0 なら解のあいだ、＞0 なら解の外側','まずグラフを描く'],['S＝½ab sinC（2辺と間の角）','S＝½×底辺×高さ','3辺ならヘロン：S＝√{s(s−a)(s−b)(s−c)}']].forEach((a,i)=>L[i].s.push(M(a)));
 const wf=()=>{const s=L[li].s[si];return W[s[3]||''+li+(si-1)]};
 const E=a=>S(a.map((e,i)=>`<text class='big' x='${160-(a.length-1)*30+i*60}' y='110'>${e}</text>`).join(''));
-const EV=[['農夫の困りごと','案内役のフワーリズミーのもとへ、農夫が駆け込んできた。<p>「畑の面積は <b>x²＋5x＋6</b> ㎡だと聞きました。でも<b>縦と横の長さ</b>がわからず、柵が買えません…！」</p>',['🌾','😰','📏','❓']],['庭のロープ事件','弟子のひとりが泣きついてきた。ピタゴラスは眉をひそめる。<p>「1辺3mの正方形の庭に、<b>対角線のロープ</b>を張りたい。でも長さが、整数でも分数でも表せないんです！」</p>',['🏡','🧵','😵','❓']],['お小遣い大作戦','ニュートンのもとへ、少年が相談に来た。<p>「貯金は1200円。毎週300円ずつ貯めます。<b>3000円を超えたら</b>ゲームを買いたい。何週目からですか？」</p>',['🎮','💰','📆','❓']],['クラスのアンケート事件','ジョン・ベンが首をかしげている。<p>クラス40人で調査：犬好き<b>25人</b>、猫好き<b>18人</b>、<b>両方好き10人</b>。先生「<b>どちらも好きでない人</b>は何人？」…合計が40を超えてしまう！</p>',['🐶','🐱','📋','❓']],['ハーフパイプの深さ事件','スケボー少年がデカルトに質問した。<p>「U字の断面が <b>y＝x²−4x＋3</b> の形の練習場。<b>いちばん低い所</b>は、どこで何mの深さ？」</p>',['🛹','🌀','📉','❓']],['木の高さ事件','ヒッパルコスの元に、旅人が来た。<p>「木から<b>10m</b>離れて見上げたら、角度が<b>30°</b>でした。<b>登らずに</b>高さを知るには？」</p>',['🌳','👀','📐','❓']],['病院の待ち時間事件','ナイチンゲールは病院の記録を見て悩んでいる。<p>待ち時間は、ほとんどが<b>3〜8分</b>。ところが<b>1人だき40分</b>。「<b>平均</b>で報告すると、実態が伝わらない気がするのです」</p>',['🏥','⏰','📊','❓']],['門限の範囲事件','ガウスが見ているのは、地図つきの門限メモ。<p>「家（0km）から<b>3km以内</b>なら、東でも西でも遊びに行っていい」。<b>東西どこまで</b>行ける？</p>',['🏠','🚶','⭕','❓']],['水路の浸水事件','オイラーが地面の断面図を広げた。<p>水路の底が <b>y＝x²−4x＋3</b> の形。水面が <b>y＝0</b>。<b>水に浸かっている幅</b>はどこからどこまで？</p>',['💧','🚧','🌊','❓']],['三角形の土地事件','ヘロンのもとに、税務官が土地の図面を持ってきた。<p>三角形の土地：<b>2辺が110mと130m</b>、その間の角が<b>60°</b>。<b>面積</b>がわからないと、税金が決まらない！</p>',['📜','🔺','💴','❓']]];
+const EV=[['農夫の困りごと','案内役のフワーリズミーのもとへ、農夫が駆け込んできた。<p>「畑の面積は <b>x²＋5x＋6</b> ㎡だと聞きました。でも<b>縦と横の長さ</b>がわからず、柵が買えません…！」</p>',['🌾','😰','📏','❓']],['庭のロープ事件','弟子のひとりが泣きついてきた。ピタゴラスは眉をひそめる。<p>「1辺3mの正方形の庭に、<b>対角線のロープ</b>を張りたい。でも長さが、整数でも分数でも表せないんです！」</p>',['🏡','🧵','😵','❓']],['お小遣い大作戦','ニュートンのもとへ、少年が相談に来た。<p>「貯金は1200円。毎週300円ずつ貯めます。<b>3000円を超えたら</b>ゲームを買いたい。何週目からですか？」</p>',['🎮','💰','📆','❓']],['クラスのアンケート事件','ジョン・ベンが首をかしげている。<p>クラス40人で調査：犬好き<b>25人</b>、猫好き<b>18人</b>、<b>両方好き10人</b>。先生「<b>どちらも好きでない人</b>は何人？」…合計が40を超えてしまう！</p>',['🐶','🐱','📋','❓']],['ハーフパイプの深さ事件','スケボー少年がデカルトに質問した。<p>「U字の断面が <b>y＝x²−4x＋3</b> の形の練習場。<b>いちばん低い所</b>は、どこで何mの深さ？」</p>',['🛹','🌀','📉','❓']],['木の高さ事件','ヒッパルコスの元に、旅人が来た。<p>「木から<b>10m</b>離れて見上げたら、角度が<b>30°</b>でした。<b>登らずに</b>高さを知るには？」</p>',['🌳','👀','📐','❓']],['病院の待ち時間事件','ナイチンゲールは病院の記録を見て悩んでいる。<p>待ち時間は、ほとんどが<b>3〜8分</b>。ところが<b>1人だけ40分</b>。「<b>平均</b>で報告すると、実態が伝わらない気がするのです」</p>',['🏥','⏰','📊','❓']],['門限の範囲事件','ガウスが見ているのは、地図つきの門限メモ。<p>「家（0km）から<b>3km以内</b>なら、東でも西でも遊びに行っていい」。<b>東西どこまで</b>行ける？</p>',['🏠','🚶','⭕','❓']],['水路の浸水事件','オイラーが地面の断面図を広げた。<p>水路の底が <b>y＝x²−4x＋3</b> の形。水面が <b>y＝0</b>。<b>水に浸かっている幅</b>はどこからどこまで？</p>',['💧','🚧','🌊','❓']],['三角形の土地事件','ヘロンのもとに、税務官が土地の図面を持ってきた。<p>三角形の土地：<b>2辺が110mと130m</b>、その間の角が<b>60°</b>。<b>面積</b>がわからないと、税金が決まらない！</p>',['📜','🔺','💴','❓']]];
 const AP=[['畑の縦と横を見つけよう','x²＋5x＋6 を因数分解：<b>かけて6・たして5</b> → 2と3。<p>よって <b>(x＋2)(x＋3)</b>。縦 x＋2、横 x＋3 だ！</p><p>x＝3m なら 5m×6m＝30㎡。式の値 9＋15＋6＝30 とも一致。図の x を動かして確かめよう。</p>','01'],['ロープの長さを出そう','三平方の定理：対角線²＝3²＋3²＝18 → 対角線＝<b>√18＝3√2</b>。<p>√2≈1.414 だから 3√2≈<b>4.24m</b>。ロープは余裕をみて4.3m用意すればよい。</p><p>図の「1辺」を3にして、対角線を確かめよう。</p>','10'],['何週目から買える？','週数を x とすると <b>1200＋300x＞3000</b>。<p>1200を移して 300x＞1800、300でわって <b>x＞6</b>（正の数でわるので向きはそのまま）。</p><p>つまり<b>7週目から</b>。図の a を6にして、6 は白丸（含まない）を確かめよう。</p>','20'],['ベン図で数えよう','25＋18 だと「両方」の10人を<b>2回</b>数えてしまう。だから <b>25＋18−10＝33人</b>（犬か猫）。<p>40−33＝<b>7人</b>が、どちらにも入らない人。</p><p>図の領域を4（どちらにも入らない）にすると、この7人の場所が塗られるよ。</p>','30'],['一番低い所を探せ','平方完成：y＝(x−2)²−1。<p>頂点は <b>(2, −1)</b>。<b>x＝2 の所が最低点</b>で、基準より1m低い。</p><p>図の p＝2、q＝−1 のとき、頂点が実際にその位置に来るのを確かめよう。</p>','41'],['登らずに測れる','高さ＝10×tan30°。<p>tan30°＝<b>1/√3</b>だから、高さ＝10/√3≈<b>5.8m</b>（目の高さは除く）。</p><p>図を30°にして、対辺÷隣辺 が 1/√3 になるのを確かめよう。</p>','51'],['どちらで伝える？','データ 3,4,5,6,7,8,40 の平均は73÷7≈<b>10.4分</b>、中央値は<b>6分</b>。<p>大半の人の実態に近いのは<b>中央値</b>。外れ値に引っぱられないのが強み。</p><p>図の外れ値を40にして、平均だけが右へ動くのを確かめよう。</p>','60'],['行ける範囲を求めよう','「3km以内」は距離なので <b>|x|≦3</b>。<p>あいだなので <b>−3≦x≦3</b>。西3km〜東3kmまで。</p><p>図は a＝3、向き0。（図の白丸は等号なし。今回は端も含むので黒丸と考えよう）</p>','71'],['浸かる範囲を読もう','浸かる＝グラフが水面より<b>下</b>＝ <b>y＜0</b>。x²−4x＋3＜0 → (x−1)(x−3)＜0 → <b>1＜x＜3</b>。<p>幅は3−1＝<b>2m</b>。</p><p>図の向きを0にして、下の部分が塗られるのを確かめよう。</p>','81'],['面積を出そう','S＝½ab sinC＝½×110×130×sin60°。<p>sin60°＝√3/2≈0.866 なので、S≈<b>6192㎡</b>。</p><p>図の角Cを60°にして、面積の表示と一致するのを確かめよう。</p>','90']];
 L.forEach((l,i)=>{const e=EV[i],a=AP[i];l.s.unshift([e[0],e[1]+'<p>さて、どうやって解決する？次のステップで<b>解決の道具</b>を手に入れよう。</p>',E(e[2])]);l.s.splice(l.s.length-1,0,[a[0],a[1],null,a[2]])});
 const RV={
 '公式は「面積」で見える':['文字の式と面積','長方形の面積＝<b>たて×よこ</b>。a² は <b>a×a</b>、2ab は <b>ab＋ab</b>。文字は「まだ決まっていない数」のこと。'],
 '展開＝切って足す':['分配法則','<b>3×(4＋5)＝3×4＋3×5</b>。かっこの外の数を、中の全部にかける。文字でも同じ。<p>同類項：3x＋2x＝<b>5x</b>（xの個数を足す）。x×x＝x²。</p>'],
-'因数分解＝逆再生':['因数と積','12＝3×4 のように、<b>かけ算の形に直す</b>のが因数分解。3へ4を「因数」という。<p>展開（かっこを外す）の<b>逆</b>の操作だ。</p>'],
+'因数分解＝逆再生':['因数と積','12＝3×4 のように、<b>かけ算の形に直す</b>のが因数分解。3や4を「因数」という。<p>展開（かっこを外す）の<b>逆</b>の操作だ。</p>'],
 'たすきがけ（2x²の因数分解）':['かけて3になる組','かけて3になる整数の組は <b>1と3、3と1</b>。先に全部書き出してから、x項が合う組を探すと迷わない。'],
 '√ってなに？':['平方根と三平方','2乗して9になる数は <b>3と−3</b>（3²＝9、(−3)²＝9）。<p>三平方の定理：直角三角形で <b>斜辺²＝他の2辺の2乗の和</b>（3,4,5 なら 9＋16＝25）。</p>'],
 '計算ルール':['累乗と素因数分解','4＝2² のように同じ数のかけ算は<b>累乗</b>。12＝<b>2²×3</b> のように素数のかけ算にすると、平方数（2²）が見つけやすい。'],
@@ -124,7 +128,7 @@ const RV={
 '数直線で見る':['数直線','右へ行くほど大きい。<b>負の数は0の左</b>で、−3＜−1（−3のほうが左で小さい）。'],
 '符号が逆になる瞬間':['方程式の解き方','<b>移項</b>すると符号が変わる（x＋2＝5 → x＝5−2）。両辺に同じ数をかけたりわったりしてよい。<p>負×負＝<b>正</b>、正×負＝<b>負</b>。</p>'],
 '連立と共通部分':['「かつ」の意味','「AかつB」は<b>両方満たす</b>こと。数直線に2つの範囲を描いて、重なった所を答えにする。'],
-'集合とベン図':['集合と要素','集合＝<b>ものの集まり</b>。入っていう1つい1つが要素。例：{1, 2, 3}。<p>「1は{1,2,3}に入る」を 1∈A と書く。</p>'],
+'集合とベン図':['集合と要素','集合＝<b>ものの集まり</b>。入っている1つ1つが要素。例：{1, 2, 3}。<p>「1は{1,2,3}に入る」を 1∈A と書く。</p>'],
 '補集合':['「〜でない」','全体の中で<b>入らないもの</b>＝否定。「偶数でない」＝奇数。'],
 '命題と包含関係':['「ならば」の真偽','「4の倍数ならば偶数」は真。<p>「偶数ならば 4の倍数」は偽。<b>反例</b>（6）が1つあれば偽になる。</p>'],
 '放物線 y＝ax²':['座標とグラフ','x軸（よこ）、y軸（たて）で点を(x, y)と表す。<p>y＝ax²は中3で習う形。x＝2のとき y＝4a。比例 y＝ax（直線）とは違い、<b>曲がる</b>。</p>'],
@@ -159,7 +163,7 @@ const ZB={
 };
 Object.assign(ZB,{
 'たすきがけ（2x²の因数分解）':`🌱 x² の前に数が付く（2x²）と、「かけて・たして」だけでは探しにくい。<p>🔍 (2x＋p)(x＋q) と置いて、展開してみよう。真ん中は <b>2q＋p</b>、最後は <b>p×q</b> になる。</p><p>🎯 今回の目標は 2x²＋7x＋3。だから <b>p×q＝3</b>、<b>2q＋p＝7</b> の組を探す。</p><p>✖️ 図の×印は「2×q」と「p×1」をななめにかけて足す印。これが たすき だ。</p><p>🕹️ p と q を動かして、2つの値がぴったり 3 と 7 になる所を見つけよう。</p>`,
-'計算ルール':`🌱 √ の中に<b>平方数</b>（4, 9, 16, 25…＝何かの2乗）が隠れていたら、外に出せる。<p>🧮 √12 を例に。12＝<b>4×3</b>。4は2の2乗だ。</p><p>📦 √(4×3)＝√4×√3＝<b>2√3</b>。2乗の数は、外へ出ると ふつうの数になる。</p><p>⚠️ たし算は別。√2＋√3 は √5 にならない。同じ√どうしなら 2√3＋√3＝3√3 と足せる（りんゔ2個＋りんゔ1個と同じ）。</p><p>🕹️ 数を選んで、変形の前と後で値が同じことを確かめよう。</p>`,
+'計算ルール':`🌱 √ の中に<b>平方数</b>（4, 9, 16, 25…＝何かの2乗）が隠れていたら、外に出せる。<p>🧮 √12 を例に。12＝<b>4×3</b>。4は2の2乗だ。</p><p>📦 √(4×3)＝√4×√3＝<b>2√3</b>。2乗の数は、外へ出ると ふつうの数になる。</p><p>⚠️ たし算は別。√2＋√3 は √5 にならない。同じ√どうしなら 2√3＋√3＝3√3 と足せる（りんご2個＋りんご1個と同じ）。</p><p>🕹️ 数を選んで、変形の前と後で値が同じことを確かめよう。</p>`,
 '有理化':`🌱 1/√2 のように、<b>分母に√がある</b>と、数の大きさが つかみにくい。<p>✨ そこで分母から√を追い出す。これが<b>有理化</b>。</p><p>🔑 ワザは「<b>1をかける</b>」こと。√2/√2 は 1 だから、かけても値は変わらない。</p><p>🧮 1/√2 × √2/√2 ＝ √2/(√2×√2) ＝ <b>√2/2</b>。分母が ふつうの数になった！</p><p>🕹️ n を動かして、上下の棒の長さ（＝値）が変わらないことを見よう。</p>`,
 '符号が逆になる瞬間':`🌱 不等式は、ほとんど方程式と同じように解ける。<p>🔄 移項すると符号が変わる（x＋2＞5 → x＞5−2）。両辺に同じ正の数をかけたりわったりしてもよい。</p><p>⚠️ ただし<b>マイナスの数</b>でかける・わるときだけ、向きが<b>逆</b>になる。</p><p>🧪 実験：1＜2 は正しい。両辺に −1 をかけると −1 と −2。−1 のほうが右にあるので −1＞−2 だ。向きが逆になった！</p><p>🧮 −2x＜6 は −2 でわって <b>x＞−3</b>。</p>`,
 '連立と共通部分':`🌱 条件が2つある不等式を<b>連立</b>という。<p>🤝 「AかつB」は、<b>両方</b>当てはまること。</p><p>📏 数直線を2本描いて、それぞれの範囲を太くする。<b>太い線が重なった所</b>が答え。</p><p>🧮 例：x＞−1 かつ x≦3 なら、重なりは <b>−1＜x≦3</b>。</p>`,
@@ -176,14 +180,49 @@ Object.assign(ZB,{
 'ヘロンの公式':`🌱 3辺の長さだけわかっていて、角度がわからないときの面積の道具。<p>1️⃣ まず s＝(a＋b＋c)÷2 を出す（周りの長さの半分）。</p><p>2️⃣ 面積は <b>S＝√{s(s−a)(s−b)(s−c)}</b>。</p><p>🧮 例：3,4,5 → s＝6 → √(6×3×2×1)＝√36＝<b>6</b>。½×3×4＝6 と一致する！</p><p>🕹️ 辺を動かして確かめよう。2辺の和が残りの1辺以下だと、三角形ができない。</p>`
 });
 const Q=[['図にすれば式は目に見えるぞ','かけ忘れは部屋を数えて防ぐのじゃ','因数分解は逆再生じゃ','たすきは、ななめにかけて足す'],['辺の長さは、図で測れば怖くない','平方数は外へ出してやれ','分母の√は、1をかけて追い出す','三平方の定理は私の自慢じゃ'],['リンゴが落ちても、不等号は落ちぬ','負の数をかけたら向きが逆じゃ','数直線を描けば迷わぬ','共通部分が答えの場所じゃ'],['丸を重ねれば、関係が見えるぞ','∩はand、∪はorじゃ','図を塗れば間違えぬ','中に入る＝十分条件じゃ'],['式は座標に描けば、絵になる','頂点が見えれば、半分わかったも同然','判別式は、x軸との出会いを占う','我思う、ゆえに放物線あり'],['角度さえわかれば、比は決まるぞ','三角定規は宝の山じゃ','対・隣・斜、声に出して覚えよう','星の高さも、三角比で測れる'],['数字の山を、図にして見せよう','外れ値に平均は弱いのじゃ','箱の中が、真ん中の半分じゃ','データは嘘をつかぬ。読み方次第じゃ'],['距離なら、いつも正の数じゃ','あいだか、外側か、見極めよ','原点から数えればよい','絶対値は、距離の別名じゃ'],['符号は、グラフの上か下かで決まる','まず絵を描く。計算はそのあとじゃ','解のあいだか、外側か','関数 f(x) と呼ぶと便利じゃろう'],['底辺と高さ、これが基本じゃ','sinCが高さを連れてくる','3辺だけでも面積は出せるぞ','直角なら、いつもの ½ah じゃ']];
-const seen={};
-function hm(){tabs.innerHTML='';const n=L.filter((l,i)=>seen[i]&&seen[i].size>=l.s.length).length;if(n==L.length)SFX.clear();v.innerHTML=`<div class="bub"><h2>今日はどの先生に習う？</h2>偉人たちがあなたを待っている。好きな先生から選んでね。<p>🐰 ミミ「アシスタントのミミです。学習のコツを、ひとことずつ伝えます」</p><p>⭐ スタンプ ${n} / ${L.length}　${n==L.length?'🎉 全単元コンプリート！数学Iマスターじゃ！':'最後まで見るとスタンプがもらえる'}</p></div><div class="gal">${L.map((l,i)=>{const c=seen[i]?seen[i].size:0,ok=c>=l.s.length;return `<button class="gc${ok?' ok':''}" style="animation-delay:${i*.05}s" onclick="SFX.tab();li=${i};si=0;home=0;draw()"><span class="ge">${l.g[2]}</span><b>${l.g[0]}</b><small>${i+1}. ${l.n}</small><small>${ok?'⭐ クリア！':c+' / '+l.s.length}</small></button>`}).join('')}</div>`;window.scrollTo(0,0)}
+const seen={},SK='mathI.seen',QK='mathI.quiz';let qd={};
+try{const j=JSON.parse(localStorage.getItem(SK)||'{}');for(const k in j)seen[k]=new Set(j[k]);qd=JSON.parse(localStorage.getItem(QK)||'{}')}catch(e){}
+function sv(){try{const o={};for(const k in seen)o[k]=[...seen[k]];localStorage.setItem(SK,JSON.stringify(o))}catch(e){}}
+function rs(){if(!confirm('スタンプと確認問題の記録を消します。よろしいですか？'))return;for(const k in seen)delete seen[k];qd={};try{localStorage.removeItem(SK);localStorage.removeItem(QK);localStorage.removeItem(HK)}catch(e){}hb={days:[],best:0,t:{d:'',s:[]},pos:null};hu();hm()}
+function hm(){tabs.innerHTML='';const n=L.filter((l,i)=>seen[i]&&seen[i].size>=l.s.length).length;if(n==L.length)SFX.clear();v.innerHTML=`<div class="bub"><h2>今日はどの先生に習う？</h2>偉人たちがあなたを待っている。好きな先生から選んでね。<p>🐰 ミミ「${mm()}」</p><p>⭐ スタンプ ${n} / ${L.length}　${n==L.length?'🎉 全単元コンプリート！数学Iマスターじゃ！':'最後まで見るとスタンプがもらえる'}</p><p>🎯 確認問題 ${Object.keys(qd).length} / ${L.length}</p></div><div id="hbw">${hbHTML()}</div>${dq()}<div class="gal">${rsm()}${L.map((l,i)=>{const c=seen[i]?seen[i].size:0,ok=c>=l.s.length;return `<button class="gc${ok?' ok':''}" style="animation-delay:${i*.05}s" onclick="SFX.tab();li=${i};si=0;home=0;draw()"><span class="ge">${l.g[2]}</span><b>${l.g[0]}</b><small>${i+1}. ${l.n}</small><small>${ok?'⭐ クリア！':c+' / '+l.s.length}${qd[i]?' 🎯':''}</small></button>`}).join('')}</div><p style="text-align:center;margin-top:18px"><button class="rsb" onclick="rs()">記録をリセット</button></p>`;window.scrollTo(0,0)}
+const HK='mathI.habit',GOAL=3;let hb={days:[],best:0,t:{d:'',s:[]},pos:null};
+try{const j=JSON.parse(localStorage.getItem(HK)||'null');if(j)hb=Object.assign(hb,j)}catch(e){}
+const hs=()=>{try{localStorage.setItem(HK,JSON.stringify(hb))}catch(e){}};
+const dd=o=>{const d=new Date();d.setDate(d.getDate()-o);return d},td=(o=0)=>{const d=dd(o);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const streak=()=>{let o=hb.days.includes(td())?0:1,n=0;while(hb.days.includes(td(o+n)))n++;return n};
+const tc=()=>hb.t.d==td()?hb.t.s.length:0;
+function act(k,force){const t=td();if(hb.t.d!=t)hb.t={d:t,s:[]};if(!hb.t.s.includes(k))hb.t.s.push(k);
+ if((force||hb.t.s.length>=GOAL)&&!hb.days.includes(t)){hb.days.push(t);hb.days=hb.days.slice(-120);const n=streak();if(n>hb.best)hb.best=n;hs();cel(n);return}
+ hs();hu()}
+function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),3600)}
+function cel(n){hu();toast([3,7,14,30,50,100].includes(n)?`🎉 ${n}日連続達成！すごい！`:`✅ 今日のミッション達成！　🔥 ${n}日連続`);setTimeout(()=>SFX.clear(),350);const e=['✨','⭐','🎉'];for(let i=0;i<8;i++){const x=document.createElement('span');x.className='sp';x.textContent=e[i%3];x.style.left=Math.random()*90+'%';x.style.animationDelay=Math.random()*.5+'s';document.body.appendChild(x);setTimeout(()=>x.remove(),3000)}}
+const hbHTML=()=>{const n=streak(),dn=hb.days.includes(td()),c=Math.min(tc(),GOAL),wk=[6,5,4,3,2,1,0].map(o=>{const on=hb.days.includes(td(o));return `<span class="dt${on?' on':''}${o?'':' today'}"><small>${'日月火水木金土'[dd(o).getDay()]}</small>${on?'🔥':'○'}</span>`}).join('');
+ return `<div class="hbx"><div class="hbn">🔥 ${n}日連続<small>　最長 ${Math.max(hb.best,n)}日</small></div><div class="wk">${wk}</div><div class="hbm">${dn?'✅ 今日のミッション達成！また明日も待ってるよ':`🎯 今日のミッション：${c} / ${GOAL} ステップ<br><span class="hint">3ステップ進めるか、下の「今日の1問」に正解すると達成</span>`}</div><div class="pg"><i style="width:${dn?100:c/GOAL*100}%"></i></div></div>`};
+function hu(){const w=document.getElementById('hbw');if(w)w.innerHTML=hbHTML();const e=document.getElementById('hl');if(e)e.textContent='🔥 '+streak()+'日連続　'+(hb.days.includes(td())?'✅ 今日のミッション達成':'今日 '+Math.min(tc(),GOAL)+' / '+GOAL)}
+const mm=()=>{const t=td(),n=streak(),last=hb.days[hb.days.length-1];if(!last&&!Object.keys(seen).length)return 'はじめまして、アシスタントのミミです。毎日3ステップ（約3分）だけ進めよう。学習のコツもひとことずつ伝えるね';if(hb.days.includes(t))return `今日もおつかれさま！🔥${n}日連続。もっと進めても、ここで終わってもOKだよ`;if(n>0)return `昨日もやったね！今日やると🔥${n+1}日連続になるよ。3ステップだけでOK`;const g=last?Math.round((Date.parse(t)-Date.parse(last))/864e5):0;return g>1?`おかえり！${g}日ぶりだね。休んだ日があっても大丈夫。また1ステップから始めよう`:'今日は3ステップだけ進めてみよう。短くてもOK'};
+const dqi=()=>Math.floor(Date.parse(td())/864e5)%L.length;
+const dq=()=>{const i=dqi();return qz(i).replace('class="qz"','class="qz on" id="dq"').replace(/<div class="bd">[^<]*<\/div>/,`<div class="bd">📅 今日の1問（${L[i].n}）</div>`)};
+const rsm=()=>{const p=hb.pos;if(!p||!L[p.li]||p.si>=L[p.li].s.length)return '';return `<button class="gc" style="grid-column:1/-1;animation-delay:0s" onclick="SFX.tab();li=${p.li};si=${p.si};home=0;draw()"><b>▶ つづきから</b><small>${L[p.li].g[0]}先生　${p.li+1}. ${L[p.li].n}（${p.si+1}/${L[p.li].s.length}）</small></button>`};
+const QZ=[
+{q:'x²＋7x＋12 を因数分解すると？',o:['(x＋2)(x＋6)','(x＋3)(x＋4)','(x＋1)(x＋12)'],a:1,h:'かけて12、たして7になる2数を探そう。',e:'かけて12・たして7 → 3と4。よって (x＋3)(x＋4)。展開すると x²＋7x＋12 に戻る。'},
+{q:'√50 を a√b の形にすると？',o:['2√5','25√2','5√2'],a:2,h:'50の中に隠れている平方数（25）を外へ出そう。',e:'√50＝√(25×2)＝5√2。25は5の2乗なので、外に出ると5になる。'},
+{q:'−3x＞9 を解くと？',o:['x＞−3','x＜−3','x＜3'],a:1,h:'負の数でわると、不等号の向きはどうなる？',e:'両辺を −3 でわると不等号が逆になり x＜−3。'},
+{q:'全体 U＝{1,2,…,10}、A＝{偶数} のとき、Aの補集合は？',o:['{2,4,6,8,10}','{3,6,9}','{1,3,5,7,9}'],a:2,h:'補集合＝全体の中でAに入らないもの。',e:'Uのうち偶数でないもの、つまり {1,3,5,7,9}。'},
+{q:'y＝(x−3)²＋2 の頂点は？',o:['(−3, 2)','(3, 2)','(3, −2)'],a:1,h:'y＝a(x−p)²＋q の頂点は (p, q)。',e:'(x−3)² は p＝3、＋2 は q＝2。頂点は (3, 2)。'},
+{q:'斜辺が10、角θ＝30° の直角三角形で、対辺の長さは？',o:['5√3','20','5'],a:2,h:'対辺＝斜辺×sinθ。sin30°は？',e:'sin30°＝1/2 なので 10×1/2＝5。'},
+{q:'データ 2, 3, 7, 8, 40 の中央値は？',o:['7','12','40'],a:0,h:'大きさ順に並べて、真ん中の値を見よう。',e:'5個の真ん中（3番目）は 7。平均は 60÷5＝12 で、外れ値40に引っぱられている。'},
+{q:'|x|≦2 を満たす x の範囲は？',o:['x≦−2, 2≦x','−2≦x≦2','x≦2'],a:1,h:'|x| は原点からの距離。距離が2以下なら？',e:'原点からの距離が2以下なので、あいだ −2≦x≦2。'},
+{q:'x²−5x＋6＜0 を解くと？',o:['x＜2, 3＜x','−3＜x＜−2','2＜x＜3'],a:2,h:'因数分解して境目を出し、グラフの「下」を読もう。',e:'(x−2)(x−3)＜0。グラフがx軸より下なので、解のあいだ 2＜x＜3。'},
+{q:'2辺が4と6、間の角が30° の三角形の面積は？',o:['12','6√3','6'],a:2,h:'S＝½ab sinC。sin30°は？',e:'S＝½×4×6×sin30°＝½×4×6×½＝6。'}
+];
+const qz=i=>{const q=QZ[i];return `<div class="qz"><div class="bd">🎯 確認問題（第${i+1}問）</div><b>${q.q}</b><div class="qo">${q.o.map((t,j)=>`<button onclick="qa(${i},${j},this)">${t}</button>`).join('')}</div><div class="qr" aria-live="polite">${qd[i]?'✅ 正解ずみ。もう一度挑戦してもOK':''}</div></div>`};
+function qa(i,j,b){const q=QZ[i],z=b.closest('.qz'),r=z.querySelector('.qr');if(j==q.a){SFX.ok();qd[i]=1;try{localStorage.setItem(QK,JSON.stringify(qd))}catch(e){}b.classList.add('ok');{const dl=z.id=='dq';act(dl?'dq':'q'+i,dl)}z.querySelectorAll('.qo button').forEach(x=>x.disabled=true);r.innerHTML='⭕ 正解！<br>'+q.e}else{SFX.bad();b.classList.add('ng');b.disabled=true;r.innerHTML='❌ おしい！もう一度考えてみよう。<br><span class="hint">ヒント：'+q.h+'</span>'}}
 let li=0,si=0,dir=1,home=1;const v=document.getElementById('v'),tabs=document.getElementById('tabs');
 function draw(k){if(home){hm();return}tabs.innerHTML=L.map((l,i)=>`<button class="${i==li?'on':''}" onclick="SFX.tab();li=${i};si=0;draw()">${i+1}. ${l.n}</button>`).join('');
  const l=L[li],s=l.s[si],g=l.g,w=wf();
  v.innerHTML=`<div class="pg"><i style="width:${(si+1)/l.s.length*100}%"></i></div><div class="guide"><div class="av">${g[2]}</div><div><div class="gn">${g[0]}</div><div class="gr">${g[1]}</div><div class="qt">💬 ${Q[li][si%4]}</div></div></div>
  <div class="bub"><div class="bd">${si==0?'🚨 事件発生！困った出来事':s[3]?'🎯 事例に当てはめて解決！':s[0]=='まとめ ✔'?'📘 まとめ':'🔧 解決の道具（解説）'}</div><h2>${s[0]}</h2>${LNS(s)}</div>${s[2]||w?`<div class="fig" onclick="rp()" title="タップでもう一度">${w?w.f(...w.c.map(c=>c[4]))[0]:s[2]}</div>`:''}
- ${w?ctl(w):''}<div class="nav"><button ${si+li==0?'disabled':''} onclick="go(-1)">← 前へ</button><button class="ghost" onclick="rp()">▶ もう一度（${si+1}/${l.s.length}）</button><button ${li==L.length-1&&si==l.s.length-1?'disabled':''} id="nx" onclick="adv()">次へ →</button></div>`;
+ ${w?ctl(w):''}${s[0]=='まとめ ✔'?qz(li):''}<div class="nav"><button ${si+li==0?'disabled':''} onclick="go(-1)">← 前へ</button><button class="ghost" onclick="rp()">▶ もう一度（${si+1}/${l.s.length}）</button><button ${li==L.length-1&&si==l.s.length-1?'disabled':''} id="nx" onclick="adv()">次へ →</button></div>`;
  if(!k)window.scrollTo(0,0);fx();if(w)upd(1)}
 function go(d){dir=d;d>0?SFX.next():SFX.prev();si+=d;if(si<0){li--;si=L[li].s.length-1}else if(si>=L[li].s.length){li++;si=0}draw()}
 const sg=n=>(n=+n.toFixed(2))<0?'−'+(-n):'＋'+n;
@@ -219,7 +258,7 @@ Object.assign(W,{
 Object.assign(W,{
 '11':{c:[['数を選ぶ 0〜8',0,8,1,1]],f:i=>{const N=[8,12,18,20,27,32,45,50,72][i];let s=1;for(let k=2;k*k<=N;k++)if(N%(k*k)==0)s=k;const r=N/(s*s),v=Math.sqrt(N),w=v*30;return [S(T(160,34,`√${N}`)+T(160,64,`＝ √(${s*s}×${r})　← ${s*s}は${s}の2乗（平方数）`)+T(160,94,`＝ ${s}√${r}　← 平方数を外に出す`)+`<rect x='10' y='122' width='${w}' height='14' fill='var(--ac)'/><rect class='r' x='10' y='146' width='${w}' height='14'/>`+T(160,186,'上下の棒の長さが同じ＝値は同じ')),`√${N}＝${v.toFixed(3)}　${s}√${r}＝${(s*Math.sqrt(r)).toFixed(3)}（同じ値）`]}}
 });
-const ctl=w=>`<div class='ctl'><div class='hint'>👆 スライダーを動かして確かめよう</div>${w.c.map(c=>`<label>${c[0]}<input type='range' min='${c[1]}' max='${c[2]}' step='${c[3]}' value='${c[4]}' oninput='upd(0,this)'><b></b></label>`).join('')}<div class='ro'></div></div>`;
+const ctl=w=>`<div class='ctl'><div class='hint'>👆 スライダーを動かして確かめよう</div>${w.c.map(c=>`<label>${c[0]}<input type='range' min='${c[1]}' max='${c[2]}' step='${c[3]}' value='${c[4]}' aria-label='${c[0]}' oninput='upd(0,this)'><b></b></label>`).join('')}<div class='ro' aria-live='polite'></div></div>`;
 function upd(k,el){const w=wf(),r=[...document.querySelectorAll('.ctl input')],vals=r.map(i=>+i.value);r.forEach((i,j)=>i.nextElementSibling.textContent=vals[j]);const o=w.f(...vals);if(!k)document.querySelector('.fig').innerHTML=o[0];document.querySelector('.ro').textContent=o[1];if(!k){const ok=/成功/.test(o[1]);if(ok&&!upd.ok)SFX.ok();else if(/作れない/.test(o[1]))SFX.bad();else if(el&&!ok)SFX.tick((el.value-el.min)/(el.max-el.min));upd.ok=ok}}
 let AC=null,mute=false,bm=0;
 const au=()=>{if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state=='suspended')AC.resume();return AC};
@@ -261,7 +300,7 @@ const BN={
 'グラフで符号を見る':['ミミ「グラフを描くの、めんどくさい〜」','先生「5秒の落書きで十分じゃ。わしは子を膝にのせて描いておった」'],
 '解の読み方':['ミミ「下なのにあいだ、上なのに外側？」','先生「U字を思い浮かべよ。お皿の中が下じゃ」'],
 '½ab sinC':['ミミ「なんで½がつくの？」','先生「長方形を半分に切るからじゃ」'],
-'ヘロンの公式':['ミミ「ルートの中が長いよぇ」','先生「慌てるな。わしの蒸気の球のように、ゆっくり回せば動く」']
+'ヘロンの公式':['ミミ「ルートの中が長いよ〜」','先生「慌てるな。わしの蒸気の球のように、ゆっくり回せば動く」']
 };
 Object.assign(BN,{
 '公式は「面積」で見える':['ミミ「文字は『まだ決まっていない数』。わからなくなったら、具体的な数（a＝2, b＝3）を入れて確かめよう」'],
@@ -274,7 +313,7 @@ Object.assign(BN,{
 '数直線で見る':['ミミ「≧・≦ は黒丸、＞・＜ は白丸。等号があるかを最初に確認しよう」'],
 '符号が逆になる瞬間':['ミミ「マイナスでかける・わるときだけ向きが逆。そのたびに印をつけておこう」'],
 '連立と共通部分':['ミミ「数直線を2本、上下に並べて描くと、重なりが見つけやすいよ」'],
-'集合とベン図':['ミミ「迷ったら、実際の人数や数字を丸の中に書き込みよう」'],
+'集合とベン図':['ミミ「迷ったら、実際の人数や数字を丸の中に書き込もう」'],
 '補集合':['ミミ「補集合は、必ず『全体 U は何か』を先に確認しよう」'],
 '命題と包含関係':['ミミ「偽だと示すには、反例を1つ見つければ十分。具体的な数を試そう」'],
 '放物線 y＝ax²':['ミミ「グラフは、x＝−2,−1,0,1,2 の表を作って点を打つと描けるよ」'],
@@ -294,11 +333,71 @@ Object.assign(BN,{
 'ヘロンの公式':['ミミ「先に s を計算して、s−a, s−b, s−c を書き出してから根号に入れよう」']
 });
 Q.splice(0,Q.length,['図に描くと、式の意味が見えてくる','迷ったら部屋の数を数えよう','因数分解は、展開の逆と考えよう','たすきは、ななめにかけて足す'],['辺の長さは、図に描いて確かめよう','平方数は外に出そう','分母の√は、1をかけて消そう','三平方の定理を思い出そう'],['数直線に描くと間違えにくい','負の数をかけるときは向きに注意','等号が入るかを先に確認しよう','共通部分が答えになる'],['丸を重ねて、関係を目で確かめよう','∩は「かつ」、∪は「または」','迷ったら図を塗ってみよう','「中に入る」が十分条件'],['式はグラフにすると意味がつかめる','頂点がわかれば、形が決まる','判別式で、x軸との交点の数がわかる','まずグラフを描いてみよう'],['角度が決まれば、辺の比は決まる','三角定規の辺の比を覚えておこう','対・隣・斜を、図に書いて確認しよう','辺の比から値を読み取れる'],['数字はグラフにすると読みやすい','外れ値は平均を引っぱる','箱の中に、真ん中の半分が入る','データは見せ方で印象が変わる'],['距離はいつも 0 以上','「あいだ」か「外側」かを見極めよう','原点から数えるとわかりやすい','絶対値は、距離のことだと考えよう'],['符号は、グラフの上下で決まる','まず図を描き、計算はそのあと','「あいだ」か「外側」かを確認しよう','解を求めてから範囲を読もう'],['底辺と高さが、面積の基本','sinC が高さを作ってくれる','3辺がわかればヘロンの公式','直角なら、いつもの ½ah になる']);
+const EX={
+'農夫の困りごと':[0,'数学の言葉にすると、「x²＋5x＋6 を、2つの式のかけ算に直したい」ということじゃ。面積＝縦×横 だから、2つに分けられれば、それが縦と横の長さになる。'],
+'公式は「面積」で見える':['じゃあ (a＋b)² を a²＋b² と書いたらダメなの？','ダメじゃ。a＝2、b＝3 で試そう。(2＋3)²＝25 だが、a²＋b²＝4＋9＝13。足りない 12 が、細長い2枚 2ab＝2×2×3 じゃ。13＋12＝25、ぴったりじゃろう？'],
+'展開＝切って足す':['(x＋3)(x＋2) は、全部で何回かけ算するの？','かっこの中が2項ずつなので、2×2＝4回じゃ。x×x、x×2、3×x、3×2 だな。検算は x＝1 を入れる。(1＋3)(1＋2)＝12 と、x²＋5x＋6＝1＋5＋6＝12 が一致すれば安心じゃ。'],
+'因数分解＝逆再生':['ほかの式でも、同じやり方でできるの？','できるとも。x²＋6x＋8 なら、かけて8は 1×8 と 2×4。たして6になるのは 2＋4 じゃ。だから (x＋2)(x＋4)。展開して x²＋6x＋8 に戻れば正解じゃ。'],
+'たすきがけ（2x²の因数分解）':['p と q は、どうやって探すの？','2x²＋7x＋3 なら、p×q＝3 だから (p, q)＝(1, 3) か (3, 1)。それぞれ 2q＋p を計算する。(1, 3) は 2×3＋1＝7 で当たり！(3, 1) は 2×1＋3＝5 で外れじゃ。答えは (2x＋1)(x＋3)。'],
+'畑の縦と横を見つけよう':['どこから考えればいいの？','手順は3つじゃ。①面積 x²＋5x＋6 を見る。②かけて6・たして5の2数、2と3 を探す。③(x＋2)(x＋3) の2つが縦と横。最後に x＝3 を入れて 30㎡になれば検算OKじゃ。'],
+'庭のロープ事件':[0,'数学の言葉にすると、「1辺3mの正方形の対角線は何m？」じゃ。三平方の定理を使うと「2乗して18になる数」が出てくる。そこで、ルートの出番じゃ。'],
+'√ってなに？':['√2 は、1.414 でぴったりじゃないの？','ぴったりではない。1.414×1.414＝1.999396 で、2に近いだけじゃ。√2 は小数がずっと続いて終わらぬ。だから正確に書くときは、√2 のまま残すのじゃ。'],
+'計算ルール':['√72 みたいに大きい数は、どう外に出すの？','72＝36×2 と、平方数 36 を見つければ √72＝6√2 じゃ。すぐ見つからなければ、72＝4×18 と小さい平方数 4 から外してもよい。2√18 になるので、18＝9×2 でさらに外して 6√2。同じ答えになる。'],
+'有理化':['分子にも数があるときは、どうするの？','同じじゃ。3/√3 なら、分母分子に √3 をかける。3×√3/(√3×√3)＝3√3/3。約分して √3 になる。最後に約分できないか見るのを忘れずにな。'],
+'ロープの長さを出そう':['何から手をつければいいの？','手順は3つじゃ。①正方形の対角線は、三平方の定理で出す。②3²＋3²＝18 だから、対角線の2乗が18。③√18＝√(9×2)＝3√2 と平方数を外へ出す。最後に √2≈1.414 を使うと、約4.24m と実際の長さがわかる。'],
+'お小遣い大作戦':[0,'ここで大事なのは「超えたら」じゃ。ちょうど3000円は「超えて」いないので、不等号は「＞」で、「≧」ではない。言葉の意味を、そのまま記号にするのがコツじゃ。'],
+'数直線で見る':['x＞2 は 2 を含まないのに、どうして線は 2 から始まるの？','2 ちょうどは含まぬが、2.1、2.01、2.001… と 2 にいくらでも近い数は、みな入るからじゃ。だから線は 2 のすぐ右から伸びる。2 の所に白丸を置いて「ここは含まぬ」と示すのじゃ。'],
+'符号が逆になる瞬間':['−2x＜6 の答えが x＞−3 で、本当に合ってるの？','確かめよう。x＝0 を入れると −2×0＝0 で、0＜6 は正しい。0 は −3 より大きいから x＞−3 にも入っておる。逆に x＝−5 は −2×(−5)＝10 で、10＜6 は誤り。−5 は x＞−3 にも入らぬ。向きを逆にして正解じゃ。'],
+'連立と共通部分':['2つの範囲が重ならないときは、どうなるの？','x＜0 かつ x＞3 なら、重なる所がひとつもない。このときは「解なし」が答えじゃ。重なりがないことも、立派な答えじゃぞ。'],
+'何週目から買える？':['どんな順番で考えればいい？','手順は3つじゃ。①文章を式にする（貯金が3000円を超える）。②方程式と同じ要領で解き、x＞6 を出す。③x は「週」だから整数で読み直す。6週目はちょうど 3000円で「超えて」いない。だから次の 7週目が答えじゃ。'],
+'クラスのアンケート事件':[0,'数学の言葉にすると、「犬好きをA、猫好きをB、全体をUとして、AでもBでもない人の数を求める」じゃ。25＋18＝43 が全体の40を超えるのは、おかしい。その理由を、次の道具で解き明かそう。'],
+'集合とベン図':['A∪B の人数は、A と B をそのまま足せばいいの？','重なりがなければ、それでよい。重なる人がいると2回数えてしまうので、1回分引くのじゃ。A＝5人、B＝4人、重なり2人なら 5＋4−2＝7人。この「重なりを引く」が、事件の解決で効いてくるぞ。'],
+'補集合':['Ā は、いつも同じ集合になるの？','ならぬ。全体 U によって変わる。A＝{1, 2} のとき、U＝{1〜6} なら Ā＝{3, 4, 5, 6}。U＝{1〜4} なら Ā＝{3, 4}。同じ A でも U が違えば Ā も違う。だから先に U を確かめるのじゃ。'],
+'命題と包含関係':['「十分条件」と「必要条件」は、どっちがどっち？','「4の倍数ならば偶数」で考えよう。4の倍数だとわかれば、偶数と言うには十分じゃ。だから「4の倍数」は「偶数」の十分条件。逆に偶数でなければ4の倍数にはなれぬから、「偶数」は「4の倍数」の必要条件じゃ。'],
+'ベン図で数えよう':['何から数えればいい？','手順は3つじゃ。①ベン図に 犬25・猫18・両方10 を書く。②犬か猫は 25＋18−10＝33人（重なりを1回引く）。③全体 40 から引いて、どちらでもない人が出る。図に数を書き込むと間違えにくいぞ。'],
+'ハーフパイプの深さ事件':[0,'求めたいのは、U字のグラフ（放物線）のいちばん低い点、つまり頂点じゃ。頂点の x 座標が「どこ」、y 座標が「何mの深さ」になる。'],
+'放物線 y＝ax²':['a がマイナスだと、どうなるの？','y＝−x² なら、x＝1 で y＝−1、x＝2 で y＝−4 と、下へ下へ下がる。U字をひっくり返した山の形（上に凸）じゃ。a が正なら谷、負なら山と覚えよう。'],
+'平方完成＝頂点を見つける':['(x−2)² の −2 は、どこから出てくるの？','x の係数 −4 の「半分」じゃ。−4÷2＝−2。この半分を使って (x−2)² と書き、足しすぎた 4 を引いて調整する。もう一例：x²＋6x なら半分は 3 で、(x＋3)²−9 じゃ。'],
+'x軸との共有点':['D＝0 のときは、どんなグラフになるの？','x軸にちょんと触れるだけじゃ。たとえば y＝x²−4x＋4＝(x−2)² は頂点が (2, 0)。D＝(−4)²−4×1×4＝0 で、交点は x＝2 の1つだけじゃ。'],
+'一番低い所を探せ':['何から手をつければいい？','手順は3つじゃ。①y＝x²−4x＋3 を平方完成して (x−2)²−1 にする。②頂点 (2, −1) を読む。③x² の前が＋だから U字で、頂点がいちばん低い。y＝−1 は、基準より 1m 下という意味じゃ。'],
+'木の高さ事件':[0,'直角三角形で考えるのじゃ。木までの10mが「隣辺」、知りたい高さが「対辺」、見上げた角度が30°。この3つをつなぐ道具が三角比じゃ。'],
+'sin・cos・tan':['大きさの違う 30° の三角形でも、sin は同じなの？','同じじゃ。斜辺4の三角形なら、30°の対辺は2。斜辺8なら対辺は4。どちらも 対÷斜＝1/2。形が同じ（相似）なら、辺の比は変わらぬ。これが三角比のすごい所じゃ。'],
+'覚えるべき値':['45° の値は、どうやって出すの？','45°の三角定規は、辺の比が 1：1：√2 じゃ。対辺1・隣辺1・斜辺√2。だから sin45°＝1/√2、cos45°＝1/√2、tan45°＝1÷1＝1 になる。'],
+'正弦・余弦定理':['結局、どっちを使うか迷ったら？','わかっている情報を数えるのじゃ。「角と、その向かいの辺」のペアがあれば、正弦定理。ペアがなくて「2辺とその間の角」か「3辺」だけなら、余弦定理。ペアがあるかどうかが分かれ道じゃ。'],
+'登らずに測れる':['どうやって三角比を使うの？','手順は3つじゃ。①根元・目の位置・木の先で直角三角形を描く。②わかっているのは隣辺10m と角30°、知りたいのは対辺。③対辺と隣辺を結ぶのは tan。高さ＝10×tan30° じゃ。'],
+'病院の待ち時間事件':[0,'求めたいのは「この病院の待ち時間を、1つの数で代表させるなら何がよいか」じゃ。平均・中央値・最頻値のうち、実態に近いものを選ぶ問題になる。'],
+'代表値':['データが偶数個のとき、中央値はどうなるの？','真ん中が2つになるので、その平均をとる。2, 4, 6, 10 なら、真ん中は 4 と 6。(4＋6)÷2＝5 が中央値じゃ。'],
+'四分位数と箱ひげ図':['データが7個のとき、Q1 と Q3 はどう出すの？','1, 2, 3, 4, 5, 6, 7 で考えよう。真ん中の 4 が中央値。その前半 1, 2, 3 の真ん中 2 が Q1、後半 5, 6, 7 の真ん中 6 が Q3 じゃ。四分位範囲は 6−2＝4 になる。'],
+'分散と標準偏差':['実際の数で計算して見せて！','データ 3, 5, 7 で試そう。平均は 5。偏差は −2, 0, ＋2。2乗すると 4, 0, 4。平均して 8÷3≈2.7 が分散じゃ。√2.7≈1.6 が標準偏差で、こちらはデータと同じ単位で読める。'],
+'どちらで伝える？':['どんな順番で考えればいい？','手順は3つじゃ。①小さい順に並べる：3, 4, 5, 6, 7, 8, 40。②平均は 73÷7≈10.4、中央値は真ん中（4番目）の 6。③40 という外れ値に、平均だけが引っぱられている。実態を伝えるなら中央値じゃ。'],
+'門限の範囲事件':[0,'「家から3km以内」は、東西どちらでも同じ距離まで行けるということじゃ。向きではなく「距離」で決まる条件を、式でどう書くかがポイントじゃ。'],
+'絶対値は「距離」':['|x−2| のように、中が式のときはどう考えるの？','「x と 2 の距離」と読むのじゃ。|x−2|＝3 なら、2 から距離3の点。数直線で 2 から左右に3ずつ進むと x＝5 と x＝−1。これで2つの答えが見つかる。'],
+'|x|＜a と |x|＞a':['|x|≦3 のときは、端の ±3 はどうなるの？','≦ は「等しいも含む」から、距離がちょうど 3 の −3 と 3 も入る（黒丸）。|x|＜3 なら距離が3ちょうどは含まぬ（白丸）。−3≦x≦3 と −3＜x＜3 の違いじゃ。'],
+'行ける範囲を求めよう':['どんな順番で考えればいい？','手順は3つじゃ。①「3km以内」を「家（0）からの距離が3以下」と読みかえる。②距離は |x| で書けるので |x|≦3。③ちょうど3kmも入るから、−3≦x≦3 じゃ。'],
+'水路の浸水事件':[0,'「水に浸かる」をグラフで言うと、水面（y＝0）より下の部分じゃ。その部分の横幅を求めるのだと気づけば、あとは2次不等式の出番じゃ。'],
+'グラフで符号を見る':['グラフが x軸より上だと、どうして「＞0」なの？','y は「高さ」だからじゃ。x軸（y＝0）より上なら高さはプラス、下ならマイナス。y＝x²−4x＋3 で、x＝0 のとき y＝3 は x軸より上（正）。x＝2 のとき y＝−1 は x軸より下（負）じゃ。'],
+'解の読み方':['「あいだ」と「外側」は、どう見分けるの？','U字（下に凸）のグラフでは、x軸より下の部分が2つの解の「あいだ」にあり、上の部分は両はしの「外側」にある。だから ＜0 は あいだ、＞0 は 外側。山の形（上に凸）なら、これが逆になるぞ。'],
+'浸かる範囲を読もう':['何から手をつければいい？','手順は3つじゃ。①「浸かる」を y＜0（水面より下）と読みかえる。②境目を求める：(x−1)(x−3)＝0 から x＝1, 3。③U字の下の部分は2つの境目の「あいだ」だから 1＜x＜3。幅は 3−1＝2m じゃ。'],
+'三角形の土地事件':[0,'2辺と、その間の角がわかっている三角形の面積を求める問題じゃ。高さがわからないので、「底辺×高さ÷2」はそのままでは使えぬ。そこで三角比の出番じゃ。'],
+'½ab sinC':['角が90°のときは、この公式はどうなるの？','sin90°＝1 だから、S＝½ab×1＝½ab じゃ。これは「底辺×高さ÷2」と同じ形。直角のとき、a と b がそのまま底辺と高さになるからじゃ。'],
+'ヘロンの公式':['ほかの数でも、やって見せて！','5, 6, 7 で試そう。s＝(5＋6＋7)÷2＝9。s−a＝4、s−b＝3、s−c＝2。S＝√(9×4×3×2)＝√216＝6√6≈14.7 じゃ。'],
+'面積を出そう':['何から手をつければいい？','手順は3つじゃ。①「2辺とその間の角」だから、S＝½ab sinC を選ぶ。②a＝110、b＝130、C＝60° を代入する。③½×110×130＝7150 に sin60°≈0.866 をかけて、約6192㎡ じゃ。'],
+'M0':['ひとことで言うと？','展開は「全部の組み合わせをかける」、因数分解はその逆じゃ。迷ったら面積の図を描き、最後は展開して元に戻れば安心じゃぞ。'],
+'M1':['ひとことで言うと？','√の中は、平方数（4, 9, 16…）を外に出して小さくする。分母に √ があれば、分母分子に同じ数をかけて追い出す。この2つで、平方根はほぼ片づく。'],
+'M2':['ひとことで言うと？','不等式は方程式と同じ手順で解く。ただし負の数でかける・わるときだけ、向きが逆になる。答えは数直線に描いて確かめよう。'],
+'M3':['ひとことで言うと？','集合は「丸」、補集合は「丸の外」、命題は「丸の中に丸」で考える。迷ったら数字を丸の中に書き込めば、数えまちがいがなくなるぞ。'],
+'M4':['ひとことで言うと？','2次関数は「頂点」が主役じゃ。平方完成で頂点を出し、x軸との交点は y＝0 を解いて求める。交点の数は D の符号で決まる。'],
+'M5':['ひとことで言うと？','三角比は「対÷斜、隣÷斜、対÷隣」。特別な角の値は三角定規から作れる。直角でない三角形は、ペアがあれば正弦定理、2辺と間の角か3辺なら余弦定理じゃ。'],
+'M6':['ひとことで言うと？','データは「真ん中（中央値）」と「ちらばり（箱ひげ図・分散）」の2方向で読む。外れ値があるときは、平均より中央値を信じるのじゃ。'],
+'M7':['ひとことで言うと？','|x| は原点からの距離じゃ。＜ならあいだ、＞なら外側。困ったら数直線に距離を描いてみよう。'],
+'M8':['ひとことで言うと？','2次不等式は、まず y＝0 の解（境目）を出し、U字を描いて上下を読む。下に凸なら、＜0 はあいだ、＞0 は外側じゃ。'],
+'M9':['ひとことで言うと？','面積は、2辺と間の角なら ½ab sinC、3辺だけならヘロンの公式。わかっている材料から、道具を選ぶのじゃ。']
+};
 let NL=1,ln=0,FG=[];
-const LNS=s=>{const h=ZB[s[0]]||s[1],a=h.split(/<\/?p>|<br\s*\/?>/).map(t=>t.trim()).filter(Boolean).map(t=>[t,'']),r=RV[s[0]],b=bn&&BN[s[0]];if(b){const p=a.length>=3?2:a.length;a.splice(p,0,["<span class='ai'>🐰</span>"+b[0],' as']);if(b[1])a.splice(p+1,0,["<span class='ai'>"+L[li].g[2]+'</span>'+b[1],' tr'])}NL=a.length;return `<div id='lines' onclick='if(ln<NL-1)adv()'>${a.map(t=>`<div class='ln off${t[1]}'>${t[0]}</div>`).join('')}</div>`+(r?`<div id='rvw' style='display:none'><details class='rv'><summary>📚 おさらい：${r[0]}（覚えていれば飛ばしてOK）</summary>${r[1]}</details></div>`:'')};
-function show(k){ln=k;document.querySelectorAll('#lines .ln').forEach((d,i)=>{d.classList.toggle('off',i>k);d.classList.toggle('old',i<k)});const av=document.querySelector('.av');if(av){av.classList.remove('talk');void av.offsetWidth;av.classList.add('talk')}{const cu=document.querySelectorAll('#lines .ln')[k];cu&&cu.classList.contains('as')?SFX.mimi():SFX.say()}let c=0;FG.forEach(e=>{if(!e.dataset.d&&+e.dataset.g<=k){e.dataset.d=1;e.classList.remove('hid');if((e.tagName=='path'||e.tagName=='line')&&!e.hasAttribute('stroke-dasharray')){e.setAttribute('pathLength',1);e.classList.add('dw');if(!c++)SFX.draw(0)}else{e.classList.add('pp');e.style.animationDelay=c*.12+'s';if(c<4)SFX.pop(c,c*.12);c++}}});const nx=document.getElementById('nx'),la=li==L.length-1&&si==L[li].s.length-1;if(nx){nx.disabled=k>=NL-1&&la;nx.textContent=k<NL-1?`▶ つづき（${k+2}/${NL}）`:'次へ →'}if(k>=NL-1){const c2=document.querySelector('.ctl'),r=document.getElementById('rvw');if(c2)c2.classList.add('on');if(r)r.style.display='';if(si==L[li].s.length-1)burst()}}
+const LNS=s=>{const h=ZB[s[0]]||s[1],a=h.split(/<\/?p>|<br\s*\/?>/).map(t=>t.trim()).filter(Boolean).map(t=>[t,'']),r=RV[s[0]],b=bn&&BN[s[0]];if(b){const p=a.length>=3?2:a.length;a.splice(p,0,["<span class='ai'>🐰</span>"+b[0],' as']);if(b[1])a.splice(p+1,0,["<span class='ai'>"+L[li].g[2]+'</span>'+b[1],' tr'])}{const xe=EX[s[0]=='まとめ ✔'?'M'+li:s[0]];if(xe){const m=[];if(xe[0])m.push(["<span class='ai'>🐰</span>ミミ「"+xe[0]+'」',' as']);m.push(["<span class='ai'>"+L[li].g[2]+'</span>先生「'+xe[1]+'」',' tr']);const z=a.length?a[a.length-1][0].replace(/<[^>]*>/g,''):'',k=/^(🕹|さて|図の|図を|わからない)/.test(z)?a.length-1:a.length;a.splice(k,0,...m)}}NL=a.length;return `<div id='lines' onclick='if(ln<NL-1)adv()'>${a.map(t=>`<div class='ln off${t[1]}'>${t[0]}</div>`).join('')}</div>`+(r?`<div id='rvw' style='display:none'><details class='rv'><summary>📚 おさらい：${r[0]}（覚えていれば飛ばしてOK）</summary>${r[1]}</details></div>`:'')};
+function show(k){ln=k;document.querySelectorAll('#lines .ln').forEach((d,i)=>{d.classList.toggle('off',i>k);d.classList.toggle('old',i<k)});const av=document.querySelector('.av');if(av){av.classList.remove('talk');void av.offsetWidth;av.classList.add('talk')}{const cu=document.querySelectorAll('#lines .ln')[k];cu&&cu.classList.contains('as')?SFX.mimi():SFX.say()}let c=0;FG.forEach(e=>{if(!e.dataset.d&&+e.dataset.g<=k){e.dataset.d=1;e.classList.remove('hid');if((e.tagName=='path'||e.tagName=='line')&&!e.hasAttribute('stroke-dasharray')){e.setAttribute('pathLength',1);e.classList.add('dw');if(!c++)SFX.draw(0)}else{e.classList.add('pp');e.style.animationDelay=c*.12+'s';if(c<4)SFX.pop(c,c*.12);c++}}});const nx=document.getElementById('nx'),la=li==L.length-1&&si==L[li].s.length-1;if(nx){nx.disabled=k>=NL-1&&la;nx.textContent=k<NL-1?`▶ つづき（${k+2}/${NL}）`:'次へ →'}if(k>=NL-1){const c2=document.querySelector('.ctl'),r=document.getElementById('rvw');if(c2)c2.classList.add('on');{const z=document.querySelector('.qz');if(z)z.classList.add('on')}if(r)r.style.display='';if(si==L[li].s.length-1)burst()}}
 function adv(){if(home)return;if(ln<NL-1)show(ln+1);else if(!(li==L.length-1&&si==L[li].s.length-1))go(1)}
-function fx(){(seen[li]=seen[li]||new Set()).add(si);v.style.setProperty('--dx',dir*28+'px');FG=[...v.querySelectorAll('.fig svg > *')];const M=FG.length;FG.forEach((e,i)=>{e.classList.add('hid');e.dataset.g=Math.floor(i*NL/M)});show(0)}
+function fx(){(seen[li]=seen[li]||new Set()).add(si);sv();hb.pos={li,si};act('s'+li+'.'+si);v.style.setProperty('--dx',dir*28+'px');FG=[...v.querySelectorAll('.fig svg > *')];const M=FG.length;FG.forEach((e,i)=>{e.classList.add('hid');e.dataset.g=Math.floor(i*NL/M)});show(0)}
 document.addEventListener('keydown',e=>{if(e.target.tagName=='INPUT'||home)return;if(e.key=='ArrowRight'||e.key==' '){e.preventDefault();adv()}if(e.key=='ArrowLeft')go(-1)});
 function fx0(){(seen[li]=seen[li]||new Set()).add(si);fx.w=0;SFX.say();v.style.setProperty('--dx',dir*28+'px');
  v.querySelectorAll('.fig svg > *').forEach((e,i)=>{if((e.tagName=='path'||e.tagName=='line')&&!e.hasAttribute('stroke-dasharray')){e.setAttribute('pathLength',1);e.classList.add('dw');e.style.animationDelay=i*.25+'s';if(!fx.w){fx.w=1;SFX.draw(i*.25)}}else{e.classList.add('pp');e.style.animationDelay=i*.18+'s';if(i<10)SFX.pop(i,i*.18)}});
@@ -306,5 +405,5 @@ function fx0(){(seen[li]=seen[li]||new Set()).add(si);fx.w=0;SFX.say();v.style.s
 function rp(){dir=0;SFX.pop(2);draw(1)}
 function burst(){SFX.clear();const e=['✨','⭐','🎉'];for(let i=0;i<14;i++){const s=document.createElement('span');s.className='sp';s.textContent=e[i%3];s.style.left=Math.random()*90+'%';s.style.animationDelay=Math.random()*.6+'s';document.body.appendChild(s);setTimeout(()=>s.remove(),3000)}
  v.insertAdjacentHTML('beforeend','<div class="bub done">🎊 この単元はここまで！<br>わかりにくい所は、図をタップするともう一度動くぞ。</div>')}
-draw();
+hu();draw();
 </script></body></html>
