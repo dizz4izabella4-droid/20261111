@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
 # 制作: dizz（損益通算・繰越控除 事務所シミュレーター）
-"""研修版 ../../index.html から、計算エンジンと案件データを抜き出して ../engine.js を作る。
+"""研修版 ../../kenshu.html から、計算エンジンと案件データを抜き出して ../engine.js を作る。
 
 使い方（game/tools/ で）:  python3 extract_engine.py
 研修版の案件データ・計算・問題文を直したら、必ずこれを実行して engine.js を作り直す。
-engine.js は自動生成物。手で直さない（直すのは index.html 側）。
+engine.js は自動生成物。手で直さない（直すのは kenshu.html 側）。
 """
 import os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(HERE, '..', '..', 'index.html')
+SRC = os.path.join(HERE, '..', '..', 'kenshu.html')
 OUT = os.path.join(HERE, '..', 'engine.js')
 
-# 抜き出す名前（index.html の <script> 内で、行頭から始まる最上位の宣言）
+# 抜き出す名前（kenshu.html の <script> 内で、行頭から始まる最上位の宣言）
 NAMES = ['yen', 'FIELDS', 'DISP', 'DEF', 'INGRP', 'SELF', 'FORMS', 'STEPDEF', 'QUIZ', 'QEXP', 'CASES']
 FUNCS = ['calc']
 
-PRELUDE = '''/* 制作: dizz。自動生成: tools/extract_engine.py（index.html から抜き出し）。手で直さないこと。 */
+PRELUDE = '''/* 制作: dizz。自動生成: tools/extract_engine.py（kenshu.html から抜き出し）。手で直さないこと。 */
 let S={},R=null;                       /* S=入力値（案件データ）、R=calc()の結果 */
 const v=id=>parseFloat(S[id])||0;      /* 研修版は画面の入力欄から読むが、ゲーム版は S から読む */
 const sv=id=>S[id]==null?"":S[id];
@@ -37,7 +37,7 @@ def main():
                 blk = re.sub(r'\n/\*(?:(?!\*/).)*\*/\s*$', '', blk, flags=re.S)
                 blk = re.sub(r'(\n//[^\n]*)+\s*$', '', blk)
                 return blk.rstrip()
-        sys.exit('見つかりません: %s（index.html の書き方が変わった可能性。NAMES/FUNCS を見直す）' % name)
+        sys.exit('見つかりません: %s（kenshu.html の書き方が変わった可能性。NAMES/FUNCS を見直す）' % name)
     parts = [block('var', n) for n in NAMES] + [block('fn', n) for n in FUNCS]
     out = PRELUDE + '\n'.join(parts) + '\n'
     # calc() が画面を触っていないか確認（触っていると、ゲーム版で動かない）

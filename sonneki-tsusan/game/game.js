@@ -1,5 +1,5 @@
 /* 制作: dizz（損益通算・繰越控除 事務所シミュレーター）動き。画面の流れ・演出・保存・キーボード・効果音はここ。
-   計算と案件データは engine.js（index.html から自動生成）を使う。先に engine.js を読み込むこと。 */
+   計算と案件データは engine.js（kenshu.html から自動生成）を使う。先に engine.js を読み込むこと。 */
 /* ===== シミュレーター本体 ===== */
 const $=id=>document.getElementById(id);
 const SK="sonneki_office_v1";
@@ -22,7 +22,7 @@ const gauge=n=>`<span class="bar">所長の指摘 <b>${3-n}</b>／3件</span>`;
 
 function showBoard(){
   Q=null;let n=0;const next=KEYS.find(k=>!SAVE.done[k]);
-  let h=`<div class="win"><div class="wt"><span>受付</span><span>令和8年分 確定申告</span></div><img class="hero" src="game/img/bg_office.jpg" alt="" onload="this.style.display='block'"><div class="wb"><h2>案件ボード</h2>${status()}<div class="row2" style="margin-bottom:8px"><button onclick="journal()">業務日誌</button><button onclick="manual(1)">事務所の手引き</button></div><p class="sub">新人スタッフとして、来客の依頼を順に担当します。面談で状況を聞き、所長の指示に沿って損益通算・繰越控除を処理してください。</p></div></div>`;
+  let h=`<div class="win"><div class="wt"><span>受付</span><span>令和8年分 確定申告</span></div><img class="hero" src="game/img/bg_office.jpg" alt="" onload="this.style.display='block'"><div class="wb"><h2>案件ボード</h2>${status()}${curHtml()}<div class="row2" style="margin-bottom:8px"><button onclick="journal()">業務日誌</button><button onclick="manual(1)">事務所の手引き</button></div><p class="sub">新人スタッフとして、来客の依頼を順に担当します。面談で状況を聞き、所長の指示に沿って損益通算・繰越控除を処理してください。</p></div></div>`;
   Object.keys(MONTH).forEach(g=>{
     const ks0=KEYS.filter(k=>CASES[k].grp===g),dn=ks0.filter(k=>SAVE.done[k]);
     h+=`<div class="sec">${MONTH[g][0]}<small>${dn.length?"完了 "+dn.length+"／"+ks0.length+"　指摘計 "+dn.reduce((a,k)=>a+FIND[SAVE.done[k]],0)+"件":MONTH[g][1]}</small></div><div class="grid">`;
@@ -35,7 +35,7 @@ function showBoard(){
 function startCase(k){
   S=Object.assign({},DEF,CASES[k].d);R=calc();
   const c=CASES[k].cl,nm=c.nm.split("　")[0],ini=nm[0];
-  Q={k,hp:3,gates:[1,2,3,4,5,6].filter(n=>QUIZ[n]&&!QUIZ[n].sk(R.g)),i:0,nm,ini,miss:0,missed:[]};
+  Q={k,hp:3,gates:[1,2,3,4,5,6].filter(n=>QUIZ[n]&&!QUIZ[n].sk(R.g)),i:0,nm,ini,miss:0,missed:[],phase:"intro"};saveCur();
   const dl=daysLeft(k),tel=Math.random()<.25&&Object.keys(SAVE.done).length>1;if(tel)setTimeout(()=>snd("tel"),200);
   snd("chime");
   notify(`${av(pid(nm),ini)}<div><b>受付より　${dateStr(k)}</b>${c.nm.replace(/　/g," ")}さんがお見えです。<br><small>${tel?"事務所の電話が鳴っている。":flavor(k)}　<span class="${dl<=14?"hot":""}">申告期限まであと${dl}日</span></small></div>`,4200);
@@ -57,7 +57,7 @@ function sceneOff(){const e=$("scene");if(e.style.display==="none")return;e.clas
 const SPD=["標準","速い","即時"];
 function toggleSpd(a){SAVE.speed=((SAVE.speed||0)+1)%3;persist();a.textContent="文字速度: "+SPD[SAVE.speed]}
 function stepName(n){return n==="b"?"申告書の記入":(STEPDEF[n-1]?STEPDEF[n-1].nm:"")}
-function recMiss(n){SAVE.miss=SAVE.miss||{};SAVE.miss[n]=(SAVE.miss[n]||0)+1;Q.missed.push(stepName(n));persist()}
+function recMiss(n){SAVE.miss=SAVE.miss||{};SAVE.miss[n]=(SAVE.miss[n]||0)+1;Q.missed.push(stepName(n));saveCur()}
 document.addEventListener("keydown",e=>{
  if(e.ctrlKey||e.metaKey||e.altKey)return;
  const ae=document.activeElement;if(ae&&ae.tagName==="INPUT"&&e.key!=="Enter")return;
@@ -103,19 +103,66 @@ function dateStr(k){const g=CASES[k].grp,j=KEYS.filter(x=>CASES[x].grp===g).inde
 function rankOf(){const n=Object.keys(SAVE.done).length;return n<4?"見習いスタッフ":n<10?"アシスタント":n<17?"担当スタッフ":n<24?"ベテラン担当":"事務所の頼れる戦力"}
 function status(){const d=Object.values(SAVE.done),c=g=>d.filter(x=>x===g).length;return `<div class="form"><div class="fh">あなたの立場</div><div class="r"><span>役職</span><b>${rankOf()}</b></div><div class="r"><span>所長レビュー</span><span>指摘なし ${c(3)}　軽微 ${c(2)}　要修正 ${c(1)}</span></div>${weak()}</div>`}
 function weak(){const m=Object.entries(SAVE.miss||{}).sort((a,b)=>b[1]-a[1]).slice(0,3);return m.length?`<div class="r" style="background:#fff6e5"><b>見直しポイント</b><span style="font-size:12px;color:var(--dim)">間違えた回数</span></div>`+m.map(([k,c])=>`<div class="r"><span>${stepName(k)}</span><span>${c}回</span></div>`).join(""):""}
-function docs(){let h="";INGRP.forEach(g=>{const hit=g.f.some(k=>!SELF.includes(k)&&S[k]!==DEF[k]);const rows=g.f.filter(k=>S[k]!==DEF[k]||(hit&&SELF.includes(k))).map(k=>`<div class="r"><span>${FIELDS[k]}${srcDoc(FIELDS[k])?`<small class="src">${srcDoc(FIELDS[k])}</small>`:""}</span><span>${DISP[k]?DISP[k][S[k]]:yen(S[k])}</span></div>`);if(rows.length)h+=`<div class="form"><div class="fh">${g.t}</div>${rows.join("")}</div>`});return h||`<div class="form"><div class="r"><span>特記すべき資料はありません</span></div></div>`}
-function docsView(){const c=CASES[Q.k].cl;stage(`${crumb(1)}<div class="win"><div class="wt"><span>預かり資料</span><span>案件 ${Q.k.slice(0,2)}　${c.nm.split("　")[0]}</span></div><div class="wb">${bub("所長","預かった資料を整理しておいた。金額と課税方式をよく見ておくんだよ。","shocho","所",1)}${docs()}<p class="sub">金額の単位は万円です。△は赤字（損失）を表します。</p><button class="pri opt" style="text-align:center" onclick="gate()">確認項目へ進む</button><button class="lnk" onclick="manual(1)">▶ 事務所の手引きを開く</button></div></div>`)}
+function docs(){const rows=[];
+  INGRP.forEach(g=>{const hit=g.f.some(k=>!SELF.includes(k)&&S[k]!==DEF[k]);
+    g.f.filter(k=>S[k]!==DEF[k]||(hit&&SELF.includes(k))).forEach(k=>rows.push([srcDoc(FIELDS[k])||"ご本人からの聞き取りメモ",FIELDS[k],DISP[k]?DISP[k][S[k]]:yen(S[k])]))});
+  const m=new Map();rows.forEach(([d,l,v])=>{if(!m.has(d))m.set(d,[]);m.get(d).push([l,v])});
+  return m.size?[...m].map(([d,rs])=>`<div class="form paper"><div class="fh">${d}<small>（写し）</small></div>${rs.map(([l,v])=>`<div class="r"><span>${l}</span><span>${v}</span></div>`).join("")}</div>`).join(""):`<div class="form"><div class="r"><span>特記すべき資料はありません</span></div></div>`}
+function docsView(){Q.phase="docs";saveCur();const c=CASES[Q.k].cl;stage(`${crumb(1)}<div class="win"><div class="wt"><span>預かり資料</span><span>案件 ${Q.k.slice(0,2)}　${c.nm.split("　")[0]}</span></div><div class="wb">${bub("所長","預かった資料を整理しておいた。金額と課税方式をよく見ておくんだよ。","shocho","所",1)}${docs()}<p class="sub">金額の単位は万円です。△は赤字（損失）を表します。</p><button class="pri opt" style="text-align:center" onclick="gate()">確認項目へ進む</button><button class="lnk" onclick="manual(1)">▶ 事務所の手引きを開く</button></div></div>`)}
+/* ===== 税の知識の出典（国税庁・財務省の公開ページで確認したものだけ。確認日 2026-12-01、国税庁ページの表示は「令和8年4月1日現在法令等」）===== */
+const NTA={
+ ta2250:{n:"No.2250 損益通算",u:"https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2250.htm"},
+ ta1474:{n:"No.1474 上場株式等に係る譲渡損失の損益通算及び繰越控除",u:"https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1474.htm"},
+ ta1522:{n:"No.1522 先物取引に係る雑所得等の課税の特例",u:"https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1522.htm"},
+ ta1523:{n:"No.1523 先物取引の差金等決済に係る損失の繰越控除",u:"https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1523.htm"},
+ ntc52:{n:"税務大学校論叢「損益通算制度について」（令第198条の順序の解説）",u:"https://www.nta.go.jp/about/organization/ntc/kenkyu/ronsou/52/03/ronsou.pdf"},
+ tsu70:{n:"所得税基本通達 第2節 損失の繰越控除（法第70条関係ほか）",u:"https://www.nta.go.jp/law/tsutatsu/kihon/shotoku/15/01.htm"}
+};
+const lnk=k=>`<a href="${NTA[k].u}" target="_blank" rel="noopener">${NTA[k].n}</a>`;
+function srcLine(n){let ks=[];
+  if(n===2||n===3)ks=["ta2250"];
+  if(n===4)ks=["ta2250","ntc52"];
+  if(n===5){if(S.c_stock>0||R.nextStock>0)ks.push("ta1474");if(S.c_fut>0||R.nextFut>0)ks.push("ta1523");if(S.c_pure>0||R.nextPure>0)ks.push("tsu70")}
+  return ks.length?`<span class="srcl">根拠（国税庁）: ${ks.map(lnk).join("　／　")}</span>`:""}
+function srcNotes(){return `<div class="sec">根拠メモ（国税庁の公開ページ）</div>
+ <p class="sub">国税庁タックスアンサーの「令和8年4月1日現在法令等」の表示（2026年12月1日に確認）から、このゲームに関係する点をまとめました。最新の内容は、各ページで確認してください。</p>
+ <div class="form"><div class="fh">${lnk("ta2250")}</div>
+  <div class="r"><span>損益通算の対象になる損失は、不動産所得・事業所得・譲渡所得・山林所得の4つだけ。</span></div>
+  <div class="r"><span>利子所得と退職所得は、損失が生じない。配当所得・給与所得・一時所得・雑所得の損失は、他の所得から引けない。</span></div>
+  <div class="r"><span>ゴルフ会員権など、生活に通常必要でない資産の損失は、原則として通算できない（競走馬の一定の場合を除く）。</span></div>
+  <div class="r"><span>不動産所得の損失のうち、土地の取得に要した借入金の利子に相当する部分などは、損失がなかったものとみなされる。</span></div>
+  <div class="r"><span>株式等（申告分離）の譲渡損失、先物取引の損失、一定の居住用財産以外の土地建物等の譲渡損失は、それぞれ同じ区分の中でだけ通算できる。ただし上場株式等の譲渡損失は、申告分離を選んだ上場株式等の配当等からは引ける。</span></div></div>
+ <div class="form"><div class="fh">${lnk("ta1474")}</div>
+  <div class="r"><span>上場株式等の譲渡損失は、確定申告で、同じ年の上場株式等の配当等（配当は申告分離を選んだものに限る）と損益通算できる。引ききれない分は、翌年以後3年間、繰越控除できる。</span></div>
+  <div class="r"><span>繰越控除を受けるには、損失が出た年から連続して、付表つきの確定申告書を出す。譲渡がなかった年も申告が必要。</span></div>
+  <div class="r"><span>NISA口座内の譲渡損失と、相対取引などの損失は、損益通算も繰越控除もできない。繰り越した損失は、一般株式等の譲渡所得等からは引けない。</span></div></div>
+ <div class="form"><div class="fh">${lnk("ta1522")}</div>
+  <div class="r"><span>先物取引に係る雑所得等は、他の所得と区分して、申告分離課税（所得税15％と地方税5％）。</span></div>
+  <div class="r"><span>損失は、先物取引に係る雑所得等の中でだけ通算でき、他の所得とは損益通算できない。一定の要件で、翌年以後3年間繰り越せる（${lnk("ta1523")}）。</span></div>
+  <div class="r"><span>令和9年分以後は、復興特別所得税が基準所得税額の1.1％になり、防衛特別所得税（同1％）が加わる。このゲームは令和8年分で、金額の計算には出てこない。</span></div></div>
+ <div class="form"><div class="fh">純損失の繰越控除（所得税法第70条）</div>
+  <div class="r"><span>青色申告者は、損益通算をしても引ききれない純損失を、翌年以後3年間繰り越せる（財務省の公開資料）。白色申告者は、繰り越せるのは変動所得の損失と被災事業用資産の損失の部分に限られる。</span></div>
+  <div class="r"><span>通達の確認先: ${lnk("tsu70")}</span></div></div>`}
 function manual(on){const m=$("man");if(!on){m.style.display="none";return}
  m.innerHTML=`<div class="win"><div class="wt"><span>事務所の手引き</span><button onclick="manual(0)" style="padding:2px 10px;font-size:12px">閉じる</button></div><div class="wb"><div class="sec" style="margin-top:0">案件処理の流れ</div><div class="form">${STEPDEF.map((s,i)=>`<div class="r"><span><b>${i+1}. ${s.nm}</b>　${s.aim}</span></div>`).join("")}</div>
  <div class="sec">事務所の取り決め</div><div class="form"><div class="r"><span>報酬（税別）</span><span>基本 15,000円／応用 25,000円／追加論点 40,000円</span></div><div class="r"><span>所長レビュー</span><span>指摘3件で差し戻し・再作業</span></div><div class="r"><span>所長への相談</span><span>1回につき作業時間 +20分</span></div><div class="r"><span>申告期限</span><span>令和9年3月15日（令和8年分）</span></div></div>
- <div class="sec">総合課税の通算の順序</div><div class="form"><div class="r"><span><b>第1次</b>　同じグループの中で相殺（経常所得／譲渡・一時）</span></div><div class="r"><span><b>第2次</b>　経常所得と譲渡・一時のグループ間で相殺</span></div><div class="r"><span><b>第3次</b>　山林・退職など、残りのグループとの相殺</span></div></div>
+ <div class="sec">総合課税の通算の順序（所得税法施行令第198条）</div>
+ <div class="form">
+  <div class="r"><span><b>1</b>　不動産所得・事業所得の損失は、まず経常所得（利子・配当・不動産・事業・給与・雑）の中の他の所得から引く。</span></div>
+  <div class="r"><span><b>2</b>　譲渡所得の損失は、まず一時所得から引く。</span></div>
+  <div class="r"><span><b>3</b>　1で引ききれない損失は、次に譲渡所得・一時所得から引く（譲渡所得は、短期譲渡から先に引く）。2で引ききれない損失は、経常所得から引く。</span></div>
+  <div class="r"><span><b>4</b>　それでも残る損失は、山林所得、次に退職所得から引く。</span></div>
+  <div class="r"><span><b>5</b>　山林所得の損失は、経常所得、次に譲渡所得・一時所得、最後に退職所得の順に引く。</span></div></div>
+ <p class="sub">出典: ${lnk("ntc52")}。1・2は、条文を転載した法令集でも同じ内容を確認しました。</p>
  <p class="sub">繰越控除は、その年の通算が終わった後に引きます。株式・先物などの分離課税は、同じグループの中でだけ相殺します。くわしくは研修モードで確認できます。</p>
+ ${srcNotes()}
  <div class="sec">申告で使う書類</div><div class="form">${FORMS.map(f=>`<div class="r"><span><b>${f.i}</b></span><span style="text-align:right">${f.f}</span></div>`).join("")}</div></div></div>`;m.style.display="block"}
 function ending(){const d=Object.values(SAVE.done);if(d.length<KEYS.length)return showBoard();const c=g=>d.filter(x=>x===g).length;
  stage(`<div class="win"><div class="wt"><span>3月15日　申告期限</span><span>令和8年分</span></div><div class="wb"><h2>すべての案件を期限内に提出しました</h2><div class="rec">提出完了<small>令和9年3月15日</small></div>${bub("所長",c(3)>=18?"ほとんど直しがなかったね。来期は、もっと難しい案件も任せたい。":"全員分、無事に期限内に出せたね。指摘の多かった案件は、見直すと力がつくよ。","shocho","所",1)}<div class="form"><div class="fh">今期の成績</div><div class="r"><span>役職</span><b>${rankOf()}</b></div><div class="r"><span>所長レビュー</span><span>指摘なし ${c(3)}　軽微 ${c(2)}　要修正 ${c(1)}</span></div><div class="r"><span>報酬合計（税別）</span><span>${yenF(SAVE.fee)}</span></div></div><p class="sub" style="margin:8px 0 0">案件ごとの所長の指摘件数</p><div class="cells">${KEYS.map((k,i)=>`<span class="cl cl${SAVE.done[k]}" style="animation-delay:${.7+i*.05}s">${FIND[SAVE.done[k]]}</span>`).join("")}</div><p class="sub">指摘のあった案件は、案件ボードから何度でもやり直せます。</p><button class="pri opt" style="text-align:center" onclick="showBoard()">案件ボードへ</button></div></div>`);setTimeout(()=>snd("done"),450)}
 function head(l){return `<div class="wt"><span>${l}</span>${gauge(Q.hp)}</div>`}
 function gate(){
   if(Q.i>=Q.gates.length)return boss();
+  Q.phase="gate";saveCur();
   const n=Q.gates[Q.i],q=QUIZ[n];Q.cur={n,done:false};
   stage(`${crumb(2)}<div class="win">${head("確認 "+(Q.i+1)+"／"+Q.gates.length+"　"+stepName(n))}<div class="wb"><div class="bub boss">${av("shocho","所")}<div class="bt"><div class="bw">所長</div><span class="tx">${q.q}</span></div></div>
   ${q.o.filter(o=>o[0]!=="?").map((o,i)=>`<button class="opt" onclick="pick('${o[0]}')"><b class="kn">${i+1}</b>${o[1]}</button>`).join("")}<button class="lnk" onclick="manual(1)">▶ 事務所の手引きを開く</button><div id="fb"></div></div></div>`);
@@ -125,9 +172,9 @@ function pick(val){
   const n=Q.cur.n,q=QUIZ[n],ans=q.a(),ok=val===ans,cT=q.o.find(o=>o[0]===ans)[1];
   if(!ok){Q.hp--;Q.miss++;recMiss(n)}
   snd(ok?"ok":"ng");
-  const dead=Q.hp<=0;
+  const dead=Q.hp<=0;if(dead){SAVE.cur=null;persist()}
   $("stage").querySelectorAll(".opt").forEach(b=>b.disabled=true);
-  $("fb").innerHTML=`<div class="fb ${ok?"ok":"ng"}"><span class="v">${ok?rnd(OKS):rnd(NGS)+"正しくは「"+cT+"」"}</span>${QEXP[n]}</div>
+  $("fb").innerHTML=`<div class="fb ${ok?"ok":"ng"}"><span class="v">${ok?rnd(OKS):rnd(NGS)+"正しくは「"+cT+"」"}</span>${QEXP[n]}${srcLine(n)}</div>
   ${dead?`<div class="fb ng"><span class="v">指摘が3件に達したため、所長が案件を引き取りました。手順を見直して、もう一度作成しましょう。</span></div><div class="row2"><button onclick="startCase('${Q.k}')">再作業する</button><button onclick="showBoard()">案件ボードへ</button></div>`
   :`<button class="pri opt" style="text-align:center" onclick="Q.i++;gate()">${Q.i+1<Q.gates.length?"次の確認項目へ":"申告書の記入へ"}</button>`}`;
   if(!ok){const e=$("stage");e.classList.remove("sh");void e.offsetWidth;e.classList.add("sh")}
@@ -136,16 +183,56 @@ function pick(val){
 }
 
 function boss(){
-  Q.bdone=false;
+  Q.bdone=false;Q.phase="boss";saveCur();
   Q.carry=[["nextStock","上場株式等の譲渡損失（翌年繰越）"],["nextFut","先物取引の損失（翌年繰越）"],["nextPure","純損失（翌年繰越）"]].filter(x=>R[x[0]]>0);
   stage(`${crumb(3)}<div class="win">${head("申告書の記入")}<div class="wb"><div class="bub boss">${av("shocho","所")}<div class="bt"><div class="bw">所長</div><span class="tx">通算が終わったね。預かり資料から計算して、申告書に記入する金額を入れてください。単位は万円、小数点以下は1桁まで。</span></div></div>
   <details><summary>預かり資料を開く</summary>${docs()}</details>
+  ${calcPanel()}
   <div class="form"><div class="fh">確定申告書 第一表（抜粋）</div>
   <div class="r"><label for="in_t">総所得金額（山林・退職を除く総合課税の所得）</label><span><input id="in_t" type="number" step="0.1" inputmode="decimal"> 万円</span></div>
   ${Q.carry.map((c,i)=>`<div class="r"><label for="in_c${i}">${c[1]}</label><span><input id="in_c${i}" type="number" step="0.1" inputmode="decimal"> 万円</span></div>`).join("")}</div>
   <button class="pri opt" id="sub" style="text-align:center" onclick="bossSubmit()">この内容で提出する</button>
   <button class="lnk" onclick="askBoss()">所長に相談する（途中経過を見せてもらう・作業時間 +20分）</button><div id="ask"></div><div id="fb"></div></div></div>`);
 }
+function saveCur(){if(!Q)return;SAVE.cur={k:Q.k,i:Q.i,hp:Q.hp,miss:Q.miss,missed:Q.missed,asked:Q.asked||0,phase:Q.phase};persist()}
+const PHL={intro:"面談",docs:"資料の確認",gate:"確認項目",boss:"申告書の記入"};
+function curHtml(){const c=SAVE.cur;if(!c||!CASES[c.k])return"";
+  return `<div class="form"><div class="fh">作業中の案件</div><div class="r"><span>案件 ${c.k.slice(0,2)}　${shortName(c.k)}</span><span>${PHL[c.phase]||""}</span></div><div class="row2" style="padding:8px"><button class="pri" onclick="resume()">再開する</button><button onclick="dropCur()">破棄する</button></div></div>`}
+function dropCur(){SAVE.cur=null;persist();showBoard()}
+function resume(){const c=SAVE.cur;if(!c||!CASES[c.k])return;
+  S=Object.assign({},DEF,CASES[c.k].d);R=calc();const nm=CASES[c.k].cl.nm.split("　")[0];
+  Q={k:c.k,hp:c.hp,gates:[1,2,3,4,5,6].filter(n=>QUIZ[n]&&!QUIZ[n].sk(R.g)),i:c.i,nm,ini:nm[0],miss:c.miss,missed:c.missed||[],asked:c.asked||0,phase:c.phase};
+  ({docs:docsView,gate:gate,boss:boss}[c.phase]||(()=>startCase(c.k)))()}
+let CE="";
+function calcKey(k){const d=$("cd");if(!d)return;
+  if(k==="C")CE="";else if(k==="⌫")CE=CE.slice(0,-1);
+  else if(k==="="){try{const e=CE.replace(/÷/g,"/").replace(/×/g,"*").replace(/−/g,"-");if(!/^[0-9.+\-*\/ ]+$/.test(e)||!e)throw 0;const r=Function("return ("+e+")")();CE=String(Math.round(r*1e6)/1e6)}catch(x){CE="エラー";d.value=CE;CE="";return}}
+  else CE+=k;
+  d.value=CE||"0"}
+function calcPanel(){return `<details><summary>電卓を開く</summary><div class="calcw"><input id="cd" class="cdisp" readonly value="0"><div class="ck">${["7","8","9","÷","4","5","6","×","1","2","3","−","0",".","=","+","C","⌫"].map(k=>`<button type="button" onclick="calcKey('${k}')">${k}</button>`).join("")}</div></div></details>`}
+function applySize(){document.body.style.fontSize=SAVE.big?"17px":""}
+function toggleSize(a){SAVE.big=!SAVE.big;persist();applySize();a.textContent="文字: "+(SAVE.big?"大":"標準")}
+function settings(){const m=$("man");
+  m.innerHTML=`<div class="win"><div class="wt"><span>設定</span><button onclick="manual(0)" style="padding:2px 10px;font-size:12px">閉じる</button></div><div class="wb">
+  <div class="form"><div class="fh">表示と音</div>
+   <div class="r"><span>効果音</span><button onclick="toggleSnd(this)">効果音: ${SAVE.mute?"切":"入"}</button></div>
+   <div class="r"><span>環境音（空調のような低い音）</span><button onclick="toggleAmb(this)">環境音: ${SAVE.amb?"入":"切"}</button></div>
+   <div class="r"><span>会話の文字速度</span><button onclick="toggleSpd(this)">文字速度: ${SPD[SAVE.speed||0]}</button></div>
+   <div class="r"><span>文字の大きさ</span><button onclick="toggleSize(this)">文字: ${SAVE.big?"大":"標準"}</button></div></div>
+  <div class="form"><div class="fh">業務記録のバックアップ</div>
+   <div class="r"><span>記録はこの端末の中にだけ保存されています。機種変更や消去に備えて、控えを取れます。</span></div>
+   <div class="r"><button onclick="backupCopy()">記録の控えを作る（コピー）</button></div>
+   <div class="r"><textarea id="bk" rows="3" style="width:100%;font-size:12px" placeholder="控えを作ると、ここに表示されます。復元するときは、控えをここに貼り付けます。"></textarea></div>
+   <div class="r"><button onclick="backupRestore()">この内容で復元する</button></div><div id="bkm"></div></div>
+  <div class="form"><div class="fh">記録の消去</div><div class="r"><button onclick="manual(0);resetAll()">すべての記録を消す</button></div></div></div></div>`;
+  m.style.display="block"}
+function backupCopy(){const s=JSON.stringify(SAVE);$("bk").value=s;$("bk").select();try{navigator.clipboard.writeText(s).then(()=>toast("控えをコピーしました","g"),()=>{})}catch(e){}}
+function backupRestore(){const msg=x=>$("bkm").innerHTML=`<div class="fb ng"><span class="v">${x}</span></div>`;
+  let o;try{o=JSON.parse($("bk").value)}catch(e){return msg("復元できません。控えの内容が正しく貼り付けられているか確認してください。")}
+  const ok=o&&typeof o==="object"&&o.done&&typeof o.done==="object"&&Object.keys(o.done).every(k=>CASES[k]&&[1,2,3].includes(o.done[k]))&&(o.fee===undefined||typeof o.fee==="number");
+  if(!ok)return msg("この控えは、この作品の記録として読み取れませんでした。");
+  if(!confirm("いまの記録を、この控えの内容で置き換えます。よろしいですか？"))return;
+  SAVE=Object.assign({done:{},fee:0},o);persist();location.reload()}
 function copyCalc(){const L=["損益の通算の計算書　案件"+Q.k.slice(0,2)+"　"+dateStr(Q.k)];R.trace.forEach(t=>{L.push("■"+t.s+"（"+t.o+"）");t.r.forEach(x=>L.push("　"+x[0]+"　"+x[1]))});L.push("総合課税の所得　"+yen(R.totalIncome));
   try{navigator.clipboard.writeText(L.join("\n")).then(()=>toast("計算書をコピーしました","g"),()=>toast("コピーできませんでした","r"))}catch(e){toast("コピーできませんでした","r")}}
 const wtS=wm=>wm>=60?Math.floor(wm/60)+"時間"+(wm%60?wm%60+"分":""):wm+"分";
@@ -153,7 +240,7 @@ function journal(){const m=$("man"),ks=KEYS.filter(k=>SAVE.log&&SAVE.log[k]),L=k
   const sum=(f)=>L.reduce((a,l)=>a+f(l),0);
   m.innerHTML=`<div class="win"><div class="wt"><span>業務日誌</span><button onclick="manual(0)" style="padding:2px 10px;font-size:12px">閉じる</button></div><div class="wb">${ks.length?`<div class="form"><div class="fh">案件ごとの記録</div>${ks.map(k=>`<div class="r"><span>${SAVE.log[k].no}　${shortName(k)}</span><span style="text-align:right;font-size:12px">指摘${SAVE.log[k].find}件　${wtS(SAVE.log[k].wm)}　${yenF(SAVE.log[k].fee)}</span></div>`).join("")}</div>
   <div class="form"><div class="fh">合計</div><div class="r"><span>完了件数</span><span>${ks.length}件</span></div><div class="r"><span>作業時間</span><span>${wtS(sum(l=>l.wm))}</span></div><div class="r"><span>指摘件数</span><span>${sum(l=>l.find)}件</span></div><div class="r"><span>報酬（税別）</span><span>${yenF(sum(l=>l.fee))}</span></div></div>`:`<p class="sub">まだ記録がありません。案件を完了すると、ここに記録されます。</p>`}</div></div>`;m.style.display="block"}
-function askBoss(){Q.asked=(Q.asked||0)+1;
+function askBoss(){Q.asked=(Q.asked||0)+1;saveCur();
   const tr=R.trace.map(t=>`<div class="r" style="background:#f4f7f9"><b>${t.s}</b><span style="font-size:12px;color:var(--dim)">${t.o}</span></div>${t.r.map(x=>`<div class="r"><span>${x[0]}</span><span>${x[1]}</span></div>`).join("")}`).join("");
   $("ask").innerHTML=`<div class="form"><div class="fh">所長の途中経過メモ（相談${Q.asked}回目・作業時間 +20分）</div>${tr||`<div class="r"><span>通算の対象となる処理はありません</span><span></span></div>`}</div>`}
 function bossSubmit(){
@@ -172,11 +259,11 @@ function bossSubmit(){
   else msg="総所得金額は合っている。ただ、繰越額が違う。通算でも引ききれず、残った損失だけが翌年に繰り越せる。";
   $("stage").querySelector(".bar").outerHTML=gauge(Q.hp);
   $("fb").innerHTML=`<div class="fb ng"><span class="v">${rnd(NGS)}差し戻しです。</span>${msg}</div>${Q.hp<=0?`<div class="fb ng"><span class="v">指摘が3件に達したため、所長が案件を引き取りました。</span></div><div class="row2"><button onclick="startCase('${Q.k}')">再作業する</button><button onclick="showBoard()">案件ボードへ</button></div>`:""}`;
-  if(Q.hp<=0){document.querySelectorAll("#stage input").forEach(e=>e.disabled=true);$("sub").disabled=true}
+  if(Q.hp<=0){SAVE.cur=null;persist();document.querySelectorAll("#stage input").forEach(e=>e.disabled=true);$("sub").disabled=true}
 }
 function result(){
   LAST=Q.k;const g=Math.max(1,Q.hp),first=!SAVE.done[Q.k],base=RATE[CASES[Q.k].grp]||15000,fee=base,wm=30+5*Q.gates.length+15*Q.miss+20*(Q.asked||0),wt=wm>=60?Math.floor(wm/60)+"時間"+(wm%60?wm%60+"分":""):wm+"分",d0=dateObj(Q.k),vd=`R9.${d0.getMonth()+1}.${d0.getDate()}`,verdict=["","修正のうえ承認","承認（軽微な修正あり）","承認（修正なし）"][g];
-  SAVE.done[Q.k]=Math.max(SAVE.done[Q.k]||0,g);if(first)SAVE.fee+=fee;SAVE.log=SAVE.log||{};SAVE.log[Q.k]={wm,fee:base,find:FIND[g],no:rno(Q.k)};persist();
+  SAVE.done[Q.k]=Math.max(SAVE.done[Q.k]||0,g);if(first)SAVE.fee+=fee;SAVE.log=SAVE.log||{};SAVE.log[Q.k]={wm,fee:base,find:FIND[g],no:rno(Q.k)};SAVE.cur=null;persist();
   const carry=[];if(R.nextStock>0)carry.push(["上場株式等の譲渡損失",yen(R.nextStock)]);if(R.nextFut>0)carry.push(["先物取引の損失",yen(R.nextFut)]);if(R.nextPure>0)carry.push(["純損失",yen(R.nextPure)]);
   const tr=R.trace.map(t=>`<div class="r" style="background:#f4f7f9"><b>${t.s}</b><span style="font-size:12px;color:var(--dim)">${t.o}</span></div>${t.r.map(x=>`<div class="r"><span>${x[0]}</span><span>${x[1]}</span></div>`).join("")}`).join("");
   const talk=["今回は修正が多かったね。次はもう一度、順序を確認してから進めよう。","よくできた。細かい点は見直しておこう。","完璧だ。このまま任せられるよ。"][g-1];
@@ -190,6 +277,6 @@ function result(){
   setTimeout(()=>snd("stamp"),480);document.querySelectorAll("#stage .form.calc .r").forEach((r,i)=>{const d=1.1+i*.17;r.style.animationDelay=d+"s";if(i<10)setTimeout(()=>snd("msg"),d*1000)});if(first)setTimeout(()=>countUp($("cu"),fee),600);
 }
 
-$("ambl").textContent="環境音: "+(SAVE.amb?"入":"切");$("spdl").textContent="文字速度: "+SPD[SAVE.speed||0];$("sndl").textContent="効果音: "+(SAVE.mute?"切":"入");
+applySize();
 function fx(){}function mark(){}
 showBoard();
