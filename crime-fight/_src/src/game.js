@@ -145,7 +145,7 @@ FX = {
   tech: (a, d) => { d.st.tech++; for (const p of [a, d]) { const t = p.thr && p.thr.tgt; p.thr = null; p.thrownBy = null; p.state = 'block'; p.stun = 16; p.crouchBlock = false; p.atk = null; p.y = 0; p.vy = 0; if (t && t.state === 'thrown') t.state = 'idle'; }
     const s = Math.sign(d.x - a.x) || a.facing; a.vx = -s * 2.6; d.vx = s * 2.6; hitstop = 4; sfx('block'); spark((a.x + d.x) / 2, 1.1, true, true); banner(d, '投げ抜け'); },
   throwHit: (a, d, back) => {
-    const G = MODE === 'G', dmg = Math.round((G ? 14 : MODE === 'S' ? 12 : 18) * (d.punishThrow ? 1.5 : 1)), dir = back ? -a.facing : a.facing, live = game.mode === 'fight' || game.mode === 'training';
+    const G = MODE === 'G', dmg = Math.round((G ? 14 : MODE === 'S' ? 12 : 18) * (d.punishThrow ? 1.5 : 1) * a.ST.atk * d.ST.def), dir = back ? -a.facing : a.facing, live = game.mode === 'fight' || game.mode === 'training';
     if (live) { d.hp = Math.max(0, d.hp - dmg); d.combo = 1; d.comboDmg = dmg; game.lastHit = { by: a, name: back ? '後ろ投げ' : '投げ', dmg, combo: 1, total: dmg }; onScore(a, dmg); a.st.thr++; a.st.dmg += dmg; readWin(a); if (G) { a.tension = Math.min(100, a.tension + 10); d.burst = Math.min(100, d.burst + dmg * .6); } }
     hitstop = 8; shake = .09; sfx('heavy'); spark(d.x, d.y + .6, false, true);
     if (d.hp <= 0 && game.mode === 'fight') { game.finish = 'V'; d.state = 'ko'; d.sf = 0; d.vx = dir * 2.6; d.vy = 2.4; d.y = Math.max(d.y, .01); hitstop = 16; endRound(a, 'ko'); return; }
@@ -301,7 +301,7 @@ function landHit(a, d, h, name, dir, hx, o) {
   if (SF) pr *= d.comboMul || 1;
   d.lastPr = pr;
   const rage = !G && a.rage ? 1.15 : 1;
-  const dmg = Math.max(1, Math.round(h.dmg * pr * (counter ? (SF ? 1.2 : 1.3) : punish ? 1.2 : 1) * rage * (o && o.assist ? .8 : 1))); // ボタン1つで出した必殺技は8割（S の SP・T と G の「必殺」ボタン。コマンドなら等倍）
+  const dmg = Math.max(1, Math.round(h.dmg * pr * (counter ? (SF ? 1.2 : 1.3) : punish ? 1.2 : 1) * rage * (o && o.assist ? .8 : 1) * a.ST.atk * d.ST.def)); // 系統（赤青緑）の攻撃力・受けるダメージ。ボタン1つで出した必殺技は8割（S の SP・T と G の「必殺」ボタン。コマンドなら等倍）
   d.hp = Math.max(0, d.hp - dmg); d.comboDmg = (inCombo ? d.comboDmg : 0) + dmg; d.crouchBlock = d.crouch; d.atk = null;
   if (G) { a.tension = Math.min(100, a.tension + (sup ? 0 : 5)); d.tension = Math.min(100, d.tension + 2); d.burst = Math.min(100, d.burst + dmg * .6); }
   game.lastHit = { by: a, name, dmg, combo: d.combo, total: d.comboDmg }; onScore(a, dmg);

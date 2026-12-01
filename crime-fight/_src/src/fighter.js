@@ -122,12 +122,14 @@ function fitAttackPoses(P) {
   }
   FIT_CACHE.set(P, map); return map;
 }
+/* 系統（DESIGN.md 6-2）。いまは赤の技一式を共用し、速さ・攻撃力・受けるダメージだけ変えた仮の版（青・緑の技はまだない） */
+const STYLES = { red: { label: '赤', sub: '標準', spd: 1, atk: 1, def: 1 }, blue: { label: '青', sub: '速い', spd: 1.15, atk: .95, def: 1.12 }, green: { label: '緑', sub: '重い', spd: .85, atk: 1.15, def: .85 } };
 class Fighter {
   constructor(entry, side) {
-    this.entry = entry; this.side = side; this.name = entry.name; this.P = entry.P;
+    this.entry = entry; this.side = side; this.name = entry.name; this.P = entry.P; this.ST = STYLES[entry.style] || STYLES.red;
     this.R = buildRig(entry.P); S.add(this.R.root); this.fit = fitAttackPoses(entry.P);
     this.full = prepareFull(entry.scene); this.R.root.add(entry.scene);
-    entry.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    entry.scene.traverse(o => { if (o.isMesh && !o.userData.facePlate) { o.castShadow = true; o.frustumCulled = false; } });
     this.moves = (entry.moves || []).map(m => m ? makeMoveDef(m, entry.P) : null);
     this.spMoves = (entry.specials || [null, null, null]).map((m, i) => m ? makeSpDef(m, entry.P, i) : null);
     this.cur = STANCE.slice(); this.tmp = STANCE.slice(); this.burst = 100; this.sa = 0; this.hist = []; this.st = newStats(); this.hab = null; this.reset();
@@ -218,8 +220,8 @@ class Fighter {
       else if (inp.dashF) { this.state = 'dash'; this.sf = 0; }
       else if (inp.d) { if (this.state !== 'crouch') this.sf = 0; this.state = 'crouch'; this.vx = 0; }
       else if (this.state === 'dash' && fw) { this.vx = (G ? 4.4 : SF ? 4 : 3.3) * F2; this.tension = Math.min(100, this.tension + .35); }
-      else if (fw) { this.state = 'walk'; this.vx = (G ? 2.1 : SF ? SFM.walkF : 1.55) * F2; if (G) this.tension = Math.min(100, this.tension + .12); }
-      else if (bk) { this.state = 'walkB'; this.vx = -(G ? 1.6 : SF ? SFM.walkB : 1.2) * F2; }
+      else if (fw) { this.state = 'walk'; this.vx = (G ? 2.1 : SF ? SFM.walkF : 1.55) * F2 * this.ST.spd; if (G) this.tension = Math.min(100, this.tension + .12); }
+      else if (bk) { this.state = 'walkB'; this.vx = -(G ? 1.6 : SF ? SFM.walkB : 1.2) * F2 * this.ST.spd; }
       else { this.state = 'idle'; this.vx = 0; }
     } else if (this.state === 'jump' && canAct) {
       if (G && inp.uE && this.jumps > 0 && this.sf > 5) { this.jumps--; this.jump(fwd, back, 5.0); }

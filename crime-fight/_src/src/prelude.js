@@ -37,10 +37,41 @@ PIX.dims = i => { const w = PIX.levels[i][0]; return [w, Math.round(w / PIX.aspe
 PIX.setLevel = i => { PIX.lvl = i; const [w, h] = PIX.dims(i); PIX.rt.setSize(w, h); PIX.mat.uniforms.res.value.set(w, h); PIX.gap = PIX.face ? Math.round(h * 3 * PIX.face) : 0; R.setSize(w * 3, PIX.face ? h * 6 + PIX.gap : h * 3, false); };
 PIX.setLayout = (aspect, face) => { if (PIX.aspect === aspect && PIX.face === face) return; PIX.aspect = aspect; PIX.face = face; PIX.setLevel(PIX.lvl); };
 PIX.render = () => { R.info.reset(); PIX.mat.uniforms.crt.value = PIX.crt ? 1 : 0; R.setRenderTarget(PIX.rt); R.render(S, cam); PIX.calls = R.info.render.calls; PIX.tris = R.info.render.triangles; R.setRenderTarget(null);
-  if (!PIX.face) { R.render(PIX.scene, PIX.cam); return; }
-  const [w, h] = PIX.dims(PIX.lvl), W3 = w * 3, H3 = h * 3, all = H3 * 2 + PIX.gap;
+  const [w, h] = PIX.dims(PIX.lvl), W3 = w * 3, H3 = h * 3;
+  if (!PIX.face) { R.render(PIX.scene, PIX.cam); PIX.hiFaces([[0, false]], W3, H3); return; }
+  const all = H3 * 2 + PIX.gap;
   R.autoClear = false; R.setViewport(0, 0, W3, all); R.clear();
   R.setViewport(0, 0, W3, H3); R.render(PIX.scene, PIX.cam);
   R.setViewport(0, H3 + PIX.gap, W3, H3); R.render(PIX.scene2, PIX.cam);
-  R.setViewport(0, 0, W3, all); R.autoClear = true; };
+  R.setViewport(0, 0, W3, all); R.autoClear = true; PIX.hiFaces([[0, false], [H3 + PIX.gap, true]], W3, H3); };
+/* 顔の板（layer 2）だけ、仕上がりの画面の解像度（内部の3倍）で上に重ねる。ブラウン管の処理はかからない（顔だけくっきり＝浮いてよい、2026-12-02 利用者）。
+   手前に腕などがあれば隠れるよう、低解像度で描いたときの奥行き（PIX.rt.depthTexture）と比べる（体を描き直さないので軽い）。
+   対面の上（2P）は上下反転して描く。板が場面になければ何もしない */
+PIX.rt.depthTexture = new THREE.DepthTexture(384, 216); PIX.rt.depthTexture.type = THREE.UnsignedIntType;
+PIX.faces = []; PIX._v1 = new THREE.Vector3(); PIX._v2 = new THREE.Vector3(); PIX._v3 = new THREE.Vector3(); PIX._q = new THREE.Quaternion(); PIX._q2 = new THREE.Quaternion(); PIX._up = new THREE.Vector3(0, 1, 0); PIX.faceU = { dep: { value: PIX.rt.depthTexture }, vp: { value: new THREE.Vector4(0, 0, 1, 1) }, flip: { value: 0 }, near: { value: cam.near }, far: { value: cam.far } };
+PIX.faceMat = map => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: Object.assign({ map: { value: map } }, PIX.faceU),
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: '#include <packing>\nuniform sampler2D map; uniform sampler2D dep; uniform vec4 vp; uniform float flip, near, far; varying vec2 vUv;\n' +
+    'void main(){ vec2 s = (gl_FragCoord.xy - vp.xy) / vp.zw; if (flip > .5) s.y = 1. - s.y;\n' +
+    ' float sz = perspectiveDepthToViewZ(texture2D(dep, s).x, near, far), fz = perspectiveDepthToViewZ(gl_FragCoord.z, near, far);\n' +
+    ' if (sz > fz + .03) discard;\n' + // 3cm より手前に何かある（腕・相手の体）→ 隠れる
+    ' gl_FragColor = vec4(texture2D(map, vUv).rgb * .9, 1.); }' });
+PIX.hiFaces = (views, W3, H3) => {
+  let any = false;
+  for (let i = PIX.faces.length - 1; i >= 0; i--) { let o = PIX.faces[i]; const f = o; while (o.parent) o = o.parent; if (o === S && f.visible) { any = true; f.userData.miss = 0; } else if (++f.userData.miss > 600) PIX.faces.splice(i, 1); }
+  if (!any) return;
+  // 横から見る場面が多いので、板は頭の中心からカメラ側へ出し、カメラへ向ける（左右の回転だけ。頭の傾きには付いていかない）
+  for (const f of PIX.faces) { const u = f.userData, p = f.parent; if (!u.c || !p) continue;
+    p.updateWorldMatrix(true, false); const c = PIX._v1.copy(u.c).applyMatrix4(p.matrixWorld), d = PIX._v2.set(cam.position.x - c.x, 0, cam.position.z - c.z).normalize();
+    c.addScaledVector(d, u.r); f.position.copy(p.worldToLocal(PIX._v3.copy(c)));
+    PIX._q.setFromAxisAngle(PIX._up, Math.atan2(d.x, d.z)); p.getWorldQuaternion(PIX._q2); f.quaternion.copy(PIX._q2.invert().multiply(PIX._q)); f.updateMatrixWorld(); }
+  const bg = S.background, pm = cam.projectionMatrix, keep = pm.clone(); S.background = null; R.autoClear = false; R.setScissorTest(true);
+  for (const [y, flip] of views) {
+    R.setViewport(0, y, W3, H3); R.setScissor(0, y, W3, H3); R.clearDepth(); PIX.faceU.vp.value.set(0, y, W3, H3); PIX.faceU.flip.value = flip ? 1 : 0;
+    if (flip) { const e = pm.elements; e[1] *= -1; e[5] *= -1; e[9] *= -1; e[13] *= -1; }
+    cam.layers.set(2); R.render(S, cam);
+    pm.copy(keep);
+  }
+  cam.layers.set(0); S.background = bg; R.setScissorTest(false); R.setViewport(0, 0, W3, PIX.face ? H3 * 2 + PIX.gap : H3); R.autoClear = true;
+};
 PIX.setLevel(0);
