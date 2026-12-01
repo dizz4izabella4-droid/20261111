@@ -452,6 +452,38 @@ main[data-phase="wrap"] > footer { display: block; }
 #next-lesson span { color: #cfe5da; }
 #next-lesson strong { color: #fff; }
 #previous-lesson { background: transparent; border-color: transparent; padding: 8px 14px; }
+
+/* ===== 退屈させない仕組み：確認ゲーム・スタンプ・節目の一言 ===== */
+main[data-phase] > .check, main[data-phase] > .stamp { display: none; }
+main[data-phase="check"] > .check { display: block; margin-top: 14px; padding: 16px 14px 12px; background: #fff; border: 1px solid var(--outline); border-radius: 14px; }
+main[data-phase="wrap"] > .stamp:not([hidden]) { display: flex; }
+.check-kicker { margin: 0 0 4px; font-size: 13px; font-weight: 700; color: #49695a; }
+.check h2 { margin: 0 0 12px; font-size: 18px; line-height: 1.5; }
+.check-slots { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
+.check-slot { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px; border: 2px dashed #bcd2c4; border-radius: 10px; background: #f6faf7; }
+.check-slot.is-filled { border-style: solid; border-color: #7fb398; background: #e4f2ea; animation: chip-pop .32s ease-out; }
+.check-num { flex: 0 0 auto; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: #d3e5da; color: #205b48; font-size: 13px; font-weight: 800; }
+.check-text { font-weight: 700; color: #1d503d; line-height: 1.5; }
+.check-pool { display: grid; gap: 8px; }
+.check-chip { min-height: 48px; padding: 8px 14px; text-align: left; border: 1px solid #c9dccf; border-radius: 10px; background: #fff; color: #24473a; font-size: 15px; font-weight: 700; box-shadow: 0 2px 0 #d5e4da; }
+.check-chip:active { transform: translateY(2px); box-shadow: none; }
+.check-chip.is-wrong { animation: chip-shake .36s ease; border-color: #d9a48f; background: #fff6f1; }
+.check-msg { min-height: 1.6em; margin: 12px 0 0; font-size: 15px; font-weight: 650; color: #3c5a4d; }
+.stamp { align-items: center; gap: 14px; margin-top: 14px; padding: 12px 16px; border: 1px solid #e3d29b; border-radius: 14px; background: #fff8dc; }
+.stamp-badge { flex: 0 0 auto; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; border: 3px solid #c99a2e; color: #a97a14; background: #fffdf3; font-size: 26px; font-weight: 800; transform: rotate(-8deg); }
+.stamp-lines { display: grid; gap: 2px; color: #6b5316; }
+.stamp-lines strong { font-size: 16px; }
+.stamp.pop .stamp-badge { animation: stamp-down .55s cubic-bezier(.2,1.4,.4,1); }
+.stamp-count { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: #49695a; }
+.toc li a { position: relative; }
+.toc li a:has(.stamp-mark) { padding-right: 34px; }
+.stamp-mark { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #b58a22; font-weight: 800; }
+.toast { position: fixed; z-index: 6; bottom: 96px; left: 50%; max-width: min(92vw, 520px); padding: 10px 16px; border-radius: 999px; background: #1d4a3a; color: #fff; font-size: 14px; font-weight: 650; line-height: 1.5; text-align: center; box-shadow: 0 6px 18px #17322744; opacity: 0; transform: translate(-50%,8px); pointer-events: none; transition: opacity .3s ease, transform .3s ease; }
+.toast.show { opacity: 1; transform: translate(-50%,0); }
+@keyframes chip-pop { from { transform: scale(.94); } to { transform: none; } }
+@keyframes chip-shake { 25% { transform: translateX(-6px); } 50% { transform: translateX(6px); } 75% { transform: translateX(-3px); } }
+@keyframes stamp-down { from { transform: rotate(-8deg) scale(2.2); opacity: 0; } to { transform: rotate(-8deg) scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .check-slot.is-filled, .check-chip.is-wrong, .stamp.pop .stamp-badge { animation: none; } .toast { transition: none; } }
 </style>
   <title>数学A 図解教室</title>
 </head>
@@ -469,7 +501,7 @@ main[data-phase="wrap"] > footer { display: block; }
       <label class="filter"><span class="search-icon" aria-hidden="true"></span><input type="search" id="lesson-filter" placeholder="単元を探す" aria-label="単元を探す"></label>
       <nav id="chapters" aria-label="単元の一覧"></nav>
     </div>
-    <div class="side-foot"><button type="button" id="sound-control" class="sound-control" aria-label="効果音" aria-pressed="true">
+    <div class="side-foot"><p class="stamp-count" id="stamp-count"></p><button type="button" id="sound-control" class="sound-control" aria-label="効果音" aria-pressed="true">
           効果音 <span id="sound-state" aria-hidden="true">入</span>
         </button></div>
   </aside>
@@ -482,7 +514,9 @@ main[data-phase="wrap"] > footer { display: block; }
       </div>
       <div class="flow-progress" aria-hidden="true"><i id="flow-bar"></i></div>
     </header>
-    <main id="content" tabindex="-1" data-phase="intro">
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<main id="content" tabindex="-1" data-phase="intro">
+<div class="stamp" id="stamp" hidden></div>
       <section id="hero" class="hero" aria-labelledby="lesson-title">
         <div class="hero-copy">
           <p id="lesson-kicker" class="lesson-kicker"></p>
@@ -611,7 +645,18 @@ main[data-phase="wrap"] > footer { display: block; }
         </div>
       </details>
 
-      <section class="notes" aria-label="まとめと補足">
+      <section class="check" id="check" aria-labelledby="check-title">
+  <p class="check-kicker">ちょっと確認</p>
+  <h2 id="check-title" tabindex="-1">学んだ順に、タップして並べよう</h2>
+  <ol class="check-slots" id="check-slots"></ol>
+  <div class="check-pool" id="check-pool"></div>
+  <p class="check-msg" id="check-msg"></p>
+  <div class="case-navigation">
+    <button type="button" id="skip-check" class="button secondary">あとで</button>
+    <button type="button" id="finish-check" class="button primary" hidden>まとめへ</button>
+  </div>
+</section>
+<section class="notes" aria-label="まとめと補足">
         <article class="note take-away"><h2>この講の要点</h2><p id="summary"></p></article>
         <article class="note caution"><h2>間違えやすいところ</h2><p id="caution"></p></article>
       </section>
@@ -5045,7 +5090,7 @@ function getLocation() {
   const [route, id, step, part] = location.hash.slice(1).split("/");
   const item = route === "lesson" ? ordered.find(entry => entry.id === id) : null;
   const index = Number(step) - 1;
-  if (!item || !Number.isInteger(index) || index < 0 || index >= item.steps.length) return [item || ordered[0],0,0];
+  if (!item || !Number.isInteger(index) || index < 0 || index >= item.steps.length) return [item || resumeItem(),0,0];
   return [item,index,part === "2" ? 1 : 0];
 }
 
@@ -5054,6 +5099,7 @@ function searchText(value) {
 }
 
 function renderToc() {
+  $("stamp-count").textContent = "スタンプ " + stampTotal() + " / " + ordered.length;
   const children = [];
   const words = searchText(query).trim().split(/\s+/).filter(Boolean);
   chapters.forEach((chapter, chapterIndex) => {
@@ -5092,6 +5138,9 @@ function renderToc() {
       link.href = fragment(item);
       if (active.id === item.id) link.setAttribute("aria-current", "page");
       link.append(element("span", "", String(item.number).padStart(2,"0")), element("span", "", item.title));
+      if (stamps[item.id]) {
+        link.append(element("span", "stamp-mark", stamps[item.id] > 1 ? "★" : "✓"));
+      }
       link.addEventListener("click", event => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         if (item.id === active.id && stage === 0 && paragraph === 0) {
@@ -5285,6 +5334,11 @@ function renderStage(animate = false) {
     $("stage-copy").animate(rise,{duration:380,easing:"ease-out"});
     document.querySelector(".lesson-visual").animate(rise,{duration:420,delay:220,easing:"ease-out",fill:"backwards"});
   }
+  if (animate && phase === "walk") {
+    if (stage === 0 && paragraph === 0) cheer("start");
+    else if (stage === active.steps.length - 1 && paragraph === 0) cheer("last");
+    else if (stage === 1 && paragraph === 0) cheer("half");
+  }
   updateFlow();
 }
 
@@ -5418,16 +5472,151 @@ function goToSection(id) {
   target.scrollIntoView({block:"start"});
 }
 
+const stampKey = "math-a-stamps";
+function loadStamps() {
+  try {
+    const value = JSON.parse(localStorage.getItem(stampKey) || "{}");
+    return value && typeof value === "object" ? value : {};
+  } catch {
+    return {};
+  }
+}
+let stamps = loadStamps();
+function stampTotal() {
+  return ordered.filter(entry => stamps[entry.id]).length;
+}
+function resumeItem() {
+  return ordered.find(entry => !stamps[entry.id]) || ordered[0];
+}
+function saveStamp(id, perfect) {
+  const before = stamps[id] || 0;
+  stamps[id] = Math.max(before, perfect ? 2 : 1);
+  try {
+    localStorage.setItem(stampKey, JSON.stringify(stamps));
+  } catch {
+    // 保存できない環境でも、この画面の間は表示する。
+  }
+  return before === 0;
+}
+
+let toastTimer;
+function toast(message) {
+  const node = $("toast");
+  node.textContent = message;
+  node.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => node.classList.remove("show"), 2800);
+}
+const cheered = new Set();
+const cheers = {
+  start: ["図をいっしょに見ていこう。ゆっくりで大丈夫", "まずは図をながめて、どこが動くか見てみよう"],
+  half: ["もう半分まで来たね", "いい調子。次のステップへ進もう"],
+  last: ["最後のステップ。ここまでの流れを思い出しながら", "あと一歩で答えが見えてくるよ"],
+  solve: ["さあ、はじめの事例に当てはめてみよう", "学んだ考え方で、あの困りごとを解決しよう"],
+  check: ["手順をおぼえているかな？", "ひと息ついて、順番を思い出してみよう"],
+  perfect: ["ぴったり！ 手順が身についているね", "完璧。考え方が自分のものになったね"]
+};
+function teacherShort() {
+  const node = document.querySelector(".teacher strong");
+  const name = node ? node.textContent.replace(/^解説\s*/, "").trim().split("・").pop() : "";
+  return name || "先生";
+}
+function cheer(key) {
+  const id = active.id + ":" + key;
+  if (cheered.has(id)) return;
+  cheered.add(id);
+  const pool = cheers[key];
+  toast(teacherShort() + "「" + pool[Math.floor(Math.random() * pool.length)] + "」");
+}
+
+let checkNext = 0;
+let checkMistakes = 0;
+let checkPerfect = false;
+function renderCheck() {
+  const titles = active.steps.map(step => step[0]);
+  checkNext = 0;
+  checkMistakes = 0;
+  checkPerfect = false;
+  $("check-msg").textContent = "";
+  $("finish-check").hidden = true;
+  $("skip-check").hidden = false;
+  const slots = titles.map((_, index) => {
+    const slot = element("li", "check-slot");
+    slot.append(element("span", "check-num", String(index + 1)));
+    return slot;
+  });
+  $("check-slots").replaceChildren(...slots);
+  const order = titles.map((_, index) => index);
+  do {
+    order.sort(() => Math.random() - 0.5);
+  } while (order.every((value, index) => value === index));
+  const chips = order.map(index => {
+    const chip = element("button", "check-chip", titles[index]);
+    chip.type = "button";
+    chip.addEventListener("click", () => pickCheck(index, chip, slots, titles));
+    return chip;
+  });
+  $("check-pool").replaceChildren(...chips);
+}
+function pickCheck(index, chip, slots, titles) {
+  if (index === checkNext) {
+    lessonSound.play("drop");
+    slots[checkNext].append(element("span", "check-text", titles[index]));
+    slots[checkNext].classList.add("is-filled");
+    chip.hidden = true;
+    checkNext += 1;
+    $("check-msg").textContent = "";
+    if (checkNext === slots.length) finishCheck();
+    return;
+  }
+  lessonSound.play("back");
+  checkMistakes += 1;
+  chip.classList.remove("is-wrong");
+  void chip.offsetWidth;
+  chip.classList.add("is-wrong");
+  chip.addEventListener("animationend", () => chip.classList.remove("is-wrong"), {once: true});
+  $("check-msg").textContent = checkMistakes >= 2
+    ? "ヒント：" + (checkNext + 1) + "番目は「" + titles[checkNext].slice(0, 4) + "…」から始まるよ"
+    : "おしい！ 流れを思い出して、もう一度";
+}
+function finishCheck() {
+  checkPerfect = checkMistakes === 0;
+  lessonSound.play("notes");
+  $("check-msg").textContent = checkPerfect ? "ぴったり！ 手順が身についているね" : "できた！ 流れがつながったね";
+  $("skip-check").hidden = true;
+  $("finish-check").hidden = false;
+  if (checkPerfect) cheer("perfect");
+}
+function awardStamp() {
+  const level = checkPerfect ? 2 : 1;
+  const first = saveStamp(active.id, checkPerfect);
+  const total = stampTotal();
+  const badge = element("span", "stamp-badge", (stamps[active.id] || level) > 1 ? "★" : "✓");
+  const lines = element("span", "stamp-lines");
+  lines.append(
+    element("strong", "", first ? "スタンプを獲得！" : "復習できました"),
+    element("span", "", total === ordered.length ? "全" + ordered.length + "講をクリア！" : "これで " + total + " / " + ordered.length + " 講")
+  );
+  $("stamp").replaceChildren(badge, lines);
+  $("stamp").hidden = false;
+  $("stamp").classList.remove("pop");
+  void $("stamp").offsetWidth;
+  $("stamp").classList.add("pop");
+  checkPerfect = false;
+  renderToc();
+}
+
 let phase = "intro";
 
 function flowTotal() {
-  return 4 + active.steps.length * 2 + 2 + 1;
+  return 4 + active.steps.length * 2 + 2 + 1 + 1;
 }
 
 function flowIndex() {
   if (phase === "intro") return introBeat;
   if (phase === "walk") return 4 + stage * 2 + paragraph;
   if (phase === "solve") return 4 + active.steps.length * 2 + (solutionShown ? 1 : 0);
+  if (phase === "check") return 4 + active.steps.length * 2 + 2;
   return flowTotal() - 1;
 }
 
@@ -5439,7 +5628,16 @@ function updateFlow() {
 function setPhase(next, {scroll = true, draw = true, focus = true} = {}) {
   phase = next;
   $("content").dataset.phase = next;
-  if (next === "solve") $("case-solution").open = true;
+  if (next === "solve") {
+    $("case-solution").open = true;
+    cheer("solve");
+  }
+  if (next === "check") {
+    renderCheck();
+    cheer("check");
+  }
+  if (next === "wrap") awardStamp();
+  else $("stamp").hidden = true;
   if (next === "walk" && draw) {
     if (activityMode) renderMode();
     else renderStage(true);
@@ -5505,9 +5703,17 @@ $("advance-solution").addEventListener("click", () => {
     lessonSound.play("forward");
     renderSolution(true);
   } else {
-    lessonSound.play("notes");
-    setPhase("wrap");
+    lessonSound.play("forward");
+    setPhase("check");
   }
+});
+$("skip-check").addEventListener("click", () => {
+  lessonSound.play("page");
+  setPhase("wrap");
+});
+$("finish-check").addEventListener("click", () => {
+  lessonSound.play("notes");
+  setPhase("wrap");
 });
 $("back-to-explanation").addEventListener("click", () => {
   lessonSound.play("back");
@@ -5543,6 +5749,7 @@ $("next-step").addEventListener("click", () => {
 });
 window.addEventListener("hashchange", () => syncLocation());
 syncLocation(true);
+if (!location.hash && active !== ordered[0]) toast("前回の続きから始めます（" + active.title + "）");
 </script>
 </body>
 </html>
