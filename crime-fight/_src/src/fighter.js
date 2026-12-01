@@ -337,7 +337,7 @@ class Fighter {
     if (s === 'throw') { const t = this.thr, k = t && t.tgt ? 1 : t ? (t.f < 6 ? ease(t.f / 6) : t.f < 10 ? 1 : 1 - ease((t.f - 10) / 22)) : 0; if (t && t.tgt && t.hold > 18) return lerpA(T, POSES.grab, POSES.upper, ease(Math.min(1, (t.hold - 18) / 6))); return lerpA(T, STANCE, POSES.grab, k); }
     if (s === 'thrown') return lerpA(T, POSES.hit, POSES.airhit, ease(Math.min(1, this.sf / 20)));
     if (s === 'burst') return lerpA(T, POSES.crouch, POSES.burst, ease(Math.min(1, this.sf / 7)));
-    if (s === 'hit') return lerpA(T, STANCE, this.air ? POSES.airhit : this.crouchBlock ? POSES.hitlow : POSES.hit, Math.min(1, (this.air ? 1 : this.stun / 8)));
+    if (s === 'hit') return lerpA(T, STANCE, this.air ? POSES.airhit : this.crouchBlock ? POSES.hitlow : POSES.hit, Math.min(1, (this.air ? 1 : this.stun / 8)) * (this.air ? 1 : [.45, .7, 1.15, 1, 1.25][this.hitTier || 0])); // 強い技ほど深くのけぞる
     if (s === 'block') return lerpA(T, this.crouchBlock ? POSES.cguard : POSES.guard, POSES.guard, 0);
     if (s === 'down' || s === 'ko') return lerpA(T, POSES.airhit, POSES.down, ease(Math.min(1, this.sf / 20)));
     if (s === 'win') return lerpA(T, STANCE, POSES.win, ease(Math.min(1, this.sf / 25)));
@@ -358,7 +358,7 @@ class Fighter {
     applyPose(this.R, this.cur, this.y);
     const r = this.R.root; r.position.set(this.x, 0, LANE_Z);
     const ty = this.facing > 0 ? Math.PI / 2 : -Math.PI / 2; r.rotation.y += (ty - r.rotation.y) * .35;
-    if (hitstop > 0 && (this.state === 'hit' || this.state === 'block' || this.crumple)) r.position.x += (Math.random() - .5) * .05; // 当たった瞬間の揺れ
+    if (hitstop > 0 && (this.state === 'hit' || this.state === 'block' || this.crumple)) r.position.x += (Math.random() - .5) * (.03 + .03 * (this.hitTier || 0)); // 当たった瞬間の揺れ（強いほど大きい）
     const full = this.full; rigTargets(full, this.R); let hips = full.hipsLocal;
     const a = this.atk;
     if (this.state === 'attack' && a && a.def.mocap) {

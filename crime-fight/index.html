@@ -1578,7 +1578,7 @@ class Fighter {
     if (s === 'throw') { const t = this.thr, k = t && t.tgt ? 1 : t ? (t.f < 6 ? ease(t.f / 6) : t.f < 10 ? 1 : 1 - ease((t.f - 10) / 22)) : 0; if (t && t.tgt && t.hold > 18) return lerpA(T, POSES.grab, POSES.upper, ease(Math.min(1, (t.hold - 18) / 6))); return lerpA(T, STANCE, POSES.grab, k); }
     if (s === 'thrown') return lerpA(T, POSES.hit, POSES.airhit, ease(Math.min(1, this.sf / 20)));
     if (s === 'burst') return lerpA(T, POSES.crouch, POSES.burst, ease(Math.min(1, this.sf / 7)));
-    if (s === 'hit') return lerpA(T, STANCE, this.air ? POSES.airhit : this.crouchBlock ? POSES.hitlow : POSES.hit, Math.min(1, (this.air ? 1 : this.stun / 8)));
+    if (s === 'hit') return lerpA(T, STANCE, this.air ? POSES.airhit : this.crouchBlock ? POSES.hitlow : POSES.hit, Math.min(1, (this.air ? 1 : this.stun / 8)) * (this.air ? 1 : [.45, .7, 1.15, 1, 1.25][this.hitTier || 0])); // 強い技ほど深くのけぞる
     if (s === 'block') return lerpA(T, this.crouchBlock ? POSES.cguard : POSES.guard, POSES.guard, 0);
     if (s === 'down' || s === 'ko') return lerpA(T, POSES.airhit, POSES.down, ease(Math.min(1, this.sf / 20)));
     if (s === 'win') return lerpA(T, STANCE, POSES.win, ease(Math.min(1, this.sf / 25)));
@@ -1599,7 +1599,7 @@ class Fighter {
     applyPose(this.R, this.cur, this.y);
     const r = this.R.root; r.position.set(this.x, 0, LANE_Z);
     const ty = this.facing > 0 ? Math.PI / 2 : -Math.PI / 2; r.rotation.y += (ty - r.rotation.y) * .35;
-    if (hitstop > 0 && (this.state === 'hit' || this.state === 'block' || this.crumple)) r.position.x += (Math.random() - .5) * .05; // 当たった瞬間の揺れ
+    if (hitstop > 0 && (this.state === 'hit' || this.state === 'block' || this.crumple)) r.position.x += (Math.random() - .5) * (.03 + .03 * (this.hitTier || 0)); // 当たった瞬間の揺れ（強いほど大きい）
     const full = this.full; rigTargets(full, this.R); let hips = full.hipsLocal;
     const a = this.atk;
     if (this.state === 'attack' && a && a.def.mocap) {
@@ -1739,7 +1739,14 @@ function sfx(kind) {
   const noise = (dur, f, q, vol) => { const b = a.createBuffer(1, a.sampleRate * dur | 0, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
     const s = a.createBufferSource(); s.buffer = b; const fl = a.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = f; fl.Q.value = q; const gg = a.createGain(); gg.gain.value = vol; s.connect(fl); fl.connect(gg); gg.connect(g); s.start(t); };
   const tone = (f1, f2, dur, vol, type) => { const o = a.createOscillator(); o.type = type || 'sine'; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur); const gg = a.createGain(); gg.gain.setValueAtTime(vol, t); gg.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(gg); gg.connect(g); o.start(t); o.stop(t + dur); };
-  if (kind === 'hit') { noise(.12, 900, .8, .9); tone(160, 50, .16, .8); }
+  // 打撃音は強さの段（hit0＝弱 … hit4＝超必殺）。強いほど低音が重く長い。カウンターは金属的な高音を重ねる（hitC）
+  if (kind === 'hit0') { noise(.06, 2600, 1, .7); tone(240, 120, .07, .45); }
+  else if (kind === 'hit1') { noise(.1, 1400, .9, .9); tone(170, 70, .14, .8); }
+  else if (kind === 'hit2') { noise(.18, 800, .7, 1.1); tone(120, 38, .28, 1.1); tone(70, 30, .35, .8); }
+  else if (kind === 'hit3') { noise(.2, 700, .6, 1.1); tone(130, 40, .3, 1); tone(400, 120, .2, .3, 'triangle'); }
+  else if (kind === 'hit4') { noise(.4, 500, .5, 1.2); tone(100, 28, .55, 1.2); tone(60, 25, .6, .9); }
+  else if (kind === 'hitC') { tone(1900, 1300, .12, .22, 'square'); noise(.08, 4200, 2, .4); }
+  else if (kind === 'hit') { noise(.12, 900, .8, .9); tone(160, 50, .16, .8); }
   else if (kind === 'heavy') { noise(.18, 600, .7, 1); tone(120, 35, .25, 1); }
   else if (kind === 'block') { noise(.06, 2600, 2, .5); tone(700, 400, .05, .15, 'square'); }
   else if (kind === 'swing') noise(.1, 1800, 1.2, .12);
@@ -1832,12 +1839,12 @@ const sparks = [];
 const sparkTex = (() => { const k = document.createElement('canvas'); k.width = k.height = 64; const g = k.getContext('2d'); const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.3, 'rgba(255,240,180,.9)'); r.addColorStop(1, 'rgba(255,160,40,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(k); })();
 /* 演出の絵（assets/ui。ChatGPT 製）。読み込めるまでは丸い光で代用 */
 const FXT = {}; { const L = new THREE.TextureLoader(); ['hit', 'ink_green', 'ink_cyan', 'guard'].forEach(k => L.load('assets/ui/fx_' + k + '.png', t => { t.encoding = THREE.sRGBEncoding; FXT[k] = t; })); }
-function spark(x, y, blocked, big, col, flip) {
+function spark(x, y, blocked, big, col, flip, scale) {
   const kind = blocked ? 'guard' : col === 0x9cff6a ? 'ink_green' : (col === 0x40ff90 || col === 0x5ad8ff || col === 0x40ffd0) ? 'ink_cyan' : 'hit', tex = FXT[kind];
   const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex || sparkTex, color: tex ? (kind === 'hit' && col ? col : 0xffffff) : col || (blocked ? 0x9fd8ff : 0xffffff), transparent: true, depthTest: false, blending: kind === 'hit' || !tex ? THREE.AdditiveBlending : THREE.NormalBlending }));
   if (tex && kind !== 'guard') m.material.rotation = Math.random() * Math.PI * 2;
   const s = tex ? (kind === 'guard' ? (big ? .9 : .6) : kind === 'hit' ? (big ? 1.1 : .7) : (big ? 1.3 : .6)) : big ? .8 : blocked ? .35 : .5;
-  m.position.set(x, y, LANE_Z + .15); m.userData = { t: 0, s, flip: flip ? -1 : 1, life: big ? .34 : .24 }; m.renderOrder = 20; S.add(m); sparks.push(m);
+  m.position.set(x, y, LANE_Z + .15); m.userData = { t: 0, s: s * (scale || 1), flip: flip ? -1 : 1, life: (big ? .34 : .24) * Math.min(1.6, scale || 1) }; m.renderOrder = 20; S.add(m); sparks.push(m);
 }
 /* 横のバナー（その人の側に出る帯）。f が P1 なら左、P2 なら右 */
 function banner(f, t, cls) {
@@ -1940,6 +1947,14 @@ function drawBoxes() {
   for (const q of PROJ) { if (q.p.box) { const b = q.p.box, hw = b.w / 2 * BR; rect(q.x - hw, q.x + hw, b.y0 * BR, b.y1 * BR, 'rgba(255,60,60,1)', 'rgba(255,60,60,.3)'); } else rect(q.x - .38 + .27, q.x + .38 - .27, q.y - .2, q.y + .2, 'rgba(255,60,60,1)', 'rgba(255,60,60,.25)', true); }
 }
 const PUSH_K = 1 / (DT * (1 / (1 - .82))); // 食らい・ガード中は毎フレーム速さが0.82倍になる → 押し戻しの距離（m）を初速に直す係数
+/* ---------- 手ごたえ：技の強さの段（0 弱・1 中・2 強・3 必殺・4 超必殺）で、止まる時間・揺れ・カメラ・火花・音・のけぞりを変える ----------
+   止まる時間は両者とも止まるので、有利不利（フレーム）は変わらない */
+const HIT_STOP = [7, 10, 13, 12, 20], GUARD_STOP = [5, 7, 9, 9, 12], SHAKE = [.012, .03, .065, .055, .12], SPARK_S = [.7, 1, 1.4, 1.25, 1.7];
+let camKick = 0; // カメラを一瞬寄せる量（updateCamera で減っていく）
+function hitTier(a, h, o) {
+  if (o && o.super) return 4; const d = a.atk && a.state === 'attack' ? a.atk.def : null; if ((d && (d.sa)) ) return 4; if ((o && (o.sp || o.proj)) || (d && d.sp)) return 3;
+  const th = MODE === 'T' ? [7, 11] : MODE === 'G' ? [5, 9] : [5, 8], dm = h.dmg || 0; return dm >= th[1] ? 2 : dm >= th[0] ? 1 : 0;
+}
 function checkHit(a, d) {
   const at = a.atk; if (!at || a.state !== 'attack') return;
   const def = at.def;
@@ -1978,7 +1993,7 @@ function landHit(a, d, h, name, dir, hx, o) {
   const remain = a.atk && a.state === 'attack' ? a.atk.def.total - a.atk.f : 0; // 攻撃側の残りフレーム（有利不利の表示用）
   if (blocked) {
     const just = d.jgT > 0; d.jgT = 0;
-    d.state = 'block'; d.stun = just ? Math.max(1, Math.round(h.bs * .4)) : h.bs; d.crouchBlock = d.crouch; d.vx = h.pushB != null ? dir * h.pushB * BR * PUSH_K * (just ? .5 : 1) : dir * (h.push * (just ? 1.6 : 3.2) + .6); hitstop = 3; sfx('block'); spark(hx, hy, true, just, just ? 0xffffff : 0, dir > 0);
+    const tierB = hitTier(a, h, o); d.hitTier = tierB; d.state = 'block'; d.stun = just ? Math.max(1, Math.round(h.bs * .4)) : h.bs; d.crouchBlock = d.crouch; d.vx = h.pushB != null ? dir * h.pushB * BR * PUSH_K * (just ? .5 : 1) : dir * (h.push * (just ? 1.6 : 3.2) + .6); hitstop = GUARD_STOP[tierB]; shake = Math.max(shake, SHAKE[tierB] * .35); sfx('block'); spark(hx, hy, true, just, just ? 0xffffff : 0, dir > 0, SPARK_S[tierB] * .9);
     if (just) { banner(d, 'JUST GUARD', 'jg'); if (G) d.tension = Math.min(100, d.tension + 6); }
     else if (SF && d.burnout) { d.hp = Math.max(0, d.hp - Math.max(1, Math.round(h.dmg * .2))); if (d.hp <= 0 && game.mode === 'fight') { game.finish = 'C'; d.state = 'ko'; d.sf = 0; d.vx = dir * 2.6; d.vy = 2.4; d.y = .01; hitstop = 16; endRound(a, 'ko'); return 'block'; } d.hp = Math.max(1, d.hp); }
     else if (h.chip && d.hp > 1) d.hp = Math.max(1, d.hp - h.chip);
@@ -2022,21 +2037,30 @@ function landHit(a, d, h, name, dir, hx, o) {
     d.state = 'hit'; d.air = false; d.crumple = true; d.stun = 56; d.vx = atWall ? 0 : dir * .6; hitstop = 12; shake = .1; sfx('heavy'); banner(a, punish || counter ? 'PUNISH COUNTER' : 'CRUSH', 'ct');
   } else if (MODE === 'T' && atWall && !d.wallSplat && !dAir && (h.down || dmg >= 10)) { // 壁やられ（T）
     d.wallSplat = true; d.state = 'hit'; d.air = false; d.stun = 40; d.vx = 0; hitstop = 10; shake = .08; sfx('heavy'); banner(a, 'WALL SPLAT', 'ct');
-  } else if (h.down && !dAir) { d.state = 'down'; d.stun = G ? 34 : 50; d.air = true; d.vx = dir * (h.push * 4 + 1); d.vy = 2.0; d.y = .01; hitstop = 8; shake = .07; sfx('heavy'); }
+  } else if (h.down && !dAir) { d.state = 'down'; d.stun = G ? 34 : 50; d.air = true; d.vx = dir * (h.push * 4 + 1); d.vy = 2.0; d.y = .01; hitstop = 8; shake = .07; }
   else if (SF && dAir && !h.launch && !(o && (o.sp || o.super || proj))) { // 通常技で空中の相手を叩くと空中で立て直す
-    d.jug = (d.jug || 0) + 1; d.state = 'hit'; d.air = true; d.airReset = true; d.vy = 2.6; d.vx = dir * 1.2; d.stun = 12; hitstop = 5; sfx('hit');
+    d.jug = (d.jug || 0) + 1; d.state = 'hit'; d.air = true; d.airReset = true; d.vy = 2.6; d.vx = dir * 1.2; d.stun = 12; hitstop = 5;
   }
   else if (h.launch || dAir) {
     if (SF && dAir) d.jug = (d.jug || 0) + 1;
     d.state = 'hit'; d.air = true; d.vy = h.launch ? (G ? 6.6 : 5.4) : Math.max(d.vy, (G ? 3.4 : 2.4) - d.combo * .05); d.y = Math.max(d.y, .02);
     d.vx = dir * (h.launch ? .3 : h.push * 1.5 + .3); d.stun = h.launch ? Math.max(20, 40 - d.combo * 2) : Math.max(12, (h.hs || 18) + 4 - d.combo * 1.5);
     if (G && (dmg >= 9 || sup) && Math.abs(d.x) > STAGE_R - .6 && !d.wallBounced) { d.wallBounced = true; d.vx = -dir * 2.2; d.vy = 4.6; banner(a, 'WALL BOUNCE'); }
-    hitstop = h.launch ? 9 : 6; shake = .04; sfx(dmg >= 9 ? 'heavy' : 'hit');
+    hitstop = h.launch ? 9 : 6; shake = .04;
   } else {
-    d.state = 'hit'; d.air = false; d.stun = Math.max(8, (h.hs || 16) + (counter ? (SF ? 2 : 6) : 0) + (punish ? 4 : 0) + (a.atk && a.atk.dr ? a.atk.dr : 0) + (SF && o && o.late > 0 ? Math.min(o.late, 6) : 0) - (G ? d.combo : 0)); d.vx = h.pushH != null ? dir * h.pushH * BR * PUSH_K : dir * (h.push * 3.2 + .5); hitstop = counter ? 8 : 5; shake = .03; sfx(dmg >= 10 ? 'heavy' : 'hit');
+    d.state = 'hit'; d.air = false; d.stun = Math.max(8, (h.hs || 16) + (counter ? (SF ? 2 : 6) : 0) + (punish ? 4 : 0) + (a.atk && a.atk.dr ? a.atk.dr : 0) + (SF && o && o.late > 0 ? Math.min(o.late, 6) : 0) - (G ? d.combo : 0)); d.vx = h.pushH != null ? dir * h.pushH * BR * PUSH_K : dir * (h.push * 3.2 + .5); hitstop = counter ? 8 : 5; shake = .03;
   }
   if (DEV || game.mode === 'training') game.lastHit.adv = d.state === 'down' ? 'ダウン（起き上がりまで ' + (d.stun + 20 - remain >= 0 ? '+' : '') + (d.stun + 20 - remain) + 'F）' : d.air ? '浮き' : d.stun - remain;
-  spark(hx, hy, false, counter || dmg >= 12);
+  { // 手ごたえ（強さの段）。ドライブインパクトのクラッシュなど、もっと長い値が入っていればそちらを使う
+    const tier = hitTier(a, h, o); d.hitTier = tier;
+    hitstop = Math.max(hitstop, HIT_STOP[tier] + (counter ? 3 : 0) + (punish ? 6 : 0));
+    shake = Math.max(shake, SHAKE[tier] * (counter || punish ? 1.6 : 1));
+    if (tier >= 2 || counter || punish) camKick = Math.max(camKick, punish && tier >= 2 ? .16 : counter || punish ? .09 : tier >= 4 ? .14 : .06);
+    if (punish && tier >= 2 && !slowMoT) slowMoT = 16; // 強攻撃のパニッシュカウンターは短いスロー
+    sfx('hit' + tier); if (counter || punish) sfx('hitC');
+    spark(hx, hy, false, counter || tier >= 2, 0, dir < 0, SPARK_S[tier] * (counter || punish ? 1.2 : 1));
+    if (tier >= 2) spark(hx, hy, false, true, 0xfff2c0, dir > 0, SPARK_S[tier] * 1.6); // 強い技は衝撃の輪を重ねる
+  }
   if (counter) banner(a, 'COUNTER', 'ct'); else if (punish && !d.crumple) banner(a, 'PUNISH COUNTER', 'ct');
   if (!proj && Math.abs(d.x) >= STAGE_R - .01 && !dAir) a.vx = -dir * 1.4;
   return 'hit';
@@ -2300,6 +2324,7 @@ function updateCamera() {
   const G = MODE === 'G', asp = cam.aspect;
   let d = Math.max(G ? 3.3 : 2.95, Math.min(G ? 4.8 : 4.4, (G ? 2.6 : 2.2) + sep * .6 + my * .5)); if (asp < 1) d *= Math.min(1.25, 1 / asp); else if (asp < 1.5) d *= Math.min(2, 1.5 / asp); // 縦画面は画角を広げている（resize）ので引きすぎない
   if (superT > 0 && superWho) { mx = superWho.x; d = 2.2; my = superWho.y; }
+  if (camKick > .002) { d *= 1 - camKick; camKick *= .88; } else camKick = 0;
   camPos.lerp(new THREE.Vector3(mx, 1.2 + d * .07 + my * .5, LANE_Z + d), superT > 0 ? .2 : .08); camLook.lerp(new THREE.Vector3(mx, .88 + my * .6, LANE_Z), .1);
   cam.position.copy(camPos); if (shake > 0) { cam.position.x += (Math.random() - .5) * shake; cam.position.y += (Math.random() - .5) * shake; shake *= .85; if (shake < .002) shake = 0; }
   cam.lookAt(camLook);
