@@ -128,7 +128,7 @@
 
     var out = [], seen = {};
     list.forEach(function (w) {
-      var g = w.group && w.group !== 'lab-experimental' && GROUPS[w.group]; // 自分の階層の作品は並べ、下の枠（lab-fight）だけ1枚にまとめる
+      var g = w.group && w.group !== 'lab-experimental' && GROUPS[w.group]; // 自分の階層の作品は並べ、下の枠があれば1枚にまとめる
       if (!g) { out.push(w); return; }
       if (seen[w.group]) return;
       seen[w.group] = true;
@@ -246,7 +246,7 @@
   IZ.load().then(function (d) {
     repo = d.repo;
     catalog = d.works.filter(function (w) { return w.gallery; });
-    all = d.works.filter(function (w) { return w.gallery && (w.group === 'lab-experimental' || w.group === 'lab-fight'); });
+    all = d.works.filter(function (w) { return w.gallery && w.group === 'lab-experimental'; });
     all.forEach(function (w) { w._h = hay(w); });
     $('total').textContent = 'ぜんぶで ' + all.length + ' 作品';
     render();
