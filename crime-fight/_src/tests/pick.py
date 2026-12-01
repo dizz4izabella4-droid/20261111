@@ -25,7 +25,13 @@ async def run(b, vs, W, H, tag):
   r = {'tag': tag}
   # 1P：男性素体＋顔写真・青 ／ 2P：男性素体（顔なし）・緑
   await pg.evaluate("document.querySelector('.pk[data-p=p1] [data-k=male]').click()"); await pg.wait_for_function("CF_DEBUG.ENT.p1 && CF_DEBUG.ENT.p1.kind==='male'", timeout=60000)
-  if FACE: await pg.set_input_files('#ff1', FACE); await pg.wait_for_function("CF_DEBUG.ENT.p1.face", timeout=30000)
+  if FACE:
+    await pg.set_input_files('#ff1', FACE); await pg.wait_for_selector('#crop.on', timeout=30000)
+    # 切り抜き：枠を右下へずらし、角で少し大きくしてから決定
+    bb = await (await pg.query_selector('#cropBox')).bounding_box(); await pg.mouse.move(bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2); await pg.mouse.down(); await pg.mouse.move(bb['x'] + bb['width'] / 2 + 20, bb['y'] + bb['height'] / 2 + 15, steps=4); await pg.mouse.up()
+    hb = await (await pg.query_selector('#cropHandle')).bounding_box(); await pg.mouse.move(hb['x'] + 10, hb['y'] + 10); await pg.mouse.down(); await pg.mouse.move(hb['x'] + 30, hb['y'] + 40, steps=4); await pg.mouse.up()
+    r['crop'] = await pg.evaluate("(()=>{const b=document.getElementById('cropBox');return [b.style.left,b.style.top,b.style.width,b.style.height]})()")
+    await pg.screenshot(path=f'{OUT}/pick_{tag}_crop.png'); await pg.click('#cropOk'); await pg.wait_for_function("CF_DEBUG.ENT.p1.face", timeout=30000)
   await pg.evaluate("document.querySelector('.pk[data-p=p1] [data-s=blue]').click()")
   await pg.evaluate("document.querySelector('.pk[data-p=p2] [data-k=male]').click()"); await pg.wait_for_function("CF_DEBUG.ENT.p2 && CF_DEBUG.ENT.p2.kind==='male'", timeout=60000)
   await pg.evaluate("document.querySelector('.pk[data-p=p2] [data-s=green]').click()"); await pg.wait_for_timeout(300)

@@ -116,11 +116,34 @@ document.querySelectorAll('.pk button').forEach(b => b.onclick = async () => {
   else if (b.dataset.f === 'del') { pk.face = null; try { localStorage.removeItem('crimeFight.face.' + k); } catch (e) { } await pickSample(k); }
   drawTitle();
 });
-/* 顔写真：中央を縦長に切り抜き、高さ 320px の JPEG にして保存（localStorage crimeFight.face.p1 / p2） */
+/* 顔写真の切り抜き：写真の上に縦長の枠（顔の板と同じ縦横比）を出し、ドラッグで動かす・右下の角で大きさを変える。
+   決定で { x, y, w, h }（元画像の座標）、やめる・戻るで null */
+function cropFace(img) {
+  return new Promise(done => {
+    const ov = $('crop'), cv = $('cropCv'), box = $('cropBox'), A = FACE_ASPECT;
+    ov.classList.add('on');
+    const maxW = Math.min(innerWidth - 24, 560), maxH = innerHeight - 200, k = Math.min(maxW / img.width, maxH / img.height), W = Math.round(img.width * k), H = Math.round(img.height * k);
+    cv.width = W; cv.height = H; cv.getContext('2d').drawImage(img, 0, 0, W, H);
+    let h = Math.min(H, W / A) * .7, w = h * A, x = (W - w) / 2, y = (H - h) / 2;
+    const draw = () => { box.style.left = x + 'px'; box.style.top = y + 'px'; box.style.width = w + 'px'; box.style.height = h + 'px'; };
+    const fit = () => { h = Math.max(30, Math.min(h, H, W / A)); w = h * A; x = Math.max(0, Math.min(x, W - w)); y = Math.max(0, Math.min(y, H - h)); draw(); };
+    let drag = null;
+    box.onpointerdown = e => { e.preventDefault(); box.setPointerCapture(e.pointerId); drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x, y, w, h, size: e.target.id === 'cropHandle' }; };
+    box.onpointermove = e => { if (!drag || e.pointerId !== drag.id) return; const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+      if (drag.size) { h = Math.max(drag.h + dy, (drag.w + dx) / A); } else { x = drag.x + dx; y = drag.y + dy; } fit(); };
+    box.onpointerup = box.onpointercancel = () => { drag = null; };
+    const end = r => { ov.classList.remove('on'); $('cropOk').onclick = $('cropNo').onclick = null; done(r); };
+    $('cropOk').onclick = () => end({ x: x / k, y: y / k, w: w / k, h: h / k });
+    $('cropNo').onclick = () => end(null);
+    fit();
+  });
+}
+/* 顔写真：枠で切り抜き、高さ 320px の JPEG にして保存（localStorage crimeFight.face.p1 / p2） */
 ['1', '2'].forEach(n => { const inp = $('ff' + n), k = 'p' + n; inp.onchange = () => { const f = inp.files[0]; inp.value = ''; if (!f) return;
   const img = new Image(), u = URL.createObjectURL(f);
-  img.onload = async () => { URL.revokeObjectURL(u); const H = 320, Wd = Math.round(H * FACE_ASPECT), c = document.createElement('canvas'); c.width = Wd; c.height = H;
-    const s = Math.max(Wd / img.width, H / img.height), dw = img.width * s, dh = img.height * s; c.getContext('2d').drawImage(img, (Wd - dw) / 2, (H - dh) / 2, dw, dh);
+  img.onload = async () => { URL.revokeObjectURL(u); const sel = await cropFace(img); if (!sel) return; // 切り抜く範囲（元画像の座標）。やめたら何もしない
+    const H = 320, Wd = Math.round(H * FACE_ASPECT), c = document.createElement('canvas'); c.width = Wd; c.height = H;
+    c.getContext('2d').drawImage(img, sel.x, sel.y, sel.w, sel.h, 0, 0, Wd, H);
     const url = c.toDataURL('image/jpeg', .85); PICK[k].face = url; try { localStorage.setItem('crimeFight.face.' + k, url); } catch (e) { $('st').textContent = '顔写真を保存できませんでした（このあいだだけ使えます）'; }
     PICK[k].kind = 'male'; savePick(k); await pickSample(k); drawTitle(); };
   img.onerror = () => { URL.revokeObjectURL(u); $('st').textContent = '画像を読めませんでした'; }; img.src = u; }; });
@@ -412,6 +435,7 @@ function faceTick() {
 /* 戻るボタン：開いている画面のうち、いちばん上のものを閉じる・ひとつ前へ戻る */
 function backTarget() {
   const on = id => { const e = $(id); return e && e.classList.contains('on'); }, b = document.body;
+  if (on('crop')) return () => $('cropNo').click();
   if (on('ov-moves')) return () => $('mvClose').click();
   if (on('ov-pause')) return () => $('pzResume').click();
   if (on('smpl')) return () => $('smpl').classList.remove('on');
