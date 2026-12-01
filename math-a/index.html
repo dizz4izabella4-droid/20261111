@@ -392,6 +392,66 @@ footer a { text-underline-offset: 3px; }
   .sidebar { transition: none; }
 }
 
+
+/* ===== 視線の動線：1画面に1つの場面だけを見せる（事件→図解→解決→まとめ） ===== */
+main:focus { outline: none; }
+.flow-progress { height: 4px; background: #e1ebe4; }
+.flow-progress i { display: block; width: 0; height: 100%; background: #205b48; border-radius: 0 3px 3px 0; transition: width .5s ease; }
+.side-foot { padding: 10px 16px 14px; border-top: 1px solid var(--outline); }
+.side-foot .sound-control { margin: 0; min-height: 40px; }
+
+main[data-phase] > .hero,
+main[data-phase] > .case-intro,
+main[data-phase] > .foundation-review,
+main[data-phase] > .walk,
+main[data-phase] > .case-solution,
+main[data-phase] > .notes,
+main[data-phase] > .extras,
+main[data-phase] > .lesson-navigation,
+main[data-phase] > footer { display: none; }
+main[data-phase="intro"] > .hero { display: flex; min-height: 104px; padding-top: 12px; padding-bottom: 12px; }
+main[data-phase="intro"] > .case-intro { display: block; }
+main[data-phase="intro"] > .foundation-review:not(.is-later) { display: block; }
+main[data-phase="walk"] > .walk { display: block; }
+main[data-phase="solve"] > .case-solution { display: block; margin-top: 14px; }
+main[data-phase="wrap"] > .notes { display: grid; margin-top: 14px; }
+main[data-phase="wrap"] > .extras:not(:empty) { display: block; }
+main[data-phase="wrap"] > .lesson-navigation { display: flex; flex-direction: column-reverse; margin-top: 16px; }
+main[data-phase="wrap"] > footer { display: block; }
+
+/* ボタン：進む＝主ボタン1つ、戻る＝控えめな文字だけ */
+.button.secondary { background: transparent; border-color: transparent; color: #49695a; }
+.button.secondary:hover:enabled { background: #eef5f0; }
+.button.primary { min-height: 48px; padding-inline: 22px; font-size: 15px; }
+.button.primary::after { content: " →"; }
+.stage-navigation, .case-navigation { justify-content: space-between; align-items: center; flex-wrap: nowrap; }
+
+/* 図解の場面 */
+.walk .section-heading { margin: 14px 0 8px; justify-content: flex-start; }
+.walk .stage-buttons { display: none !important; }
+.walk .lesson-panel { display: flex; flex-direction: column; }
+.walk .diagram-toolbar { order: 3; justify-content: center; border-bottom: 0; border-top: 1px solid #e6eee8; padding: 2px 10px; }
+.walk .diagram-toolbar .mode-button[aria-pressed="true"] { display: none; }
+.walk .diagram-toolbar .mode-button { min-height: 40px; font-size: 14px; color: #3c6552; text-decoration: underline; text-underline-offset: 4px; }
+.walk #read-navigation, .walk #activity-navigation { order: 4; }
+.visual-switch .mode-button { font-size: 13px; }
+.walk .diagram-toolbar .mode-button { border: 0; background: none; }
+
+/* 解決の場面 */
+.case-solution > summary { display: none; }
+.case-solution-body { padding-top: 14px; }
+.case-solution-body p { font-size: 17px; }
+
+/* まとめの場面 */
+.extras-more { background: #f9fcfa; }
+.extra-item h3 { font-size: 15px; margin: 12px 0 3px; color: #285447; }
+.extra-item p { margin: 0; font-size: 15px; line-height: 1.75; color: #3c5a4d; }
+.extras-list { padding: 0 15px 14px; }
+#next-lesson { background: #205b48; border-color: #205b48; padding: 15px 16px; }
+#next-lesson:hover { background: #18483a; }
+#next-lesson span { color: #cfe5da; }
+#next-lesson strong { color: #fff; }
+#previous-lesson { background: transparent; border-color: transparent; padding: 8px 14px; }
 </style>
   <title>数学A 図解教室</title>
 </head>
@@ -409,6 +469,9 @@ footer a { text-underline-offset: 3px; }
       <label class="filter"><span class="search-icon" aria-hidden="true"></span><input type="search" id="lesson-filter" placeholder="単元を探す" aria-label="単元を探す"></label>
       <nav id="chapters" aria-label="単元の一覧"></nav>
     </div>
+    <div class="side-foot"><button type="button" id="sound-control" class="sound-control" aria-label="効果音" aria-pressed="true">
+          効果音 <span id="sound-state" aria-hidden="true">入</span>
+        </button></div>
   </aside>
 
   <div class="workspace">
@@ -416,12 +479,10 @@ footer a { text-underline-offset: 3px; }
       <div class="topbar-inner">
         <button id="open-menu" type="button" class="open-menu" aria-controls="sidebar" aria-expanded="false"><span class="menu-icon" aria-hidden="true"></span>目次</button>
         <div class="crumbs"><span>高校数学 A</span><span class="crumb-separator" aria-hidden="true">/</span><span id="breadcrumb"></span></div>
-        <button type="button" id="sound-control" class="sound-control" aria-label="効果音" aria-pressed="true">
-          効果音 <span id="sound-state" aria-hidden="true">入</span>
-        </button>
       </div>
+      <div class="flow-progress" aria-hidden="true"><i id="flow-bar"></i></div>
     </header>
-    <main id="content" tabindex="-1">
+    <main id="content" tabindex="-1" data-phase="intro">
       <section id="hero" class="hero" aria-labelledby="lesson-title">
         <div class="hero-copy">
           <p id="lesson-kicker" class="lesson-kicker"></p>
@@ -470,9 +531,9 @@ footer a { text-underline-offset: 3px; }
         </div>
       </details>
 
-      <section aria-labelledby="walkthrough-title">
+      <section class="walk" aria-labelledby="walkthrough-title">
         <div class="section-heading">
-          <h2 id="walkthrough-title" tabindex="-1">図を見ながら考える</h2>
+          <h2 id="walkthrough-title" class="visually-hidden" tabindex="-1">図を見ながら考える</h2>
           <span id="step-count" class="step-count"></span>
         </div>
 
@@ -5037,6 +5098,7 @@ function renderToc() {
           event.preventDefault();
           introBeat = 0;
           renderIntro();
+          setPhase("intro", {focus:false});
           $("lesson-title").focus({preventScroll:true});
           window.scrollTo({top:0});
         }
@@ -5090,7 +5152,7 @@ function renderLesson() {
   const {title, lead, story, summary, caution, extras, number} = active;
   document.title = title + " | 数学A 図解教室";
   $("hero").dataset.chapter = String(active.chapter);
-  $("breadcrumb").textContent = chapter.name;
+  $("breadcrumb").textContent = title;
   $("lesson-kicker").textContent = "第" + (active.chapter + 1) + "章　" + chapter.name + "　／　第" + number + "講";
   $("lesson-title").textContent = title;
   $("lesson-lead").textContent = lead;
@@ -5117,11 +5179,19 @@ function renderLesson() {
   $("caution").textContent = caution;
   $("point-range").value = "50";
   activityUI.load(active.id);
-  $("extras").replaceChildren(...extras.map(([label, body]) => {
-    const details = element("details");
-    details.append(element("summary", "", label), element("p", "", body));
-    return details;
-  }));
+  if (extras.length) {
+    const more = element("details", "extras-more");
+    const list = element("div", "extras-list");
+    extras.forEach(([label, body]) => {
+      const item = element("div", "extra-item");
+      item.append(element("h3", "", label), element("p", "", body));
+      list.append(item);
+    });
+    more.append(element("summary", "", "もっと詳しく（" + extras.length + "）"), list);
+    $("extras").replaceChildren(more);
+  } else {
+    $("extras").replaceChildren();
+  }
 
   const buttons = active.steps.map(([label], i) => {
     const button = element("button","stage-button");
@@ -5153,7 +5223,7 @@ function drawStage(animate = false, demo = true) {
 function renderVisual(animate = false) {
   const hasIllustration = studyIllustrations.has(active.id);
   const showIllustration = !activityMode && hasIllustration && illustrationView;
-  $("visual-switch").hidden = activityMode || !hasIllustration;
+  $("visual-switch").hidden = activityMode || !hasIllustration || (paragraph === 0 && !illustrationView);
   $("board-view").setAttribute("aria-pressed", String(!showIllustration));
   $("study-view").setAttribute("aria-pressed", String(showIllustration));
   $("board-figure").hidden = showIllustration;
@@ -5193,7 +5263,7 @@ function renderStage(animate = false) {
   const [title, description, formula] = active.steps[stage];
   const caption = captions[active.diagram];
   const figureText = Array.isArray(caption) ? caption[stage] : caption;
-  $("step-count").textContent = "ステップ " + (stage + 1) + " / " + active.steps.length + " · 文 " + (paragraph + 1) + " / 2";
+  $("step-count").textContent = (stage + 1) + " / " + active.steps.length;
   $("stage-title").textContent = title;
   const text = description.split("\n")[paragraph];
   $("stage-description").replaceChildren(element("p", "", text));
@@ -5205,10 +5275,17 @@ function renderStage(animate = false) {
   Array.from($("stage-buttons").children).forEach((button,i) => {
     button.setAttribute("aria-pressed", String(i === stage));
   });
-  $("previous-step").disabled = stage === 0 && paragraph === 0;
+  $("lesson-lead").hidden = !(stage === 0 && paragraph === 0);
+  document.querySelector(".diagram-toolbar").hidden = !(stage === active.steps.length - 1 && paragraph === 1);
   $("next-step").textContent = stage === active.steps.length - 1 && paragraph === 1 ? "事例に当てはめる" : "次の文";
   renderFormulaNotes();
   renderVisual(animate);
+  if (animate && !reducedMotion.matches) {
+    const rise = [{opacity:0,transform:"translateY(12px)"},{opacity:1,transform:"none"}];
+    $("stage-copy").animate(rise,{duration:380,easing:"ease-out"});
+    document.querySelector(".lesson-visual").animate(rise,{duration:420,delay:220,easing:"ease-out",fill:"backwards"});
+  }
+  updateFlow();
 }
 
 function renderMode() {
@@ -5223,6 +5300,7 @@ function renderMode() {
   $("activity-result").hidden = !activityMode;
   $("activity-navigation").hidden = !activityMode;
   if (activityMode) {
+    document.querySelector(".diagram-toolbar").hidden = false;
     $("board-caption").hidden = false;
     renderVisual();
     activityUI.render();
@@ -5260,6 +5338,7 @@ function syncLocation(initial = false) {
       $("lesson-title").focus({preventScroll:true});
     }
   }
+  setPhase(nextStage || nextParagraph ? "walk" : "intro", {scroll:!initial, draw:false, focus:false});
   renderMode();
 }
 
@@ -5339,6 +5418,37 @@ function goToSection(id) {
   target.scrollIntoView({block:"start"});
 }
 
+let phase = "intro";
+
+function flowTotal() {
+  return 4 + active.steps.length * 2 + 2 + 1;
+}
+
+function flowIndex() {
+  if (phase === "intro") return introBeat;
+  if (phase === "walk") return 4 + stage * 2 + paragraph;
+  if (phase === "solve") return 4 + active.steps.length * 2 + (solutionShown ? 1 : 0);
+  return flowTotal() - 1;
+}
+
+function updateFlow() {
+  if (!active) return;
+  $("flow-bar").style.width = ((flowIndex() + 1) / flowTotal() * 100) + "%";
+}
+
+function setPhase(next, {scroll = true, draw = true, focus = true} = {}) {
+  phase = next;
+  $("content").dataset.phase = next;
+  if (next === "solve") $("case-solution").open = true;
+  if (next === "walk" && draw) {
+    if (activityMode) renderMode();
+    else renderStage(true);
+  }
+  updateFlow();
+  if (scroll) window.scrollTo({top:0,behavior:"instant"});
+  if (scroll && focus) $("content").focus({preventScroll:true});
+}
+
 function renderIntro() {
   const parts = [$("case-event").parentElement, $("case-problem").parentElement,
     $("case-method").parentElement, document.querySelector(".case-advice")];
@@ -5348,20 +5458,27 @@ function renderIntro() {
   $("begin-explanation").textContent = introBeat === 3 ? "図解で考え方を学ぶ" : "次の文";
   const part = parts[introBeat];
   $("intro-status").textContent = part.firstElementChild.textContent + "　" + part.lastElementChild.textContent;
+  $("foundation-review").classList.toggle("is-later", introBeat !== 3);
+  if (!reducedMotion.matches) {
+    part.animate([{opacity:0,transform:"translateY(10px)"},{opacity:1,transform:"none"}],{duration:380,easing:"ease-out"});
+  }
+  updateFlow();
 }
 
 function renderSolution(showOutcome) {
   solutionShown = showOutcome;
   $("case-application").parentElement.hidden = showOutcome;
   $("case-resolution").parentElement.hidden = !showOutcome;
-  $("advance-solution").textContent = showOutcome ? "当てはめに戻る" : "解決を見る";
+  $("advance-solution").textContent = showOutcome ? "この講のまとめへ" : "解決を見る";
+  $("back-to-explanation").textContent = showOutcome ? "当てはめに戻る" : "図と解説に戻る";
+  updateFlow();
 }
 
 function showCaseSolution() {
   lessonSound.play("notes");
   renderSolution(false);
   $("case-solution").open = true;
-  goToSection("case-solution-toggle");
+  setPhase("solve");
 }
 
 $("begin-explanation").addEventListener("click", () => {
@@ -5375,7 +5492,7 @@ $("begin-explanation").addEventListener("click", () => {
     activityMode = false;
     renderMode();
   }
-  goToSection("walkthrough-title");
+  setPhase("walk");
 });
 $("previous-intro").addEventListener("click", () => {
   introBeat--;
@@ -5384,12 +5501,18 @@ $("previous-intro").addEventListener("click", () => {
   if (introBeat === 0) $("begin-explanation").focus({preventScroll:true});
 });
 $("advance-solution").addEventListener("click", () => {
-  lessonSound.play(solutionShown ? "back" : "forward");
-  renderSolution(!solutionShown);
+  if (!solutionShown) {
+    lessonSound.play("forward");
+    renderSolution(true);
+  } else {
+    lessonSound.play("notes");
+    setPhase("wrap");
+  }
 });
 $("back-to-explanation").addEventListener("click", () => {
   lessonSound.play("back");
-  goToSection("walkthrough-title");
+  if (solutionShown) renderSolution(false);
+  else setPhase("walk");
 });
 $("apply-activity").addEventListener("click", showCaseSolution);
 function keepTextInView() {
@@ -5397,6 +5520,13 @@ function keepTextInView() {
   if (copy.getBoundingClientRect().top < 8) copy.scrollIntoView({block:"start",behavior:"instant"});
 }
 $("previous-step").addEventListener("click", () => {
+  if (stage === 0 && paragraph === 0) {
+    lessonSound.play("back");
+    introBeat = 3;
+    renderIntro();
+    setPhase("intro");
+    return;
+  }
   if (paragraph === 0) selectStep(stage - 1, 1);
   else selectStep(stage, 0);
   if (stage === 0 && paragraph === 0) $("next-step").focus({preventScroll:true});
