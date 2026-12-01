@@ -96,6 +96,8 @@
 
 <div id="benchBox"><div id="benchInfo"></div><button id="benchStop">やめる</button></div>
 
+<!-- KTX2 の画像を読むときだけ、r128 の ES モジュール版 KTX2Loader を使う -->
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js" } }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -175,7 +177,9 @@ function analyzeJSON(g, bytes) {
     return { i, name: im.name || '', mime: im.mimeType || (im.uri ? '外部' : '?'), w, h, size };
   });
   r.imgBytes = r.images.reduce((a, b) => a + b.size, 0);
-  r.gpuTex = r.images.reduce((a, b) => a + b.w * b.h * 4 * 1.33, 0);
+  // GPU 上の大きさ：PNG/JPEG は展開されて 4バイト/画素、KTX2 は圧縮のまま（多めに見て 1バイト/画素）
+  r.gpuTex = r.images.reduce((a, b) => a + b.w * b.h * (b.mime === 'image/ktx2' ? 1 : 4) * 1.33, 0);
+  r.ktx2 = r.images.filter(b => b.mime === 'image/ktx2').length;
   r.maxTex = r.images.reduce((a, b) => Math.max(a, b.w, b.h), 0);
   const cf = j.asset && j.asset.extras && j.asset.extras.crimeFight;
   r.fighter = cf && cf.format ? { name: cf.name, weightKg: cf.weightKg, moves: (cf.moves || []).map(m => m && m.name).filter(Boolean) } : null;
@@ -271,6 +275,7 @@ function judge(r, s, name) {
   add(badExt.length || r.uris ? 'ng' : 'ok', '拡張・外部参照', (r.extReq.join('・') || 'なし') + (r.uris ? `／外部URI ${r.uris}件` : ''), '対応している拡張だけ・外部参照なし',
     badExt.length ? '対応していない拡張：' + badExt.join('・') : r.uris ? '画像やデータを GLB の中に入れる' : '');
   if (r.extUsed.includes('EXT_meshopt_compression')) add('in', 'メッシュ圧縮', 'あり（配布用）', '', '格闘の計量には圧縮前の原本を使う');
+  if (r.ktx2) add('in', 'KTX2 の画像', r.ktx2 + '枚（GPU でも圧縮のまま）', '', '格闘（three r128 の通常版）では読めない。配布・表示用');
   if (r.fighter) add('in', '格闘のデータ', `${r.fighter.name || ''}・${r.fighter.weightKg}kg`, '', '技：' + (r.fighter.moves.join('・') || 'なし'));
   return rows;
 }
@@ -325,7 +330,23 @@ function updateHelpers(s) {
 // ===================== 読み込み =====================
 const loader = new THREE.GLTFLoader();
 if (window.MeshoptDecoder) loader.setMeshoptDecoder(MeshoptDecoder);
-function loadScene(ab) {
+let ktx2Ready = null;
+function needKTX2(ab) {
+  try { const j = parseGLB(ab).json; return (j.extensionsUsed || []).includes('KHR_texture_basisu'); } catch (e) { return false; }
+}
+async function setupKTX2() {
+  if (ktx2Ready) return ktx2Ready;
+  ktx2Ready = (async () => {
+    const { KTX2Loader } = await import('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/loaders/KTX2Loader.js');
+    const k = new KTX2Loader().setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/basis/');
+    initView();
+    k.detectSupport(renderer);
+    loader.setKTX2Loader(k);
+  })();
+  return ktx2Ready;
+}
+async function loadScene(ab) {
+  if (needKTX2(ab)) await setupKTX2();
   return new Promise((res, rej) => {
     const t0 = performance.now();
     loader.parse(ab.slice(0), '', (g) => res({ sc: g.scene, parseMs: performance.now() - t0 }), (e) => rej(new Error('three で読めません：' + (e && e.message || e))));

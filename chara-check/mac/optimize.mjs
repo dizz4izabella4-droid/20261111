@@ -10,12 +10,14 @@
 //   --keep-custom     _SOFTNESS などの独自の頂点情報を残す（既定は外す）
 //   --no-morphs       形の変化（モーフ）を外す
 //   --meshopt         メッシュ圧縮（配布用。小さくなるが、格闘の「計量」では読めない）
+//   --ktx2            画像を KTX2（GPU でも圧縮されたまま）に。スマホのメモリが約1/4〜1/8に
+//   --ktx2-quality 128  KTX2 の画質（1〜255。色の画像だけ。法線マップは高画質の UASTC）
 //   --dry             書き出さずに結果だけ表示
 // 出力を省くと <元の名前>.light.glb。格闘のデータ（asset.extras.crimeFight）はそのまま残す。
 import fs from 'node:fs';
 import path from 'node:path';
 import { NodeIO } from '@gltf-transform/core';
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { ALL_EXTENSIONS, KHRTextureBasisu } from '@gltf-transform/extensions';
 import { dedup, prune, textureCompress, simplify, weld, meshopt } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer';
 
@@ -30,6 +32,8 @@ function args(argv) {
     else if (a === '--keep-custom') o.keepCustom = true;
     else if (a === '--no-morphs') o.noMorphs = true;
     else if (a === '--meshopt') o.meshopt = true;
+    else if (a === '--ktx2') o.ktx2 = true;
+    else if (a === '--ktx2-quality') o.ktx2q = +argv[++i];
     else if (a === '--dry') o.dry = true;
     else if (a === '-h' || a === '--help') o.help = true;
     else if (a.startsWith('--')) throw new Error('知らないオプション：' + a);
@@ -47,8 +51,9 @@ function stats(doc, bytes) {
     morphs = Math.max(morphs, p.listTargets().length);
   }
   let maxTex = 0, texBytes = 0;
+  const ktxSize = (b) => b && b[0] === 0xAB && b[1] === 0x4B ? [new DataView(b.buffer, b.byteOffset).getUint32(20, true), new DataView(b.buffer, b.byteOffset).getUint32(24, true)] : null;
   for (const t of doc.getRoot().listTextures()) {
-    const s = t.getSize(); if (s) maxTex = Math.max(maxTex, s[0], s[1]);
+    const s = t.getSize() || ktxSize(t.getImage()); if (s) maxTex = Math.max(maxTex, s[0], s[1]);
     const img = t.getImage(); if (img) texBytes += img.byteLength;
   }
   return { bytes, tris, verts, prims, morphs, maxTex, texBytes, textures: doc.getRoot().listTextures().length };
@@ -62,6 +67,48 @@ async function hasAlpha(sharp, buf) {
   const st = await im.stats();
   const a = st.channels[3];
   return !a || a.min < 255;
+}
+
+// 2の累乗（以下）に。KTX2 のミップマップとスマホの互換のため
+const pot = (n, max) => { let p = 1; while (p * 2 <= Math.min(n, max || 4096)) p *= 2; return p; };
+
+// 画像を1枚ずつ KTX2 に。使われ方で方式を変える
+//   色（baseColor・emissive）：ETC1S・sRGB（小さい）／法線：UASTC＋zstd・線形（崩れにくい）／そのほか：ETC1S・線形
+async function toKTX2(doc, encodeToKTX2, sharp, o) {
+  const root = doc.getRoot();
+  const role = new Map();
+  for (const m of root.listMaterials()) {
+    const put = (t, r) => { if (t && !role.has(t)) role.set(t, r); };
+    put(m.getNormalTexture(), 'normal');
+    put(m.getBaseColorTexture(), 'color'); put(m.getEmissiveTexture(), 'color');
+    put(m.getMetallicRoughnessTexture(), 'linear'); put(m.getOcclusionTexture(), 'linear');
+  }
+  const imageDecoder = async (buf) => {
+    const { data, info } = await sharp(Buffer.from(buf)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    return { data: new Uint8Array(data), width: info.width, height: info.height };
+  };
+  const cnt = { done: 0, color: 0, normal: 0, linear: 0 };
+  for (const t of root.listTextures()) {
+    if (t.getMimeType() === 'image/ktx2' || !t.getImage()) continue;
+    const r = role.get(t) || 'color';
+    const meta = await sharp(Buffer.from(t.getImage())).metadata();
+    const lim = o.tex > 0 ? o.tex : 4096;
+    const w = pot(meta.width, lim), h = pot(meta.height, lim);
+    const png = await sharp(Buffer.from(t.getImage())).resize(w, h, { fit: 'fill' }).png().toBuffer();
+    const opt = r === 'normal'
+      ? { isUASTC: true, needSupercompression: true, isNormalMap: true, isPerceptual: false, isSetKTX2SRGBTransferFunc: false, generateMipmap: true, uastcLDRQualityLevel: 2, imageDecoder }
+      : { isUASTC: false, qualityLevel: o.ktx2q || 128, compressionLevel: 2, isPerceptual: r === 'color', isSetKTX2SRGBTransferFunc: r === 'color', generateMipmap: true, imageDecoder };
+    // 変換部品の細かい表示は出さない
+    const ow = process.stdout.write.bind(process.stdout), ol = console.log;
+    process.stdout.write = () => true; console.log = () => {};
+    let out;
+    try { out = await encodeToKTX2(new Uint8Array(png), opt); } finally { process.stdout.write = ow; console.log = ol; }
+    t.setImage(out).setMimeType('image/ktx2');
+    if (t.getURI()) t.setURI(t.getURI().replace(/\.(png|jpe?g|webp)$/i, '.ktx2'));
+    cnt.done++; cnt[r]++;
+  }
+  if (cnt.done) doc.createExtension(KHRTextureBasisu).setRequired(true);
+  return cnt;
 }
 
 const MB = (n) => (n / 1048576).toFixed(2) + 'MB';
@@ -119,6 +166,14 @@ async function main() {
     }
   }
 
+  if (o.ktx2) {
+    if (!sharp) throw new Error('KTX2 には sharp が必要です（npm install）');
+    let enc;
+    try { enc = await import('ktx2-encoder'); } catch (e) { throw new Error('ktx2-encoder がありません（cd chara-check/mac && npm install）'); }
+    const n = await toKTX2(doc, enc.encodeToKTX2, sharp, o);
+    if (n.done) steps.push(`画像を KTX2 に（色 ${n.color}枚・法線 ${n.normal}枚・そのほか ${n.linear}枚）`);
+  }
+
   if (o.simplify && o.simplify < 1) {
     await doc.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio: Math.max(0.1, o.simplify), error: 0.001 }));
     steps.push(`三角形を約${Math.round(o.simplify * 100)}%に`);
@@ -146,7 +201,7 @@ async function main() {
   console.log(row('モーフ', s => s.morphs));
   console.log('  やったこと：' + steps.join('／'));
   if (extras && extras.crimeFight) console.log(`  格闘のデータ：残した（${extras.crimeFight.name || ''}・技${(extras.crimeFight.moves || []).filter(Boolean).length}）`);
-  if (o.meshopt) console.log('  ※ メッシュ圧縮した版は、格闘の「計量」では読めません（配布・表示用）');
+  if (o.meshopt || o.ktx2) console.log('  ※ ' + [o.meshopt && 'メッシュ圧縮', o.ktx2 && 'KTX2'].filter(Boolean).join('・') + 'の版は、格闘（three r128 の通常版）では読めません（配布・表示用。キャラ診断では表示できます）');
   if (after.bytes > 15 * 1048576) console.log('  ※ まだ15MBを超えています。格闘の「計量」（見えない面を削る）も使ってください');
   if (!o.dry) fs.writeFileSync(out, outBuf);
   return 0;

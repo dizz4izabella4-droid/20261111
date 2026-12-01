@@ -11,7 +11,7 @@
 |---|---|
 | `index.html` | 診断（ブラウザ。1ファイル）。three.js r128 を CDN から読む（格闘と同じ版） |
 | `mac/optimize.mjs` | Mac 用の軽量化コマンド（配布・スマホ向けの軽い版を作る。原本は変えない） |
-| `mac/package.json` | 軽量化コマンドの部品（glTF-Transform・meshoptimizer・sharp） |
+| `mac/package.json` | 軽量化コマンドの部品（glTF-Transform・meshoptimizer・sharp・ktx2-encoder） |
 | `tests/smoke.py` | 確認用（ヘッドレス Chromium） |
 
 ## 診断（index.html）
@@ -31,11 +31,15 @@ cd chara-check/mac && npm install        # 初回だけ
 node optimize.mjs キャラ.fighter.glb      # → キャラ.light.glb（画像1024px以下・重複除去・独自の頂点情報を外す）
 node optimize.mjs キャラ.glb 出力.glb --tex 512 --jpeg          # さらに軽く
 node optimize.mjs キャラ.glb 配布.glb --simplify 0.7 --meshopt  # 三角形を減らし、メッシュ圧縮
+node optimize.mjs キャラ.glb 配布.glb --ktx2                    # 画像を KTX2 に（GPU のメモリが約1/4〜1/8）
 node optimize.mjs --help
 ```
 
+- **KTX2**：ktx2-encoder（Basis Universal の WebAssembly 版）を使うので、Mac に別のツールを入れる必要はない。画像の使われ方で方式を変える：色（baseColor・emissive）＝ETC1S・sRGB、法線マップ＝UASTC＋zstd・線形、そのほか＝ETC1S・線形。大きさは2の累乗に合わせ（`--tex` 以下）、ミップマップも作る。見本では 画像1.85MB→0.12MB、GPU上 約5.3MB→約1.3MB
+- KTX2 の版を表示するには three の KTX2Loader と Basis の変換部品が要る。キャラ診断は KTX2 の GLB を開いたときだけ r128 の ES モジュール版 KTX2Loader を読み込む（importmap）
+
 - 格闘のデータ（`asset.extras.crimeFight`：名前・技）はそのまま残す
-- `--meshopt` の版は格闘の「計量」では読めない（計量は glTF を直接組み直すため）。配布・表示用。キャラ診断と three r128＋MeshoptDecoder では表示できる
+- `--meshopt`・`--ktx2` の版は格闘では読めない（計量は glTF を直接組み直すため。格闘は r128 の通常版で KTX2Loader がない）。配布・表示用。キャラ診断では表示できる
 - `--simplify` は顔・指が崩れることがあるので、診断の「見た目」で確認する
 - 見えない面を削るのは格闘の「計量」の方が得意（こちらは画像と重複が中心）
 
@@ -49,5 +53,5 @@ THREE_DIR=... python3 -I chara-check/tests/smoke.py [調べたいGLB ...]
 ## わかっている問題
 
 - **実機（iPhone・Android・Mac）の fps は未確認**。ヘッドレス Chromium（ソフト描画）でだけ動作を確かめた（そこでは約27fps）
-- KTX2 画像の GLB は数値の診断だけ（表示は未対応）
+- KTX2 の表示はヘッドレス Chromium（BC7 に変換）でだけ確認。iPhone（ASTC）・Android（ETC2/ASTC）では未確認
 - 性能測定の動きは骨を揺らすだけの簡易なもの（実際の技の動きより軽い可能性）

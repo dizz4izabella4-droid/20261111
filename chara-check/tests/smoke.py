@@ -21,6 +21,8 @@ def route(r):
     if THREE:
         if 'three.min.js' in u: return r.fulfill(path=os.path.join(THREE, 'build', 'three.min.js'))
         if '/examples/js/' in u: return r.fulfill(path=os.path.join(THREE, 'examples', 'js', u.split('/examples/js/')[1]))
+        if '/examples/jsm/' in u: return r.fulfill(path=os.path.join(THREE, 'examples', 'jsm', u.split('/examples/jsm/')[1]), headers={'Content-Type': 'text/javascript', 'Access-Control-Allow-Origin': '*'})
+        if 'three.module.js' in u: return r.fulfill(path=os.path.join(THREE, 'build', 'three.module.js'), headers={'Content-Type': 'text/javascript', 'Access-Control-Allow-Origin': '*'})
     return r.continue_()
 
 with sync_playwright() as p:
@@ -39,6 +41,7 @@ with sync_playwright() as p:
     for f in sys.argv[1:]:
         pg.set_input_files('#file', f)
         pg.wait_for_function(f"CC_DEBUG.last && CC_DEBUG.last.name === {json.dumps(os.path.basename(f))}", timeout=60000)
+        if os.environ.get('SHOT'): pg.wait_for_timeout(1500); pg.locator('#view').screenshot(path=os.environ['SHOT'].replace('.png', '_' + os.path.basename(f) + '.png'))
         print('  ', pg.inner_text('#sum')); [print('   ', *r) for r in pg.evaluate("CC_DEBUG.last.rows.map(r => [r.lv, r.item, String(r.val)])")]
     # 壊れたファイル
     bad = os.path.join('/tmp', 'cc_bad.glb'); open(bad, 'wb').write(b'glTF\x02\x00\x00\x00' + b'\x00' * 30)
