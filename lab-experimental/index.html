@@ -109,7 +109,7 @@
   }
 
   // 台帳の group が同じ作品は、一覧では1枚のカードにまとめ、そのページへリンクする
-  var GROUPS = { 'puzzles-existing': { title: '既存パズル', summary: '', path: 'puzzles-existing/' }, 'lab-3d': { title: '３D制作', summary: '', path: 'lab-3d/' }, 'lab-investigation': { title: '捜査', summary: '', path: 'lab-investigation/' }, 'lab-experimental': { title: '実験的作品', summary: '', path: 'lab-experimental/' } };
+  var GROUPS = { 'puzzles-existing': { title: '既存パズル', summary: '', path: 'puzzles-existing/' }, 'lab-3d': { title: '３D制作', summary: '', path: 'lab-3d/' }, 'lab-investigation': { title: '捜査', summary: '', path: 'lab-investigation/' }, 'lab-experimental': { title: '実験的作品', summary: '', path: 'lab-experimental/' }, 'lab-fight': { title: '格闘ゲーム制作', summary: '格闘ゲーム本体と、そのための道具（キャラ診断・軽量化・オンライン対戦）', path: 'lab-fight/' } };
   function groupCard(id, g, members) {
     var rep = members.slice().sort(function (a, b) { return (b.first || '') < (a.first || '') ? -1 : 1; })[0];
     var devs = [];
@@ -120,14 +120,15 @@
     c.updateBadge = undefined; c.newBadge = undefined; c.isNew = false; c.isUpdated = false; c.gallery = true;
     c.first = rep.first; c.last = members.map(function (m) { return m.last || ''; }).sort().slice(-1)[0] || null;
     c.history = rep.history; c.dateState = rep.dateState; c.order = Math.min.apply(null, members.map(function (m) { return m.order; }));
+    c.appCount = all.filter(function (w) { return w.group === id; }).length;
     c._h = '';
     return c;
   }
-  function collapse(list) { return list;
+  function collapse(list) {
 
     var out = [], seen = {};
     list.forEach(function (w) {
-      var g = w.group && GROUPS[w.group];
+      var g = w.group && w.group !== 'lab-experimental' && GROUPS[w.group]; // 自分の階層の作品は並べ、下の枠（lab-fight）だけ1枚にまとめる
       if (!g) { out.push(w); return; }
       if (seen[w.group]) return;
       seen[w.group] = true;
@@ -138,7 +139,7 @@
 
   function card(w) {
     var dv = IZ.deviceText(w), cat = IZ.CATS[w.category], lab = w.category === 'lab', tool = w.category === 'tool';
-    var badges = '';
+    var badges = w.appCount ? '<span class="b">' + w.appCount + 'アプリ</span>' : '';
     if (typeof w.updateBadge === 'string') badges += '<span class="b upd">' + IZ.esc(w.updateBadge) + '</span>';
     else if (w.isNew && w.newBadge !== false) badges += '<span class="b new">NEW</span>';
     else if (w.isUpdated && w.updateBadge !== false) badges += '<span class="b upd">更新</span>';
@@ -245,7 +246,7 @@
   IZ.load().then(function (d) {
     repo = d.repo;
     catalog = d.works.filter(function (w) { return w.gallery; });
-    all = d.works.filter(function (w) { return w.gallery && w.group === 'lab-experimental'; });
+    all = d.works.filter(function (w) { return w.gallery && (w.group === 'lab-experimental' || w.group === 'lab-fight'); });
     all.forEach(function (w) { w._h = hay(w); });
     $('total').textContent = 'ぜんぶで ' + all.length + ' 作品';
     render();
