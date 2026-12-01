@@ -55,14 +55,14 @@ async def main():
         if m != mode: continue
         r = await pg.evaluate(RUN, ['fight', x1, x2, seq, prep])
         print('==', mode, name); print('  ', ' → '.join(r['seen'])); print('   1P', r['p1'], r['p1x'], '2P', r['p2'], r['p2x'], '表示:', r['pop'])
-      await pg.evaluate("()=>{CF_DEBUG.game.mode='paused'}"); await pg.click('#quit')
+      await pg.evaluate("()=>{CF_DEBUG.game.mode='fight'}"); await pg.click('#quit'); await pg.click('#pzQuit')
     # 実キーとスマホのボタン（1人モード：I・O・P、画面の「旋風」）
     await pg.click('#vs button[data-v="1"]'); await pg.click('#modes button[data-m=T]'); await pg.click('#start'); await pg.wait_for_function('CF_DEBUG.P1 && CF_DEBUG.game.mode=="intro"', timeout=90000)
     r = await pg.evaluate('''()=>{const D=CF_DEBUG,k=c=>{dispatchEvent(new KeyboardEvent('keydown',{code:c,bubbles:true}));dispatchEvent(new KeyboardEvent('keyup',{code:c,bubbles:true}))},out=[];D.game.mode='fight';
       for(const c of ['KeyI','KeyO','KeyP']){D.P1.reset(0);D.P2.reset(2.4);D.P2.inv=999;k(c);D.step();D.step();out.push(c+'→'+(D.P1.atk&&D.P1.atk.def.name));for(let i=0;i<120;i++)D.step()}
       D.P1.reset(0);D.P2.reset(2.4);document.getElementById('bC').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));D.step();D.step();out.push('画面ボタン旋風→'+(D.P1.atk&&D.P1.atk.def.name));return out.join(' / ')}''')
     print('== 実キー・画面ボタン:', r)
-    await pg.evaluate("()=>{CF_DEBUG.game.mode='paused'}"); await pg.click('#quit')
+    await pg.evaluate("()=>{CF_DEBUG.game.mode='fight'}"); await pg.click('#quit'); await pg.click('#pzQuit')
     # トレーニングの有利不利表示
     await pg.click('#modes button[data-m=T]'); await pg.click('#train'); await pg.wait_for_function('CF_DEBUG.P1 && CF_DEBUG.game.mode=="training"', timeout=90000)
     for name, dm, seq in [('ガードされたジャブ', 'guard', [[1, '', 'P'], [30, '']]), ('当たったジャブ', 'stand', [[1, '', 'P'], [30, '']]), ('ガードされた裂空弾', 'guard', [[2, 'd'], [2, 'dr'], [1, 'r', 'P'], [70, '']])]:

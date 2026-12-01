@@ -14,7 +14,7 @@ async def main():
     for mode in ['T','G']:
       await pg.click(f'#modes button[data-m={mode}]');await pg.click('#start');await pg.wait_for_function('CF_DEBUG.P1 && CF_DEBUG.game.mode=="intro"',timeout=90000)
       r=await pg.evaluate("""()=>{const D=CF_DEBUG,log=[];for(let round=0;round<2;round++){let n=0;while(D.game.mode!=='fight'&&n++<400)D.step();
-        n=0;while(D.game.mode==='fight'&&n++<1500){if(n%30===1){D.P1.x=D.P2.x-.6;D.P2.hp=Math.min(D.P2.hp,3);D.IN.buf.P=8}D.step()}log.push(D.game.mode+' '+D.game.wins);n=0;while((D.game.mode==='ko')&&n++<400)D.step();log.push('->'+D.game.mode)}return log}""")
+        n=0;while(D.game.mode==='fight'&&n++<1500){if(n%30===1){D.P1.x=D.P2.x-.6;D.P2.hp=Math.min(D.P2.hp,3);D.P1.hp=100;D.IN.buf.P=8}D.step()}log.push(D.game.mode+' '+D.game.wins);n=0;while((D.game.mode==='ko')&&n++<400)D.step();log.push('->'+D.game.mode)}return log}""")
       await pg.wait_for_timeout(1500);print(mode,r,await pg.evaluate("document.getElementById('ov-result').classList.contains('on')+' '+document.getElementById('rTitle').textContent"))
       await pg.screenshot(path=f'./out_ko_{mode}.png');await pg.click('#toTitle');await pg.wait_for_timeout(1000)
     print(errs);await b.close()

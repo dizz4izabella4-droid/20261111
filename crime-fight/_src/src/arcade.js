@@ -140,13 +140,14 @@ function anyInput(e) {
 }
 addEventListener('keydown', anyInput, true); addEventListener('pointerdown', anyInput, true);
 addEventListener('pointermove', () => lastInput = performance.now(), { passive: true });
-let padStart = false;
+let padStart = false, padStart0 = false;
 setInterval(() => {
   if (game.mode === 'title' && !document.querySelector('.ov.on:not(#ov-title)') && performance.now() - lastInput > 25000) startDemo();
   let pads = []; try { pads = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean); } catch (e) { }
   const st = pads[1] && pads[1].buttons[9] && pads[1].buttons[9].pressed, any = pads.some(p => p.buttons.some(b => b.pressed));
   if (any) { lastInput = performance.now(); if (game.demo) SCREENS.title(); else if (game.mode === 'cont') doContinue(); }
   if (st && !padStart) challenge(); padStart = st;
+  const st0 = pads[0] && pads[0].buttons[9] && pads[0].buttons[9].pressed; if (st0 && !padStart0) { if (pauseOpen()) closePause(); else openPause(); } padStart0 = st0; // 1台目の START でポーズ
   $('score').innerHTML = ARCADE && !ARCADE.challenge ? '<span>1P</span> ' + pad7(ARCADE.score) + '　<span>HI</span> ' + pad7(Math.max(hiScore(), ARCADE.score)) + '<small>CREDIT ' + (ARCADE.cont + 1) + '</small>' : ARCADE ? '<span>CHALLENGER</span>' : '';
 }, 100);
 window.CF_DEBUG.arcade = { get A() { return ARCADE; }, demo: () => { lastInput = 0; }, challenge }; // テスト用

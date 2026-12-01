@@ -61,8 +61,8 @@ async def main():
       await pg.keyboard.down('KeyJ'); await pg.wait_for_timeout(40)
       print('==', mode, '実キー 2P →で前進・Jでパンチ:', await pg.evaluate('[CF_DEBUG.P2.x.toFixed(2), CF_DEBUG.P2.state, CF_DEBUG.P2.atk&&CF_DEBUG.P2.atk.def.name]'))
       await pg.keyboard.up('KeyJ')
-      await pg.evaluate("()=>{CF_DEBUG.game.mode='paused'}")
-      await pg.click('#quit')
+      await pg.evaluate("()=>{CF_DEBUG.game.mode='fight'}")
+      await pg.click('#quit'); await pg.click('#pzQuit')
     # CPU対戦の通し（2人モードを切って、Gで1000F）
     await pg.click('#vs button[data-v="1"]'); await pg.click('#modes button[data-m=G]'); await pg.click('#start')
     await pg.wait_for_function('CF_DEBUG.P1 && CF_DEBUG.game.mode=="intro"', timeout=90000)

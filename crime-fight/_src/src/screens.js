@@ -3,7 +3,7 @@ const LIMIT_KG = 15, MB = 1e6, kg = b => (b / MB).toFixed(1);
 const SAMPLE_GLB = 'assets/spare-body-sample.glb';
 const SAMPLE_MOVES = [['seiken', '正拳突き'], ['mawashi', '回し蹴り'], ['shoryu', '突き上げアッパー'], ['kugutsu-thrust', '傀儡・蟷螂突き']];
 let ENT = { p1: null, p2: null }; // いま選んでいる 1P / 2P
-try { const m = localStorage.getItem('crimeFight.mode'); if (m === 'T' || m === 'G') MODE = m; } catch (e) { }
+try { const m = localStorage.getItem('crimeFight.mode'); if (m === 'T' || m === 'G' || m === 'S') MODE = m; } catch (e) { }
 
 /* ---------- 保存（IndexedDB：crimeFight / glb） ---------- */
 function idb() { return new Promise((res, rej) => { const q = indexedDB.open('crimeFight', 1); q.onupgradeneeded = () => q.result.createObjectStore('glb'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
@@ -14,20 +14,20 @@ async function idbSet(k, v) { try { const d = await idb(); await new Promise(r =
 const parseScene = ab => new Promise((res, rej) => new THREE.GLTFLoader().parse(ab.slice(0), '', g => res(g.scene), e => rej(new Error('GLBを表示用に読めませんでした'))));
 async function entryFromAB(ab, fallbackName) {
   const g = GLB.parse(ab), fd = GLB.getFighter(g), P = propFromJSON(g.json), scene = await parseScene(ab);
-  return { name: fd ? fd.name : fallbackName, P, scene, moves: fd ? (fd.moves || []).concat([null, null, null]).slice(0, 3) : [null, null, null], fighter: fd, ab, weight: ab.byteLength };
+  return { name: fd ? fd.name : fallbackName, P, scene, moves: fd ? (fd.moves || []).concat([null, null, null]).slice(0, 3) : [null, null, null], specials: fd ? (fd.specials || []).concat([null, null, null]).slice(0, 3) : [null, null, null], fighter: fd, ab, weight: ab.byteLength };
 }
 let sampleAB = null, sampleMoveJSON = {};
 async function loadSampleMoves() { for (const [id] of SAMPLE_MOVES) if (!sampleMoveJSON[id]) sampleMoveJSON[id] = await (await fetch('assets/moves/' + id + '.json')).json(); }
 async function sampleEntry(name) {
   if (!sampleAB) sampleAB = await (await fetch(SAMPLE_GLB)).arrayBuffer();
   await loadSampleMoves();
-  const e = await entryFromAB(sampleAB, name || 'スペアボディ'); e.sample = true;
+  const e = await entryFromAB(sampleAB, name || 'スペアボディ'); e.sample = true; e.specials = [null, null, null];
   e.moves = SAMPLE_MOVES.slice(0, 3).map(([id, n]) => ({ name: n, speed: 1, clip: sampleMoveJSON[id] }));
   return e;
 }
 async function freshEntry(e) { // 同じキャラを別の場面でも使えるよう、表示用の scene を作り直す
-  if (e.sample) { const n = await sampleEntry(e.name); n.moves = e.moves; return n; }
-  const n = await entryFromAB(e.ab, e.name); n.moves = e.moves; n.name = e.name; n.fighter = e.fighter; return n;
+  if (e.sample) { const n = await sampleEntry(e.name); n.moves = e.moves; n.specials = e.specials; return n; }
+  const n = await entryFromAB(e.ab, e.name); n.moves = e.moves; n.specials = e.specials; n.name = e.name; n.fighter = e.fighter; return n;
 }
 function download(ab, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ab], { type: 'model/gltf-binary' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
 const safeName = s => (s || 'fighter').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40);
@@ -46,7 +46,7 @@ function clearPlay() { clearProj(); if (P1) { P1.dispose(); P2.dispose(); P1 = P
 
 /* ---------- タイトル ---------- */
 SCREENS.title = async () => {
-  document.body.classList.remove('training', 'modeG');
+  document.body.classList.remove('training', 'modeG', 'modeS');
   clearPlay(); showView(null); platform.visible = false; game = { mode: 'title' }; screen('title'); drawTitle();
 };
 function drawTitle() {
@@ -56,10 +56,10 @@ function drawTitle() {
   $('diff').style.visibility = VS2 ? 'hidden' : ''; $('p2lbl').textContent = VS2 ? '2P（人）' : '2P（CPU）'; $('how2').style.display = VS2 ? '' : 'none';
   const card = (e, el) => { if (!e) { el.innerHTML = '<span class="nm">読み込み中…</span>'; return; }
     el.innerHTML = '<span class="nm">' + esc(e.name) + '</span><span class="wt">' + (e.sample ? '見本' : kg(e.weight) + ' kg') + '</span>' +
-      '<ol class="mvs">' + e.moves.map((m, i) => '<li>' + ['技', '前＋技', '下＋技'][i] + '：' + (m ? esc(m.name) : '<i>空き</i>') + '</li>').join('') + '</ol>'; };
+      '<ol class="mvs">' + e.moves.map((m, i) => '<li>' + ['技', '前＋技', '下＋技'][i] + '：' + (m ? esc(m.name) : '<i>空き</i>') + '</li>').join('') + ((e.specials || []).some(Boolean) ? '<li>必殺技：' + (e.specials || []).map((m, i) => m ? SP_SLOT_NAMES[i] + '＝' + esc(m.name) : '').filter(Boolean).join('、') + '</li>' : '') + '</ol>'; };
   card(ENT.p1, $('c1card')); card(ENT.p2, $('c2card'));
   $('save1').style.display = ENT.p1 && !ENT.p1.sample ? '' : 'none'; $('reset2').style.display = ENT.p2 && !ENT.p2.sample ? '' : 'none';
-  $('howT').style.display = MODE === 'T' ? '' : 'none'; $('howG').style.display = MODE === 'G' ? '' : 'none';
+  $('howT').style.display = MODE === 'T' ? '' : 'none'; $('howG').style.display = MODE === 'G' ? '' : 'none'; $('howS').style.display = MODE === 'S' ? '' : 'none';
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 document.querySelectorAll('#modes button').forEach(b => b.onclick = () => { MODE = b.dataset.m; try { localStorage.setItem('crimeFight.mode', MODE); } catch (e) { } drawTitle(); });
@@ -168,13 +168,20 @@ SCREENS.training = async () => {
   const e1 = await freshEntry(ENT.p1), e2 = await sampleEntry('練習相手'); e2.moves = [null, null, null].map((_, i) => ENT.p2 ? ENT.p2.moves[i] : null);
   clearPlay(); screen('play'); startTraining(e1, e2); document.body.classList.add('training'); drawDummy(); drawSlots(); $('trInfo').textContent = '技を当てると、ここにダメージが出ます';
 };
-function drawDummy() { $('dummy').innerHTML = '相手：' + Object.entries(DUMMY).map(([k, v]) => '<button data-k="' + k + '" class="' + (k === dummyMode ? 'sel' : '') + '">' + v + '</button>').join(''); $('dummy').querySelectorAll('button').forEach(b => b.onclick = () => { dummyMode = b.dataset.k; drawDummy(); }); }
+function drawDummy() { $('dummy').innerHTML = '相手：' + Object.entries(DUMMY).filter(([k]) => k !== 'parry' || MODE === 'S').map(([k, v]) => '<button data-k="' + k + '" class="' + (k === dummyMode ? 'sel' : '') + '">' + v + '</button>').join(''); $('dummy').querySelectorAll('button').forEach(b => b.onclick = () => { dummyMode = b.dataset.k; drawDummy(); }); }
 function drawSlots() {
   const e = ENT.p1;
-  $('slots').innerHTML = [0, 1, 2].map(i => { const m = e.moves[i], d = P1 && P1.moves[i];
-    return '<div class="slot"><b>' + ['技1（技）', '技2（前＋技）', '技3（下＋技）'][i] + '</b><span class="nm">' + (m ? esc(m.name) : '<i>空き</i>') + '</span><small>' + (d ? d.summary : '') + '</small>' +
+  $('slots').innerHTML = [0, 1, 2, 3, 4, 5].map(i => { const m = slotMove(e, i), d = P1 && (i < 3 ? P1.moves[i] : P1.spMoves[i - 3]);
+    return (i === 3 ? '<b class="sph">必殺技の枠（入れた技がボタン・コマンドで出る。空きなら組み込みの技）</b><div id="slots2">' : '') + '<div class="slot' + (i >= 3 ? ' sp' : '') + '"><b>' + SLOT_LABELS[i] + '</b><span class="nm">' + (m ? esc(m.name) : '<i>空き</i>') + '</span><small>' + (d ? d.summary : '') + '</small>' +
       '<div class="row"><button data-a="file" data-i="' + i + '">動きを読み込む</button><button data-a="sample" data-i="' + i + '">見本</button>' + (m ? '<button data-a="del" data-i="' + i + '">外す</button>' : '') + '</div></div>'; }).join('');
-  $('slots').querySelectorAll('button').forEach(b => b.onclick = () => { const i = +b.dataset.i; if (b.dataset.a === 'file') { REG = { slot: i }; $('fm').click(); } else if (b.dataset.a === 'sample') sampleMenu(i); else { e.moves[i] = null; P1.moves[i] = null; e.dirty = true; drawSlots(); } });
+  $('slots').querySelectorAll('button').forEach(b => b.onclick = () => { const i = +b.dataset.i; if (b.dataset.a === 'file') { REG = { slot: i }; $('fm').click(); } else if (b.dataset.a === 'sample') sampleMenu(i); else { setSlot(e, i, null); e.dirty = true; drawSlots(); } });
+}
+const SLOT_LABELS = ['技1（技）', '技2（前＋技）', '技3（下＋技）', '裂空の枠（I／↓↘→P）', '天衝の枠（O／→↓↘P）', '旋風の枠（P／↓↙←K）'];
+const SLOT_HOW = ['技', '前＋技', '下＋技', '裂空のボタン（↓↘→P）', '天衝のボタン（→↓↘P）', '旋風のボタン（↓↙←K）'];
+function slotMove(e, i) { return i < 3 ? e.moves[i] : (e.specials || [])[i - 3]; }
+function setSlot(e, i, m) {
+  if (i < 3) { e.moves[i] = m; if (P1) P1.moves[i] = m ? makeMoveDef(m, P1.P) : null; }
+  else { if (!e.specials) e.specials = [null, null, null]; e.specials[i - 3] = m; if (P1) P1.spMoves[i - 3] = m ? makeSpDef(m, P1.P, i - 3) : null; }
 }
 function sampleMenu(i) {
   $('smpl').innerHTML = '<b>見本の動き</b>' + SAMPLE_MOVES.map(([id, n]) => '<button data-id="' + id + '">' + n + '</button>').join('') + '<button data-id="">閉じる</button>'; $('smpl').classList.add('on');
@@ -201,14 +208,14 @@ $('rTry').onclick = () => { if (REG && REG.def && P1 && P1.free()) P1.startAtk(R
 $('rCancel').onclick = () => { $('reg').classList.remove('on'); REG = null; };
 $('rOk').onclick = () => {
   const e = ENT.p1, i = REG.slot, name = ($('rName').value || REG.name).trim().slice(0, 16);
-  e.moves[i] = { name, speed: REG.speed, clip: clipToJSON(REG.trim) }; P1.moves[i] = makeMoveDef(e.moves[i], P1.P); e.dirty = true;
-  $('reg').classList.remove('on'); REG = null; drawSlots(); $('trPanel').classList.add('open'); $('trInfo').textContent = '「' + name + '」を登録しました。' + ['技', '前＋技', '下＋技'][i] + 'で出ます';
+  setSlot(e, i, { name, speed: REG.speed, clip: clipToJSON(REG.trim) }); e.dirty = true;
+  $('reg').classList.remove('on'); REG = null; drawSlots(); $('trPanel').classList.add('open'); $('trInfo').textContent = '「' + name + '」を登録しました。' + SLOT_HOW[i] + 'で出ます';
 };
 $('trExit').onclick = async () => {
   const e = ENT.p1;
   if (e.sample) { $('xMsg').textContent = '見本のキャラは保存されません（このあいだだけ使えます）。自分のキャラを取り込むと、技も一緒に保存できます。'; $('xSave').style.display = 'none'; }
   else {
-    const data = Object.assign({}, e.fighter || {}, { format: 'crime-fight-fighter-v1', name: e.name, moves: e.moves, updated: new Date().toISOString() });
+    const data = Object.assign({}, e.fighter || {}, { format: 'crime-fight-fighter-v1', name: e.name, moves: e.moves, specials: e.specials || [null, null, null], updated: new Date().toISOString() });
     e.ab = GLB.setFighter(e.ab, data); e.fighter = data; e.weight = e.ab.byteLength; await idbSet('p1', { blob: new Blob([e.ab]), name: e.name }); e.dirty = false;
     $('xMsg').textContent = '技を記録しました（この端末のデータを上書き）。ほかの端末で遊ぶときは、ファイルに書き出して持っていけます。'; $('xSave').style.display = '';
   }
@@ -227,7 +234,47 @@ SCREENS.result = (w) => {
 $('again').onclick = async () => { $('ov-result').classList.remove('on'); const e1 = await freshEntry(ENT.p1), e2 = await freshEntry(ENT.p2); clearPlay(); screen('play'); startMatch(e1, e2); };
 $('toTrain').onclick = () => { $('ov-result').classList.remove('on'); SCREENS.training(); };
 $('toTitle').onclick = () => { $('ov-result').classList.remove('on'); SCREENS.title(); };
-$('quit').onclick = () => { if (game.mode === 'training') $('trExit').onclick(); else SCREENS.title(); };
+/* ---------- ポーズ・技表 ---------- */
+const pauseOpen = () => $('ov-pause').classList.contains('on');
+function openPause() {
+  if (!P1 || !P1.update || game.demo || !['intro', 'fight', 'training'].includes(game.mode)) return;
+  game.pauseFrom = game.mode; game.mode = 'paused'; const tr = game.pauseFrom === 'training';
+  $('pzReset').style.display = tr ? '' : 'none'; $('pzQuit').textContent = tr ? 'トレーニングを出る' : 'タイトルへ'; $('ov-pause').classList.add('on');
+}
+function closePause() { if (!pauseOpen()) return; $('ov-pause').classList.remove('on'); $('ov-moves').classList.remove('on'); if (game.mode === 'paused' && game.pauseFrom) game.mode = game.pauseFrom; game.pauseFrom = null; }
+function resetPos() { if (!P1 || !P1.update) return; clearProj(); P1.reset(); P2.reset(); if (game.mode === 'training' || game.pauseFrom === 'training') { game.lastHit = null; $('trInfo').textContent = '位置をリセットしました'; } }
+$('quit').onclick = openPause;
+$('pzResume').onclick = closePause;
+$('pzReset').onclick = () => { resetPos(); closePause(); };
+$('pzMoves').onclick = () => openMoves();
+$('pzQuit').onclick = () => { const tr = game.pauseFrom === 'training'; $('ov-pause').classList.remove('on'); if (tr) { game.mode = 'training'; game.pauseFrom = null; $('trExit').onclick(); } else SCREENS.title(); };
+$('trReset').onclick = resetPos;
+addEventListener('keydown', e => {
+  if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (e.code === 'Escape') { e.preventDefault(); if ($('ov-moves').classList.contains('on')) $('ov-moves').classList.remove('on'); else if (pauseOpen()) closePause(); else openPause(); }
+  else if (e.code === 'Backspace' && game.mode === 'training') { e.preventDefault(); resetPos(); }
+});
+const LV = { high: '上段', mid: '中段', low: '下段', over: '中段（立ちガード）' };
+const NM_KEY = { jab: 'J', cross: 'J→J', fkick: 'K（J→Kでも）', hkick: 'J→J→K', cpunch: '↓J', sweep: '↓K', jpunch: '空中でJ', jkick: '空中でK', dashP: '→→ J', dashK: '→→ K',
+  P: 'J', K: 'K', dP: '↓J', dK: '↓K', jP: '空中でJ', jK: '空中でK' };
+const SYS = {
+  T: [['レイジ', '体力25%以下', '攻撃力アップ'], ['起死回生', 'レイジ中に Space（1回）', '無敵の大技'], ['壁やられ', '壁際で強い攻撃', '壁に張り付いてよろける'], ['受け身', 'ダウン中に J／K', 'すぐ起き上がる']],
+  G: [['ガトリング', 'J→K→L の順', '当たったら次の技につながる'], ['ジャンプキャンセル', 'K・↓Kが当たったら ↑', '追いかけて空中コンボ'], ['ロマンキャンセル', 'テンション50%で Space', '技の隙を消す'], ['覚醒必殺技', 'テンション100%で Space', '技1を強化して出す'], ['バースト', '食らい中・ガード中に Space（青ゲージ満タン）', '相手を吹き飛ばす'], ['空中ダッシュ・二段ジャンプ', '空中で →→ ／ ↑', '']],
+  S: [['剛撃', 'Space（気迫1）', '2発まで耐えて突っ込む。壁際・カウンターでクラッシュ'], ['受け流し', 'H 長押し（気迫0.5＋α）', '攻撃をさばく。押した直後は見切り（反撃は半分）'], ['踏み込み', '受け流し中に →→（気迫1）／技が当たったら H（気迫3）', '一気に詰める。次の技が有利に'], ['強化技', '必殺技をすばやく2回（気迫2）', '強い版の必殺技'], ['切り返し', 'ガード中に Space（気迫2）', '相手を押し返す'], ['息切れ', '気迫0', '気迫の行動ができず、ガードでも削られる'], ['奥義', 'Y／→＋Y／↓＋Y（奥義1〜3）', '壱・弐・参。体力25%以下の参は極み'], ['起き上がり', 'ダウン中に J／K ／ ←', 'その場／後ろ受け身']],
+};
+function openMoves() {
+  const NMs = NORMALS[MODE], SP = SPECIALS[MODE], e = ENT.p1 || {}, row = (a, b, c) => '<tr><th>' + esc(a) + '</th><td>' + esc(b) + '</td><td>' + esc(c || '') + '</td></tr>';
+  let h = '<h2>' + { T: 'T 鉄拳風', G: 'G ギルティ風', S: 'S ストリート風' }[MODE] + '</h2>';
+  h += '<h3>基本</h3><table>' + row('移動・ジャンプ・しゃがみ', '←→ ↑ ↓（WASD）', '下がるとガード、↙でしゃがみガード') + row('ダッシュ', '→→', MODE === 'T' ? '' : '←←でバックステップ') + row('投げ', 'J＋K同時（U）', '←を押しながらで後ろ投げ。つかまれたら投げで投げ抜け') + row('ジャストガード', '当たる直前に ←', 'ガードの硬直が短くなる') + '</table>';
+  h += '<h3>通常技</h3><table>' + Object.keys(NM_KEY).filter(k => NMs[k] && NMs[k].hits[0]).map(k => { const d = NMs[k], h0 = d.hits[0]; return row(d.name, NM_KEY[k], '発生' + (h0.st + 1) + 'F・' + (LV[h0.h] || '') + (h0.down ? '・ダウン' : h0.launch ? '・浮かせ' : '')); }).join('') + '</table>';
+  h += '<h3>必殺技</h3><table>' + SP_KEYS.map((k, i) => { const own = (e.specials || [])[i]; return row(own ? own.name + '（自分の技）' : SP[k].name, ['I ／ ↓↘→J', 'O ／ →↓↘J', 'P ／ ↓↙←K'][i], own ? SP_SLOT_NAMES[i] + 'の枠' : ['飛び道具', '出だし無敵の対空', '前進2段・ダウン'][i]); }).join('') + '</table>';
+  h += '<h3>技1〜3（自分の技）</h3><table>' + [0, 1, 2].map(i => row((e.moves || [])[i] ? e.moves[i].name : '空き', ['L', '→＋L', '↓＋L'][i], '')).join('') + '</table>';
+  h += '<h3>システム</h3><table>' + SYS[MODE].map(r => row(...r)).join('') + '</table>';
+  h += '<p class="how">スマホは画面のボタン、2人対戦とゲームパッドのボタンはタイトルの説明を見てください。</p>';
+  $('mvBody').innerHTML = h; $('ov-moves').classList.add('on');
+}
+$('mvClose').onclick = () => $('ov-moves').classList.remove('on');
+$('tMoves').onclick = openMoves;
 
 /* ---------- ループ ---------- */
 function resize() { R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); document.body.classList.toggle('portrait', innerHeight > innerWidth && MOBILE); }
@@ -236,10 +283,10 @@ let acc = 0, last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000); last = now;
   const playing = P1 && P1.update && ['intro', 'fight', 'ko', 'training'].includes(game.mode);
-  if (playing) { acc += dt * (game.mode === 'ko' && slowT > 0 ? .3 : 1); while (acc >= DT) { acc -= DT; if (hitstop > 0) { hitstop--; holdStep(); continue; } if (slowT > 0) slowT--; step(); } }
+  if (playing) { acc += dt * ((game.mode === 'ko' && slowT > 0) || slowMoT > 0 ? .3 : 1); while (acc >= DT) { acc -= DT; if (hitstop > 0) { hitstop--; holdStep(); continue; } if (slowT > 0) slowT--; step(); } }
   else if (P1 && P1.update) { acc += dt; while (acc >= DT) { acc -= DT; P1.sf++; if (P2.update) P2.sf++; } }
   if (P1) { P1.render(); P2.render(); }
-  for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.userData.t += dt; const t = s.userData.t / s.userData.life; s.scale.setScalar(s.userData.s * (.5 + t)); s.material.opacity = 1 - t; if (t >= 1) { S.remove(s); s.material.dispose(); sparks.splice(i, 1); } }
+  for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.userData.t += dt; const t = s.userData.t / s.userData.life; s.scale.set(s.userData.s * (.5 + t) * (s.userData.flip || 1), s.userData.s * (.5 + t), 1); s.material.opacity = 1 - t; if (t >= 1) { S.remove(s); s.material.dispose(); sparks.splice(i, 1); } }
   { const pa = dust.geometry.attributes.position; for (let i = 0; i < pa.count; i += 3) { pa.setY(i, pa.getY(i) + .0006); if (pa.getY(i) > 3) pa.setY(i, .1); } pa.needsUpdate = true; }
   if (viewObj && game.mode === 'weigh') viewObj.rotation.y += dt * .3;
   updateCamera(); if (P1 && P1.update && game.mode !== 'entry') drawHud(); R.render(S, cam);
