@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>対戦管理（Mac）</title>
+<title>格闘オンライン｜管理（Mac）</title>
 <style>
   :root { --bg:#101418; --pn:#1a2027; --ln:#2c3640; --tx:#e8edf2; --mu:#8a98a6; --ac:#ffb02e; --ok:#3fcf7f; --ng:#ff5b5b; }
   * { box-sizing: border-box; }
@@ -35,7 +35,7 @@
 </head>
 <body>
 <header>
-  <h1>オンライン対戦｜管理</h1>
+  <h1>格闘オンライン｜管理</h1>
   <span class="st" id="st">接続中…</span>
   <span style="flex:1"></span>
   <button class="ng" id="stop">サーバーを止める</button>
@@ -158,7 +158,7 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
   try {
     if (b.dataset.copy) { await navigator.clipboard.writeText(b.dataset.copy); toast('コピーしました'); }
-    else if (b.dataset.share) { if (navigator.share) await navigator.share({ title: 'オンライン対戦の招待', url: b.dataset.share }); else { await navigator.clipboard.writeText(b.dataset.share); toast('コピーしました'); } }
+    else if (b.dataset.share) { if (navigator.share) await navigator.share({ title: '格闘オンラインの招待', url: b.dataset.share }); else { await navigator.clipboard.writeText(b.dataset.share); toast('コピーしました'); } }
     else if (b.dataset.close) { if (confirm('このルームを閉じますか？')) { await api('/rooms/' + b.dataset.close, { method: 'DELETE' }); refresh(); } }
     else if (b.dataset.del) { if (confirm('削除しますか？（原本は server-data/originals に残ります）')) { await api('/chars/' + b.dataset.del, { method: 'DELETE' }); refresh(); } }
     else if (b.dataset.zip) { const blob = await api('/chars/' + b.dataset.zip + '/zip'); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = b.dataset.zip + '.zip'; a.click(); }
