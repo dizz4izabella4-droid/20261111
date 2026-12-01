@@ -18,16 +18,29 @@ const PIX = {
 };
 PIX.rt.texture.encoding = THREE.sRGBEncoding; // トーンマッピング・sRGB 変換までレンダーターゲットに書く。板は写すだけ
 PIX.mat = new THREE.ShaderMaterial({
-  uniforms: { t: { value: PIX.rt.texture }, res: { value: new THREE.Vector2(384, 216) }, crt: { value: 1 } },
+  uniforms: { t: { value: PIX.rt.texture }, res: { value: new THREE.Vector2(384, 216) }, crt: { value: 1 }, flip: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-  fragmentShader: 'uniform sampler2D t; uniform vec2 res; uniform float crt; varying vec2 vUv;\n' +
-    'void main(){ vec3 c = texture2D(t, vUv).rgb;\n' +
-    ' if (crt > .5) { float y = fract(vUv.y * res.y); c *= .72 + .28 * sin(y * 3.14159);\n' + // 走査線（ドット1段ごとの上下を暗く）
+  fragmentShader: 'uniform sampler2D t; uniform vec2 res; uniform float crt; uniform float flip; varying vec2 vUv;\n' +
+    'void main(){ vec2 uv = flip > .5 ? vec2(vUv.x, 1. - vUv.y) : vUv; vec3 c = texture2D(t, uv).rgb;\n' + // flip＝対面の2P側（上下だけ反転＝180度回して左右反転）
+    ' if (crt > .5) { float y = fract(uv.y * res.y); c *= .72 + .28 * sin(y * 3.14159);\n' + // 走査線（ドット1段ごとの上下を暗く）
     '  vec2 d = vUv - .5; c *= 1.12 - dot(d, d) * 1.1; }\n' + // 四隅を暗く
     ' gl_FragColor = vec4(c, 1.); }',
   depthTest: false, depthWrite: false,
 });
 PIX.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), PIX.mat));
-PIX.setLevel = i => { PIX.lvl = i; const [w, h] = PIX.levels[i]; PIX.rt.setSize(w, h); PIX.mat.uniforms.res.value.set(w, h); R.setSize(w * 3, h * 3, false); };
-PIX.render = () => { R.info.reset(); PIX.mat.uniforms.crt.value = PIX.crt ? 1 : 0; R.setRenderTarget(PIX.rt); R.render(S, cam); PIX.calls = R.info.render.calls; PIX.tris = R.info.render.triangles; R.setRenderTarget(null); R.render(PIX.scene, PIX.cam); };
+/* 対面（PIX.face＝真ん中の帯の高さ÷モニターの高さ。0 なら通常）：3D は1回だけ描き、板を2回貼る。
+   キャンバスは 下＝1P のモニター／すき間（帯）／上＝2P のモニター（上下反転）。uniforms は共有し flip だけ別 */
+PIX.aspect = 16 / 9; PIX.face = 0; PIX.gap = 0;
+PIX.mat2 = new THREE.ShaderMaterial({ uniforms: { t: PIX.mat.uniforms.t, res: PIX.mat.uniforms.res, crt: PIX.mat.uniforms.crt, flip: { value: 1 } }, vertexShader: PIX.mat.vertexShader, fragmentShader: PIX.mat.fragmentShader, depthTest: false, depthWrite: false });
+PIX.scene2 = new THREE.Scene(); PIX.scene2.add(new THREE.Mesh(PIX.scene.children[0].geometry, PIX.mat2));
+PIX.dims = i => { const w = PIX.levels[i][0]; return [w, Math.round(w / PIX.aspect)]; }; // 横幅はそのまま、縦はモニターの縦横比に合わせる（16:9 なら表のとおり）
+PIX.setLevel = i => { PIX.lvl = i; const [w, h] = PIX.dims(i); PIX.rt.setSize(w, h); PIX.mat.uniforms.res.value.set(w, h); PIX.gap = PIX.face ? Math.round(h * 3 * PIX.face) : 0; R.setSize(w * 3, PIX.face ? h * 6 + PIX.gap : h * 3, false); };
+PIX.setLayout = (aspect, face) => { if (PIX.aspect === aspect && PIX.face === face) return; PIX.aspect = aspect; PIX.face = face; PIX.setLevel(PIX.lvl); };
+PIX.render = () => { R.info.reset(); PIX.mat.uniforms.crt.value = PIX.crt ? 1 : 0; R.setRenderTarget(PIX.rt); R.render(S, cam); PIX.calls = R.info.render.calls; PIX.tris = R.info.render.triangles; R.setRenderTarget(null);
+  if (!PIX.face) { R.render(PIX.scene, PIX.cam); return; }
+  const [w, h] = PIX.dims(PIX.lvl), W3 = w * 3, H3 = h * 3, all = H3 * 2 + PIX.gap;
+  R.autoClear = false; R.setViewport(0, 0, W3, all); R.clear();
+  R.setViewport(0, 0, W3, H3); R.render(PIX.scene, PIX.cam);
+  R.setViewport(0, H3 + PIX.gap, W3, H3); R.render(PIX.scene2, PIX.cam);
+  R.setViewport(0, 0, W3, all); R.autoClear = true; };
 PIX.setLevel(0);

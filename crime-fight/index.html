@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -290,6 +290,29 @@ body.cab #cabDeco{display:block}
 #bez{position:fixed;left:calc(var(--mx) - 10px);top:calc(var(--my) - 8px);width:calc(var(--mw) + 20px);height:calc(var(--mh) + 16px);border-radius:12px;background:linear-gradient(180deg,#08090c,#14161d);box-shadow:inset 0 2px 6px #000}
 body.cab #c{border-radius:6%/9%;box-shadow:0 0 0 2px #050607,0 0 0 5px #2c303b,0 0 18px rgba(120,170,220,.22)}
 body.cab #touch{background:linear-gradient(180deg,#3b4050 0,#2a2e3a 14%,#222530 100%);border-top:4px solid #5c6376}
+
+/* ===== 対面（body.face）：1台をテーブルに置き、向かい合って遊ぶ。上半分は 2P 用（#faceTop を180度回す）===== */
+#fmid,#faceTop{display:none}
+body.face #fmid{display:block;position:fixed;left:var(--mx);width:var(--mw);top:calc(var(--fy) + var(--mh));height:var(--fmid);background:#000;z-index:3}
+#fmid .fp{position:absolute;left:0;right:0;height:5px}
+#fmid .p1{top:6px}#fmid .p2{top:0;transform:rotate(180deg)}
+#fmid i{display:block;position:relative;overflow:hidden}#fmid i.hp{height:2px;background:#3a0c0c;margin-bottom:1px}#fmid i.g{height:1px;background:#151515}
+#fmid i b,#fmid i u{position:absolute;left:0;top:0;bottom:0;width:100%;text-decoration:none}
+#fmid i.hp u{background:#f2f2f2}#fmid i.hp b{background:#ffd23a}#fmid i.hp b.low{background:#ff4a2e}
+#fmid i.g b{background:#3bd46a}#fmid i.g:nth-child(3) b{background:#e8a52a}#fmid i.g b.out{background:#d33}#fmid i.g b.full{background:#7ff}
+#ftime{position:absolute;left:0;right:0;top:5px;height:1px}#ftime b{display:block;height:1px;margin:0 auto;background:#777}
+#fpause{position:absolute;right:-1px;top:50%;width:26px;height:26px;margin-top:-13px;border:0;padding:0;background:transparent;pointer-events:auto}
+#fpause::after{content:'';position:absolute;right:3px;top:9px;width:3px;height:8px;border-left:2px solid #777;border-right:2px solid #777;background:#000;box-shadow:0 0 0 2px #000}
+body.face #faceTop{display:block;position:fixed;inset:0;transform:rotate(180deg);pointer-events:none;z-index:2}
+body.face #c{top:var(--fy);height:var(--fh)}
+body.face #hud,body.face #cabDeco,body.face .sabar,body.face .combo,body.face .bns,body.face #cutin,body.face #pop,body.face #inLog,body.face #dev,body.face #boxCv,body.face .mv,body.face #score,body.face #tally,body.face #rot{display:none!important}
+body.face #touch{display:block;pointer-events:auto;top:auto;bottom:0;height:var(--ctl);border-top:1px solid #333;background:#0b0b0d}
+body.face.vlay #touch #spBtns{position:absolute;top:4px;bottom:auto;left:6px;right:6px;height:34px;display:flex;justify-content:space-between;gap:4px}
+body.face.vlay #touch #spBtns button{flex:1 1 0!important;width:auto!important;min-width:0;height:32px!important;font-size:12px!important;padding:0 2px}
+body.face.vlay #touch #pad{transform:scale(var(--k));transform-origin:left bottom}
+body.face.vlay #touch #btns{transform:scale(var(--k));transform-origin:right bottom}
+body.face #msg{font-size:clamp(28px,8vw,52px)}
+body.face #fps{left:calc(var(--mx) + 2px)!important;bottom:auto!important;top:calc(var(--my) + 2px);font-size:9px!important;padding:0 3px!important;background:rgba(0,0,0,.4)!important}
 </style>
 <!--IZ-GAME-BASE:START-->
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -529,6 +552,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div class="sabar" id="s1"><i></i><b></b></div><div class="sabar" id="s2"><i></i><b></b></div><div id="inLog"></div><div class="bns" id="bn1"></div><div class="bns" id="bn2"></div><div id="cutin"></div><div id="flash"></div><div id="score"></div><div id="tally"></div><div id="demo"><span class="blink">DEMO PLAY ・ PRESS START</span></div>
 <div id="dev"><canvas id="devFm" width="400" height="22"></canvas><div id="devTx"></div></div>
 <div id="msg"></div><div id="sub"></div><div id="pop"></div>
+<div id="fmid"><div class="fp p2" id="fp2"><i class="hp"><u></u><b></b></i><i class="g"><b></b></i><i class="g"><b></b></i></div><div id="ftime"><b></b></div><div class="fp p1" id="fp1"><i class="hp"><u></u><b></b></i><i class="g"><b></b></i><i class="g"><b></b></i></div><button id="fpause" aria-label="ポーズ"></button></div>
 <div class="combo" id="c1"></div><div class="combo" id="c2"></div><div class="mv" id="mv1"></div><div class="mv" id="mv2"></div>
 <div id="touch"><div id="pad"><div id="knob"></div></div><div id="btns"><button id="bP">弱P</button><button id="bHP">強P</button><button id="bLK">弱K</button><button id="bK">強K</button><button id="bD">D</button></div><div id="spBtns"><button id="bT">投げ</button><button id="bQ">必殺</button><button id="bAS">アシスト</button><button id="bPR">パリィ</button><button id="bRC">RC</button></div></div>
 <div id="rot">横向きにすると広く見えます</div>
@@ -559,7 +583,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
   <div class="fc"><b>1P（あなた）</b><div id="c1card"></div><button id="load1">キャラを取り込む</button><button id="save1">ファイルに書き出す</button><input type="file" id="f1" accept=".glb" hidden></div>
   <div class="fc"><b id="p2lbl">2P（CPU）</b><div id="c2card"></div><button id="load2">相手を取り込む</button><button id="reset2">見本に戻す</button><input type="file" id="f2" accept=".glb" hidden></div>
  </div>
- <div class="row"><div id="vs">対戦：<button data-v="1">1人（CPU）</button><button data-v="2">2人（同じ端末）</button></div></div>
+ <div class="row"><div id="vs">対戦：<button data-v="1">1人（CPU）</button><button data-v="2">2人（同じ端末）</button><button data-v="f">2人（対面）</button></div></div>
  <div class="row"><div id="diff">CPU：<button>やさしい</button><button>ふつう</button><button>つよい</button></div></div>
  <div id="st"></div>
  <button class="big" id="arcade" style="margin-top:10px">アーケード（CPUと勝ち抜き）</button>
@@ -621,18 +645,31 @@ const PIX = {
 };
 PIX.rt.texture.encoding = THREE.sRGBEncoding; // トーンマッピング・sRGB 変換までレンダーターゲットに書く。板は写すだけ
 PIX.mat = new THREE.ShaderMaterial({
-  uniforms: { t: { value: PIX.rt.texture }, res: { value: new THREE.Vector2(384, 216) }, crt: { value: 1 } },
+  uniforms: { t: { value: PIX.rt.texture }, res: { value: new THREE.Vector2(384, 216) }, crt: { value: 1 }, flip: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-  fragmentShader: 'uniform sampler2D t; uniform vec2 res; uniform float crt; varying vec2 vUv;\n' +
-    'void main(){ vec3 c = texture2D(t, vUv).rgb;\n' +
-    ' if (crt > .5) { float y = fract(vUv.y * res.y); c *= .72 + .28 * sin(y * 3.14159);\n' + // 走査線（ドット1段ごとの上下を暗く）
+  fragmentShader: 'uniform sampler2D t; uniform vec2 res; uniform float crt; uniform float flip; varying vec2 vUv;\n' +
+    'void main(){ vec2 uv = flip > .5 ? vec2(vUv.x, 1. - vUv.y) : vUv; vec3 c = texture2D(t, uv).rgb;\n' + // flip＝対面の2P側（上下だけ反転＝180度回して左右反転）
+    ' if (crt > .5) { float y = fract(uv.y * res.y); c *= .72 + .28 * sin(y * 3.14159);\n' + // 走査線（ドット1段ごとの上下を暗く）
     '  vec2 d = vUv - .5; c *= 1.12 - dot(d, d) * 1.1; }\n' + // 四隅を暗く
     ' gl_FragColor = vec4(c, 1.); }',
   depthTest: false, depthWrite: false,
 });
 PIX.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), PIX.mat));
-PIX.setLevel = i => { PIX.lvl = i; const [w, h] = PIX.levels[i]; PIX.rt.setSize(w, h); PIX.mat.uniforms.res.value.set(w, h); R.setSize(w * 3, h * 3, false); };
-PIX.render = () => { R.info.reset(); PIX.mat.uniforms.crt.value = PIX.crt ? 1 : 0; R.setRenderTarget(PIX.rt); R.render(S, cam); PIX.calls = R.info.render.calls; PIX.tris = R.info.render.triangles; R.setRenderTarget(null); R.render(PIX.scene, PIX.cam); };
+/* 対面（PIX.face＝真ん中の帯の高さ÷モニターの高さ。0 なら通常）：3D は1回だけ描き、板を2回貼る。
+   キャンバスは 下＝1P のモニター／すき間（帯）／上＝2P のモニター（上下反転）。uniforms は共有し flip だけ別 */
+PIX.aspect = 16 / 9; PIX.face = 0; PIX.gap = 0;
+PIX.mat2 = new THREE.ShaderMaterial({ uniforms: { t: PIX.mat.uniforms.t, res: PIX.mat.uniforms.res, crt: PIX.mat.uniforms.crt, flip: { value: 1 } }, vertexShader: PIX.mat.vertexShader, fragmentShader: PIX.mat.fragmentShader, depthTest: false, depthWrite: false });
+PIX.scene2 = new THREE.Scene(); PIX.scene2.add(new THREE.Mesh(PIX.scene.children[0].geometry, PIX.mat2));
+PIX.dims = i => { const w = PIX.levels[i][0]; return [w, Math.round(w / PIX.aspect)]; }; // 横幅はそのまま、縦はモニターの縦横比に合わせる（16:9 なら表のとおり）
+PIX.setLevel = i => { PIX.lvl = i; const [w, h] = PIX.dims(i); PIX.rt.setSize(w, h); PIX.mat.uniforms.res.value.set(w, h); PIX.gap = PIX.face ? Math.round(h * 3 * PIX.face) : 0; R.setSize(w * 3, PIX.face ? h * 6 + PIX.gap : h * 3, false); };
+PIX.setLayout = (aspect, face) => { if (PIX.aspect === aspect && PIX.face === face) return; PIX.aspect = aspect; PIX.face = face; PIX.setLevel(PIX.lvl); };
+PIX.render = () => { R.info.reset(); PIX.mat.uniforms.crt.value = PIX.crt ? 1 : 0; R.setRenderTarget(PIX.rt); R.render(S, cam); PIX.calls = R.info.render.calls; PIX.tris = R.info.render.triangles; R.setRenderTarget(null);
+  if (!PIX.face) { R.render(PIX.scene, PIX.cam); return; }
+  const [w, h] = PIX.dims(PIX.lvl), W3 = w * 3, H3 = h * 3, all = H3 * 2 + PIX.gap;
+  R.autoClear = false; R.setViewport(0, 0, W3, all); R.clear();
+  R.setViewport(0, 0, W3, H3); R.render(PIX.scene, PIX.cam);
+  R.setViewport(0, H3 + PIX.gap, W3, H3); R.render(PIX.scene2, PIX.cam);
+  R.setViewport(0, 0, W3, all); R.autoClear = true; };
 PIX.setLevel(0);
 
 /* ---- stage.js ---- */
@@ -1759,7 +1796,7 @@ function sfx(kind) {
 }
 
 /* ---------- 入力（キーボード・タッチ・ゲームパッド。2回押しでダッシュ。P＋K同時押しで投げ） ---------- */
-let VS2 = false; try { VS2 = localStorage.getItem('crimeFight.vs') === '2'; } catch (e) { } // 同じ端末で2人対戦
+let VS2 = false, FACE = false, FACE_ON = false; try { const v = localStorage.getItem('crimeFight.vs'); VS2 = v === '2' || v === 'f'; FACE = v === 'f'; } catch (e) { } // 同じ端末で2人対戦（FACE＝対面：1台をテーブルに置き、向かい合って遊ぶ。FACE_ON＝いま対面の画面）
 const KMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', KeyJ: 'P', KeyZ: 'P', KeyI: 'HP', KeyK: 'LK', KeyX: 'LK', KeyO: 'K', KeyC: 'K', KeyL: 'D', KeyP: 'Q', KeyU: 'T', KeyB: 'T', Space: 'RC', Semicolon: 'RC', KeyV: 'RC', KeyH: 'PR', ShiftLeft: 'AS', ShiftRight: 'AS' };
 // 4ボタン（2026-12-01）：J/Z＝弱P、I＝強P、K/X＝弱K、O/C＝強K。必殺技・技・スーパーアーツ・アシストのキーは BASIC_ONLY のあいだ外している
 // 2人対戦のとき：1P＝WASD、F＝弱P V＝強P G＝弱K B＝強K、T＝投げ、R＝RC、E＝パリィ ／ 2P＝矢印、J＝弱P M＝強P K＝弱K ,＝強K、I＝投げ、O＝RC、U＝パリィ
@@ -1790,8 +1827,8 @@ function readPad(i, h, noPress) {
   if (!noPress) for (const n in PADB) { const on = b(+n); if (on && !I.padPrev[n]) press(I, PADB[n]); I.padPrev[n] = on; }
 }
 function readHuman(facing, pi) {
-  const I = INS[pi || 0], h = pi ? { l: 0, r: 0, u: 0, d: 0, PR: 0, AS: 0 } : Object.assign(touchDirs(I.touch), { PR: I.touch.PR || 0, AS: I.touch.AS || 0 });
-  if (!pi) touchTick(I.touch);
+  const I = INS[pi || 0], tch = !pi || FACE_ON, h = !tch ? { l: 0, r: 0, u: 0, d: 0, PR: 0, AS: 0 } : Object.assign(touchDirs(I.touch), { PR: I.touch.PR || 0, AS: I.touch.AS || 0 });
+  if (tch) touchTick(I.touch);
   for (const c in I.keys) if (I.keys[c]) { const m = keyOf(c); if (m && m[0] === (pi || 0) && (m[1] === 'PR' || m[1] === 'AS' || 'lrud'.includes(m[1]))) h[m[1]] = 1; }
   readPad(pi || 0, h);
   I.frame++;
@@ -1806,7 +1843,7 @@ function readHuman(facing, pi) {
   return h;
 }
 /* ヒットストップ中も方向だけは記録する（コマンドのキャンセル用） */
-function readDirs(pi) { const I = INS[pi], h = pi ? { l: 0, r: 0, u: 0, d: 0 } : touchDirs(I.touch);
+function readDirs(pi) { const I = INS[pi], h = pi && !FACE_ON ? { l: 0, r: 0, u: 0, d: 0 } : touchDirs(I.touch);
   for (const c in I.keys) if (I.keys[c]) { const m = keyOf(c); if (m && m[0] === pi && 'lrud'.includes(m[1])) h[m[1]] = 1; } readPad(pi, h, true); return h; }
 function holdStep() { if (!P1 || !P1.update || game.demo) return; P1.recordDir(readDirs(0)); if (VS2 && game.mode !== 'training' && P2 && P2.update) P2.recordDir(readDirs(1)); }
 function afterHuman(h, pi) { const I = INS[pi || 0]; if (h._sp && !h.SP) h.A = h.B = h.C = 0; for (const b of BTN) { if (I.buf[b] > 0 && !h[b]) I.buf[b] = 0; else if (I.buf[b] > 0) I.buf[b]--; } }
@@ -1814,25 +1851,37 @@ function afterHuman(h, pi) { const I = INS[pi || 0]; if (h._sp && !h.SP) h.A = h
 const TAP_HOLD = 4;
 function touchDirs(T) { const H = T.hold || (T.hold = {}); return { l: T.l || H.l > 0 ? 1 : 0, r: T.r || H.r > 0 ? 1 : 0, u: T.u || H.u > 0 ? 1 : 0, d: T.d || H.d > 0 ? 1 : 0 }; }
 function touchTick(T) { const H = T.hold || (T.hold = {}); for (const k in H) if (H[k] > 0) H[k]--; }
-(function touchUI() {
-  const pad = $('pad'), knob = $('knob'); let pid = null;
-  function set(e) { const r = pad.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), R = r.width / 2, len = Math.hypot(dx, dy);
-    const nx = dx / Math.max(len, 1), ny = dy / Math.max(len, 1), on = len > R * .18, T = IN.touch;
-    const nd = { l: on && nx < -.38 ? 1 : 0, r: on && nx > .38 ? 1 : 0, u: on && ny < -.42 ? 1 : 0, d: on && ny > .42 ? 1 : 0 };
+/* 画面ボタン。root の中の #pad・#btns・#spBtns を I（INS[0] か INS[1]）につなぐ。
+   flip＝対面の2P側（180度回した箱の中）。2Pの画面は左右を反転して映すので（自分が左に見える）、
+   2Pから見た右＝世界の左。上下は2Pから見たままでよい */
+function bindTouch(root, I, flip) {
+  const q = id => root.querySelector('#' + id), pad = q('pad'), knob = q('knob'); let pid = null;
+  function set(e) { const r = pad.getBoundingClientRect(); let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); if (flip) { dx = -dx; dy = -dy; } // 2P から見た向き
+    const R = r.width / 2, len = Math.hypot(dx, dy), nx = dx / Math.max(len, 1), ny = dy / Math.max(len, 1), on = len > R * .18, T = I.touch;
+    const L = on && nx < -.38 ? 1 : 0, Rt = on && nx > .38 ? 1 : 0;
+    const nd = { l: flip ? Rt : L, r: flip ? L : Rt, u: on && ny < -.42 ? 1 : 0, d: on && ny > .42 ? 1 : 0 };
     for (const k in nd) { if (nd[k] && !T[k]) T.hold[k] = TAP_HOLD; T[k] = nd[k]; }
     const m = Math.min(len, R * .55); knob.style.transform = `translate(${nx * m}px,${ny * m}px)`; }
-  function clear() { const T = IN.touch; T.l = T.r = T.u = T.d = 0; knob.style.transform = ''; pid = null; }
+  function clear() { const T = I.touch; T.l = T.r = T.u = T.d = 0; knob.style.transform = ''; pid = null; }
   pad.addEventListener('pointerdown', e => { e.preventDefault(); audio(); pid = e.pointerId; try { pad.setPointerCapture(pid); } catch (_) { } set(e); });
   pad.addEventListener('pointermove', e => { if (e.pointerId === pid) set(e); });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => pad.addEventListener(n, e => { if (e.pointerId === pid) clear(); }));
-  { const b = $('bAS'); b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); IN.touch.AS = 1; b.classList.add('on'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => { IN.touch.AS = 0; b.classList.remove('on'); })); }
-  [['bP', 'P'], ['bHP', 'HP'], ['bLK', 'LK'], ['bK', 'K'], ['bD', 'D'], ['bQ', 'Q'], ['bT', 'T'], ['bRC', 'RC']].forEach(([id, k]) => { const b = $(id);
-    b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); press(IN, k); b.classList.add('on'); });
+  { const b = q('bAS'); b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); I.touch.AS = 1; b.classList.add('on'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => { I.touch.AS = 0; b.classList.remove('on'); })); }
+  [['bP', 'P'], ['bHP', 'HP'], ['bLK', 'LK'], ['bK', 'K'], ['bD', 'D'], ['bQ', 'Q'], ['bT', 'T'], ['bRC', 'RC']].forEach(([id, k]) => { const b = q(id);
+    b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); press(I, k); b.classList.add('on'); });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => b.classList.remove('on'))); });
-  { const b = $('bPR'); b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); IN.touch.PR = 1; press(IN, 'PRe'); b.classList.add('on'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => { IN.touch.PR = 0; b.classList.remove('on'); })); }
-  addEventListener('touchstart', () => document.body.classList.add('touch'), { passive: true, once: true });
-  if (MOBILE) document.body.classList.add('touch');
-})();
+  { const b = q('bPR'); b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); I.touch.PR = 1; press(I, 'PRe'); b.classList.add('on'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => { I.touch.PR = 0; b.classList.remove('on'); })); }
+}
+bindTouch(document, IN, false);
+addEventListener('touchstart', () => document.body.classList.add('touch'), { passive: true, once: true });
+if (MOBILE) document.body.classList.add('touch');
+/* 対面（2P側）：操作パネル・ラウンドの文字を複製し、180度回した箱（#faceTop）に入れる。
+   配置は上下対称なので、同じ CSS（同じ id）のままで2Pの手元に来る。id の重複は意図的（$() は先にある1P側を返す） */
+const faceTop = document.createElement('div'); faceTop.id = 'faceTop';
+['touch', 'msg', 'sub'].forEach(id => faceTop.appendChild($(id).cloneNode(true)));
+document.body.appendChild(faceTop); bindTouch(faceTop, INS[1], true);
+const FACE_EL = { msg: faceTop.querySelector('#msg'), sub: faceTop.querySelector('#sub'), rc: faceTop.querySelector('#bRC') };
+function faceSyncLabels() { faceTop.querySelectorAll('#touch button').forEach(b => { const o = $(b.id); if (o) b.textContent = o.textContent; }); }
 
 /* ---------- 演出 ---------- */
 const sparks = [];
@@ -2336,6 +2385,7 @@ const hc = (e, c, on) => { on = !!on; if (e['_c' + c] !== on) { e['_c' + c] = on
 const htx = (e, s, html) => { s = String(s); if (e._t !== s) { e._t = s; if (html) e.innerHTML = s; else e.textContent = s; } };
 function drawHud() {
   if (!P1) return;
+  if (FACE_ON) { drawFaceHud(); return; }
   [[P1, 'h1', 'd1', 't1', 'c1', 'b1', 'v1', 's1'], [P2, 'h2', 'd2', 't2', 'c2', 'b2', 'v2', 's2']].forEach(([p, h, d, t, c, bu, dv, sv]) => {
     if (MODE === 'S') { const e = $h(dv); hc(e, 'low', !p.burnout && p.drive < 1.5); hw(e.firstChild, p.drive / SF_DRIVE * 100); hc(e, 'out', p.burnout); const sa = $h(sv); hw(sa.firstChild, (p.sa || 0) / SF_SA * 100); htx(sa.lastChild, 'SA ' + Math.floor(p.sa || 0)); }
     hw($h(bu), p.burst); hc($h(bu), 'full', p.burst >= 100);
@@ -2352,6 +2402,28 @@ function drawHud() {
   if (game.mode === 'training') drawTraining(); else if (DEV) drawDev();
   if (game.mode === 'training' && game.lastHit) { const l = game.lastHit; const adv = l.adv == null ? '' : typeof l.adv === 'string' ? '　' + l.adv : '　' + (l.adv >= 0 ? '+' : '') + l.adv + 'F（' + (l.adv > 0 ? '攻め側が有利' : l.adv < 0 ? '攻め側が不利' : '五分') + '）';
     $('trInfo').textContent = (l.by === P1 ? '' : '相手：') + l.name + '　' + (l.blocked ? (l.parry || (l.just ? 'ジャストガード' : 'ガード')) : l.dmg + 'ダメージ' + (l.combo > 1 ? '　' + l.combo + 'HIT 合計' + l.total : '')) + adv; }
+}
+
+/* ---------- 対面の帯（画面の真ん中。体力2ドット・ゲージ1ドット×2・時間1ドット） ----------
+   各自の側から見て：真ん中寄りから 体力 → ゲージ1 → ゲージ2。
+   ゲージ1：S＝ドライブ、G＝テンション、T＝レイジ中だけ赤。ゲージ2：S＝SA、G＝バースト */
+function drawFaceHud() {
+  [[P1, 'fp1'], [P2, 'fp2']].forEach(([p, id]) => {
+    const e = $h(id); if (!e._b) e._b = e.querySelectorAll('b'), e._u = e.querySelector('u');
+    const [hb, g1, g2] = e._b;
+    if (p.shownHp > p.hp && !(p.state === 'hit' || p.state === 'down')) p.shownHp = Math.max(p.hp, p.shownHp - .6); else if (p.shownHp < p.hp) p.shownHp = p.hp;
+    hw(hb, p.hp); hw(e._u, p.shownHp); hc(hb, 'low', p.hp <= 25);
+    if (MODE === 'S') { hw(g1, p.drive / SF_DRIVE * 100); hc(g1, 'out', p.burnout); hw(g2, (p.sa || 0) / SF_SA * 100); hc(g2, 'full', (p.sa || 0) >= SF_SA); }
+    else if (MODE === 'G') { hw(g1, p.tension); hc(g1, 'full', p.tension >= 50); hw(g2, p.burst); hc(g2, 'full', p.burst >= 100); }
+    else { hw(g1, p.rage && !p.rageUsed ? 100 : 0); hc(g1, 'out', true); hw(g2, 0); }
+  });
+  hw($h('ftime').firstChild, game.mode === 'training' ? 100 : Math.max(0, game.time) / (MODE === 'T' ? 60 : 99) * 100);
+  hc($h('bRC'), 'ready', P1.tension >= 50 || (P1.burst >= 100 && (P1.state === 'hit' || P1.state === 'block')) || (MODE === 'T' && P1.rage && !P1.rageUsed));
+  hc(FACE_EL.rc, 'ready', P2.tension >= 50 || (P2.burst >= 100 && (P2.state === 'hit' || P2.state === 'block')) || (MODE === 'T' && P2.rage && !P2.rageUsed));
+  const m = $h('msg'), sb = $h('sub');
+  if (FACE_EL.msg._t !== m.innerHTML + m.className) { FACE_EL.msg._t = m.innerHTML + m.className; FACE_EL.msg.innerHTML = m.innerHTML; FACE_EL.msg.className = m.className; }
+  if (FACE_EL.sub._t !== sb.innerHTML + sb.className) { FACE_EL.sub._t = sb.innerHTML + sb.className; FACE_EL.sub.innerHTML = sb.innerHTML; FACE_EL.sub.className = sb.className; }
+  renderProj(performance.now() / 1000);
 }
 
 /* ---- reads.js ---- */
@@ -2479,7 +2551,7 @@ SCREENS.title = async () => {
 function drawTitle() {
   document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('sel', b.dataset.m === MODE));
   document.querySelectorAll('#diff button').forEach((b, i) => b.classList.toggle('sel', i === diff));
-  document.querySelectorAll('#vs button').forEach(b => b.classList.toggle('sel', (b.dataset.v === '2') === VS2));
+  document.querySelectorAll('#vs button').forEach(b => b.classList.toggle('sel', b.dataset.v === (FACE && VS2 ? 'f' : VS2 ? '2' : '1')));
   $('diff').style.visibility = VS2 ? 'hidden' : ''; $('p2lbl').textContent = VS2 ? '2P（人）' : '2P（CPU）'; $('how2').style.display = VS2 ? '' : 'none';
   const card = (e, el) => { if (!e) { el.innerHTML = '<span class="nm">読み込み中…</span>'; return; }
     el.innerHTML = '<span class="nm">' + esc(e.name) + '</span><span class="wt">' + (e.sample ? '見本' : kg(e.weight) + ' kg') + '</span>' +
@@ -2490,7 +2562,7 @@ function drawTitle() {
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 document.querySelectorAll('#modes button').forEach(b => b.onclick = () => { MODE = b.dataset.m; try { localStorage.setItem('crimeFight.mode', MODE); } catch (e) { } drawTitle(); });
-document.querySelectorAll('#vs button').forEach(b => b.onclick = () => { VS2 = b.dataset.v === '2'; try { localStorage.setItem('crimeFight.vs', VS2 ? '2' : '1'); } catch (e) { } drawTitle(); });
+document.querySelectorAll('#vs button').forEach(b => b.onclick = () => { VS2 = b.dataset.v !== '1'; FACE = b.dataset.v === 'f'; try { localStorage.setItem('crimeFight.vs', b.dataset.v); } catch (e) { } drawTitle(); });
 document.querySelectorAll('#diff button').forEach((b, i) => b.onclick = () => { diff = i; try { localStorage.setItem('crimeFight.diff', i); } catch (e) { } drawTitle(); });
 $('start').onclick = async () => { audio(); if (!ENT.p1 || !ENT.p2) return; screen('play'); startMatch(await freshEntry(ENT.p1), await freshEntry(ENT.p2)); };
 $('train').onclick = async () => { audio(); if (!ENT.p1) return; SCREENS.training(); };
@@ -2672,7 +2744,7 @@ function openPause() {
 }
 function closePause() { if (!pauseOpen()) return; $('ov-pause').classList.remove('on'); $('ov-moves').classList.remove('on'); if (game.mode === 'paused' && game.pauseFrom) game.mode = game.pauseFrom; game.pauseFrom = null; }
 function resetPos() { if (!P1 || !P1.update) return; clearProj(); P1.reset(); P2.reset(); if (game.mode === 'training' || game.pauseFrom === 'training') { game.lastHit = null; $('trInfo').textContent = '位置をリセットしました'; } }
-$('quit').onclick = openPause;
+$('quit').onclick = openPause; $('fpause').onclick = openPause;
 $('pzResume').onclick = closePause;
 $('pzReset').onclick = () => { resetPos(); closePause(); };
 $('pzMoves').onclick = () => openMoves();
@@ -2724,7 +2796,27 @@ $('tMoves').onclick = openMoves;
 // 横にすると「縦にしてください」。PC・タブレットはモニター（16:9）を画面いっぱいに収める。位置は CSS 変数（--mx・--my・--mw・--mh）で渡す
 let CAB = true; try { CAB = localStorage.getItem('crimeFight.cab') !== '0'; } catch (e) { }
 const safeProbe = document.createElement('div'); safeProbe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none'; document.body.appendChild(safeProbe);
+/* 対面：上から 2Pの操作 → 2Pのモニター（上下反転）→ 帯 → 1Pのモニター → 1Pの操作。上下対称（2P側は #faceTop を180度回して同じ CSS で置く）。
+   モニターは横幅いっぱいの 16:9 が基本。操作の欄が 220px を切るなら、モニターを横長（2.4:1 まで）にして欄を空ける。
+   それでも足りなければ欄 170px まで詰め、最後はモニターの幅を縮める。横長にした分は上下が切れる（横の見える範囲は同じ） */
+const FACE_MID = 11, FACE_AMAX = 2.4, FACE_C1 = 220, FACE_C2 = 170;
+const safeProbeB = document.createElement('div'); safeProbeB.style.cssText = 'position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none'; document.body.appendChild(safeProbeB);
+function resizeFace() {
+  const W = innerWidth, H = innerHeight, b = document.body, phone = MOBILE && Math.min(W, H) < 600;
+  b.classList.add('vlay'); b.classList.remove('cab', 'portrait'); b.classList.toggle('turn', phone && W > H);
+  let mw = W, mh = Math.min(Math.round(W * 9 / 16), Math.floor((H - FACE_MID - 2 * FACE_C1) / 2));
+  if (mw / mh > FACE_AMAX) { mh = Math.min(Math.round(W / FACE_AMAX), Math.floor((H - FACE_MID - 2 * FACE_C2) / 2)); mh = Math.max(80, mh); if (mw / mh > FACE_AMAX) mw = Math.round(mh * FACE_AMAX); }
+  const ctl = Math.floor((H - FACE_MID - 2 * mh) / 2), mx = Math.round((W - mw) / 2), my = ctl + mh + FACE_MID;
+  const k = Math.max(.5, Math.min(1, (ctl - (safeProbeB.offsetHeight || 0) - 52) / 172)); // ボタンの縮小率（上の列 40px を除いた残りに収める）
+  const ds = document.documentElement.style, px = n => Math.round(n) + 'px';
+  ds.setProperty('--mx', px(mx)); ds.setProperty('--my', px(my)); ds.setProperty('--mw', px(mw)); ds.setProperty('--mh', px(mh)); ds.setProperty('--ctl', px(ctl));
+  ds.setProperty('--fy', px(ctl)); ds.setProperty('--fh', px(mh * 2 + FACE_MID)); ds.setProperty('--fmid', px(FACE_MID)); ds.setProperty('--k', k.toFixed(3));
+  const asp = mw / mh; PIX.setLayout(asp, FACE_MID / mh);
+  cam.aspect = asp; cam.fov = 2 * Math.atan(Math.tan(20 * Math.PI / 180) * (16 / 9) / asp) * 180 / Math.PI; cam.updateProjectionMatrix(); // 横の見える範囲は 16:9・40° と同じ
+}
 function resize() {
+  if (FACE_ON) { resizeFace(); return; }
+  PIX.setLayout(16 / 9, 0);
   const W = innerWidth, H = innerHeight, phone = MOBILE && Math.min(W, H) < 600, v = phone && H >= W, cab = v && CAB, b = document.body, st = safeProbe.offsetHeight || 0;
   b.classList.toggle('vlay', v); b.classList.toggle('turn', phone && !v); b.classList.toggle('portrait', H > W && MOBILE && !v); b.classList.toggle('cab', cab);
   let mx, my, mw, mh, hudY = 0, marq = 0;
@@ -2753,11 +2845,16 @@ function perfTick(dt, playing) {
     if (PERF.slow >= 2 && PIX.lvl < PIX.levels.length - 1) { PIX.setLevel(PIX.lvl + 1); PERF.since = 0; PERF.slow = 0; }
     else if (PERF.good >= 8 && PIX.lvl > 0) { PIX.setLevel(PIX.lvl - 1); PERF.since = 0; PERF.good = 0; }
   }
-  if (PERF.show) fpsEl.textContent = fps.toFixed(0) + ' fps  最悪 ' + (PERF.worst * 1000).toFixed(0) + 'ms\n内部 ' + PIX.levels[PIX.lvl].join('×') + '  ブラウン管 ' + (PIX.crt ? 'ON' : 'OFF') + '\n描画 ' + PIX.calls + '回 ' + ((PIX.tris || 0) / 1000).toFixed(0) + 'k三角形';
+  if (PERF.show) fpsEl.textContent = fps.toFixed(0) + ' fps  最悪 ' + (PERF.worst * 1000).toFixed(0) + 'ms\n内部 ' + PIX.dims(PIX.lvl).join('×') + '  ブラウン管 ' + (PIX.crt ? 'ON' : 'OFF') + '\n描画 ' + PIX.calls + '回 ' + ((PIX.tris || 0) / 1000).toFixed(0) + 'k三角形';
   PERF.n = 0; PERF.sum = 0; PERF.worst = 0; PERF.t = 0;
 }
+// 対面の画面にするか（2人対戦で対面を選び、対戦中のとき。アーケード・トレーニング・デモは通常の画面）
+function faceTick() {
+  const b = document.body, f = !!(FACE && VS2 && !ARCADE && !game.demo && P1 && P1.update && b.classList.contains('scr-play') && !b.classList.contains('training'));
+  if (f === FACE_ON) return; FACE_ON = f; b.classList.toggle('face', f); if (f) faceSyncLabels(); else { INS[1].touch.l = INS[1].touch.r = INS[1].touch.u = INS[1].touch.d = 0; } resize();
+}
 function frame(now) {
-  requestAnimationFrame(frame); const rawDt = (now - last) / 1000, dt = Math.min(.1, rawDt); last = now;
+  requestAnimationFrame(frame); faceTick(); const rawDt = (now - last) / 1000, dt = Math.min(.1, rawDt); last = now;
   const playing = P1 && P1.update && ['intro', 'fight', 'ko', 'training'].includes(game.mode);
   if (playing && !window.CF_FREEZE) { acc += dt * ((game.mode === 'ko' && slowT > 0) || slowMoT > 0 ? .3 : 1); while (acc >= DT) { acc -= DT; if (hitstop > 0) { hitstop--; holdStep(); continue; } if (slowT > 0) slowT--; step(); } }
   else if (P1 && P1.update) { acc += dt; while (acc >= DT) { acc -= DT; P1.sf++; if (P2.update) P2.sf++; } }
