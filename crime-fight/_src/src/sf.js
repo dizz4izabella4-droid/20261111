@@ -4,6 +4,13 @@ NORMALS.S = {
   P: N('jab', 4, 3, 8, { name: '小P', lunge: .3, chain: { P: 'P2' }, hit: { dmg: 4, reach: .6, h: 'mid', hs: 14, bs: 9, push: .1 } }),
   P2: N('jab', 4, 3, 9, { name: '小P', lunge: .2, hit: { dmg: 4, reach: .6, h: 'mid', hs: 14, bs: 9, push: .14 } }),
   K: N('fkick', 9, 4, 17, { name: '大K', lunge: .4, hit: { dmg: 9, reach: .9, h: 'mid', hs: 20, bs: 12, push: .35 } }),
+  // 4ボタン（強P・弱K）。小P・大K・しゃがみ小P・足払い・ジャンプ小P/大K は上と下の既存
+  HP: N('cross', 8, 4, 18, { name: '大P', lunge: .5, hit: { dmg: 9, reach: .76, h: 'mid', hs: 19, bs: 12, push: .3 } }),
+  LK: N('fkick', 5, 3, 11, { name: '小K', lunge: .2, hit: { dmg: 4, reach: .8, h: 'mid', hs: 14, bs: 9, push: .12 } }),
+  dHP: N('upper', 7, 5, 20, { name: 'しゃがみ大P', crouch: true, hit: { dmg: 9, reach: .7, h: 'mid', hs: 19, bs: 12, push: .2 } }),
+  dLK: N('ckick', 5, 3, 10, { name: 'しゃがみ小K', crouch: true, hit: { dmg: 3, reach: .82, h: 'low', hs: 13, bs: 9, push: .1 } }),
+  jHP: N('jpunch', 7, 6, 4, { name: 'ジャンプ大P', air: true, hit: { dmg: 9, reach: .66, h: 'over', hs: 19, bs: 12, push: .18 } }),
+  jLK: N('jkick', 5, 7, 4, { name: 'ジャンプ小K', air: true, hit: { dmg: 5, reach: .72, h: 'over', hs: 15, bs: 9, push: .12 } }),
   dP: N('cpunch', 4, 3, 8, { name: 'しゃがみ小P', crouch: true, chain: { P: 'dP2' }, hit: { dmg: 3, reach: .56, h: 'low', hs: 13, bs: 9, push: .1 } }),
   dP2: N('cpunch', 4, 3, 9, { name: 'しゃがみ小P', crouch: true, hit: { dmg: 3, reach: .56, h: 'low', hs: 13, bs: 9, push: .12 } }),
   dK: N('sweep', 10, 4, 24, { name: '足払い', crouch: true, nocancel: true, hit: { dmg: 9, reach: 1.0, h: 'low', bs: 12, push: .3, down: true } }),

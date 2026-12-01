@@ -135,6 +135,42 @@ body.modeG #bRC,body.modeS #bRC{display:block}body.modeS #bRC{background:rgba(70
 #spBtns button{width:60px;height:40px;border-radius:20px;padding:0;font-size:13px;font-weight:900;color:#fff;border:2px solid rgba(255,255,255,.7);background:rgba(40,150,120,.75);touch-action:none;box-shadow:0 2px 8px rgba(0,0,0,.4)}#spBtns button:nth-child(2){background:rgba(200,110,30,.8)}#spBtns button:nth-child(3){background:rgba(120,70,200,.75)}
 #spBtns button.on,#btns button.on{transform:scale(.92);filter:brightness(1.3)}
 #rot{position:fixed;left:0;right:0;bottom:200px;text-align:center;font-size:14px;color:var(--dim);text-shadow:0 1px 3px #000;pointer-events:none}
+
+/* ===== スマホ縦画面（body.vlay）：上＝試合、下＝ボタン専用の欄。重ならないように分ける ===== */
+:root{--ctl:300px}
+body.vlay #c{inset:0 0 auto 0}
+body.vlay #touch{position:fixed;left:0;right:0;bottom:0;height:var(--ctl);background:linear-gradient(#1d1812,#0e0b08);border-top:2px solid #7a6c56;z-index:2}
+body.vlay #spBtns{left:8px;right:8px;bottom:auto;top:8px;position:absolute;justify-content:space-between;gap:4px}
+body.vlay #spBtns button{flex:1;min-width:0;width:auto;height:40px;font-size:12px;padding:0 2px}body.vlay #spBtns #bAS{font-size:10px}
+/* 左右の指がぶつからないよう、スティックは左端・ボタンは右端の2列にまとめて間を空ける */
+body.vlay #pad{position:absolute;left:calc(env(safe-area-inset-left,0px) + 4px);bottom:calc(env(safe-area-inset-bottom,0px) + 16px);width:min(146px,37vw);height:min(146px,37vw)}
+body.vlay #btns{position:absolute;right:calc(env(safe-area-inset-right,0px) + 4px);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:156px;height:166px}
+body.vlay #btns button{width:70px;height:70px}
+body.vlay #rot{display:none!important}
+body.vlay .sabar,body.vlay.modeS.scr-play.touch .sabar{top:auto;bottom:calc(var(--ctl) + 6px);width:34vw}
+body.vlay .sabar b{top:-16px;font-size:11px}
+body.vlay #msg{top:calc((100% - var(--ctl)) * .34)}body.vlay #sub{top:calc((100% - var(--ctl)) * .34 + clamp(56px,13vw,124px))}
+body.vlay #pop{top:calc((100% - var(--ctl)) * .24)}body.vlay #cutin{top:calc((100% - var(--ctl)) * .4)}body.vlay .combo{top:calc((100% - var(--ctl)) * .3)}
+body.vlay #tally{top:calc((100% - var(--ctl)) * .3);min-width:0;width:86vw}
+body.vlay #hud{gap:6px}body.vlay #mid{width:70px}body.vlay #timer{font-size:28px}
+body.vlay #trPanel{top:96px;width:96vw}body.vlay #trTop{font-size:11px;padding:4px 6px}body.vlay #trTop button{padding:3px 6px;font-size:11px}
+#trCfg{display:none}body.vlay #trCfg{display:inline-block}
+body.vlay #trPanel:not(.cfg) #dummy,body.vlay #trPanel:not(.cfg) #dummyRev,body.vlay #trPanel:not(.cfg) #trGauge,body.vlay #trPanel:not(.cfg) #trRec,body.vlay #trPanel:not(.cfg) #fmWrap{display:none}
+body.vlay.touch #inLog{top:auto;bottom:calc(var(--ctl) + 30px);font-size:10px}body.vlay #inLog div:nth-child(n+7){display:none}
+body.vlay #reg{top:96px}
+
+/* 4ボタン（弱P・強P／弱K・強K）とシステムの列（投げ・パリィ・RC／ドライブインパクト）。必殺技のボタンは BASIC_ONLY のあいだ置かない */
+#btns{width:156px}
+#btns #bP{left:0;right:auto;top:auto;bottom:86px;background:rgba(230,110,90,.75)}#btns #bHP{left:84px;right:auto;top:auto;bottom:96px;background:rgba(190,40,30,.85)}
+#btns #bLK{left:0;right:auto;top:auto;bottom:6px;background:rgba(90,150,230,.75)}#btns #bK{left:84px;right:auto;top:auto;bottom:16px;background:rgba(30,80,190,.85)}
+#spBtns #bT,#spBtns #bRC,#spBtns #bPR{position:static;width:64px!important;height:40px!important;font-size:12px!important;border-radius:20px}
+#spBtns #bT{background:rgba(150,80,200,.8)}#spBtns #bRC{background:rgba(120,120,120,.6)}body.modeS #spBtns #bRC{background:rgba(70,170,60,.85)}#spBtns #bRC.ready{background:rgba(255,60,100,.8)}body.p1rage #spBtns #bRC{background:rgba(220,30,30,.85)}
+body.vlay #spBtns{justify-content:space-evenly;gap:0;left:4px;right:4px;top:10px}
+body.vlay #spBtns #bT,body.vlay #spBtns #bRC,body.vlay #spBtns #bPR{flex:0 0 27%;height:44px!important;font-size:13px!important}
+body.basic .sabar{display:none!important} /* 基本攻撃だけのあいだはスーパーアーツのゲージを出さない */
+/* スマホを横にしたとき：縦にしてもらう */
+#turn{display:none;position:fixed;inset:0;z-index:100;background:#0e0b08;color:var(--ink);align-items:center;justify-content:center;text-align:center;font-size:18px;font-weight:800;line-height:1.7;padding:20px}
+body.turn #turn{display:flex}#turn span{font-size:44px;display:block}
 /* トレーニング */
 #trPanel{position:fixed;left:50%;transform:translateX(-50%);top:84px;width:min(560px,94vw);pointer-events:none}
 #trPanel>*{pointer-events:auto}
@@ -226,7 +262,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 #hello label{font-size:12px;opacity:.8}
 #hello button{background:#f5c542;color:#111;border:0;padding:9px 26px;font-weight:700;font-size:15px;cursor:pointer}
 </style>
-<div id="hello"><div class="box"><h2>はじめに</h2><p><b>横画面</b>で遊ぶのがおすすめです。スマホは横向きにしてください。</p><p><b>iPhone</b>は、Safariの共有ボタン →「<b>ホーム画面に追加</b>」から開くと、アドレスバーのない<b>全画面</b>で遊べます（アプリのように起動します）。</p><p id="helloRot" style="display:none;color:#ff9a8a">いまは縦向きです。横向きにしてください。</p><div class="row"><label><input type="checkbox" id="helloOff"> 次から表示しない</label><button id="helloOk">OK</button></div></div></div>
+<div id="hello"><div class="box"><h2>はじめに</h2><p>スマホは<b>縦向き</b>で遊びます（上が試合、下がボタン）。PC・タブレットは横画面です。</p><p><b>iPhone</b>は、Safariの共有ボタン →「<b>ホーム画面に追加</b>」から開くと、アドレスバーのない<b>全画面</b>で遊べます（アプリのように起動します）。</p><p id="helloRot" style="display:none;color:#ff9a8a">いまは横向きです。縦向きにしてください。</p><div class="row"><label><input type="checkbox" id="helloOff"> 次から表示しない</label><button id="helloOk">OK</button></div></div></div>
 <canvas id="c"></canvas>
 <div id="hud">
  <div class="side p1"><div class="nm"><span class="tag">1P</span><span id="n1"></span></div><div class="bar"><i class="dmg" id="d1"></i><i class="rec" id="r1"></i><i class="cur" id="h1"></i></div><div class="tbar"><i id="t1"></i></div><div class="bbar"><i id="b1"></i></div><div class="dbar" id="v1"><i></i></div><div class="wins" id="w1"></div></div>
@@ -236,11 +272,12 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div class="sabar" id="s1"><i></i><b></b></div><div class="sabar" id="s2"><i></i><b></b></div><div id="inLog"></div><div class="bns" id="bn1"></div><div class="bns" id="bn2"></div><div id="cutin"></div><div id="flash"></div><div id="score"></div><div id="tally"></div><div id="demo"><span class="blink">DEMO PLAY ・ PRESS START</span></div>
 <div id="msg"></div><div id="sub"></div><div id="pop"></div>
 <div class="combo" id="c1"></div><div class="combo" id="c2"></div><div class="mv" id="mv1"></div><div class="mv" id="mv2"></div>
-<div id="touch"><div id="pad"><div id="knob"></div></div><div id="btns"><button id="bP">パンチ</button><button id="bK">キック</button><button id="bS">技</button><button id="bT">投げ</button><button id="bRC">RC</button></div><div id="spBtns"><button id="bA">裂空</button><button id="bB">天衝</button><button id="bC">旋風</button><button id="bAS">アシスト</button><button id="bPR">パリィ</button><button id="bSA">SA</button></div></div>
+<div id="touch"><div id="pad"><div id="knob"></div></div><div id="btns"><button id="bP">弱P</button><button id="bHP">強P</button><button id="bLK">弱K</button><button id="bK">強K</button></div><div id="spBtns"><button id="bT">投げ</button><button id="bPR">パリィ</button><button id="bRC">RC</button></div></div>
 <div id="rot">横向きにすると広く見えます</div>
+<div id="turn"><div><span>📱</span>スマホは<b>縦向き</b>で遊びます。<br>画面を縦にしてください。</div></div>
 
 <div id="trPanel">
- <div id="trTop"><b style="color:var(--gold)">トレーニング</b><div id="dummy"></div><div id="dummyRev"></div><button id="trGauge">ゲージ</button><button id="trRec">録画</button><button id="trReset">位置リセット</button><button onclick="document.getElementById('trPanel').classList.toggle('open')">技の登録</button><button id="trExit">トレーニングを出る</button><div id="trInfo"></div></div>
+ <div id="trTop"><b style="color:var(--gold)">トレーニング</b><div id="dummy"></div><div id="dummyRev"></div><button id="trGauge">ゲージ</button><button id="trRec">録画</button><button id="trCfg" onclick="document.getElementById('trPanel').classList.toggle('cfg')">設定</button><button id="trReset">位置リセット</button><button id="trSlots" onclick="document.getElementById('trPanel').classList.toggle('open')" style="display:none">技の登録</button><button id="trExit">トレーニングを出る</button><div id="trInfo"></div></div>
  <div id="fmWrap"><canvas id="fmeter" width="560" height="30"></canvas><div id="fmInfo"></div></div><div id="slotsWrap"><div id="slots"></div><p class="how" style="margin:6px 0 0">「モーション」で撮った動き（JSON・dizz-mocap-v1）を3秒まで使えます。手先・足先が前へ速く伸びきった瞬間が当たりになります。</p></div>
 </div>
 <input type="file" id="fm" accept=".json,application/json" hidden>
@@ -271,10 +308,10 @@ input,textarea{-webkit-user-select:text;user-select:text}
  <div class="two"><button class="big" id="start">フリー対戦</button><button id="train" style="flex:.6">トレーニング</button></div>
  <div class="two"><button id="tMoves">技表</button><button id="tRank">ランキング</button><button id="crtBtn">ブラウン管</button></div>
  <p class="how">アーケード：6人（取り込んだ相手がいれば7人）と勝ち抜き戦。だんだん強くなります。途中で<b>2キー</b>（または2台目のゲームパッドのSTART）を押すと、2Pが<b>乱入</b>できます（乱入中のキーは2人対戦と同じ）。</p>
- <p class="how" id="howT"><b>T</b>：←→移動（下がるとガード）／↓しゃがみ／↑ジャンプ／<b>J</b>パンチ <b>K</b>キック <b>L</b>技（→＋L・↓＋Lで技2・技3）／<b>J＋K同時</b>（または<b>U</b>）で投げ（←を押しながらで後ろ投げ。つかまれたら投げを入れて投げ抜け）／→→ダッシュ中にJ・Kでダッシュ攻撃。パンチ→パンチ→キックでつながる。しゃがむと上段をかわせ、跳ぶと足払いをかわせる。<br><b>必殺技</b>：<b>I</b> 裂空弾／<b>O</b> 天衝拳（出だし無敵）／<b>P</b> 旋風二段脚（ボタン1つで出る。コマンドなら ↓↘→＋J／→↓↘＋J／↓↙←＋K でも出る）。通常技が当たったら必殺技でキャンセルできる。当たる直前に←を入れると<b>ジャストガード</b>。体力25%以下で<b>レイジ</b>（攻撃力アップ、Spaceで起死回生1回）。壁際の強い攻撃で<b>壁やられ</b>。ダウン中にJかKで<b>受け身</b>。</p>
- <p class="how" id="howG"><b>G</b>：→→ダッシュ、←←バックステップ、空中で↑二段ジャンプ・→→空中ダッシュ。<b>J</b>P→<b>K</b>K→<b>L</b>技の順につながる（ガトリング）。Kを当てると浮く→↑で追いかけて空中コンボ。<b>Space</b>：テンション50%でロマンキャンセル、100%で覚醒必殺技。食らっている間・ガード中は、青いゲージが満タンならバースト（相手を吹き飛ばす）。投げ・ダッシュ攻撃・必殺技・ジャストガードはTと同じ。</p>
- <p class="how" id="howS"><b>S</b>：J小P K大K（↓で、しゃがみ技）、→→ダッシュ・←←バックステップ。必殺技は I・O・P（またはコマンド）、すばやく2回押すと<b>オーバードライブ</b>（ドライブ2本）。緑の<b>ドライブゲージ</b>（6本）：<b>Space＝ドライブインパクト</b>（2発まで耐えて突っ込む。壁際・カウンターでよろけ）、<b>H長押し＝ドライブパリィ</b>（押した直後はパーフェクトパリィ）、ドライブパリィ中に→→で<b>ドライブラッシュ</b>、技が当たったあとHでドライブラッシュキャンセル（3本）、ガード中にSpaceで<b>ドライブリバーサル</b>（2本）。0本になると<b>バーンアウト</b>（ガードでも削られ、ガードの硬直も長くなる）。必殺技はボタン1つ（モダン）だと威力8割、コマンドなら満額。投げ抜けはつかまれた直後だけ（先に投げを入れておく。空振りは PUNISH COUNTER）。起き上がりは無敵が切れた瞬間から当たる。黄色の<b>SAゲージ</b>（3本）：<b>Y＝SA1</b>、→＋Y＝SA2、↓＋Y＝SA3（体力25%以下はクリティカルアーツ）。<b>Shift</b>を押しながら J／K／↓J を連打で<b>アシスト</b>（自動の連続技、威力8割）。CPU はあなたの起き上がり・ガード後のくせを読んできます（強いほどよく読む）。技の隙に当てると PUNISH COUNTER。</p>
- <p class="how" id="how2"><b>2人対戦</b>：1P＝<b>WASD</b>移動、<b>F</b>パンチ <b>G</b>キック <b>H</b>技 <b>T</b>投げ <b>R</b>RC（Sはドライブインパクト） <b>V/B/N</b>必殺技 <b>E</b>ドライブパリィ <b>Q</b>スーパーアーツ（S）／2P＝<b>矢印</b>移動、<b>J</b>パンチ <b>K</b>キック <b>L</b>技 <b>I</b>投げ <b>O</b>RC（Sはドライブインパクト） <b>M/,/.</b>必殺技 <b>U</b>ドライブパリィ <b>P</b>スーパーアーツ（S）。ゲームパッドもつなげば使えます（□P ×K △技 ○投げ R1 RC、L1 裂空弾 L2 天衝拳 R2 旋風二段脚）。スマホの画面ボタンは1Pだけです。</p>
+ <p class="how" id="howT"><b>T</b>：←→移動（下がるとガード）／↓しゃがみ／↑ジャンプ／<b>J</b>弱P <b>I</b>強P <b>K</b>弱K <b>O</b>強K（スマホは右の4つ）／<b>P＋K同時</b>（または<b>U</b>）で投げ／→→ダッシュ中にP・Kでダッシュ攻撃。パンチ→パンチ→キックでつながる。しゃがむと上段をかわせる。当たる直前に←で<b>ジャストガード</b>。体力25%以下で<b>レイジ</b>。いまは<b>基本攻撃だけ</b>（必殺技・技はお休み中）。</p>
+ <p class="how" id="howG"><b>G</b>：<b>J</b>弱P <b>I</b>強P <b>K</b>弱K <b>O</b>強K。→→ダッシュ、←←バックステップ、空中で↑二段ジャンプ・→→空中ダッシュ。P→Kの順につながる（ガトリング）。Kを当てると浮く→↑で空中コンボ。<b>Space</b>：テンション50%でロマンキャンセル。食らい中・ガード中は青いゲージが満タンならバースト。いまは<b>基本攻撃だけ</b>。</p>
+ <p class="how" id="howS"><b>S</b>：<b>J</b>弱P <b>I</b>強P <b>K</b>弱K <b>O</b>強K（↓で、しゃがみ技）、→→ダッシュ・←←バックステップ。緑の<b>ドライブゲージ</b>（6本）：<b>Space＝ドライブインパクト</b>、<b>H長押し＝ドライブパリィ</b>、パリィ中に→→で<b>ドライブラッシュ</b>、ガード中にSpaceで<b>ドライブリバーサル</b>。0本で<b>バーンアウト</b>。いまは<b>基本攻撃だけ</b>（必殺技・スーパーアーツはお休み中）。</p>
+ <p class="how" id="how2"><b>2人対戦</b>：1P＝<b>WASD</b>移動、<b>F</b>弱P <b>V</b>強P <b>G</b>弱K <b>B</b>強K <b>T</b>投げ <b>R</b>RC（Sはドライブインパクト） <b>E</b>ドライブパリィ／2P＝<b>矢印</b>移動、<b>J</b>弱P <b>M</b>強P <b>K</b>弱K <b>,</b>強K <b>I</b>投げ <b>O</b>RC <b>U</b>ドライブパリィ。ゲームパッド：□弱P △強P ×弱K ○強K、L1投げ、R1 RC。スマホの画面ボタンは1Pだけです。</p>
  <p class="how">キャラは「３Dキャラクター制作」「スペアボディ」で書き出したGLB。取り込むと計量があり、<b>15kg（15MB）以下</b>にすると参戦できます。技はトレーニングで、「モーション」で撮った動きから3つまで覚えられます。キャラと技は1つのファイル（.fighter.glb）にまとまります。</p>
 </div></div>
 

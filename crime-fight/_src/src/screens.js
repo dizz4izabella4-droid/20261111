@@ -257,8 +257,8 @@ addEventListener('keydown', e => {
   else if (e.code === 'Backspace' && game.mode === 'training') { e.preventDefault(); resetPos(); }
 });
 const LV = { high: '上段', mid: '中段', low: '下段', over: '中段（立ちガード）' };
-const NM_KEY = { jab: 'J', cross: 'J→J', fkick: 'K（J→Kでも）', hkick: 'J→J→K', cpunch: '↓J', sweep: '↓K', jpunch: '空中でJ', jkick: '空中でK', dashP: '→→ J', dashK: '→→ K',
-  P: 'J', K: 'K', dP: '↓J', dK: '↓K', jP: '空中でJ', jK: '空中でK' };
+const NM_KEY = { jab: '弱P', cross: '強P（弱P→Pでも）', fkick: '弱K（弱P→Kでも）', hkick: '強K（弱P→弱P→Kでも）', cpunch: '↓弱P', sweep: '↓強K', jpunch: '空中で弱P', jkick: '空中で強K', dashP: '→→ P', dashK: '→→ K',
+  P: '弱P', HP: '強P', LK: '弱K', K: '強K', dP: '↓弱P', dHP: '↓強P', dLK: '↓弱K', dK: '↓強K', jP: '空中で弱P', jHP: '空中で強P', jLK: '空中で弱K', jK: '空中で強K' };
 const SYS = {
   T: [['レイジ', '体力25%以下', '攻撃力アップ'], ['起死回生', 'レイジ中に Space（1回）', '無敵の大技'], ['壁やられ', '壁際で強い攻撃', '壁に張り付いてよろける'], ['受け身', 'ダウン中に J／K', 'すぐ起き上がる']],
   G: [['ガトリング', 'J→K→L の順', '当たったら次の技につながる'], ['ジャンプキャンセル', 'K・↓Kが当たったら ↑', '追いかけて空中コンボ'], ['ロマンキャンセル', 'テンション50%で Space', '技の隙を消す'], ['覚醒必殺技', 'テンション100%で Space', '技1を強化して出す'], ['バースト', '食らい中・ガード中に Space（青ゲージ満タン）', '相手を吹き飛ばす'], ['空中ダッシュ・二段ジャンプ', '空中で →→ ／ ↑', '']],
@@ -267,11 +267,12 @@ const SYS = {
 function openMoves() {
   const NMs = NORMALS[MODE], SP = SPECIALS[MODE], e = ENT.p1 || {}, row = (a, b, c) => '<tr><th>' + esc(a) + '</th><td>' + esc(b) + '</td><td>' + esc(c || '') + '</td></tr>';
   let h = '<h2>' + { T: 'T 重撃', G: 'G 空中', S: 'S ドライブ' }[MODE] + '</h2>';
-  h += '<h3>基本</h3><table>' + row('移動・ジャンプ・しゃがみ', '←→ ↑ ↓（WASD）', '下がるとガード、↙でしゃがみガード') + row('ダッシュ', '→→', MODE === 'T' ? '' : '←←でバックステップ') + row('投げ', 'J＋K同時（U）', '←を押しながらで後ろ投げ。つかまれたら投げで投げ抜け') + row('ジャストガード', '当たる直前に ←', 'ガードの硬直が短くなる') + '</table>';
+  h += '<h3>基本</h3><table>' + row('移動・ジャンプ・しゃがみ', '←→ ↑ ↓（WASD）', '下がるとガード、↙でしゃがみガード') + row('ダッシュ', '→→', MODE === 'T' ? '' : '←←でバックステップ') + row('投げ', 'P＋K同時（U）', '←を押しながらで後ろ投げ。つかまれたら投げで投げ抜け') + row('ジャストガード', '当たる直前に ←', 'ガードの硬直が短くなる') + '</table>';
   h += '<h3>通常技</h3><table>' + Object.keys(NM_KEY).filter(k => NMs[k] && NMs[k].hits[0]).map(k => { const d = NMs[k], h0 = d.hits[0]; return row(d.name, NM_KEY[k], '発生' + (h0.st + 1) + 'F・' + (LV[h0.h] || '') + (h0.down ? '・ダウン' : h0.launch ? '・浮かせ' : '')); }).join('') + '</table>';
-  h += '<h3>必殺技</h3><table>' + SP_KEYS.map((k, i) => { const own = (e.specials || [])[i]; return row(own ? own.name + '（自分の技）' : SP[k].name, ['I ／ ↓↘→J', 'O ／ →↓↘J', 'P ／ ↓↙←K'][i], own ? SP_SLOT_NAMES[i] + 'の枠' : ['飛び道具', '出だし無敵の対空', '前進2段・ダウン'][i]); }).join('') + '</table>';
-  h += '<h3>技1〜3（自分の技）</h3><table>' + [0, 1, 2].map(i => row((e.moves || [])[i] ? e.moves[i].name : '空き', ['L', '→＋L', '↓＋L'][i], '')).join('') + '</table>';
-  h += '<h3>システム</h3><table>' + SYS[MODE].map(r => row(...r)).join('') + '</table>';
+  if (!BASIC_ONLY) h += '<h3>必殺技</h3><table>' + SP_KEYS.map((k, i) => { const own = (e.specials || [])[i]; return row(own ? own.name + '（自分の技）' : SP[k].name, ['I ／ ↓↘→J', 'O ／ →↓↘J', 'P ／ ↓↙←K'][i], own ? SP_SLOT_NAMES[i] + 'の枠' : ['飛び道具', '出だし無敵の対空', '前進2段・ダウン'][i]); }).join('') + '</table>';
+  if (!BASIC_ONLY) h += '<h3>技1〜3（自分の技）</h3><table>' + [0, 1, 2].map(i => row((e.moves || [])[i] ? e.moves[i].name : '空き', ['L', '→＋L', '↓＋L'][i], '')).join('') + '</table>';
+  h += '<h3>キー</h3><table>' + row('弱P・強P', 'J ／ I', 'スマホは右上の2つ') + row('弱K・強K', 'K ／ O', 'スマホは右下の2つ') + '</table>';
+  h += '<h3>システム</h3><table>' + SYS[MODE].filter(r => !BASIC_ONLY || !/技|必殺|スーパーアーツ|オーバードライブ/.test(r[0])).map(r => row(...r)).join('') + '</table>';
   h += '<p class="how">スマホは画面のボタン、2人対戦とゲームパッドのボタンはタイトルの説明を見てください。</p>';
   $('mvBody').innerHTML = h; $('ov-moves').classList.add('on');
 }
@@ -279,11 +280,34 @@ $('mvClose').onclick = () => $('ov-moves').classList.remove('on');
 $('tMoves').onclick = openMoves;
 
 /* ---------- ループ ---------- */
-function resize() { R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); document.body.classList.toggle('portrait', innerHeight > innerWidth && MOBILE); }
+// スマホ（短い辺が600px未満）は縦画面に固定：上を試合、下（--ctl）をボタン欄に分ける。横にすると「縦にしてください」
+function resize() {
+  const W = innerWidth, H = innerHeight, phone = MOBILE && Math.min(W, H) < 600, v = phone && H >= W, ctl = v ? Math.round(Math.min(280, H * .38)) : 0, gh = H - ctl;
+  document.body.classList.toggle('vlay', v); document.body.classList.toggle('turn', phone && !v); document.body.classList.toggle('portrait', H > W && MOBILE && !v);
+  document.documentElement.style.setProperty('--ctl', ctl + 'px');
+  R.setSize(W, gh); cam.aspect = W / gh; cam.fov = cam.aspect < 1 ? 55 : 40; cam.updateProjectionMatrix();
+}
 addEventListener('resize', resize); resize();
 let acc = 0, last = performance.now();
+/* ---------- フレームレート：表示（F2 か URL に ?fps、localStorage crimeFight.fps）と自動の画質調整 ---------- */
+const PERF = { show: false, n: 0, sum: 0, worst: 0, t: 0, lvl: 0, slow: 0, base: R.getPixelRatio() };
+try { PERF.show = /[?&]fps\b/.test(location.search) || localStorage.getItem('crimeFight.fps') === '1'; } catch (e) { }
+const fpsEl = document.createElement('div'); fpsEl.id = 'fps'; document.body.appendChild(fpsEl);
+fpsEl.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:60;font:12px/1.3 monospace;color:#9f9;background:rgba(0,0,0,.6);padding:2px 6px;pointer-events:none;white-space:pre;display:' + (PERF.show ? 'block' : 'none');
+addEventListener('keydown', e => { if (e.code !== 'F2') return; e.preventDefault(); PERF.show = !PERF.show; fpsEl.style.display = PERF.show ? 'block' : 'none'; try { localStorage.setItem('crimeFight.fps', PERF.show ? '1' : '0'); } catch (e2) { } });
+// 画質の段階：0＝そのまま、1＝解像度8割、2＝解像度0.75倍・影なし。戦闘中に平均が 50fps を下回り続けたら1段ずつ下げる（上げ戻しはしない）
+const PERF_LV = [() => R.setPixelRatio(PERF.base), () => R.setPixelRatio(Math.max(.75, PERF.base * .8)), () => { R.setPixelRatio(.75); key.castShadow = false; }];
+function perfTick(dt, playing) {
+  PERF.n++; PERF.sum += dt; PERF.worst = Math.max(PERF.worst, dt); PERF.t += dt;
+  if (PERF.t < 1) return;
+  const avg = PERF.sum / PERF.n, fps = 1 / avg;
+  if (playing && fps < 50) PERF.slow++; else PERF.slow = 0;
+  if (PERF.slow >= 3 && PERF.lvl < PERF_LV.length - 1) { PERF.lvl++; PERF_LV[PERF.lvl](); resize(); PERF.slow = 0; }
+  if (PERF.show) fpsEl.textContent = fps.toFixed(0) + ' fps  最悪 ' + (PERF.worst * 1000).toFixed(0) + 'ms  画質 ' + ['標準', '中', '低'][PERF.lvl] + '\n描画 ' + R.info.render.calls + '回 ' + (R.info.render.triangles / 1000).toFixed(0) + 'k三角形';
+  PERF.n = 0; PERF.sum = 0; PERF.worst = 0; PERF.t = 0;
+}
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000); last = now;
+  requestAnimationFrame(frame); const rawDt = (now - last) / 1000, dt = Math.min(.1, rawDt); last = now;
   const playing = P1 && P1.update && ['intro', 'fight', 'ko', 'training'].includes(game.mode);
   if (playing) { acc += dt * ((game.mode === 'ko' && slowT > 0) || slowMoT > 0 ? .3 : 1); while (acc >= DT) { acc -= DT; if (hitstop > 0) { hitstop--; holdStep(); continue; } if (slowT > 0) slowT--; step(); } }
   else if (P1 && P1.update) { acc += dt; while (acc >= DT) { acc -= DT; P1.sf++; if (P2.update) P2.sf++; } }
@@ -291,6 +315,7 @@ function frame(now) {
   for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.userData.t += dt; const t = s.userData.t / s.userData.life; s.scale.set(s.userData.s * (.5 + t) * (s.userData.flip || 1), s.userData.s * (.5 + t), 1); s.material.opacity = 1 - t; if (t >= 1) { S.remove(s); s.material.dispose(); sparks.splice(i, 1); } }
   if (viewObj && game.mode === 'weigh') viewObj.rotation.y += dt * .3;
   updateCamera(); if (P1 && P1.update && game.mode !== 'entry') drawHud(); R.render(S, cam);
+  if (!document.hidden && rawDt < .5) perfTick(rawDt, playing);
 }
 requestAnimationFrame(frame);
 
@@ -306,14 +331,14 @@ requestAnimationFrame(frame);
   if (game.mode === 'title') drawTitle();
 })();
 // 確認用（テストスクリプトから状態を読む）
-window.CF_DEBUG = { get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, IN, INS, step: () => { if (hitstop > 0) { hitstop--; holdStep(); } else step(); }, setDummy: m => dummyMode = m };
+window.CF_DEBUG = { PERF, get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, IN, INS, step: () => { if (hitstop > 0) { hitstop--; holdStep(); } else step(); }, setDummy: m => dummyMode = m };
 
 /* ===== 最初の案内：横画面・ホーム画面に追加（全画面）===== */
 (function () {
   const h = $('hello'); if (!h) return;
   let off = false; try { off = localStorage.getItem('crimeFight.hideHello') === '1'; } catch (e) { }
   const standalone = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
-  const rot = () => { $('helloRot').style.display = window.innerHeight > window.innerWidth ? 'block' : 'none'; };
+  const rot = () => { $('helloRot').style.display = document.body.classList.contains('turn') ? 'block' : 'none'; };
   addEventListener('resize', rot); rot();
   if (!off && !standalone) h.classList.add('on');
   $('helloOk').onclick = () => { try { if ($('helloOff').checked) localStorage.setItem('crimeFight.hideHello', '1'); } catch (e) { } h.classList.remove('on'); };

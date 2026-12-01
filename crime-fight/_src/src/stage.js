@@ -7,8 +7,8 @@ function tex(n, rx, ry) { const t = new THREE.TextureLoader().load(TX[n]); t.enc
 const LT = (n, rx, ry, c) => new THREE.MeshLambertMaterial({ map: tex(n, rx, ry), color: c });
 
 // 床・壁（テクスチャ1枚ずつ。法線マップなし）
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(9, 7), LT('floor', 6, 4.5, 0xb59a82));
-floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; S.add(floor);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(9, 12), LT('floor', 6, 7.7, 0xb59a82)); // 縦画面でカメラが引いても床が切れないよう手前に長く
+floor.rotation.x = -Math.PI / 2; floor.position.z = 2.5; floor.receiveShadow = true; S.add(floor);
 const wallM = LT('wallpaper', 3.75, 1.3, 0x9aa08e);
 box(9, 3.2, .2, wallM, 0, 1.6, -3.5); box(.2, 3.2, 7, wallM, 4.5, 1.6, 0); box(.2, 3.2, 7, wallM, -4.5, 1.6, 0);
 box(9, .2, 7, L(0x6a6a68), 0, 3.2, 0);                       // 天井

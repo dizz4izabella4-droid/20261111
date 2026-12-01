@@ -23,23 +23,25 @@ function sfx(kind) {
 
 /* ---------- 入力（キーボード・タッチ・ゲームパッド。2回押しでダッシュ。P＋K同時押しで投げ） ---------- */
 let VS2 = false; try { VS2 = localStorage.getItem('crimeFight.vs') === '2'; } catch (e) { } // 同じ端末で2人対戦
-const KMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', KeyJ: 'P', KeyZ: 'P', KeyK: 'K', KeyX: 'K', KeyL: 'S', KeyC: 'S', KeyU: 'T', KeyB: 'T', Space: 'RC', Semicolon: 'RC', KeyV: 'RC', ShiftLeft: 'AS', ShiftRight: 'AS', KeyI: 'A', KeyO: 'B', KeyP: 'C', KeyH: 'PR', KeyY: 'X' };
-// 2人対戦のとき：1P＝WASD＋F/G/H、T＝投げ、R＝RC、V/B/N＝必殺技 ／ 2P＝矢印＋J/K/L、I＝投げ、O＝RC、M/,/.＝必殺技
+const KMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', KeyJ: 'P', KeyZ: 'P', KeyI: 'HP', KeyK: 'LK', KeyX: 'LK', KeyO: 'K', KeyC: 'K', KeyU: 'T', KeyB: 'T', Space: 'RC', Semicolon: 'RC', KeyV: 'RC', KeyH: 'PR' };
+// 4ボタン（2026-12-01）：J/Z＝弱P、I＝強P、K/X＝弱K、O/C＝強K。必殺技・技・スーパーアーツ・アシストのキーは BASIC_ONLY のあいだ外している
+// 2人対戦のとき：1P＝WASD、F＝弱P V＝強P G＝弱K B＝強K、T＝投げ、R＝RC、E＝パリィ ／ 2P＝矢印、J＝弱P M＝強P K＝弱K ,＝強K、I＝投げ、O＝RC、U＝パリィ
 // 必殺技ボタン：A＝裂空弾（hadou）、B＝天衝拳（dp）、C＝旋風二段脚（tatsu）
-const KMAP2 = { KeyA: [0, 'l'], KeyD: [0, 'r'], KeyW: [0, 'u'], KeyS: [0, 'd'], KeyF: [0, 'P'], KeyG: [0, 'K'], KeyH: [0, 'S'], KeyT: [0, 'T'], KeyR: [0, 'RC'], KeyV: [0, 'A'], KeyB: [0, 'B'], KeyN: [0, 'C'], KeyE: [0, 'PR'], KeyQ: [0, 'X'], ShiftLeft: [0, 'AS'], ShiftRight: [1, 'AS'],
-  ArrowLeft: [1, 'l'], ArrowRight: [1, 'r'], ArrowUp: [1, 'u'], ArrowDown: [1, 'd'], KeyJ: [1, 'P'], KeyK: [1, 'K'], KeyL: [1, 'S'], KeyI: [1, 'T'], KeyO: [1, 'RC'], KeyM: [1, 'A'], Comma: [1, 'B'], Period: [1, 'C'], KeyU: [1, 'PR'], KeyP: [1, 'X'] };
+const KMAP2 = { KeyA: [0, 'l'], KeyD: [0, 'r'], KeyW: [0, 'u'], KeyS: [0, 'd'], KeyF: [0, 'P'], KeyV: [0, 'HP'], KeyG: [0, 'LK'], KeyB: [0, 'K'], KeyT: [0, 'T'], KeyR: [0, 'RC'], KeyE: [0, 'PR'],
+  ArrowLeft: [1, 'l'], ArrowRight: [1, 'r'], ArrowUp: [1, 'u'], ArrowDown: [1, 'd'], KeyJ: [1, 'P'], KeyM: [1, 'HP'], KeyK: [1, 'LK'], Comma: [1, 'K'], KeyI: [1, 'T'], KeyO: [1, 'RC'], KeyU: [1, 'PR'] };
 function keyOf(code) { if (VS2) return KMAP2[code] || null; const k = KMAP[code]; return k ? [0, k] : null; }
 // S：PR＝ドライブパリィ（押している間）、X＝スーパーアーツ
-const BTN = ['P', 'K', 'S', 'RC', 'T', 'A', 'B', 'C', 'X', 'PRe'], SPB = { A: 'hadou', B: 'dp', C: 'tatsu' };
-function mkIN() { return { keys: {}, touch: { l: 0, r: 0, u: 0, d: 0 }, buf: { P: 0, K: 0, S: 0, RC: 0, T: 0, A: 0, B: 0, C: 0, X: 0, PRe: 0 }, prev: { l: 0, r: 0, u: 0, PR: 0 }, tap: { l: -99, r: -99 }, last: { P: -99, K: -99 }, frame: 0, padPrev: {} }; }
+const BTN = ['P', 'HP', 'LK', 'K', 'S', 'RC', 'T', 'A', 'B', 'C', 'X', 'PRe'], SPB = { A: 'hadou', B: 'dp', C: 'tatsu' };
+function mkIN() { return { keys: {}, touch: { l: 0, r: 0, u: 0, d: 0, hold: {} }, buf: { P: 0, HP: 0, LK: 0, K: 0, S: 0, RC: 0, T: 0, A: 0, B: 0, C: 0, X: 0, PRe: 0 }, prev: { l: 0, r: 0, u: 0, PR: 0 }, tap: { l: -99, r: -99 }, last: { P: -99, K: -99 }, frame: 0, padPrev: {} }; }
 const INS = [mkIN(), mkIN()], IN = INS[0];
-function press(I, k) { I.buf[k] = 8; if (k === 'P' || k === 'K') { const o = k === 'P' ? 'K' : 'P'; if (I.frame - I.last[o] <= 4) I.buf.T = 8; I.last[k] = I.frame; } }
+// パンチ（弱・強）とキック（弱・強）を4F以内に押すと投げ
+function press(I, k) { I.buf[k] = 8; const g = k === 'P' || k === 'HP' ? 'P' : k === 'K' || k === 'LK' ? 'K' : null; if (g) { const o = g === 'P' ? 'K' : 'P'; if (I.frame - I.last[o] <= 4) I.buf.T = 8; I.last[g] = I.frame; } }
 function typing(e) { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT'); }
 addEventListener('keydown', e => { if (typing(e)) return; const m = keyOf(e.code); if (!m) return; e.preventDefault(); audio(); const I = INS[m[0]], k = m[1]; if (!I.keys[e.code] && (BTN.includes(k) || k === 'PR')) press(I, k === 'PR' ? 'PRe' : k); I.keys[e.code] = 1; });
 addEventListener('keyup', e => { INS[0].keys[e.code] = 0; INS[1].keys[e.code] = 0; });
 addEventListener('blur', () => { for (const I of INS) for (const k in I.keys) I.keys[k] = 0; });
-// ゲームパッド（標準配列）：十字キー／左スティック、□(X)=P ×(A)=K △(Y)=技 ○(B)=投げ R1=RC、L1=裂空弾 L2=天衝拳 R2=旋風二段脚
-const PADB = { 2: 'P', 0: 'K', 3: 'S', 1: 'T', 5: 'RC', 4: 'A', 6: 'B', 7: 'C', 11: 'X' }; // S：SELECT(8)＝ドライブパリィ（押している間）、R3(11)＝スーパーアーツ
+// ゲームパッド（標準配列）：十字キー／左スティック、□(X)=弱P △(Y)=強P ×(A)=弱K ○(B)=強K、L1=投げ R1=RC
+const PADB = { 2: 'P', 3: 'HP', 0: 'LK', 1: 'K', 4: 'T', 5: 'RC' }; // S：SELECT(8)＝ドライブパリィ（押している間）、R3(11)＝スーパーアーツ
 function readPad(i, h, noPress) {
   let gp = null; try { const l = navigator.getGamepads ? navigator.getGamepads() : []; gp = [...l].filter(Boolean)[i] || null; } catch (e) { }
   const I = INS[i]; if (!gp) return;
@@ -50,7 +52,8 @@ function readPad(i, h, noPress) {
   if (!noPress) for (const n in PADB) { const on = b(+n); if (on && !I.padPrev[n]) press(I, PADB[n]); I.padPrev[n] = on; }
 }
 function readHuman(facing, pi) {
-  const I = INS[pi || 0], h = pi ? { l: 0, r: 0, u: 0, d: 0, PR: 0, AS: 0 } : { l: I.touch.l, r: I.touch.r, u: I.touch.u, d: I.touch.d, PR: I.touch.PR || 0, AS: I.touch.AS || 0 };
+  const I = INS[pi || 0], h = pi ? { l: 0, r: 0, u: 0, d: 0, PR: 0, AS: 0 } : Object.assign(touchDirs(I.touch), { PR: I.touch.PR || 0, AS: I.touch.AS || 0 });
+  if (!pi) touchTick(I.touch);
   for (const c in I.keys) if (I.keys[c]) { const m = keyOf(c); if (m && m[0] === (pi || 0) && (m[1] === 'PR' || m[1] === 'AS' || 'lrud'.includes(m[1]))) h[m[1]] = 1; }
   readPad(pi || 0, h);
   I.frame++;
@@ -65,24 +68,28 @@ function readHuman(facing, pi) {
   return h;
 }
 /* ヒットストップ中も方向だけは記録する（コマンドのキャンセル用） */
-function readDirs(pi) { const I = INS[pi], h = pi ? { l: 0, r: 0, u: 0, d: 0 } : { l: I.touch.l, r: I.touch.r, u: I.touch.u, d: I.touch.d };
+function readDirs(pi) { const I = INS[pi], h = pi ? { l: 0, r: 0, u: 0, d: 0 } : touchDirs(I.touch);
   for (const c in I.keys) if (I.keys[c]) { const m = keyOf(c); if (m && m[0] === pi && 'lrud'.includes(m[1])) h[m[1]] = 1; } readPad(pi, h, true); return h; }
 function holdStep() { if (!P1 || !P1.update || game.demo) return; P1.recordDir(readDirs(0)); if (VS2 && game.mode !== 'training' && P2 && P2.update) P2.recordDir(readDirs(1)); }
 function afterHuman(h, pi) { const I = INS[pi || 0]; if (h._sp && !h.SP) h.A = h.B = h.C = 0; for (const b of BTN) { if (I.buf[b] > 0 && !h[b]) I.buf[b] = 0; else if (I.buf[b] > 0) I.buf[b]--; } }
+/* スティックを短くタップしても方向キーとして届くよう、入った方向は最低 TAP_HOLD フレーム保つ（ちょこちょこ歩き・→→のダッシュ用） */
+const TAP_HOLD = 4;
+function touchDirs(T) { const H = T.hold || (T.hold = {}); return { l: T.l || H.l > 0 ? 1 : 0, r: T.r || H.r > 0 ? 1 : 0, u: T.u || H.u > 0 ? 1 : 0, d: T.d || H.d > 0 ? 1 : 0 }; }
+function touchTick(T) { const H = T.hold || (T.hold = {}); for (const k in H) if (H[k] > 0) H[k]--; }
 (function touchUI() {
   const pad = $('pad'), knob = $('knob'); let pid = null;
   function set(e) { const r = pad.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), R = r.width / 2, len = Math.hypot(dx, dy);
     const nx = dx / Math.max(len, 1), ny = dy / Math.max(len, 1), on = len > R * .18, T = IN.touch;
-    T.l = on && nx < -.38 ? 1 : 0; T.r = on && nx > .38 ? 1 : 0; T.u = on && ny < -.42 ? 1 : 0; T.d = on && ny > .42 ? 1 : 0;
+    const nd = { l: on && nx < -.38 ? 1 : 0, r: on && nx > .38 ? 1 : 0, u: on && ny < -.42 ? 1 : 0, d: on && ny > .42 ? 1 : 0 };
+    for (const k in nd) { if (nd[k] && !T[k]) T.hold[k] = TAP_HOLD; T[k] = nd[k]; }
     const m = Math.min(len, R * .55); knob.style.transform = `translate(${nx * m}px,${ny * m}px)`; }
   function clear() { const T = IN.touch; T.l = T.r = T.u = T.d = 0; knob.style.transform = ''; pid = null; }
   pad.addEventListener('pointerdown', e => { e.preventDefault(); audio(); pid = e.pointerId; try { pad.setPointerCapture(pid); } catch (_) { } set(e); });
   pad.addEventListener('pointermove', e => { if (e.pointerId === pid) set(e); });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => pad.addEventListener(n, e => { if (e.pointerId === pid) clear(); }));
-  [['bP', 'P'], ['bK', 'K'], ['bS', 'S'], ['bT', 'T'], ['bRC', 'RC'], ['bA', 'A'], ['bB', 'B'], ['bC', 'C'], ['bSA', 'X']].forEach(([id, k]) => { const b = $(id);
+  [['bP', 'P'], ['bHP', 'HP'], ['bLK', 'LK'], ['bK', 'K'], ['bT', 'T'], ['bRC', 'RC']].forEach(([id, k]) => { const b = $(id);
     b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); press(IN, k); b.classList.add('on'); });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => b.classList.remove('on'))); });
-  { const b = $('bAS'); b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); IN.touch.AS = 1; b.classList.add('on'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => { IN.touch.AS = 0; b.classList.remove('on'); })); }
   { const b = $('bPR'); b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); IN.touch.PR = 1; press(IN, 'PRe'); b.classList.add('on'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => { IN.touch.PR = 0; b.classList.remove('on'); })); }
   addEventListener('touchstart', () => document.body.classList.add('touch'), { passive: true, once: true });
   if (MOBILE) document.body.classList.add('touch');
@@ -280,7 +287,17 @@ const DIFF = [{ react: .15, think: [24, 40] }, { react: .4, think: [12, 26] }, {
 // G・S は技が速く CPU の反応が強く出すぎるので、反応を下げ、考える間を長くする（T はそのまま）
 const DIFF_GS = [{ react: .08, think: [32, 52] }, { react: .22, think: [18, 34] }, { react: .42, think: [10, 20] }];
 let diff = 1; try { const v = localStorage.getItem('crimeFight.diff'); if (v != null && +v >= 0 && +v <= 2) diff = +v; } catch (e) { }
+// CPU：基本攻撃だけのとき（BASIC_ONLY）は、必殺技・技・スーパーアーツの代わりに通常技を出し、P／K を強弱に振り分ける
 function cpuInput(me, op, ai) {
+  const inp = cpuInputRaw(me, op, ai); if (!BASIC_ONLY) return inp;
+  const rnd = Math.random;
+  if (inp.SP) { if (inp.SP === 'dp') { inp.HP = 1; inp.d = 1; } else if (inp.SP === 'tatsu') inp.K = 1; else inp.HP = 1; inp.SP = 0; }
+  if (inp.S) { inp.HP = 1; inp.S = 0; } inp.X = 0;
+  if (inp.P && !inp.HP && rnd() < .35) { inp.P = 0; inp.HP = 1; }
+  if (inp.K && !inp.LK && rnd() < .4) { inp.K = 0; inp.LK = 1; }
+  return inp;
+}
+function cpuInputRaw(me, op, ai) {
   const dv = typeof ARCADE !== 'undefined' && ARCADE && !ARCADE.challenge ? ARCADE.diff : game.demo ? 1 : diff;
   const a = ai || game.ai, inp = { l: 0, r: 0, u: 0, d: 0, P: 0, K: 0, S: 0, RC: 0, T: 0, SP: 0, X: 0, PR: 0, PRe: 0, uE: 0, dashF: 0, dashB: 0 }, D = (MODE === 'T' ? DIFF : DIFF_GS)[dv], G = MODE === 'G';
   const dist = Math.abs(op.x - me.x), f = me.facing, FW = f > 0 ? 'r' : 'l', BK = f > 0 ? 'l' : 'r', rnd = Math.random;
@@ -393,7 +410,7 @@ function startMatch(e1, e2) {
   setFighters(e1, e2); setModeClass(); document.body.classList.remove('training');
   game = { mode: 'intro', round: 1, wins: [0, 0], winTypes: [[], []], t: 0, time: 60, ai: { t: 0, hold: {}, q: [] } }; startRound();
 }
-function setModeClass() { document.body.classList.toggle('modeG', MODE === 'G'); document.body.classList.toggle('modeS', MODE === 'S'); $('bRC').textContent = MODE === 'S' ? 'ドライブインパクト' : 'RC'; }
+function setModeClass() { document.body.classList.toggle('basic', BASIC_ONLY); document.body.classList.toggle('modeG', MODE === 'G'); document.body.classList.toggle('modeS', MODE === 'S'); $('bRC').textContent = MODE === 'S' ? 'インパクト' : 'RC'; }
 function startRound() { clearProj(); P1.reset(); P2.reset(); game.mode = 'intro'; game.t = 0; game.time = MODE === 'T' ? 60 : 99; game.ai = { t: 20, hold: {}, q: [] }; drawWins(); game.firstBy = null; game.finish = ''; const fin = game.wins[0] === 1 && game.wins[1] === 1; show(fin ? 'FINAL ROUND' : 'ROUND ' + game.round, fin ? '最終ラウンド' : '第' + game.round + 'ラウンド'); }
 function drawWins() { [$('w1'), $('w2')].forEach((w, i) => w.innerHTML = [0, 1].map(k => '<i class="' + (game.wins[i] > k ? 'on' : '') + '">' + ((game.winTypes && game.winTypes[i][k]) || '') + '</i>').join('')); }
 function endRound(winner, why) {
@@ -483,7 +500,7 @@ function updateCamera() {
   if (game.mode === 'title') { const t = performance.now() / 1000; mx = Math.sin(t * .15) * 1.2; sep = 2.5; }
   mx = Math.max(-2.5, Math.min(2.5, mx));
   const G = MODE === 'G', asp = cam.aspect;
-  let d = Math.max(G ? 3.3 : 2.95, Math.min(G ? 4.8 : 4.4, (G ? 2.6 : 2.2) + sep * .6 + my * .5)); if (asp < 1.5) d *= Math.min(2, 1.5 / asp);
+  let d = Math.max(G ? 3.3 : 2.95, Math.min(G ? 4.8 : 4.4, (G ? 2.6 : 2.2) + sep * .6 + my * .5)); if (asp < 1) d *= Math.min(1.25, 1 / asp); else if (asp < 1.5) d *= Math.min(2, 1.5 / asp); // 縦画面は画角を広げている（resize）ので引きすぎない
   if (superT > 0 && superWho) { mx = superWho.x; d = 2.2; my = superWho.y; }
   camPos.lerp(new THREE.Vector3(mx, 1.2 + d * .07 + my * .5, LANE_Z + d), superT > 0 ? .2 : .08); camLook.lerp(new THREE.Vector3(mx, .88 + my * .6, LANE_Z), .1);
   cam.position.copy(camPos); if (shake > 0) { cam.position.x += (Math.random() - .5) * shake; cam.position.y += (Math.random() - .5) * shake; shake *= .85; if (shake < .002) shake = 0; }
