@@ -323,7 +323,14 @@ body.face #fps{left:calc(var(--mx) + 2px)!important;bottom:auto!important;top:ca
 
 /* 戻るボタン（どの画面でも左上に固定。いまの画面に合わせて「やめる・閉じる・タイトルへ」などと同じ動きをする。screens.js の backTick）*/
 #backBtn{display:none;position:fixed;left:calc(env(safe-area-inset-left,0px) + 6px);top:calc(env(safe-area-inset-top,0px) + 6px);z-index:30;pointer-events:auto;padding:6px 12px;font-size:13px;font-weight:800;background:rgba(20,16,10,.88);color:#f5ecd8;border:1px solid #8a7a5a;border-radius:6px}
-#backBtn.on{display:block}body.scr-play:not(.vlay) #backBtn{top:96px}
+#backBtn.on{display:block}
+/* 顔写真の切り抜き */
+#crop{display:none;position:fixed;inset:0;z-index:25;background:rgba(10,8,6,.94);flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:48px 12px 12px;box-sizing:border-box;color:#f5ecd8}
+#crop.on{display:flex}#crop small{font-size:12px;color:var(--dim)}#cropWrap{position:relative;line-height:0;touch-action:none}#cropCv{display:block}
+#cropBox{position:absolute;border:2px solid #ffd23a;box-shadow:0 0 0 9999px rgba(0,0,0,.55);cursor:move;touch-action:none;box-sizing:border-box}
+#cropHandle{position:absolute;right:-2px;bottom:-2px;width:24px;height:24px;background:#ffd23a;border-radius:50%;cursor:nwse-resize}
+#crop .row{display:flex;gap:10px}#crop .row button{padding:8px 22px;font-size:15px}
+#cropWrap{overflow:hidden;flex:none}body.scr-play:not(.vlay) #backBtn{top:96px}
 </style>
 </head>
 <body class="scr-title">
@@ -364,6 +371,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 </div>
 <input type="file" id="fm" accept=".json,application/json" hidden>
 <div id="smpl"></div>
+<div id="crop"><b>顔の範囲を選ぶ</b><small>枠をドラッグで動かす・右下の角で大きさを変える</small><div id="cropWrap"><canvas id="cropCv"></canvas><div id="cropBox"><i id="cropHandle"></i></div></div><div class="row"><button id="cropNo">やめる</button><button id="cropOk" class="sel">決定</button></div></div>
 <button id="backBtn" aria-label="戻る">‹ 戻る</button>
 <div id="reg"><b>技を登録</b>
  <div id="rSec"></div>
