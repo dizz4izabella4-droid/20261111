@@ -46,6 +46,7 @@
 <header>
   <h1>キャラ診断</h1>
   <p>3Dキャラ（GLB）の規格と重さを調べ、スマホで描けるかを測ります。ファイルはこの端末の中だけで調べ、どこにも送りません。</p>
+  <p><a href="light.html" style="color:var(--ac)">軽量化へ →</a></p>
 </header>
 <main>
   <section class="wide">
@@ -65,7 +66,7 @@
     <table><thead><tr><th class="lv"></th><th>項目</th><th>このキャラ</th><th>目安</th></tr></thead><tbody id="rows"></tbody></table>
     <details><summary>骨の名前（見本との違い）</summary><div class="bones" id="bones"></div></details>
     <details><summary>画像の一覧</summary><div id="imgs" class="mu"></div></details>
-    <div class="row" style="margin-top:10px"><button id="saveRep" disabled>診断結果を保存（JSON）</button></div>
+    <div class="row" style="margin-top:10px"><button id="saveRep" disabled>診断結果を保存（JSON）</button> <button id="toLight" disabled>このキャラを軽くする →</button></div>
   </section>
 
   <section>
@@ -379,7 +380,7 @@ async function open(ab, name) {
     lastAb = ab;
     render(last);
     showModel(sc, s);
-    $('b2').disabled = $('b4').disabled = false; $('saveRep').disabled = false;
+    $('b2').disabled = $('b4').disabled = false; $('saveRep').disabled = false; $('toLight').disabled = false;
   } catch (e) {
     $('sum').innerHTML = `<span class="ng">読めません：${esc(e.message)}</span>`;
   }
@@ -514,6 +515,25 @@ async function bench(n) {
 $('b2').onclick = () => bench(2);
 $('b4').onclick = () => bench(4);
 $('benchStop').onclick = () => benchStop && benchStop();
+// 軽量化ページとのやりとり（IndexedDB charaCheck / handoff。受け取ったら消す）
+function hIdb() { return new Promise((res, rej) => { const q = indexedDB.open('charaCheck', 1); q.onupgradeneeded = () => q.result.createObjectStore('handoff'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
+$('toLight').onclick = async () => {
+  if (!lastAb) return;
+  try {
+    const db = await hIdb();
+    await new Promise((res, rej) => { const tx = db.transaction('handoff', 'readwrite'); tx.objectStore('handoff').put({ name: last.name, ab: lastAb }, 'toLight'); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+    location.href = 'light.html#handoff';
+  } catch (e) { alert('軽量化ページへ渡せませんでした。軽量化ページでファイルを選んでください。'); }
+};
+(async function takeHandoff() {
+  if (location.hash !== '#handoff') return;
+  try {
+    const db = await hIdb();
+    const got = await new Promise((res, rej) => { const tx = db.transaction('handoff', 'readwrite'); const st = tx.objectStore('handoff'); const rq = st.get('pending'); rq.onsuccess = () => { st.delete('pending'); res(rq.result); }; tx.onerror = () => rej(tx.error); });
+    history.replaceState(null, '', location.pathname);
+    if (got && got.ab) open(got.ab, got.name);
+  } catch (e) { console.warn('軽量化ページからの受け取りに失敗', e); }
+})();
 window.CC_DEBUG = { open, bench, get last() { return last; }, get REF() { return REF; } };
 </script>
 </body>

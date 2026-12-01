@@ -1,6 +1,6 @@
 # キャラ診断（chara-check）— 引き継ぎメモ
 
-最終更新：2026-12-01
+最終更新：2026-12-01（スマホ用の軽量化を追加）
 
 3Dキャラ（GLB）が、格闘（crime-fight）やスマホ対戦で使える規格・重さになっているかを調べる道具です。
 計画書「自作キャラクター・オンライン対戦格闘ゲーム」の段階1（既存ツールの出力確認）と7章（スマホ軽量化）・段階6の前の性能確認にあたります。
@@ -10,6 +10,10 @@
 | 場所 | 役割 |
 |---|---|
 | `index.html` | 診断（ブラウザ。1ファイル）。three.js r128 を CDN から読む（格闘と同じ版） |
+| `light.html` | **スマホ用の軽量化**（ブラウザ。Mac のコマンドと同じ内容。端末の中だけで処理） |
+| `lib/light-core.js`・`lib/basis_encoder.wasm` | `light.html` の部品（`_src/` からビルドした結果。手で直さない） |
+| `_src/light-core.mjs` | 上の元。直したら `cd chara-check/_src && npm install && npm run build` で `lib/` を作り直し、両方コミットする |
+| `tests/light.py` | `light.html` の確認（ヘッドレス Chromium） |
 | `mac/optimize.mjs` | Mac 用の軽量化コマンド（配布・スマホ向けの軽い版を作る。原本は変えない） |
 | `mac/package.json` | 軽量化コマンドの部品（glTF-Transform・meshoptimizer・sharp・ktx2-encoder） |
 | `tests/smoke.py` | 確認用（ヘッドレス Chromium） |
@@ -55,3 +59,12 @@ THREE_DIR=... python3 -I chara-check/tests/smoke.py [調べたいGLB ...]
 - **実機（iPhone・Android・Mac）の fps は未確認**。ヘッドレス Chromium（ソフト描画）でだけ動作を確かめた（そこでは約27fps）
 - KTX2 の表示はヘッドレス Chromium（BC7 に変換）でだけ確認。iPhone（ASTC）・Android（ETC2/ASTC）では未確認
 - 性能測定の動きは骨を揺らすだけの簡易なもの（実際の技の動きより軽い可能性）
+
+## スマホ用の軽量化（light.html）
+
+- 流れ：GLBを選ぶ → 「格闘で使う用」か「スマホ配布・表示用」を選ぶ → 軽くする → 保存（または共有・ファイルに保存）／「診断で確認する」
+- 「格闘で使う用」＝画像を1024px以下・透明なしをJPEG（形式はそのまま。格闘で読める）。「配布・表示用」＝512px・KTX2・メッシュ圧縮（格闘では読めない）。「細かく決める」で個別に変えられる
+- 診断ページとは IndexedDB `charaCheck`（ストア `handoff`）で受け渡す（`#handoff`。受け取ったら消す）。診断の「このキャラを軽くする →」、軽量化の「診断で確認する」
+- 画像の処理は canvas（縮小・JPEG）と ktx2-encoder（KTX2。wasm は `lib/` から読む）。Mac 版との違い：sharp の代わりに canvas を使うため、画質・色が少し違うことがある
+- 確認：`THREE_DIR=... python3 -I chara-check/tests/light.py`（見本で ALL PASS。見本 2.30MB → 0.48MB／配布用 0.16MB）
+- **未確認**：実機（iPhone・Android）。特に、大きいモデル・大きい画像でメモリ不足にならないか、iPhone の保存・共有の動き、KTX2変換の所要時間。ヘッドレスのブラウザ（Chromium）だけで確かめた

@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101418">
+<title>キャラ軽量化</title>
+<style>
+  :root { --bg:#101418; --pn:#1a2027; --ln:#2c3640; --tx:#e8edf2; --mu:#8d9aa7; --ac:#4fb3ff; --ok:#3fcf7f; --wa:#ffbf3a; --ng:#ff5b5b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--tx); font:14px/1.6 -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  header { padding:14px 16px 6px; }
+  header h1 { margin:0; font-size:20px; } header p { margin:2px 0 0; color:var(--mu); font-size:12px; }
+  nav { padding:0 16px 4px; font-size:13px; } nav a { color:var(--ac); }
+  main { display:grid; gap:12px; padding:10px 12px 40px; max-width:720px; margin:0 auto; }
+  section { background:var(--pn); border:1px solid var(--ln); border-radius:12px; padding:12px 14px; min-width:0; }
+  h2 { font-size:15px; margin:0 0 8px; }
+  button, .file { background:#2b3540; color:var(--tx); border:1px solid #3c4955; border-radius:9px; padding:10px 14px; font:inherit; cursor:pointer; display:inline-block; }
+  button.main, .file.main { background:var(--ac); color:#04121f; border-color:var(--ac); font-weight:700; }
+  button.sel { border-color:var(--ac); box-shadow:0 0 0 1px var(--ac) inset; }
+  button:disabled { opacity:.45; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:6px 0; }
+  .mu { color:var(--mu); font-size:12px; }
+  .sum { font-size:15px; font-weight:700; margin:4px 0 8px; }
+  .ok { color:var(--ok); } .wa { color:var(--wa); } .ng { color:var(--ng); }
+  .preset { display:grid; gap:8px; }
+  .preset button { text-align:left; }
+  .preset small { display:block; color:var(--mu); font-size:12px; }
+  details summary { cursor:pointer; color:var(--mu); font-size:13px; }
+  .opts { display:grid; gap:8px; margin-top:8px; }
+  .opts label { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  select { background:#2b3540; color:var(--tx); border:1px solid #3c4955; border-radius:8px; padding:6px 8px; font:inherit; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  td, th { border-bottom:1px solid var(--ln); padding:5px 4px; text-align:left; }
+  th { color:var(--mu); font-weight:400; font-size:12px; }
+  td.n { text-align:right; font-variant-numeric:tabular-nums; }
+  #log { font:12px/1.5 ui-monospace, monospace; color:var(--mu); min-height:1.5em; }
+</style>
+</head>
+<body>
+<header>
+  <h1>キャラ軽量化</h1>
+  <p>3Dキャラ（GLB）を、スマホで動く軽さにします。ファイルはこの端末の中だけで処理し、どこにも送りません。原本は変わりません。</p>
+</header>
+<nav><a href="index.html">← キャラ診断へ</a></nav>
+<main>
+  <section>
+    <h2>1. キャラを選ぶ</h2>
+    <div class="row">
+      <label class="file main">GLBを選ぶ<input type="file" id="file" accept=".glb,model/gltf-binary" hidden></label>
+      <button id="sample">見本で試す</button>
+    </div>
+    <div class="sum" id="src">まだ選んでいません</div>
+  </section>
+
+  <section>
+    <h2>2. 軽くしかたを選ぶ</h2>
+    <div class="preset">
+      <button id="p1" class="sel">格闘で使う用<small>画像を小さくするだけ。形式はそのままなので、格闘（crime-fight）でも読めます。</small></button>
+      <button id="p2">スマホ配布・表示用（いちばん小さく）<small>画像を KTX2 に、メッシュも圧縮。格闘では読めません。診断・表示用です。</small></button>
+    </div>
+    <details>
+      <summary>細かく決める</summary>
+      <div class="opts">
+        <label>画像の大きさ（長い辺）
+          <select id="oTex"><option value="0">そのまま</option><option value="2048">2048px</option><option value="1024" selected>1024px</option><option value="512">512px</option><option value="256">256px</option></select></label>
+        <label><input type="checkbox" id="oJpeg" checked> 透明を使わない PNG を JPEG に（かなり軽くなる）</label>
+        <label>三角形を減らす
+          <select id="oSimp"><option value="1" selected>減らさない</option><option value="0.9">90%</option><option value="0.7">70%</option><option value="0.5">50%</option></select>
+          <span class="mu">顔・指が崩れることがあります。診断の「見た目」で確認してください</span></label>
+        <label><input type="checkbox" id="oMorph"> 形の変化（モーフ）を外す</label>
+        <label><input type="checkbox" id="oKeep"> 独自の頂点情報（_SOFTNESS など）を残す</label>
+        <label><input type="checkbox" id="oMesh"> メッシュ圧縮（格闘では読めません）</label>
+        <label><input type="checkbox" id="oKtx"> 画像を KTX2 に（格闘では読めません。時間がかかります）</label>
+      </div>
+    </details>
+  </section>
+
+  <section>
+    <h2>3. 軽くする</h2>
+    <div class="row"><button class="main" id="go" disabled>軽くする</button></div>
+    <div id="log"></div>
+    <div id="res" style="display:none">
+      <div class="sum" id="resSum"></div>
+      <table><thead><tr><th></th><th style="text-align:right">元</th><th style="text-align:right">軽くした後</th></tr></thead><tbody id="rows"></tbody></table>
+      <div class="mu" id="steps" style="margin-top:6px"></div>
+      <div class="mu" id="warn" style="margin-top:6px"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="main" id="save">保存する</button>
+        <button id="share" style="display:none">共有・ファイルに保存</button>
+        <button id="check">診断で確認する</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import { optimizeGLB } from './lib/light-core.js';
+const $ = (id) => document.getElementById(id);
+const MB = (n) => (n / 1048576).toFixed(2) + 'MB';
+let src = null;      // { name, ab }
+let result = null;   // { name, glb }
+let busy = false;
+
+const PRESET = {
+  p1: { tex: '1024', jpeg: true, simp: '1', morph: false, keep: false, mesh: false, ktx: false },
+  p2: { tex: '512', jpeg: true, simp: '1', morph: false, keep: false, mesh: true, ktx: true }
+};
+function applyPreset(k) {
+  const p = PRESET[k];
+  $('oTex').value = p.tex; $('oJpeg').checked = p.jpeg; $('oSimp').value = p.simp;
+  $('oMorph').checked = p.morph; $('oKeep').checked = p.keep; $('oMesh').checked = p.mesh; $('oKtx').checked = p.ktx;
+  $('p1').classList.toggle('sel', k === 'p1'); $('p2').classList.toggle('sel', k === 'p2');
+}
+$('p1').onclick = () => applyPreset('p1');
+$('p2').onclick = () => applyPreset('p2');
+for (const id of ['oTex', 'oJpeg', 'oSimp', 'oMorph', 'oKeep', 'oMesh', 'oKtx']) $(id).addEventListener('change', () => { $('p1').classList.remove('sel'); $('p2').classList.remove('sel'); });
+
+function setSrc(name, ab) {
+  src = { name, ab }; result = null;
+  $('src').innerHTML = `${esc(name)}　<span class="mu">${MB(ab.byteLength)}</span>`;
+  $('go').disabled = false; $('res').style.display = 'none'; $('log').textContent = '';
+}
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+$('file').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  setSrc(f.name, await f.arrayBuffer());
+});
+$('sample').onclick = async () => {
+  try {
+    const r = await fetch('../crime-fight/assets/spare-body-sample.glb'); if (!r.ok) throw new Error(r.status);
+    setSrc('spare-body-sample.glb', await r.arrayBuffer());
+  } catch (e) { $('src').innerHTML = '<span class="ng">見本を読めません</span>'; }
+};
+
+$('go').onclick = async () => {
+  if (!src || busy) return;
+  busy = true; $('go').disabled = true; $('res').style.display = 'none';
+  const o = {
+    tex: +$('oTex').value, jpeg: $('oJpeg').checked, quality: 85,
+    simplify: +$('oSimp').value, noMorphs: $('oMorph').checked, keepCustom: $('oKeep').checked,
+    meshopt: $('oMesh').checked, ktx2: $('oKtx').checked
+  };
+  const t0 = performance.now();
+  try {
+    const r = await optimizeGLB(src.ab, o, (m) => { $('log').textContent = m; });
+    const name = src.name.replace(/(\.fighter)?\.glb$/i, '') + '.light.glb';
+    result = { name, glb: r.glb, o };
+    showResult(r, name, o, (performance.now() - t0) / 1000);
+    $('log').textContent = '';
+  } catch (e) {
+    $('log').innerHTML = `<span class="ng">できませんでした：${esc(e.message || e)}</span>`;
+    console.error(e);
+  }
+  busy = false; $('go').disabled = false;
+};
+
+function showResult(r, name, o, sec) {
+  const b = r.before, a = r.after;
+  const pct = Math.round((1 - a.bytes / b.bytes) * 100);
+  const over = a.bytes > 15 * 1048576;
+  $('resSum').innerHTML = `<span class="${over ? 'wa' : 'ok'}">${MB(b.bytes)} → ${MB(a.bytes)}</span>　<span class="mu">（${pct >= 0 ? pct + '%軽く' : '大きくなりました'}・${sec.toFixed(1)}秒）</span>`;
+  const row = (k, f) => `<tr><td>${k}</td><td class="n">${f(b)}</td><td class="n">${f(a)}</td></tr>`;
+  $('rows').innerHTML = row('重さ', (s) => MB(s.bytes)) + row('三角形', (s) => s.tris.toLocaleString()) + row('頂点', (s) => s.verts.toLocaleString())
+    + row('画像', (s) => `${s.textures}枚 ${MB(s.texBytes)}`) + row('最大辺', (s) => s.maxTex + 'px') + row('モーフ', (s) => s.morphs);
+  $('steps').textContent = 'やったこと：' + r.steps.join('／');
+  const w = [];
+  if (o.meshopt || o.ktx2) w.push('※ ' + [o.meshopt && 'メッシュ圧縮', o.ktx2 && 'KTX2'].filter(Boolean).join('・') + 'の版は、格闘では読めません（診断・表示用）。格闘の「計量」には原本を使ってください。');
+  if (over) w.push('※ まだ15MBを超えています。格闘の「計量」（見えない面を削る）も使ってください。');
+  if (r.extras && r.extras.crimeFight) w.push('格闘のデータ（名前・技）は残しました。');
+  $('warn').innerHTML = w.map(esc).join('<br>');
+  $('res').style.display = '';
+  $('share').style.display = canShare(name, r.glb) ? '' : 'none';
+}
+
+const blobOf = () => new Blob([result.glb], { type: 'model/gltf-binary' });
+$('save').onclick = () => {
+  if (!result) return;
+  const url = URL.createObjectURL(blobOf());
+  const a = document.createElement('a'); a.href = url; a.download = result.name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+};
+function canShare(name, glb) {
+  try { return !!(navigator.canShare && navigator.canShare({ files: [new File([glb], name, { type: 'model/gltf-binary' })] })); } catch (e) { return false; }
+}
+$('share').onclick = async () => {
+  if (!result) return;
+  try { await navigator.share({ files: [new File([result.glb], result.name, { type: 'model/gltf-binary' })] }); } catch (e) { /* 取りやめ */ }
+};
+
+// 診断ページへ渡す（IndexedDB charaCheck / handoff）
+function idb() {
+  return new Promise((res, rej) => {
+    const q = indexedDB.open('charaCheck', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('handoff');
+    q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+  });
+}
+$('check').onclick = async () => {
+  if (!result) return;
+  try {
+    const db = await idb();
+    await new Promise((res, rej) => { const tx = db.transaction('handoff', 'readwrite'); tx.objectStore('handoff').put({ name: result.name, ab: result.glb.buffer.slice(result.glb.byteOffset, result.glb.byteOffset + result.glb.byteLength) }, 'pending'); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+    location.href = 'index.html#handoff';
+  } catch (e) { $('warn').textContent = '診断ページへ渡せませんでした。保存してから、診断ページで選んでください。'; }
+};
+
+// 診断ページから渡されたキャラを受け取る（受け取ったら消す）
+(async function take() {
+  if (location.hash !== '#handoff') return;
+  try {
+    const db = await idb();
+    const got = await new Promise((res, rej) => { const tx = db.transaction('handoff', 'readwrite'); const st = tx.objectStore('handoff'); const rq = st.get('toLight'); rq.onsuccess = () => { st.delete('toLight'); res(rq.result); }; tx.onerror = () => rej(tx.error); });
+    history.replaceState(null, '', location.pathname);
+    if (got && got.ab) setSrc(got.name, got.ab);
+  } catch (e) { console.warn('診断ページから受け取れません', e); }
+})();
+
+window.CHARA_LIGHT = { setSrc, optimizeGLB, get result() { return result; } }; // 確認用
+</script>
+</body>
+</html>
