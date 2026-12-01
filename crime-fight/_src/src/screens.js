@@ -52,7 +52,7 @@ SCREENS.title = async () => {
 function drawTitle() {
   document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('sel', b.dataset.m === MODE));
   document.querySelectorAll('#diff button').forEach((b, i) => b.classList.toggle('sel', i === diff));
-  document.querySelectorAll('#vs button').forEach(b => b.classList.toggle('sel', (b.dataset.v === '2') === VS2));
+  document.querySelectorAll('#vs button').forEach(b => b.classList.toggle('sel', b.dataset.v === (FACE && VS2 ? 'f' : VS2 ? '2' : '1')));
   $('diff').style.visibility = VS2 ? 'hidden' : ''; $('p2lbl').textContent = VS2 ? '2P（人）' : '2P（CPU）'; $('how2').style.display = VS2 ? '' : 'none';
   const card = (e, el) => { if (!e) { el.innerHTML = '<span class="nm">読み込み中…</span>'; return; }
     el.innerHTML = '<span class="nm">' + esc(e.name) + '</span><span class="wt">' + (e.sample ? '見本' : kg(e.weight) + ' kg') + '</span>' +
@@ -63,7 +63,7 @@ function drawTitle() {
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 document.querySelectorAll('#modes button').forEach(b => b.onclick = () => { MODE = b.dataset.m; try { localStorage.setItem('crimeFight.mode', MODE); } catch (e) { } drawTitle(); });
-document.querySelectorAll('#vs button').forEach(b => b.onclick = () => { VS2 = b.dataset.v === '2'; try { localStorage.setItem('crimeFight.vs', VS2 ? '2' : '1'); } catch (e) { } drawTitle(); });
+document.querySelectorAll('#vs button').forEach(b => b.onclick = () => { VS2 = b.dataset.v !== '1'; FACE = b.dataset.v === 'f'; try { localStorage.setItem('crimeFight.vs', b.dataset.v); } catch (e) { } drawTitle(); });
 document.querySelectorAll('#diff button').forEach((b, i) => b.onclick = () => { diff = i; try { localStorage.setItem('crimeFight.diff', i); } catch (e) { } drawTitle(); });
 $('start').onclick = async () => { audio(); if (!ENT.p1 || !ENT.p2) return; screen('play'); startMatch(await freshEntry(ENT.p1), await freshEntry(ENT.p2)); };
 $('train').onclick = async () => { audio(); if (!ENT.p1) return; SCREENS.training(); };
@@ -245,7 +245,7 @@ function openPause() {
 }
 function closePause() { if (!pauseOpen()) return; $('ov-pause').classList.remove('on'); $('ov-moves').classList.remove('on'); if (game.mode === 'paused' && game.pauseFrom) game.mode = game.pauseFrom; game.pauseFrom = null; }
 function resetPos() { if (!P1 || !P1.update) return; clearProj(); P1.reset(); P2.reset(); if (game.mode === 'training' || game.pauseFrom === 'training') { game.lastHit = null; $('trInfo').textContent = '位置をリセットしました'; } }
-$('quit').onclick = openPause;
+$('quit').onclick = openPause; $('fpause').onclick = openPause;
 $('pzResume').onclick = closePause;
 $('pzReset').onclick = () => { resetPos(); closePause(); };
 $('pzMoves').onclick = () => openMoves();
@@ -297,7 +297,27 @@ $('tMoves').onclick = openMoves;
 // 横にすると「縦にしてください」。PC・タブレットはモニター（16:9）を画面いっぱいに収める。位置は CSS 変数（--mx・--my・--mw・--mh）で渡す
 let CAB = true; try { CAB = localStorage.getItem('crimeFight.cab') !== '0'; } catch (e) { }
 const safeProbe = document.createElement('div'); safeProbe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none'; document.body.appendChild(safeProbe);
+/* 対面：上から 2Pの操作 → 2Pのモニター（上下反転）→ 帯 → 1Pのモニター → 1Pの操作。上下対称（2P側は #faceTop を180度回して同じ CSS で置く）。
+   モニターは横幅いっぱいの 16:9 が基本。操作の欄が 220px を切るなら、モニターを横長（2.4:1 まで）にして欄を空ける。
+   それでも足りなければ欄 170px まで詰め、最後はモニターの幅を縮める。横長にした分は上下が切れる（横の見える範囲は同じ） */
+const FACE_MID = 11, FACE_AMAX = 2.4, FACE_C1 = 220, FACE_C2 = 170;
+const safeProbeB = document.createElement('div'); safeProbeB.style.cssText = 'position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none'; document.body.appendChild(safeProbeB);
+function resizeFace() {
+  const W = innerWidth, H = innerHeight, b = document.body, phone = MOBILE && Math.min(W, H) < 600;
+  b.classList.add('vlay'); b.classList.remove('cab', 'portrait'); b.classList.toggle('turn', phone && W > H);
+  let mw = W, mh = Math.min(Math.round(W * 9 / 16), Math.floor((H - FACE_MID - 2 * FACE_C1) / 2));
+  if (mw / mh > FACE_AMAX) { mh = Math.min(Math.round(W / FACE_AMAX), Math.floor((H - FACE_MID - 2 * FACE_C2) / 2)); mh = Math.max(80, mh); if (mw / mh > FACE_AMAX) mw = Math.round(mh * FACE_AMAX); }
+  const ctl = Math.floor((H - FACE_MID - 2 * mh) / 2), mx = Math.round((W - mw) / 2), my = ctl + mh + FACE_MID;
+  const k = Math.max(.5, Math.min(1, (ctl - (safeProbeB.offsetHeight || 0) - 52) / 172)); // ボタンの縮小率（上の列 40px を除いた残りに収める）
+  const ds = document.documentElement.style, px = n => Math.round(n) + 'px';
+  ds.setProperty('--mx', px(mx)); ds.setProperty('--my', px(my)); ds.setProperty('--mw', px(mw)); ds.setProperty('--mh', px(mh)); ds.setProperty('--ctl', px(ctl));
+  ds.setProperty('--fy', px(ctl)); ds.setProperty('--fh', px(mh * 2 + FACE_MID)); ds.setProperty('--fmid', px(FACE_MID)); ds.setProperty('--k', k.toFixed(3));
+  const asp = mw / mh; PIX.setLayout(asp, FACE_MID / mh);
+  cam.aspect = asp; cam.fov = 2 * Math.atan(Math.tan(20 * Math.PI / 180) * (16 / 9) / asp) * 180 / Math.PI; cam.updateProjectionMatrix(); // 横の見える範囲は 16:9・40° と同じ
+}
 function resize() {
+  if (FACE_ON) { resizeFace(); return; }
+  PIX.setLayout(16 / 9, 0);
   const W = innerWidth, H = innerHeight, phone = MOBILE && Math.min(W, H) < 600, v = phone && H >= W, cab = v && CAB, b = document.body, st = safeProbe.offsetHeight || 0;
   b.classList.toggle('vlay', v); b.classList.toggle('turn', phone && !v); b.classList.toggle('portrait', H > W && MOBILE && !v); b.classList.toggle('cab', cab);
   let mx, my, mw, mh, hudY = 0, marq = 0;
@@ -326,11 +346,16 @@ function perfTick(dt, playing) {
     if (PERF.slow >= 2 && PIX.lvl < PIX.levels.length - 1) { PIX.setLevel(PIX.lvl + 1); PERF.since = 0; PERF.slow = 0; }
     else if (PERF.good >= 8 && PIX.lvl > 0) { PIX.setLevel(PIX.lvl - 1); PERF.since = 0; PERF.good = 0; }
   }
-  if (PERF.show) fpsEl.textContent = fps.toFixed(0) + ' fps  最悪 ' + (PERF.worst * 1000).toFixed(0) + 'ms\n内部 ' + PIX.levels[PIX.lvl].join('×') + '  ブラウン管 ' + (PIX.crt ? 'ON' : 'OFF') + '\n描画 ' + PIX.calls + '回 ' + ((PIX.tris || 0) / 1000).toFixed(0) + 'k三角形';
+  if (PERF.show) fpsEl.textContent = fps.toFixed(0) + ' fps  最悪 ' + (PERF.worst * 1000).toFixed(0) + 'ms\n内部 ' + PIX.dims(PIX.lvl).join('×') + '  ブラウン管 ' + (PIX.crt ? 'ON' : 'OFF') + '\n描画 ' + PIX.calls + '回 ' + ((PIX.tris || 0) / 1000).toFixed(0) + 'k三角形';
   PERF.n = 0; PERF.sum = 0; PERF.worst = 0; PERF.t = 0;
 }
+// 対面の画面にするか（2人対戦で対面を選び、対戦中のとき。アーケード・トレーニング・デモは通常の画面）
+function faceTick() {
+  const b = document.body, f = !!(FACE && VS2 && !ARCADE && !game.demo && P1 && P1.update && b.classList.contains('scr-play') && !b.classList.contains('training'));
+  if (f === FACE_ON) return; FACE_ON = f; b.classList.toggle('face', f); if (f) faceSyncLabels(); else { INS[1].touch.l = INS[1].touch.r = INS[1].touch.u = INS[1].touch.d = 0; } resize();
+}
 function frame(now) {
-  requestAnimationFrame(frame); const rawDt = (now - last) / 1000, dt = Math.min(.1, rawDt); last = now;
+  requestAnimationFrame(frame); faceTick(); const rawDt = (now - last) / 1000, dt = Math.min(.1, rawDt); last = now;
   const playing = P1 && P1.update && ['intro', 'fight', 'ko', 'training'].includes(game.mode);
   if (playing && !window.CF_FREEZE) { acc += dt * ((game.mode === 'ko' && slowT > 0) || slowMoT > 0 ? .3 : 1); while (acc >= DT) { acc -= DT; if (hitstop > 0) { hitstop--; holdStep(); continue; } if (slowT > 0) slowT--; step(); } }
   else if (P1 && P1.update) { acc += dt; while (acc >= DT) { acc -= DT; P1.sf++; if (P2.update) P2.sf++; } }

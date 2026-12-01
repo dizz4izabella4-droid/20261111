@@ -29,7 +29,7 @@ function sfx(kind) {
 }
 
 /* ---------- 入力（キーボード・タッチ・ゲームパッド。2回押しでダッシュ。P＋K同時押しで投げ） ---------- */
-let VS2 = false; try { VS2 = localStorage.getItem('crimeFight.vs') === '2'; } catch (e) { } // 同じ端末で2人対戦
+let VS2 = false, FACE = false, FACE_ON = false; try { const v = localStorage.getItem('crimeFight.vs'); VS2 = v === '2' || v === 'f'; FACE = v === 'f'; } catch (e) { } // 同じ端末で2人対戦（FACE＝対面：1台をテーブルに置き、向かい合って遊ぶ。FACE_ON＝いま対面の画面）
 const KMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', KeyJ: 'P', KeyZ: 'P', KeyI: 'HP', KeyK: 'LK', KeyX: 'LK', KeyO: 'K', KeyC: 'K', KeyL: 'D', KeyP: 'Q', KeyU: 'T', KeyB: 'T', Space: 'RC', Semicolon: 'RC', KeyV: 'RC', KeyH: 'PR', ShiftLeft: 'AS', ShiftRight: 'AS' };
 // 4ボタン（2026-12-01）：J/Z＝弱P、I＝強P、K/X＝弱K、O/C＝強K。必殺技・技・スーパーアーツ・アシストのキーは BASIC_ONLY のあいだ外している
 // 2人対戦のとき：1P＝WASD、F＝弱P V＝強P G＝弱K B＝強K、T＝投げ、R＝RC、E＝パリィ ／ 2P＝矢印、J＝弱P M＝強P K＝弱K ,＝強K、I＝投げ、O＝RC、U＝パリィ
@@ -60,8 +60,8 @@ function readPad(i, h, noPress) {
   if (!noPress) for (const n in PADB) { const on = b(+n); if (on && !I.padPrev[n]) press(I, PADB[n]); I.padPrev[n] = on; }
 }
 function readHuman(facing, pi) {
-  const I = INS[pi || 0], h = pi ? { l: 0, r: 0, u: 0, d: 0, PR: 0, AS: 0 } : Object.assign(touchDirs(I.touch), { PR: I.touch.PR || 0, AS: I.touch.AS || 0 });
-  if (!pi) touchTick(I.touch);
+  const I = INS[pi || 0], tch = !pi || FACE_ON, h = !tch ? { l: 0, r: 0, u: 0, d: 0, PR: 0, AS: 0 } : Object.assign(touchDirs(I.touch), { PR: I.touch.PR || 0, AS: I.touch.AS || 0 });
+  if (tch) touchTick(I.touch);
   for (const c in I.keys) if (I.keys[c]) { const m = keyOf(c); if (m && m[0] === (pi || 0) && (m[1] === 'PR' || m[1] === 'AS' || 'lrud'.includes(m[1]))) h[m[1]] = 1; }
   readPad(pi || 0, h);
   I.frame++;
@@ -76,7 +76,7 @@ function readHuman(facing, pi) {
   return h;
 }
 /* ヒットストップ中も方向だけは記録する（コマンドのキャンセル用） */
-function readDirs(pi) { const I = INS[pi], h = pi ? { l: 0, r: 0, u: 0, d: 0 } : touchDirs(I.touch);
+function readDirs(pi) { const I = INS[pi], h = pi && !FACE_ON ? { l: 0, r: 0, u: 0, d: 0 } : touchDirs(I.touch);
   for (const c in I.keys) if (I.keys[c]) { const m = keyOf(c); if (m && m[0] === pi && 'lrud'.includes(m[1])) h[m[1]] = 1; } readPad(pi, h, true); return h; }
 function holdStep() { if (!P1 || !P1.update || game.demo) return; P1.recordDir(readDirs(0)); if (VS2 && game.mode !== 'training' && P2 && P2.update) P2.recordDir(readDirs(1)); }
 function afterHuman(h, pi) { const I = INS[pi || 0]; if (h._sp && !h.SP) h.A = h.B = h.C = 0; for (const b of BTN) { if (I.buf[b] > 0 && !h[b]) I.buf[b] = 0; else if (I.buf[b] > 0) I.buf[b]--; } }
@@ -84,25 +84,37 @@ function afterHuman(h, pi) { const I = INS[pi || 0]; if (h._sp && !h.SP) h.A = h
 const TAP_HOLD = 4;
 function touchDirs(T) { const H = T.hold || (T.hold = {}); return { l: T.l || H.l > 0 ? 1 : 0, r: T.r || H.r > 0 ? 1 : 0, u: T.u || H.u > 0 ? 1 : 0, d: T.d || H.d > 0 ? 1 : 0 }; }
 function touchTick(T) { const H = T.hold || (T.hold = {}); for (const k in H) if (H[k] > 0) H[k]--; }
-(function touchUI() {
-  const pad = $('pad'), knob = $('knob'); let pid = null;
-  function set(e) { const r = pad.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), R = r.width / 2, len = Math.hypot(dx, dy);
-    const nx = dx / Math.max(len, 1), ny = dy / Math.max(len, 1), on = len > R * .18, T = IN.touch;
-    const nd = { l: on && nx < -.38 ? 1 : 0, r: on && nx > .38 ? 1 : 0, u: on && ny < -.42 ? 1 : 0, d: on && ny > .42 ? 1 : 0 };
+/* 画面ボタン。root の中の #pad・#btns・#spBtns を I（INS[0] か INS[1]）につなぐ。
+   flip＝対面の2P側（180度回した箱の中）。2Pの画面は左右を反転して映すので（自分が左に見える）、
+   2Pから見た右＝世界の左。上下は2Pから見たままでよい */
+function bindTouch(root, I, flip) {
+  const q = id => root.querySelector('#' + id), pad = q('pad'), knob = q('knob'); let pid = null;
+  function set(e) { const r = pad.getBoundingClientRect(); let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); if (flip) { dx = -dx; dy = -dy; } // 2P から見た向き
+    const R = r.width / 2, len = Math.hypot(dx, dy), nx = dx / Math.max(len, 1), ny = dy / Math.max(len, 1), on = len > R * .18, T = I.touch;
+    const L = on && nx < -.38 ? 1 : 0, Rt = on && nx > .38 ? 1 : 0;
+    const nd = { l: flip ? Rt : L, r: flip ? L : Rt, u: on && ny < -.42 ? 1 : 0, d: on && ny > .42 ? 1 : 0 };
     for (const k in nd) { if (nd[k] && !T[k]) T.hold[k] = TAP_HOLD; T[k] = nd[k]; }
     const m = Math.min(len, R * .55); knob.style.transform = `translate(${nx * m}px,${ny * m}px)`; }
-  function clear() { const T = IN.touch; T.l = T.r = T.u = T.d = 0; knob.style.transform = ''; pid = null; }
+  function clear() { const T = I.touch; T.l = T.r = T.u = T.d = 0; knob.style.transform = ''; pid = null; }
   pad.addEventListener('pointerdown', e => { e.preventDefault(); audio(); pid = e.pointerId; try { pad.setPointerCapture(pid); } catch (_) { } set(e); });
   pad.addEventListener('pointermove', e => { if (e.pointerId === pid) set(e); });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => pad.addEventListener(n, e => { if (e.pointerId === pid) clear(); }));
-  { const b = $('bAS'); b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); IN.touch.AS = 1; b.classList.add('on'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => { IN.touch.AS = 0; b.classList.remove('on'); })); }
-  [['bP', 'P'], ['bHP', 'HP'], ['bLK', 'LK'], ['bK', 'K'], ['bD', 'D'], ['bQ', 'Q'], ['bT', 'T'], ['bRC', 'RC']].forEach(([id, k]) => { const b = $(id);
-    b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); press(IN, k); b.classList.add('on'); });
+  { const b = q('bAS'); b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); I.touch.AS = 1; b.classList.add('on'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => { I.touch.AS = 0; b.classList.remove('on'); })); }
+  [['bP', 'P'], ['bHP', 'HP'], ['bLK', 'LK'], ['bK', 'K'], ['bD', 'D'], ['bQ', 'Q'], ['bT', 'T'], ['bRC', 'RC']].forEach(([id, k]) => { const b = q(id);
+    b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); press(I, k); b.classList.add('on'); });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => b.classList.remove('on'))); });
-  { const b = $('bPR'); b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); IN.touch.PR = 1; press(IN, 'PRe'); b.classList.add('on'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => { IN.touch.PR = 0; b.classList.remove('on'); })); }
-  addEventListener('touchstart', () => document.body.classList.add('touch'), { passive: true, once: true });
-  if (MOBILE) document.body.classList.add('touch');
-})();
+  { const b = q('bPR'); b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); I.touch.PR = 1; press(I, 'PRe'); b.classList.add('on'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => { I.touch.PR = 0; b.classList.remove('on'); })); }
+}
+bindTouch(document, IN, false);
+addEventListener('touchstart', () => document.body.classList.add('touch'), { passive: true, once: true });
+if (MOBILE) document.body.classList.add('touch');
+/* 対面（2P側）：操作パネル・ラウンドの文字を複製し、180度回した箱（#faceTop）に入れる。
+   配置は上下対称なので、同じ CSS（同じ id）のままで2Pの手元に来る。id の重複は意図的（$() は先にある1P側を返す） */
+const faceTop = document.createElement('div'); faceTop.id = 'faceTop';
+['touch', 'msg', 'sub'].forEach(id => faceTop.appendChild($(id).cloneNode(true)));
+document.body.appendChild(faceTop); bindTouch(faceTop, INS[1], true);
+const FACE_EL = { msg: faceTop.querySelector('#msg'), sub: faceTop.querySelector('#sub'), rc: faceTop.querySelector('#bRC') };
+function faceSyncLabels() { faceTop.querySelectorAll('#touch button').forEach(b => { const o = $(b.id); if (o) b.textContent = o.textContent; }); }
 
 /* ---------- 演出 ---------- */
 const sparks = [];
@@ -606,6 +618,7 @@ const hc = (e, c, on) => { on = !!on; if (e['_c' + c] !== on) { e['_c' + c] = on
 const htx = (e, s, html) => { s = String(s); if (e._t !== s) { e._t = s; if (html) e.innerHTML = s; else e.textContent = s; } };
 function drawHud() {
   if (!P1) return;
+  if (FACE_ON) { drawFaceHud(); return; }
   [[P1, 'h1', 'd1', 't1', 'c1', 'b1', 'v1', 's1'], [P2, 'h2', 'd2', 't2', 'c2', 'b2', 'v2', 's2']].forEach(([p, h, d, t, c, bu, dv, sv]) => {
     if (MODE === 'S') { const e = $h(dv); hc(e, 'low', !p.burnout && p.drive < 1.5); hw(e.firstChild, p.drive / SF_DRIVE * 100); hc(e, 'out', p.burnout); const sa = $h(sv); hw(sa.firstChild, (p.sa || 0) / SF_SA * 100); htx(sa.lastChild, 'SA ' + Math.floor(p.sa || 0)); }
     hw($h(bu), p.burst); hc($h(bu), 'full', p.burst >= 100);
@@ -622,4 +635,26 @@ function drawHud() {
   if (game.mode === 'training') drawTraining(); else if (DEV) drawDev();
   if (game.mode === 'training' && game.lastHit) { const l = game.lastHit; const adv = l.adv == null ? '' : typeof l.adv === 'string' ? '　' + l.adv : '　' + (l.adv >= 0 ? '+' : '') + l.adv + 'F（' + (l.adv > 0 ? '攻め側が有利' : l.adv < 0 ? '攻め側が不利' : '五分') + '）';
     $('trInfo').textContent = (l.by === P1 ? '' : '相手：') + l.name + '　' + (l.blocked ? (l.parry || (l.just ? 'ジャストガード' : 'ガード')) : l.dmg + 'ダメージ' + (l.combo > 1 ? '　' + l.combo + 'HIT 合計' + l.total : '')) + adv; }
+}
+
+/* ---------- 対面の帯（画面の真ん中。体力2ドット・ゲージ1ドット×2・時間1ドット） ----------
+   各自の側から見て：真ん中寄りから 体力 → ゲージ1 → ゲージ2。
+   ゲージ1：S＝ドライブ、G＝テンション、T＝レイジ中だけ赤。ゲージ2：S＝SA、G＝バースト */
+function drawFaceHud() {
+  [[P1, 'fp1'], [P2, 'fp2']].forEach(([p, id]) => {
+    const e = $h(id); if (!e._b) e._b = e.querySelectorAll('b'), e._u = e.querySelector('u');
+    const [hb, g1, g2] = e._b;
+    if (p.shownHp > p.hp && !(p.state === 'hit' || p.state === 'down')) p.shownHp = Math.max(p.hp, p.shownHp - .6); else if (p.shownHp < p.hp) p.shownHp = p.hp;
+    hw(hb, p.hp); hw(e._u, p.shownHp); hc(hb, 'low', p.hp <= 25);
+    if (MODE === 'S') { hw(g1, p.drive / SF_DRIVE * 100); hc(g1, 'out', p.burnout); hw(g2, (p.sa || 0) / SF_SA * 100); hc(g2, 'full', (p.sa || 0) >= SF_SA); }
+    else if (MODE === 'G') { hw(g1, p.tension); hc(g1, 'full', p.tension >= 50); hw(g2, p.burst); hc(g2, 'full', p.burst >= 100); }
+    else { hw(g1, p.rage && !p.rageUsed ? 100 : 0); hc(g1, 'out', true); hw(g2, 0); }
+  });
+  hw($h('ftime').firstChild, game.mode === 'training' ? 100 : Math.max(0, game.time) / (MODE === 'T' ? 60 : 99) * 100);
+  hc($h('bRC'), 'ready', P1.tension >= 50 || (P1.burst >= 100 && (P1.state === 'hit' || P1.state === 'block')) || (MODE === 'T' && P1.rage && !P1.rageUsed));
+  hc(FACE_EL.rc, 'ready', P2.tension >= 50 || (P2.burst >= 100 && (P2.state === 'hit' || P2.state === 'block')) || (MODE === 'T' && P2.rage && !P2.rageUsed));
+  const m = $h('msg'), sb = $h('sub');
+  if (FACE_EL.msg._t !== m.innerHTML + m.className) { FACE_EL.msg._t = m.innerHTML + m.className; FACE_EL.msg.innerHTML = m.innerHTML; FACE_EL.msg.className = m.className; }
+  if (FACE_EL.sub._t !== sb.innerHTML + sb.className) { FACE_EL.sub._t = sb.innerHTML + sb.className; FACE_EL.sub.innerHTML = sb.innerHTML; FACE_EL.sub.className = sb.className; }
+  renderProj(performance.now() / 1000);
 }
