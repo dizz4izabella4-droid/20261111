@@ -409,8 +409,26 @@ function faceTick() {
   const b = document.body, f = !!(FACE && VS2 && !ARCADE && !game.demo && P1 && P1.update && b.classList.contains('scr-play') && !b.classList.contains('training'));
   if (f === FACE_ON) return; FACE_ON = f; b.classList.toggle('face', f); if (f) faceSyncLabels(); else { INS[1].touch.l = INS[1].touch.r = INS[1].touch.u = INS[1].touch.d = 0; } resize();
 }
+/* 戻るボタン：開いている画面のうち、いちばん上のものを閉じる・ひとつ前へ戻る */
+function backTarget() {
+  const on = id => { const e = $(id); return e && e.classList.contains('on'); }, b = document.body;
+  if (on('ov-moves')) return () => $('mvClose').click();
+  if (on('ov-pause')) return () => $('pzResume').click();
+  if (on('smpl')) return () => $('smpl').classList.remove('on');
+  if (on('reg')) return () => $('rCancel').click();
+  if (on('ov-exit')) return () => $('xTitle').click();
+  if (on('ov-result')) return () => $('toTitle').click();
+  if (on('ov-rank')) return () => $('rkTitle').click();
+  if (on('ov-cont')) return () => $('cQuit').click();
+  if (on('ov-weigh')) return () => $('wCancel').click();
+  if (on('ov-entry')) return () => SCREENS.title();
+  if (b.classList.contains('scr-play') && b.classList.contains('training')) return () => $('trExit').click();
+  return null; // タイトル・対戦中（ポーズから戻る）・アーケードの演出中は出さない
+}
+$('backBtn').onclick = () => { audio(); const f = backTarget(); if (f) f(); };
+let backN = 0; function backTick() { if (++backN % 6) return; $('backBtn').classList.toggle('on', !!backTarget()); }
 function frame(now) {
-  requestAnimationFrame(frame); faceTick(); const rawDt = (now - last) / 1000, dt = Math.min(.1, rawDt); last = now;
+  requestAnimationFrame(frame); faceTick(); backTick(); const rawDt = (now - last) / 1000, dt = Math.min(.1, rawDt); last = now;
   const playing = P1 && P1.update && ['intro', 'fight', 'ko', 'training'].includes(game.mode);
   if (playing && !window.CF_FREEZE) { acc += dt * ((game.mode === 'ko' && slowT > 0) || slowMoT > 0 ? .3 : 1); while (acc >= DT) { acc -= DT; if (hitstop > 0) { hitstop--; holdStep(); continue; } if (slowT > 0) slowT--; step(); } }
   else if (P1 && P1.update) { acc += dt; while (acc >= DT) { acc -= DT; P1.sf++; if (P2.update) P2.sf++; } }

@@ -98,10 +98,15 @@
 - キー：J/Z 弱P、I 強P、K/X 弱K、O/C 強K（2人対戦は 1P F/V/G/B・2P J/M/K/,）。パッド：□弱P △強P ×弱K ○強K、L1 投げ、R1 RC。投げはパンチとキックを4F以内（`press`）か投げボタン。
 - スマホ：右に4ボタン（上＝弱P・強P、下＝弱K・強K）、上の列はシステム（投げ・パリィ・インパクト／RC）を広く離して置く。
 
+## 戻るボタン（2026-12-02）
+
+- 左上に固定の「‹ 戻る」（`#backBtn`、z-index 30）。`screens.js` の `backTarget` が、開いている画面のうち一番上のものに合わせて、既存のボタン（技表を閉じる・再開・トレーニングを出る・やめる・タイトルへ など）と同じ動きをする。タイトル・対戦中（ポーズから）・アーケードの演出中は出さない。PCの対戦画面では体力の帯の下（top 96px）。
+- 確認：`tests/back.py`（サーバーなしで動く）。
+
 ## キャラ選び・男性素体・顔写真・動きの系統（2026-12-02）
 
 - タイトルの 1P・2P それぞれ：**キャラ**＝「キャラを読み込む」（作ったキャラ・従来の取り込み）／「見本：首なし」（`assets/spare-body-sample.glb`）／「見本：男性素体」（`assets/male-body-sample.glb`）。**動き（系統）**＝赤・青・緑。選択は localStorage `crimeFight.pick.p1`／`p2`（kind・style）。読み込んだキャラは従来どおり IndexedDB に残り、kind が 'file' のときだけ起動時に使う。
-- 男性素体：スペアボディの体型「男性」・性能「軽量（Light）」・肌テクスチャあり で書き出したもの（1.9MB、1体 約3.4万三角形。首なしの見本は約0.7万）。四角い頭つき。
+- 男性素体：スペアボディの体型「男性」・性能「軽量（Light）」・肌テクスチャあり で書き出し、頂点クラスタリング（3cmのマスで頂点をまとめる）で大幅に減らしたもの（214KB、1体 約4,200三角形。利用者の指示で体の見た目は問わない）。四角い頭つき。
 - 顔写真（男性素体だけ）：中央を縦長（`FACE_ASPECT`＝0.7）に切り抜き、高さ320pxのJPEGで localStorage `crimeFight.face.p1`／`p2`。`addFacePlate` が頭の骨に板を付ける（頭の骨に9割以上ついた頂点の範囲から大きさを決める）。
 - 顔の板は **layer 2**。低解像度の絵には入らず、`PIX.hiFaces`（prelude.js）が仕上がりの解像度で上に重ねる（ブラウン管の処理なし＝くっきり。利用者が「浮いてよい」と判断）。手前の腕などは、低解像度で描いたときの奥行き（`PIX.rt.depthTexture`）と比べて隠す（体を描き直さないので軽い）。横から見る場面が多いので、板は頭の中心からカメラ側へ出し、カメラへ向ける（左右の回転だけ）。対面の上（2P）は上下反転して描く。
 - 系統（`fighter.js` の `STYLES`）：**青・緑の技はまだない**。赤の技一式を共用し、歩く速さ（spd）・与えるダメージ（atk）・受けるダメージ（def）だけ変えた仮の版。青＝速さ1.15・攻撃0.95・被ダメ1.12、緑＝速さ0.85・攻撃1.15・被ダメ0.85。ダメージは `landHit` と投げ（`FX.throwHit`）で掛ける。
@@ -307,7 +312,7 @@
 | `_src/tools/gen_moves.js` | 見本の技を作る（`node _src/tools/gen_moves.js <three のパス>`） |
 | `_src/tests/` | ヘッドレスChromeでの確認（下記） |
 | `assets/spare-body-sample.glb` | 見本のスペアボディ（首なし、2.4MB） |
-| `assets/male-body-sample.glb` | 見本の男性素体（スペアボディ「男性」・軽量・肌つき、1.9MB。四角い頭に顔写真） |
+| `assets/male-body-sample.glb` | 見本の男性素体（スペアボディ「男性」を約4,200三角形まで減らしたもの、214KB。四角い頭に顔写真） |
 | `assets/moves/*.json` | 見本の技 |
 | `tex/*.jpg` | 舞台のテクスチャ（crime-scene の画像を512pxに縮小） |
 
@@ -328,6 +333,7 @@ THREE_DIR=... python3 crime-fight/_src/tests/system.py                          
 THREE_DIR=... python3 crime-fight/_src/tests/moves.py                                   # 投げ・投げ抜け・ダッシュ攻撃・バースト・2人対戦のキー
 THREE_DIR=... python3 crime-fight/_src/tests/frames.py                                  # S（赤）のフレーム：表どおりか・9-5 の必須テスト
 THREE_DIR=... python3 crime-fight/_src/tests/modes.py                                   # G（5ボタン・ガトリング・RC）と T（4ボタン・同時押し投げ）
+THREE_DIR=... python3 crime-fight/_src/tests/back.py                                    # 戻るボタン（各画面で押せるか・戻れるか）
 THREE_DIR=... FACE_IMG=<顔写真> python3 crime-fight/_src/tests/pick.py                    # キャラ選び・男性素体の顔写真・動きの系統
 THREE_DIR=... python3 crime-fight/_src/tests/face.py                                    # 対面：割り付け・2Pのボタン（向きの読み替え）・文字の複製・描画回数
 THREE_DIR=... python3 crime-fight/_src/tests/perf.py                                    # フレームレート：描画回数・三角形数・1フレームの時間（T・G・S）
