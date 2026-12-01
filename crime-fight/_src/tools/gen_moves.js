@@ -14,7 +14,7 @@ const MOVES = {
     [0, STANCE, 0, 0], [.28, pose({ sp: -.15, rH: 1.3, rHo: .5, rK: 2.0, lK: .25, tw: .2 }, STANCE), .05, 0],
     [.46, pose({ sp: -.55, tw: .35, rH: 2.05, rHo: .25, rK: .05, rA: .6, lH: -.05, lK: .05, lS: .5, lSo: .5, lE: 1.4, rS: .2, rSo: .6, rE: 1.0 }, STANCE), .12, 0],
     [.6, pose({ sp: -.5, tw: .3, rH: 1.9, rHo: .25, rK: .3, rA: .5, lS: .5, lSo: .5, lE: 1.4, rS: .2, rSo: .6, rE: 1.0 }, STANCE), .12, 0], [1.1, STANCE, .12, 0]] },
-  shoryu: { name: '昇龍アッパー', keys: [
+  shoryu: { name: '突き上げアッパー', keys: [
     [0, STANCE, 0, 0], [.24, pose(Object.assign({ tw: -.5, rS: -.2, rE: 1.6, lS: 1.0, lE: 2.2 }, LC), STANCE), .05, 0],
     [.42, pose({ sp: -.2, tw: .5, rS: 2.0, rSo: .05, rE: .45, lS: .6, lE: 2.0, lH: .2, lK: .1, rH: -.1, rK: .15, lA: .5, rA: .5 }, STANCE), .22, .22],
     [.58, pose({ sp: -.3, tw: .45, rS: 2.7, rSo: .05, rE: .3, lS: .5, lE: 2.0, lH: .5, lK: .9, rH: .1, rK: 1.0, lA: .4, rA: .4 }, STANCE), .3, .38],

@@ -1,7 +1,7 @@
 /* ===== 画面：タイトル・計量・入場・トレーニング・結果 ===== */
 const LIMIT_KG = 15, MB = 1e6, kg = b => (b / MB).toFixed(1);
 const SAMPLE_GLB = 'assets/spare-body-sample.glb';
-const SAMPLE_MOVES = [['seiken', '正拳突き'], ['mawashi', '回し蹴り'], ['shoryu', '昇龍アッパー'], ['kugutsu-thrust', '傀儡・蟷螂突き']];
+const SAMPLE_MOVES = [['seiken', '正拳突き'], ['mawashi', '回し蹴り'], ['shoryu', '突き上げアッパー'], ['kugutsu-thrust', '傀儡・蟷螂突き']];
 let ENT = { p1: null, p2: null }; // いま選んでいる 1P / 2P
 try { const m = localStorage.getItem('crimeFight.mode'); if (m === 'T' || m === 'G') MODE = m; } catch (e) { }
 
@@ -42,7 +42,7 @@ const platform = new THREE.Group(); {
   const t = new THREE.Mesh(new THREE.BoxGeometry(.82, .012, .62), new THREE.MeshStandardMaterial({ color: 0x8a939e, roughness: .3, metalness: .8 })); t.position.y = .125; platform.add(t);
   platform.position.set(0, 0, LANE_Z); platform.visible = false; S.add(platform);
 }
-function clearPlay() { if (P1) { P1.dispose(); P2.dispose(); P1 = P2 = null; } camOverride = null; hideMsg(); }
+function clearPlay() { clearProj(); if (P1) { P1.dispose(); P2.dispose(); P1 = P2 = null; } camOverride = null; hideMsg(); }
 
 /* ---------- タイトル ---------- */
 SCREENS.title = async () => {
@@ -236,7 +236,7 @@ let acc = 0, last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000); last = now;
   const playing = P1 && P1.update && ['intro', 'fight', 'ko', 'training'].includes(game.mode);
-  if (playing) { acc += dt * (game.mode === 'ko' && slowT > 0 ? .3 : 1); while (acc >= DT) { acc -= DT; if (hitstop > 0) { hitstop--; continue; } if (slowT > 0) slowT--; step(); } }
+  if (playing) { acc += dt * (game.mode === 'ko' && slowT > 0 ? .3 : 1); while (acc >= DT) { acc -= DT; if (hitstop > 0) { hitstop--; holdStep(); continue; } if (slowT > 0) slowT--; step(); } }
   else if (P1 && P1.update) { acc += dt; while (acc >= DT) { acc -= DT; P1.sf++; if (P2.update) P2.sf++; } }
   if (P1) { P1.render(); P2.render(); }
   for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.userData.t += dt; const t = s.userData.t / s.userData.life; s.scale.setScalar(s.userData.s * (.5 + t)); s.material.opacity = 1 - t; if (t >= 1) { S.remove(s); s.material.dispose(); sparks.splice(i, 1); } }
@@ -258,4 +258,4 @@ requestAnimationFrame(frame);
   if (game.mode === 'title') drawTitle();
 })();
 // 確認用（テストスクリプトから状態を読む）
-window.CF_DEBUG = { get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, IN, INS, step: () => { if (hitstop > 0) hitstop--; else step(); }, setDummy: m => dummyMode = m };
+window.CF_DEBUG = { get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, IN, INS, step: () => { if (hitstop > 0) { hitstop--; holdStep(); } else step(); }, setDummy: m => dummyMode = m };

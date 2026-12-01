@@ -27,7 +27,10 @@
 ## 画面の流れ
 
 ```
-タイトル（T/G・対戦：1人（CPU）/2人（同じ端末）・CPUの強さ）
+タイトル（INSERT COIN・ハイスコア／T/G・対戦：1人（CPU）/2人（同じ端末）・CPUの強さ／ランキング・ブラウン管）
+ ├─ アーケード → VS画面 → 対戦 →（勝ち）次の相手…→ ALL CLEAR → ランキング
+ │                       └─（負け）CONTINUE? 10秒 → 続ける／GAME OVER → ランキング
+ ├─ 25秒なにもしない → デモ（CPU同士。キー・タップでタイトルへ）
  ├─ キャラを取り込む
  │    ├─ 計量済み（.fighter.glb・15MB以下）→ 入場
  │    └─ それ以外 → 計量 → リングネーム → 入場
@@ -36,7 +39,7 @@
  └─ トレーニング → 技の登録（3枠）→ 出る（データ上書き）→ ファイルに書き出す / 対戦へ / タイトルへ
 ```
 
-- 1P の初期値は見本のスペアボディ（首から上なし）。2P（CPU）も見本で、技3つ（正拳突き・回し蹴り・昇龍アッパー）を持つ。
+- 1P の初期値は見本のスペアボディ（首から上なし）。2P（CPU）も見本で、技3つ（正拳突き・回し蹴り・突き上げアッパー）を持つ。
 - 2P も「相手を取り込む」で自分のキャラにできる（計量の流れは同じ）。
 
 ## 計量（`_src/src/glbtools.js`）
@@ -69,7 +72,7 @@
 ```
 
 - 技の動きは3秒まで・小数3桁に丸めて保存（1技あたり約20KB）。
-- この端末には IndexedDB `crimeFight`（ストア `glb`、キー `p1`・`p2`）に保存。localStorage は `crimeFight.mode`・`crimeFight.diff`。
+- この端末には IndexedDB `crimeFight`（ストア `glb`、キー `p1`・`p2`）に保存。localStorage は `crimeFight.mode`・`crimeFight.diff`・`crimeFight.vs`・`crimeFight.ranking`・`crimeFight.crt`。
 
 ## 技（`_src/src/rig.js`）
 
@@ -82,7 +85,7 @@
   - 当たりが見つからない動きは「見せ技」（当たりなし）として登録できる。
 - トレーニングの登録画面：区間（はじめ・長さ3秒まで）、速さ（1〜2倍）、名前。性能は動かすたびに表示し、「試す」でその場で出せる。
 - 入力：技＝技1、前＋技＝技2、下＋技＝技3（その枠が空なら別の枠）。
-- 見本の技（`assets/moves/`）：正拳突き・回し蹴り・昇龍アッパーは `_src/tools/gen_moves.js` で見えない人形から作成。傀儡・蟷螂突きは `kugutsu/samples/sample_motion_thrust.json` から性能が一番出る区間を切り出し。
+- 見本の技（`assets/moves/`）：正拳突き・回し蹴り・突き上げアッパーは `_src/tools/gen_moves.js` で見えない人形から作成。傀儡・蟷螂突きは `kugutsu/samples/sample_motion_thrust.json` から性能が一番出る区間を切り出し。
 
 ## 操作
 
@@ -91,6 +94,29 @@
 - ゲームパッド（標準配列）：1台目＝1P、2台目＝2P。十字キー／左スティック、□(X)=P ×(A)=K △(Y)=技 ○(B)=投げ R1・R2=RC。
 - スマホ：左の丸で移動（2回はじいてダッシュ）、右にパンチ・キック・技・投げ・RC（Gのみ）。画面ボタンは1Pだけ。
 - 入力は `INS[0]`・`INS[1]`（`game.js`）。P と K を4F以内に押すと投げ（`press`）。
+
+## 必殺技・ジャストガード・レイジほか（`fighter.js`・`game.js`）
+
+- **コマンド必殺技**（T・G共通、Gはダメージ0.78倍）：`SPECIALS`。↓↘→＋P＝裂空弾（飛び道具・1人1発まで・削り2）、→↓↘＋P＝天衝拳（1〜9F無敵・浮かせ）、↓↙←＋K＝旋風二段脚（前進しながら2段・ダウン）。
+- コマンドは `hist`（テンキー表記、自分の向き基準、30F分）から `motion()` で探す。最後の方向は8F以内、全体は20F以内。**ヒットストップ中も方向を記録する**（`holdStep`）。
+- 通常技が当たる・ガードされると必殺技でキャンセルできる（Tの連携、Gのガトリングより優先）。CPU は `inp.SP = 'hadou'` などで直接出す。
+- **当たり処理は `landHit`**（近接技・飛び道具の共通）。飛び道具は `PROJ`（`fireProj`／`stepProj`）。相殺あり、ジャンプ（0.75m超）でかわせる。
+- **ジャストガード**（共通）：後ろを入れた直後5F以内にガードすると、ガード硬直0.4倍・押し戻し半分・削りなし。Gはテンション+6。
+- **レイジ**（T）：体力25%以下でダメージ1.15倍。ラウンドに1回 RC で起死回生（16F無敵・30ダメージ・ダウン）。体力バーが赤く点滅、スマホは RC ボタンが出る。
+- **壁やられ**（T）：壁から0.6m以内で、壁に向かってダウン技か10以上のダメージを受けると40Fの棒立ち（コンボ中1回）。
+- **受け身**（T）：ダウンして着地したあと、P か K ですぐ起き上がる（無敵14F）。
+- **トレーニング**：当てた・ガードされたときの有利不利（相手の硬直 − 自分の残りフレーム）を表示。
+
+## ゲーセン（`arcade.js`）
+
+- **アーケード**：`LADDER` の6人（見本のスペアボディに色を付けた別人。最後の「真犯人」は技が速い）。2Pに取り込んだキャラがあれば、4人目に「ライバル」として入る。CPUの強さは相手ごと（`diff` 0→2）で、タイトルの強さ設定は使わない。アーケード中は2人対戦の設定を一時的に切る（`ARCADE.prevVS2` に戻す）。
+- **得点**：与えたダメージ×100。ラウンドを取ると TIME BONUS（残り秒×100）・VITALITY（残り体力×100）・FIRST ATTACK 2000・PERFECT 30000。全クリアでノーコンティニューなら +100000。コンティニューすると得点は0から。
+- **ランキング**：上位5件・イニシャル3文字。localStorage `crimeFight.ranking`。ハイスコアの初期値は 50000。
+- **乱入**：アーケードの対戦中に `2` キー（テンキーの2、2台目のゲームパッドの START でも）。「HERE COMES A NEW CHALLENGER!」のあと、1P vs 2P（2Pは2P枠のキャラ）。1Pが勝てばアーケードの同じ相手から再開、負ければコンティニュー画面。乱入中のキーは2人対戦と同じ。
+- **デモ**：タイトルで25秒、キー・タップ・ゲームパッドの操作がなければ CPU 同士の対戦（強さはふつう）。
+- **ブラウン管**：走査線・四隅の暗さ・ちらつき（CSS のみ）。localStorage `crimeFight.crt`（'0' で OFF）。
+- そのほか：両者1本ずつで「FINAL ROUND」。最初の一撃で「FIRST ATTACK」。
+- `game.js` とのつなぎ目：`onScore`（当たり・投げ）、`endRound` → `ARC.roundEnd`、`afterRound` → `ARC.matchEnd`（true なら通常の結果画面を出さない）、`cpuInput(me, op, ai)` の強さ（アーケード・デモ）。
 
 ## 投げ・ダッシュ攻撃・バースト（`fighter.js`）
 
@@ -113,6 +139,7 @@
 | `_src/src/fighter.js` | 格闘家（T/G共通の状態・通常技・ガトリング・RC・覚醒） |
 | `_src/src/game.js` | 入力・当たり判定・CPU・試合の進行・カメラ・HUD |
 | `_src/src/screens.js` | タイトル・計量・入場・トレーニング・結果・起動 |
+| `_src/src/arcade.js` | ゲーセン（アーケード・得点・コンティニュー・乱入・ランキング・デモ・ブラウン管） |
 | `_src/tools/gen_moves.js` | 見本の技を作る（`node _src/tools/gen_moves.js <three のパス>`） |
 | `_src/tests/` | ヘッドレスChromeでの確認（下記） |
 | `assets/spare-body-sample.glb` | 見本のスペアボディ（2.4MB） |
@@ -128,6 +155,8 @@ python3 -m http.server 8765   # リポジトリ直下で
 THREE_DIR=... python3 crime-fight/_src/tests/sim.py G crime-fight/_src/tests/seqG.json   # 1フレームずつ入力して状態を表示
 THREE_DIR=... CHARA_GLB=旅の剣士_衣装.glb python3 crime-fight/_src/tests/flow.py      # 取り込み→計量→入場→トレーニング→保存→再読み込み
 THREE_DIR=... python3 crime-fight/_src/tests/ko.py                                      # T・G の KO→次のラウンド→結果
+THREE_DIR=... python3 crime-fight/_src/tests/arcade.py                                  # アーケードの通し・乱入・コンティニュー・ランキング・デモ
+THREE_DIR=... python3 crime-fight/_src/tests/system.py                                  # 必殺技・キャンセル・ジャストガード・レイジ・壁やられ・受け身・有利不利
 THREE_DIR=... python3 crime-fight/_src/tests/moves.py                                   # 投げ・投げ抜け・ダッシュ攻撃・バースト・2人対戦のキー
 ```
 

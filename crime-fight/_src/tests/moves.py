@@ -67,7 +67,7 @@ async def main():
     await pg.click('#vs button[data-v="1"]'); await pg.click('#modes button[data-m=G]'); await pg.click('#start')
     await pg.wait_for_function('CF_DEBUG.P1 && CF_DEBUG.game.mode=="intro"', timeout=90000)
     st = await pg.evaluate("()=>{const D=CF_DEBUG,c={};D.game.mode='fight';for(let i=0;i<3000;i++){D.step();const s=D.P2.state+(D.P2.atk?':'+D.P2.atk.def.name:'');c[s]=(c[s]||0)+1;if(D.game.mode!=='fight')break}return c}")
-    print('== CPU（G）の行動:', {k: v for k, v in st.items() if any(w in k for w in ('throw', 'ダッシュ', 'スライ', 'burst', 'dash'))})
+    print("== CPU（G）の行動:", {k: v for k, v in st.items() if any(w in k for w in ("throw", "ダッシュ", "スライ", "burst", "dash"))}, "全体", sum(st.values()), list(st)[:8])
     await pg.screenshot(path='/home/claude/tw/shot.png')
     print('エラー:', errs[:10] or 'なし'); await b.close()
 asyncio.run(main())

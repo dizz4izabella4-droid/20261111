@@ -22,7 +22,7 @@ body.scr-play.touch #touch{display:block}body.scr-play.portrait #rot{display:blo
 .nm{font-size:13px;font-weight:700;letter-spacing:.06em;text-shadow:0 1px 3px #000;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bar{position:relative;height:16px;background:rgba(0,0,0,.55);border:2px solid #f5ecd8;transform:skewX(-14deg);overflow:hidden}
 .bar i{position:absolute;top:0;bottom:0;right:0;width:100%}
-.bar .dmg{background:var(--red)}.bar .cur{background:linear-gradient(#ffe46b,#e5b400)}.bar .cur.low{background:linear-gradient(#ff9a6b,#e5482a)}
+.bar .dmg{background:var(--red)}.bar .cur.rage{background:linear-gradient(#ff7a6b,#c8201e)!important;animation:glow .35s infinite alternate}.bar .cur{background:linear-gradient(#ffe46b,#e5b400)}.bar .cur.low{background:linear-gradient(#ff9a6b,#e5482a)}
 .p2 .bar i,.p2 .tbar i{left:0;right:auto}.p2 .nm,.p2 .wins{text-align:right}
 .tbar{display:none;position:relative;height:7px;margin-top:4px;background:rgba(0,0,0,.5);border:1px solid #9cc8ff;transform:skewX(-14deg);overflow:hidden}
 body.modeG .tbar{display:block}
@@ -38,7 +38,7 @@ body.modeG .tbar{display:block}
 #msg.on{opacity:1;transform:scale(1)}#msg.fight{color:var(--gold)}#msg.ko{color:var(--red)}
 #sub{position:fixed;left:0;right:0;top:calc(34% + clamp(56px,13vw,124px));text-align:center;font-size:16px;font-weight:700;text-shadow:0 1px 4px #000;pointer-events:none}
 #pop{position:fixed;left:0;right:0;top:22%;text-align:center;font-size:28px;font-weight:900;font-style:italic;color:#fff;-webkit-text-stroke:2px #2a1a08;opacity:0;pointer-events:none}
-#pop.on{animation:pop .8s ease-out}#pop.ct{color:#ff8a3c}#pop.rc{color:#ff5c7c}#pop.sp{color:#ffd23c;font-size:44px}#pop.bs{color:#5ad8ff}
+#pop.on{animation:pop .8s ease-out}#pop.ct{color:#ff8a3c}#pop.rc{color:#ff5c7c}#pop.sp{color:#ffd23c;font-size:44px}#pop.bs{color:#5ad8ff}#pop.jg{color:#fff;font-size:30px}#pop.rg{color:#ff3030;font-size:48px}
 @keyframes pop{0%{opacity:0;transform:scale(1.6)}15%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
 .combo{position:fixed;top:92px;font-size:15px;font-weight:800;font-style:italic;text-shadow:0 2px 3px #000;opacity:0;transition:opacity .3s;pointer-events:none}
 .combo.on{opacity:1}.combo b{font-size:42px;color:var(--gold);margin-right:4px}.combo small{display:block;font-size:12px;color:var(--dim);font-style:normal}
@@ -51,6 +51,37 @@ body.modeG .tbar{display:block}
 #flash.burst{animation:rc .5s ease-out;background:radial-gradient(circle,rgba(90,216,255,0) 25%,rgba(90,216,255,.5) 55%,rgba(90,216,255,0) 75%)}
 #flash.super{animation:sp .8s ease-out;background:rgba(0,0,0,.6)}
 @keyframes rc{0%{opacity:1;transform:scale(.3)}100%{opacity:0;transform:scale(1.8)}}@keyframes sp{0%,60%{opacity:1}100%{opacity:0}}
+/* ゲーセン */
+#crt{position:fixed;inset:0;pointer-events:none;z-index:50;display:none}
+body.crt #crt{display:block;background:repeating-linear-gradient(rgba(0,0,0,.16) 0 1px,rgba(0,0,0,0) 1px 3px),radial-gradient(ellipse at center,rgba(0,0,0,0) 58%,rgba(0,0,0,.55) 100%);animation:flick 3s infinite steps(1)}
+@keyframes flick{0%{opacity:.95}50%{opacity:1}75%{opacity:.92}}
+body.crt #c{filter:saturate(1.15) contrast(1.05)}
+.blink{animation:blink 1s infinite steps(1)}@keyframes blink{50%{opacity:0}}
+.coin{text-align:center;font-weight:900;letter-spacing:.2em;color:var(--gold);font-size:14px;margin:6px 0 0}.hi{text-align:center;font-family:"Courier New",monospace;font-weight:700;font-size:13px;color:#7dff7a;margin-top:2px}
+#arcade{background:linear-gradient(#ff5c3c,#c8281e);color:#fff}
+#score{display:none;position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 92px);text-align:center;font-family:"Courier New",monospace;font-weight:700;font-size:15px;text-shadow:0 1px 3px #000;pointer-events:none}
+#score span{color:var(--gold)}#score small{display:block;font-size:11px;color:var(--dim)}body.arcade.scr-play #score{display:block}
+body.modeG #score{top:calc(env(safe-area-inset-top,0px) + 100px)}
+#demo{display:none;position:fixed;left:0;right:0;bottom:16%;text-align:center;font-size:clamp(22px,5vw,40px);font-weight:900;letter-spacing:.2em;color:var(--gold);text-shadow:0 3px 0 #000;pointer-events:none}
+body.demo #demo{display:block}body.demo #quit,body.demo #touch{display:none!important}
+#pop.fa{color:#7dff7a;font-size:30px}
+#tally{display:none;position:fixed;left:50%;top:60%;transform:translateX(-50%);min-width:280px;background:rgba(10,8,6,.85);border:2px solid var(--gold);padding:10px 18px;font-family:"Courier New",monospace;font-weight:700}
+#tally.on{display:block;animation:pop .4s ease-out}#tally h3{margin:0 0 6px;text-align:center;color:var(--gold);font-size:26px;font-style:italic}
+#tally p{display:flex;justify-content:space-between;margin:3px 0;gap:20px}#tally .tot{border-top:1px solid #666;padding-top:5px;color:#7dff7a}
+#ov-vs{background:linear-gradient(115deg,#1d3d8a 0 49.6%,#f2c500 49.6% 50.4%,#8a1d1d 50.4%);flex-direction:column;overflow:hidden}
+#ov-vs .vsn{font-size:clamp(28px,7vw,64px);font-weight:900;font-style:italic;text-shadow:0 5px 0 rgba(0,0,0,.4);animation:vsl .5s ease-out both}
+#vsN2{animation-name:vsr!important;align-self:flex-end;margin-right:6vw}#vsN1{align-self:flex-start;margin-left:6vw}
+#vsVS{font-size:clamp(70px,18vw,170px);font-weight:900;font-style:italic;color:var(--gold);-webkit-text-stroke:4px #2a1a08;margin:10px 0;animation:vsz .6s .3s ease-out both}
+#vsStage{font-size:20px;font-weight:900;letter-spacing:.3em;background:#000;padding:4px 18px}#vsSub{margin-top:6px;font-size:14px;color:#eee}
+@keyframes vsl{from{transform:translateX(-60vw)}}@keyframes vsr{from{transform:translateX(60vw)}}@keyframes vsz{from{transform:scale(3);opacity:0}}
+#ov-cont,#ov-clear,#ov-chal{background:rgba(8,6,4,.85);flex-direction:column;text-align:center}
+#cTitle{font-size:clamp(40px,10vw,80px);font-weight:900;font-style:italic;color:var(--red)}#cN{font-size:clamp(90px,26vw,200px);font-weight:900;font-family:"Courier New",monospace;color:var(--gold);line-height:1}
+#cScore{font-family:"Courier New",monospace;color:#7dff7a}#cHow{color:var(--dim);font-size:14px;margin:10px 0}
+#ov-clear h1{font-size:clamp(44px,11vw,96px);font-style:italic;color:var(--gold);margin:0}#clSub{line-height:1.9;font-size:16px}#clSub b{color:#7dff7a}
+#ov-chal h1{font-size:clamp(30px,8vw,72px);font-style:italic;color:#fff;margin:0;animation:blink .25s 6 steps(1)}#ov-chal h2{color:var(--gold);margin:6px 0}#ov-chal p{color:var(--dim);font-size:14px}
+#ov-rank .card{text-align:center;max-width:420px}#rkHead{font-size:34px;color:var(--gold)}#rkScore{font-family:"Courier New",monospace;color:#7dff7a;margin:6px 0}
+#rkList{list-style:none;padding:0;margin:10px 0;font-family:"Courier New",monospace;font-size:18px}#rkList li{display:flex;gap:14px;justify-content:center;padding:3px}#rkList li.me{color:var(--gold);animation:blink .6s infinite steps(1)}#rkList em{font-style:normal}
+#rkIn{font:inherit;font-size:26px;width:5em;text-align:center;text-transform:uppercase;background:#120e0a;color:var(--gold);border:2px solid var(--gold);letter-spacing:.3em}
 /* タッチ */
 #pad{position:fixed;left:calc(env(safe-area-inset-left,0px) + 22px);bottom:calc(env(safe-area-inset-bottom,0px) + 22px);width:150px;height:150px;border-radius:50%;background:rgba(20,16,12,.38);border:2px solid rgba(255,248,236,.45);touch-action:none}
 #pad::before{content:"";position:absolute;inset:0;background:linear-gradient(rgba(255,248,236,.25),rgba(255,248,236,.25)) center/2px 70% no-repeat,linear-gradient(rgba(255,248,236,.25),rgba(255,248,236,.25)) center/70% 2px no-repeat;border-radius:50%}
@@ -59,7 +90,7 @@ body.modeG .tbar{display:block}
 #btns button{position:absolute;width:70px;height:70px;border-radius:50%;padding:0;font-size:14px;font-weight:900;color:#fff;border:3px solid rgba(255,255,255,.75);touch-action:none;box-shadow:0 3px 10px rgba(0,0,0,.4)}
 #bP{left:0;bottom:8px;background:rgba(214,72,52,.72)}#bK{left:64px;bottom:72px;background:rgba(52,118,214,.72)}#bS{right:0;bottom:8px;background:rgba(230,170,20,.8)}
 #bRC{right:0;top:0;width:54px!important;height:54px!important;font-size:12px!important;background:rgba(120,120,120,.5);display:none}
-body.modeG #bRC{display:block}
+body.modeG #bRC{display:block}body.p1rage #bRC{display:block;background:rgba(220,30,30,.85)}
 #bT{left:0;top:0;width:54px!important;height:54px!important;font-size:12px!important;background:rgba(150,80,200,.72)}#bRC.ready{background:rgba(255,60,100,.8)}
 #btns button.on{transform:scale(.92);filter:brightness(1.3)}
 #rot{position:fixed;left:0;right:0;bottom:200px;text-align:center;font-size:14px;color:var(--dim);text-shadow:0 1px 3px #000;pointer-events:none}
@@ -348,7 +379,7 @@ a.back{color:var(--dim);font-size:12px}
  <div id="mid"><div id="timer">60</div><button id="quit">やめる</button></div>
  <div class="side p2"><div class="nm" id="n2"></div><div class="bar"><i class="dmg" id="d2"></i><i class="cur" id="h2"></i></div><div class="tbar"><i id="t2"></i></div><div class="bbar"><i id="b2"></i></div><div class="wins" id="w2"></div></div>
 </div>
-<div id="flash"></div>
+<div id="flash"></div><div id="score"></div><div id="tally"></div><div id="demo"><span class="blink">DEMO PLAY ・ PRESS START</span></div>
 <div id="msg"></div><div id="sub"></div><div id="pop"></div>
 <div class="combo" id="c1"></div><div class="combo" id="c2"></div><div class="mv" id="mv1"></div><div class="mv" id="mv2"></div>
 <div id="touch"><div id="pad"><div id="knob"></div></div><div id="btns"><button id="bP">パンチ</button><button id="bK">キック</button><button id="bS">技</button><button id="bT">投げ</button><button id="bRC">RC</button></div></div>
@@ -373,6 +404,7 @@ a.back{color:var(--dim);font-size:12px}
 <div id="ov-title" class="ov on"><div class="card">
  <div class="row"><a class="back" href="../">← おもちゃ箱</a><span style="font-size:11px;color:var(--dim)">試作</span></div>
  <h1>CRIME SCENE FIGHT<small>事件現場ファイト</small></h1>
+ <div class="coin blink">INSERT COIN ・ FREE PLAY</div><div class="hi" id="tHi"></div>
  <div id="modes"><button data-m="T"><b>T</b><small>鉄拳風　一撃が重い。上段・中段・下段の読み合い</small></button><button data-m="G"><b>G</b><small>ギルティ風　ダッシュ・空中コンボ・ロマンキャンセル</small></button></div>
  <div class="slots2">
   <div class="fc"><b>1P（あなた）</b><div id="c1card"></div><button id="load1">キャラを取り込む</button><button id="save1">ファイルに書き出す</button><input type="file" id="f1" accept=".glb" hidden></div>
@@ -381,9 +413,12 @@ a.back{color:var(--dim);font-size:12px}
  <div class="row"><div id="vs">対戦：<button data-v="1">1人（CPU）</button><button data-v="2">2人（同じ端末）</button></div></div>
  <div class="row"><div id="diff">CPU：<button>やさしい</button><button>ふつう</button><button>つよい</button></div></div>
  <div id="st"></div>
- <div class="two"><button class="big" id="start">対戦開始</button><button id="train" style="flex:.6">トレーニング</button></div>
- <p class="how" id="howT"><b>T</b>：←→移動（下がるとガード）／↓しゃがみ／↑ジャンプ／<b>J</b>パンチ <b>K</b>キック <b>L</b>技（→＋L・↓＋Lで技2・技3）／<b>J＋K同時</b>（または<b>U</b>）で投げ（←を押しながらで後ろ投げ。つかまれたら投げを入れて投げ抜け）／→→ダッシュ中にJ・Kでダッシュ攻撃。パンチ→パンチ→キックでつながる。しゃがむと上段をかわせ、跳ぶと足払いをかわせる。</p>
- <p class="how" id="howG"><b>G</b>：→→ダッシュ、←←バックステップ、空中で↑二段ジャンプ・→→空中ダッシュ。<b>J</b>P→<b>K</b>K→<b>L</b>技の順につながる（ガトリング）。Kを当てると浮く→↑で追いかけて空中コンボ。<b>Space</b>：テンション50%でロマンキャンセル、100%で覚醒必殺技。食らっている間・ガード中は、青いゲージが満タンならバースト（相手を吹き飛ばす）。投げ・ダッシュ攻撃はTと同じ。</p>
+ <button class="big" id="arcade" style="margin-top:10px">アーケード（CPUと勝ち抜き）</button>
+ <div class="two"><button class="big" id="start">フリー対戦</button><button id="train" style="flex:.6">トレーニング</button></div>
+ <div class="two"><button id="tRank">ランキング</button><button id="crtBtn">ブラウン管</button></div>
+ <p class="how">アーケード：6人（取り込んだ相手がいれば7人）と勝ち抜き戦。だんだん強くなります。途中で<b>2キー</b>（または2台目のゲームパッドのSTART）を押すと、2Pが<b>乱入</b>できます（乱入中のキーは2人対戦と同じ）。</p>
+ <p class="how" id="howT"><b>T</b>：←→移動（下がるとガード）／↓しゃがみ／↑ジャンプ／<b>J</b>パンチ <b>K</b>キック <b>L</b>技（→＋L・↓＋Lで技2・技3）／<b>J＋K同時</b>（または<b>U</b>）で投げ（←を押しながらで後ろ投げ。つかまれたら投げを入れて投げ抜け）／→→ダッシュ中にJ・Kでダッシュ攻撃。パンチ→パンチ→キックでつながる。しゃがむと上段をかわせ、跳ぶと足払いをかわせる。<br><b>必殺技</b>：↓↘→＋J 裂空弾／→↓↘＋J 天衝拳（出だし無敵）／↓↙←＋K 旋風二段脚。通常技が当たったら必殺技でキャンセルできる。当たる直前に←を入れると<b>ジャストガード</b>。体力25%以下で<b>レイジ</b>（攻撃力アップ、Spaceで起死回生1回）。壁際の強い攻撃で<b>壁やられ</b>。ダウン中にJかKで<b>受け身</b>。</p>
+ <p class="how" id="howG"><b>G</b>：→→ダッシュ、←←バックステップ、空中で↑二段ジャンプ・→→空中ダッシュ。<b>J</b>P→<b>K</b>K→<b>L</b>技の順につながる（ガトリング）。Kを当てると浮く→↑で追いかけて空中コンボ。<b>Space</b>：テンション50%でロマンキャンセル、100%で覚醒必殺技。食らっている間・ガード中は、青いゲージが満タンならバースト（相手を吹き飛ばす）。投げ・ダッシュ攻撃・必殺技・ジャストガードはTと同じ。</p>
  <p class="how" id="how2"><b>2人対戦</b>：1P＝<b>WASD</b>移動、<b>F</b>パンチ <b>G</b>キック <b>H</b>技 <b>T</b>投げ <b>R</b>RC／2P＝<b>矢印</b>移動、<b>J</b>パンチ <b>K</b>キック <b>L</b>技 <b>I</b>投げ <b>O</b>RC。ゲームパッドもつなげば使えます（□P ×K △技 ○投げ R1 RC）。スマホの画面ボタンは1Pだけです。</p>
  <p class="how">キャラは「３Dキャラクター制作」「スペアボディ」で書き出したGLB。取り込むと計量があり、<b>15kg（15MB）以下</b>にすると参戦できます。技はトレーニングで、「モーション」で撮った動きから3つまで覚えられます。キャラと技は1つのファイル（.fighter.glb）にまとまります。</p>
 </div></div>
@@ -400,6 +435,12 @@ a.back{color:var(--dim);font-size:12px}
 
 <div id="ov-entry" class="ov"><div id="eTitle"><div id="eName"></div><div id="eKg"></div></div><div id="eBtns"><button id="eFight">すぐ対戦</button><button id="eTrain">トレーニング</button></div></div>
 <div id="ov-result" class="ov"><div class="card"><h1 id="rTitle"></h1><p id="rSub" style="margin:8px 0 4px;color:var(--dim)"></p><button class="big" id="again">もう一度</button><div class="two"><button id="toTrain">トレーニング</button><button id="toTitle">タイトルへ</button></div></div></div>
+<div id="ov-vs" class="ov"><div class="vsn" id="vsN1"></div><div id="vsVS">VS</div><div class="vsn" id="vsN2"></div><div id="vsStage"></div><div id="vsSub"></div></div>
+<div id="ov-cont" class="ov"><div id="cTitle">CONTINUE?</div><div id="cN">10</div><div id="cScore"></div><div id="cHow">画面をタップ／どれかのキーで、もう一度この相手から</div><button id="cQuit">あきらめる</button></div>
+<div id="ov-clear" class="ov"><h1>ALL CLEAR</h1><p id="clSub"></p></div>
+<div id="ov-chal" class="ov"><h1>HERE COMES A NEW CHALLENGER!</h1><h2>挑戦者あらわる</h2><p>乱入対戦：1P＝WASD・F/G/H・T投げ・R＝RC ／ 2P＝矢印・J/K/L・I投げ・O＝RC</p></div>
+<div id="ov-rank" class="ov"><div class="card"><h1 id="rkHead">RANKING</h1><div id="rkScore"></div><ol id="rkList"></ol><div id="rkEntry"><p style="font-size:13px;color:var(--dim)">ランクイン！ イニシャルを3文字で</p><input id="rkIn" maxlength="3"><button class="big" id="rkOk" style="margin-top:8px">登録</button></div><button id="rkTitle" style="margin-top:10px">タイトルへ</button></div></div>
+<div id="crt"></div>
 <div id="ov-exit" class="ov"><div class="card"><h1 style="font-size:24px">トレーニング終了</h1><p id="xMsg" style="font-size:13px;color:var(--dim);line-height:1.7"></p><button class="big" id="xSave">ファイルに書き出す</button><div class="two"><button id="xFight">対戦へ</button><button id="xTitle">タイトルへ</button></div></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -1255,6 +1296,21 @@ const NORMALS = {
   }
 };
 
+/* コマンド必殺技（T・G共通。G は少し軽い）。hits が空の飛び道具は anim で構えを動かす */
+function mkSpecials(G) {
+  const k = G ? .78 : 1, r = v => Math.round(v * k);
+  return {
+    hadou: { name: '裂空弾', pose: 'cross', sp: true, lvl: 3, total: G ? 40 : 46, hits: [], anim: { st: 12, act: 6 },
+      proj: { at: 12, speed: G ? 5.2 : 4.4, life: 110, name: '裂空弾', dmg: r(12), h: 'mid', hs: 18, bs: 14, push: .3, chip: 2 } },
+    dp: N('upper', 4, 9, 30, { name: '天衝拳', sp: true, lvl: 3, invuln: 9, hop: 3.4, hit: { dmg: r(15), reach: .72, h: 'mid', hs: 30, bs: 16, push: .1, launch: true } }),
+    tatsu: { name: '旋風二段脚', pose: 'hkick', sp: true, lvl: 3, total: 44, travel: 1.9, travelEnd: 26,
+      hits: [{ st: 10, act: 4, dmg: r(7), reach: .8, h: 'mid', hs: 18, bs: 10, push: .05 }, { st: 19, act: 5, dmg: r(8), reach: .85, h: 'mid', hs: 22, bs: 12, push: .4, down: true }] },
+    rageArt: N('upper', 14, 5, 34, { name: '起死回生', sp: true, invuln: 16, lunge: 2.4, slide: true, hit: { dmg: 30, reach: .95, h: 'mid', hs: 40, bs: 22, push: .3, down: true } }),
+  };
+}
+const SPECIALS = { T: mkSpecials(false), G: mkSpecials(true) };
+const CMD = { dp: [6, 2, 3], hadou: [2, 3, 6], tatsu: [2, 1, 4] };
+
 /* 撮った動きから作る技（3枠） */
 function makeMoveDef(m, P) {
   const clip = m.clip.frames ? m.clip : parseMotion(m.clip), speed = m.speed || 1, a = analyzeMove(clip, P, speed);
@@ -1269,13 +1325,13 @@ class Fighter {
     this.full = prepareFull(entry.scene); this.R.root.add(entry.scene);
     entry.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
     this.moves = (entry.moves || []).map(m => m ? makeMoveDef(m, entry.P) : null);
-    this.cur = STANCE.slice(); this.tmp = STANCE.slice(); this.burst = 100; this.reset();
+    this.cur = STANCE.slice(); this.tmp = STANCE.slice(); this.burst = 100; this.hist = []; this.reset();
   }
   dispose() { this.R.root.remove(this.entry.scene); S.remove(this.R.root); }
   reset(x) {
     this.x = x != null ? x : this.side < 0 ? -1.1 : 1.1; this.y = 0; this.vx = 0; this.vy = 0; this.facing = this.side < 0 ? 1 : -1;
     this.hp = 100; this.shownHp = 100; this.state = 'idle'; this.sf = 0; this.atk = null; this.stun = 0; this.inv = 0; this.combo = 0; this.comboDmg = 0;
-    this.back = false; this.crouch = false; this.walkPh = 0; this.jumps = 1; this.airDash = 1; this.tension = 0; this.wallBounced = false; this.air = false; this.lastFwd = 0; this.thr = null; this.thrownBy = null;
+    this.back = false; this.crouch = false; this.walkPh = 0; this.jumps = 1; this.airDash = 1; this.tension = 0; this.wallBounced = false; this.air = false; this.lastFwd = 0; this.thr = null; this.thrownBy = null; this.rage = false; this.rageUsed = false; this.jgT = 0; this.prevBack = false; this.wallSplat = false;
     this.R.root.rotation.y = this.facing > 0 ? Math.PI / 2 : -Math.PI / 2;
   }
   get grounded() { return this.y <= 0 && this.vy <= 0; }
@@ -1284,12 +1340,29 @@ class Fighter {
   startAtk(def, opts) {
     this.atk = { def, f: 0, done: [], contact: false, hitConfirm: false, self: 0, super: !!(opts && opts.super) };
     this.state = 'attack'; this.lastFwd = 0; if (!def.air && this.grounded) this.vx = 0;
+    if (def.invuln) this.inv = Math.max(this.inv, def.invuln); if (def.hop && this.grounded) { this.vy = def.hop; this.y = .01; }
+    if (def.sp) { this.hist.length = 0; if (FX && !(opts && opts.super)) FX.moveName(this, def.name); }
     if (def.mocap && FX) FX.moveName(this, def.name); FX && FX.sfx('swing');
+  }
+  recordDir(inp) { const f = this.facing, fwd = f > 0 ? inp.r : inp.l, back = f > 0 ? inp.l : inp.r; this.hist.push(inp.d ? (fwd ? 3 : back ? 1 : 2) : inp.u ? (fwd ? 9 : back ? 7 : 8) : fwd ? 6 : back ? 4 : 5); if (this.hist.length > 30) this.hist.shift(); }
+  motion(seq) { // 入力の履歴（テンキー表記・自分の向き基準）からコマンドを探す。最後の方向は8F以内、全体は20F以内（ヒットストップ中の入力も含む）
+    const H = this.hist, n = H.length; let pos = n - 1;
+    for (let k = seq.length - 1; k >= 0; k--) { const lim = k === seq.length - 1 ? n - 8 : n - 20; let f = -1; for (let i = pos; i >= Math.max(0, lim); i--) if (H[i] === seq[k]) { f = i; break; } if (f < 0) return false; pos = f - 1; }
+    return true;
+  }
+  special(inp) {
+    const SP = SPECIALS[MODE]; let k = typeof inp.SP === 'string' ? inp.SP : null;
+    if (!k) { if (inp.P && this.motion(CMD.dp)) k = 'dp'; else if (inp.P && this.motion(CMD.hadou)) k = 'hadou'; else if (inp.K && this.motion(CMD.tatsu)) k = 'tatsu'; }
+    if (!k || (k === 'dp' && !this.grounded) || (k === 'hadou' && FX && FX.hasProj(this))) return null;
+    return SP[k];
   }
   slotFor(inp) { const i = inp.d ? 2 : (this.facing > 0 ? inp.r : inp.l) ? 1 : 0; return this.moves[i] ? i : this.moves.findIndex(Boolean); }
   update(inp, opp, canAct) {
     const G = MODE === 'G', f = this.facing, fwd = f > 0 ? inp.r : inp.l, back = f > 0 ? inp.l : inp.r, NM = this.normals();
     this.back = !!back; this.sf++; if (this.inv > 0) this.inv--;
+    this.recordDir(inp);
+    if (back && !this.prevBack) this.jgT = 5; else if (this.jgT > 0) this.jgT--; this.prevBack = !!back; // ジャストガードの受付（後ろを入れた直後5F）
+    if (!G && !this.rage && this.hp > 0 && this.hp <= 25 && canAct) { this.rage = true; FX && FX.rage(this); }
     if (this.thr && this.state !== 'throw') { const t = this.thr.tgt; if (t && t.state === 'thrown') { t.state = 'idle'; t.thrownBy = null; } this.thr = null; }
     if (G && this.state !== 'ko' && this.burst < 100 && canAct) this.burst = Math.min(100, this.burst + .05);
     if (G && canAct && inp.RC && this.burst >= 100 && (this.state === 'hit' || this.state === 'block') && this.hp > 0) { // バースト（食らい中・ガード中だけ）
@@ -1299,7 +1372,10 @@ class Fighter {
     if (canAct && this.free() && this.grounded) {
       if (opp && opp.state !== 'ko') this.facing = Math.sign(opp.x - this.x) || this.facing;
       const F2 = this.facing, fw = F2 > 0 ? inp.r : inp.l, bk = F2 > 0 ? inp.l : inp.r;
+      let sp = null;
       if (inp.T) { this.startThrow(!!bk); inp.T = inp.P = inp.K = 0; }
+      else if (!G && inp.RC && this.rage && !this.rageUsed) { this.rageUsed = true; this.startAtk(SPECIALS.T.rageArt, { super: true }); FX && FX.superFlash(this, '起死回生'); inp.RC = 0; }
+      else if ((inp.P || inp.K || inp.SP) && (sp = this.special(inp))) { this.startAtk(sp); inp.P = inp.K = inp.SP = 0; }
       else if (this.state === 'dash' && (inp.P || inp.K)) { this.startAtk(NM[inp.P ? 'dashP' : 'dashK']); inp.P = inp.K = 0; }
       else if (G && inp.RC && this.tension >= 100) { this.tension = 0; const d = this.moves[0] ? Object.assign({}, this.moves[0], { hits: this.moves[0].hits.map(h => Object.assign({}, h, { dmg: Math.round(h.dmg * 2.2), launch: true })), name: '覚醒・' + this.moves[0].name }) : NM.sP; this.startAtk(d, { super: true }); this.inv = 20; FX && FX.superFlash(this); inp.RC = 0; }
       else if (inp.S && this.slotFor(inp) >= 0) { this.startAtk(this.moves[this.slotFor(inp)]); inp.S = 0; }
@@ -1329,7 +1405,8 @@ class Fighter {
         else if (!this.grounded) { if (G) { this.state = 'jump'; this.inv = 10; this.vy = Math.max(this.vy, 2.2); this.vx = -this.facing * 1.4; this.airAtkUsed = true; this.jumps = 0; this.airDash = 0; this.endCombo(); FX && FX.pop(this, '受け身'); } else this.stun = 1; }
         else { this.state = this.crouch && inp.d ? 'crouch' : 'idle'; this.endCombo(); }
       }
-    } else if (this.state === 'down') { this.stun--; if (this.grounded) this.vx *= .85; if (this.stun <= 0 && this.hp > 0 && this.grounded) { this.state = 'getup'; this.stun = 20; this.inv = 26; } }
+    } else if (this.state === 'down' && !G && canAct && this.grounded && this.sf > 6 && this.stun > 8 && this.hp > 0 && (inp.P || inp.K)) { this.state = 'getup'; this.stun = 10; this.inv = 14; this.vx = -this.facing * 1.6; inp.P = inp.K = 0; FX && FX.pop(this, '受け身'); }
+    else if (this.state === 'down') { this.stun--; if (this.grounded) this.vx *= .85; if (this.stun <= 0 && this.hp > 0 && this.grounded) { this.state = 'getup'; this.stun = 20; this.inv = 26; } }
     else if (this.state === 'getup') { this.stun--; if (this.stun <= 0) { this.state = 'idle'; this.endCombo(); } }
     else if (this.state === 'ko') this.vx *= .92;
     // 物理
@@ -1377,10 +1454,12 @@ class Fighter {
     if (t.hold === 22) { o.thrownBy = null; FX && FX.throwHit(this, o, t.back); }
     if (t.hold >= 38) { this.thr = null; this.state = 'idle'; this.sf = 0; }
   }
-  endCombo() { this.combo = 0; this.comboDmg = 0; this.wallBounced = false; this.air = false; }
+  endCombo() { this.combo = 0; this.comboDmg = 0; this.wallBounced = false; this.wallSplat = false; this.air = false; }
   stepAttack(inp, canAct) {
     const a = this.atk, d = a.def, G = MODE === 'G', NM = this.normals(), f = this.facing; a.f++;
-    if (d.mocap) { // 撮った動きの前進分だけ体を進める
+    if (d.proj && a.f === d.proj.at && FX) FX.fire(this, d.proj);
+    if (d.travel) { if (a.f >= 4 && a.f < d.travelEnd && this.grounded) this.vx = d.travel * f; else if (this.grounded) this.vx *= .7; }
+    else if (d.mocap) { // 撮った動きの前進分だけ体を進める
       const t = a.f / 60 * d.speed, J = sampleClip(d.clip, Math.min(t, d.clip.frames.length / d.clip.fps)), H = (J[JI.l_hip * 3 + 2] + J[JI.r_hip * 3 + 2]) / 2;
       const fw = (H - d.c0.H.z) * this.P.hipY / Math.max(.3, d.c0.H.y - d.c0.ground);
       this.x += (fw - this.lastFwd) * f; this.lastFwd = fw; if (this.grounded) this.vx = 0;
@@ -1388,13 +1467,14 @@ class Fighter {
     if (canAct && d.hits.length && a.f >= d.hits[0].st) {
       if (G && inp.RC && this.tension >= 50 && !a.super) { this.tension -= 50; this.atk = null; this.state = this.grounded ? 'idle' : 'jump'; this.vx = 0; FX && FX.rc(this); inp.RC = 0; return; }
       let next = null;
-      if (!G && d.chain && (a.contact || a.f >= d.hits[0].st + d.hits[0].act)) { if (inp.P && d.chain.P) next = NM[d.chain.P]; else if (inp.K && d.chain.K) next = NM[d.chain.K]; }
-      if (G && a.contact) {
+      if (a.contact && !d.sp && !d.mocap && !a.super && (inp.P || inp.K || inp.SP)) next = this.special(inp); // 必殺技でキャンセル
+      if (!next && !G && d.chain && (a.contact || a.f >= d.hits[0].st + d.hits[0].act)) { if (inp.P && d.chain.P) next = NM[d.chain.P]; else if (inp.K && d.chain.K) next = NM[d.chain.K]; }
+      if (!next && G && a.contact) {
         if (inp.S && this.slotFor(inp) >= 0 && (d.lvl || 0) < 3) next = this.moves[this.slotFor(inp)];
         else if (inp.P || inp.K) { const c = this.grounded ? NM[(inp.d ? 'd' : '') + (inp.P ? 'P' : 'K')] : NM[inp.P ? 'jP' : 'jK']; if (c && (c.lvl > (d.lvl || 0) || (c === d && d.self && a.self < 1))) { next = c; if (c === d) a.self++; } }
         else if (d.jc && a.hitConfirm && inp.u) { this.jumps = this.grounded ? 1 : Math.max(0, this.jumps - 1); this.jump(f > 0 ? inp.r : inp.l, f > 0 ? inp.l : inp.r, this.grounded ? 5.8 : 5.0); return; }
       }
-      if (next) { const self = a.self; this.startAtk(next); if (next === d) this.atk.self = self; inp.P = inp.K = inp.S = 0; return; }
+      if (next) { const self = a.self; this.startAtk(next); if (next === d) this.atk.self = self; inp.P = inp.K = inp.S = inp.SP = 0; return; }
     }
     if (a.f >= d.total) { this.atk = null; this.state = this.grounded ? (d.crouch && inp.d ? 'crouch' : 'idle') : 'jump'; this.sf = 0; }
   }
@@ -1410,7 +1490,7 @@ class Fighter {
     if (s === 'crouch') return lerpA(T, POSES.crouch, this.back ? POSES.cguard : POSES.crouch, 1);
     if (s === 'jump') return lerpA(T, STANCE, POSES.jump, ease(Math.min(1, this.sf / 6)));
     if (s === 'attack') { const a = this.atk, d = a.def; if (d.mocap) return lerpA(T, STANCE, STANCE, 0);
-      const h = d.hits[0], base = d.air ? POSES.jump : d.crouch ? POSES.crouch : STANCE, rec = d.total - h.st - h.act; let t;
+      const h = d.hits[0] || d.anim, base = d.air ? POSES.jump : d.crouch ? POSES.crouch : STANCE, rec = d.total - h.st - h.act; let t;
       if (a.f < h.st) t = ease(a.f / h.st); else if (a.f < h.st + h.act) t = 1; else t = 1 - ease((a.f - h.st - h.act) / Math.max(1, rec));
       return lerpA(T, base, POSES[d.pose], t); }
     if (s === 'throw') { const t = this.thr, k = t && t.tgt ? 1 : t ? (t.f < 6 ? ease(t.f / 6) : t.f < 10 ? 1 : 1 - ease((t.f - 10) / 22)) : 0; if (t && t.tgt && t.hold > 18) return lerpA(T, POSES.grab, POSES.upper, ease(Math.min(1, (t.hold - 18) / 6))); return lerpA(T, STANCE, POSES.grab, k); }
@@ -1482,12 +1562,12 @@ addEventListener('keyup', e => { INS[0].keys[e.code] = 0; INS[1].keys[e.code] = 
 addEventListener('blur', () => { for (const I of INS) for (const k in I.keys) I.keys[k] = 0; });
 // ゲームパッド（標準配列）：十字キー／左スティック、□(X)=P ×(A)=K △(Y)=技 ○(B)=投げ R1・R2=RC
 const PADB = { 2: 'P', 0: 'K', 3: 'S', 1: 'T', 5: 'RC', 7: 'RC' };
-function readPad(i, h) {
+function readPad(i, h, noPress) {
   let gp = null; try { const l = navigator.getGamepads ? navigator.getGamepads() : []; gp = [...l].filter(Boolean)[i] || null; } catch (e) { }
   const I = INS[i]; if (!gp) return;
   const b = n => gp.buttons[n] && gp.buttons[n].pressed, ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
   if (b(14) || ax < -.5) h.l = 1; if (b(15) || ax > .5) h.r = 1; if (b(12) || ay < -.6) h.u = 1; if (b(13) || ay > .6) h.d = 1;
-  for (const n in PADB) { const on = b(+n); if (on && !I.padPrev[n]) press(I, PADB[n]); I.padPrev[n] = on; }
+  if (!noPress) for (const n in PADB) { const on = b(+n); if (on && !I.padPrev[n]) press(I, PADB[n]); I.padPrev[n] = on; }
 }
 function readHuman(facing, pi) {
   const I = INS[pi || 0], h = pi ? { l: 0, r: 0, u: 0, d: 0 } : { l: I.touch.l, r: I.touch.r, u: I.touch.u, d: I.touch.d };
@@ -1502,6 +1582,10 @@ function readHuman(facing, pi) {
   for (const b of BTN) h[b] = I.buf[b] > 0 ? 1 : 0;
   return h;
 }
+/* ヒットストップ中も方向だけは記録する（コマンドのキャンセル用） */
+function readDirs(pi) { const I = INS[pi], h = pi ? { l: 0, r: 0, u: 0, d: 0 } : { l: I.touch.l, r: I.touch.r, u: I.touch.u, d: I.touch.d };
+  for (const c in I.keys) if (I.keys[c]) { const m = keyOf(c); if (m && m[0] === pi && 'lrud'.includes(m[1])) h[m[1]] = 1; } readPad(pi, h, true); return h; }
+function holdStep() { if (!P1 || !P1.update || game.demo) return; P1.recordDir(readDirs(0)); if (VS2 && game.mode !== 'training' && P2 && P2.update) P2.recordDir(readDirs(1)); }
 function afterHuman(h, pi) { const I = INS[pi || 0]; for (const b of BTN) { if (I.buf[b] > 0 && !h[b]) I.buf[b] = 0; else if (I.buf[b] > 0) I.buf[b]--; } }
 (function touchUI() {
   const pad = $('pad'), knob = $('knob'); let pid = null;
@@ -1535,7 +1619,7 @@ FX = {
     const s = Math.sign(d.x - a.x) || a.facing; a.vx = -s * 2.6; d.vx = s * 2.6; hitstop = 4; sfx('block'); spark((a.x + d.x) / 2, 1.1, true, true); popText('投げ抜け'); },
   throwHit: (a, d, back) => {
     const G = MODE === 'G', dmg = G ? 14 : 18, dir = back ? -a.facing : a.facing, live = game.mode === 'fight' || game.mode === 'training';
-    if (live) { d.hp = Math.max(0, d.hp - dmg); d.combo = 1; d.comboDmg = dmg; game.lastHit = { by: a, name: back ? '後ろ投げ' : '投げ', dmg, combo: 1, total: dmg }; if (G) { a.tension = Math.min(100, a.tension + 10); d.burst = Math.min(100, d.burst + dmg * .6); } }
+    if (live) { d.hp = Math.max(0, d.hp - dmg); d.combo = 1; d.comboDmg = dmg; game.lastHit = { by: a, name: back ? '後ろ投げ' : '投げ', dmg, combo: 1, total: dmg }; onScore(a, dmg); if (G) { a.tension = Math.min(100, a.tension + 10); d.burst = Math.min(100, d.burst + dmg * .6); } }
     hitstop = 8; shake = .09; sfx('heavy'); spark(d.x, d.y + .6, false, true);
     if (d.hp <= 0 && game.mode === 'fight') { d.state = 'ko'; d.sf = 0; d.vx = dir * 2.6; d.vy = 2.4; d.y = Math.max(d.y, .01); hitstop = 16; endRound(a, 'ko'); return; }
     if (d.hp <= 0) d.hp = 1;
@@ -1548,69 +1632,123 @@ FX = {
     const s = Math.sign(o.x - f.x) || -f.facing; o.state = 'hit'; o.air = true; o.atk = null; o.sf = 0; o.vy = 5.2; o.vx = s * 3.2; o.y = Math.max(o.y, .02); o.stun = 34; o.combo = 1; o.comboDmg = 0;
     hitstop = 10; shake = .1; sfx('heavy'); spark((f.x + o.x) / 2, f.y + 1, false, true, 0x5ad8ff);
   },
-  superFlash: f => { sfx('super'); superT = 40; superWho = f; hitstop = 0; const r = $('flash'); r.className = ''; void r.offsetWidth; r.className = 'super'; popText('覚醒', 'sp'); },
+  superFlash: (f, label) => { sfx('super'); superT = 40; superWho = f; hitstop = 0; const r = $('flash'); r.className = ''; void r.offsetWidth; r.className = 'super'; popText(label || '覚醒', 'sp'); },
+  fire: fireProj, hasProj: f => PROJ.some(q => q.owner === f),
+  rage: f => { popText('RAGE', 'rg'); spark(f.x, 1.0, false, true, 0xff3030); },
 };
 
+/* ---------- 得点（アーケード。arcade.js が ARCADE を持つ） ---------- */
+function onScore(a, dmg) {
+  if (game.mode !== 'fight') return;
+  if (!game.firstBy) { game.firstBy = a; popText('FIRST ATTACK', 'fa'); }
+  if (typeof ARCADE !== 'undefined' && ARCADE && !ARCADE.challenge && a === P1) ARCADE.score += dmg * 100;
+}
+
 /* ---------- 当たり判定 ---------- */
+function hittable(d) { return !(d.inv > 0 || d.state === 'down' || d.state === 'ko' || d.state === 'getup' || d.state === 'thrown'); }
+function heightOk(ht, d, ay) {
+  const dAir = d.y > .08;
+  if (MODE !== 'G' && ht === 'high' && d.crouch && !dAir) return false;
+  if (ht === 'low' && dAir) return false;
+  return Math.abs(ay - d.y) <= 1.25;
+}
 function checkHit(a, d) {
   const at = a.atk; if (!at || a.state !== 'attack') return;
-  const def = at.def, G = MODE === 'G';
+  const def = at.def;
   def.hits.forEach((h, k) => {
     if (at.done[k] || at.f < h.st || at.f >= h.st + h.act) return;
-    if (d.inv > 0 || d.state === 'down' || d.state === 'ko' || d.state === 'getup' || d.state === 'thrown') return;
+    if (!hittable(d)) return;
     const dx = (d.x - a.x) * a.facing; if (dx < -.1 || dx - .18 > h.reach) return;
-    const dAir = d.y > .08, ht = h.h;
-    if (!G && ht === 'high' && d.crouch && !dAir) return;
-    if (ht === 'low' && dAir) return;
-    if (Math.abs((a.y) - (d.y)) > 1.25) return;
+    if (!heightOk(h.h, d, a.y)) return;
     at.done[k] = true; at.contact = true;
-    const guarding = d.back && (d.free() || d.state === 'block' || (G && (d.state === 'jump' || d.state === 'airdash')));
-    let blocked = false;
-    if (guarding) { if (dAir) blocked = G; else if (ht === 'low') blocked = d.crouch; else if (ht === 'over' || (!G && (ht === 'mid' || ht === 'high'))) blocked = !d.crouch; else blocked = true; }
-    const hy = ht === 'low' ? .3 + d.y : ht === 'mid' ? 1.0 + d.y : 1.35 + d.y, hx = a.x + a.facing * Math.min(Math.max(dx, .2), h.reach * .9);
-    if (blocked) {
-      d.state = 'block'; d.stun = h.bs; d.crouchBlock = d.crouch; d.vx = a.facing * (h.push * 3.2 + .6); hitstop = 3; sfx('block'); spark(hx, hy, true);
-      if (G) a.tension = Math.min(100, a.tension + 3);
-      if (Math.abs(d.x) >= STAGE_R - .01) a.vx = -a.facing * 1.2; return;
-    }
-    at.hitConfirm = true;
-    const counter = d.state === 'attack' && d.atk && d.atk.f < (d.atk.def.hits[0] ? d.atk.def.hits[0].st : 99);
-    const inCombo = d.state === 'hit' || d.state === 'down' || (d.air && d.state !== 'jump');
-    d.combo = inCombo ? d.combo + 1 : 1;
-    const pr = G ? Math.max(.3, 1 - .09 * (d.combo - 1)) : Math.max(.5, 1 - .12 * (d.combo - 1));
-    const dmg = Math.max(1, Math.round(h.dmg * pr * (counter ? 1.3 : 1)));
-    d.hp = Math.max(0, d.hp - dmg); d.comboDmg = (inCombo ? d.comboDmg : 0) + dmg; d.crouchBlock = d.crouch; d.atk = null;
-    if (G) { a.tension = Math.min(100, a.tension + (at.super ? 0 : 5)); d.tension = Math.min(100, d.tension + 2); d.burst = Math.min(100, d.burst + dmg * .6); }
-    game.lastHit = { by: a, name: def.name, dmg, combo: d.combo, total: d.comboDmg };
-    if (d.hp <= 0 && game.mode !== 'training') {
-      d.state = 'ko'; d.sf = 0; d.vx = a.facing * 2.6; d.vy = dAir ? 1.2 : 2.4; d.y = Math.max(d.y, .01); hitstop = 16; shake = .12; spark(hx, hy, false, true); endRound(a, 'ko'); return;
-    }
-    if (d.hp <= 0) d.hp = 1;
-    d.sf = 0;
-    if (h.down && !dAir) { d.state = 'down'; d.stun = G ? 34 : 50; d.air = true; d.vx = a.facing * (h.push * 4 + 1); d.vy = 2.0; d.y = .01; hitstop = 8; shake = .07; sfx('heavy'); }
-    else if (h.launch || dAir) {
-      d.state = 'hit'; d.air = true; d.vy = h.launch ? (G ? 6.6 : 5.4) : Math.max(d.vy, (G ? 3.4 : 2.4) - d.combo * .05); d.y = Math.max(d.y, .02);
-      d.vx = a.facing * (h.launch ? .3 : h.push * 1.5 + .3); d.stun = h.launch ? Math.max(20, 40 - d.combo * 2) : Math.max(12, (h.hs || 18) + 4 - d.combo * 1.5);
-      if (G && (dmg >= 9 || at.super) && Math.abs(d.x) > STAGE_R - .6 && !d.wallBounced) { d.wallBounced = true; d.vx = -a.facing * 2.2; d.vy = 4.6; popText('WALL BOUNCE'); }
-      hitstop = h.launch ? 9 : 6; shake = .04; sfx(dmg >= 9 ? 'heavy' : 'hit');
-    } else {
-      d.state = 'hit'; d.air = false; d.stun = Math.max(8, (h.hs || 16) + (counter ? 6 : 0) - (G ? d.combo : 0)); d.vx = a.facing * (h.push * 3.2 + .5); hitstop = counter ? 8 : 5; shake = .03; sfx(dmg >= 10 ? 'heavy' : 'hit');
-    }
-    spark(hx, hy, false, counter || dmg >= 12);
-    if (counter) popText('COUNTER!', 'ct');
-    if (Math.abs(d.x) >= STAGE_R - .01 && !dAir) a.vx = -a.facing * 1.4;
+    const hx = a.x + a.facing * Math.min(Math.max(dx, .2), h.reach * .9);
+    if (landHit(a, d, h, def.name, a.facing, hx, { super: at.super }) === 'hit') at.hitConfirm = true;
   });
 }
+/* 当たった・ガードされた（近接技と飛び道具の共通）。dir＝押す向き */
+function landHit(a, d, h, name, dir, hx, o) {
+  const G = MODE === 'G', dAir = d.y > .08, ht = h.h, proj = o && o.proj;
+  const guarding = d.back && (d.free() || d.state === 'block' || (G && (d.state === 'jump' || d.state === 'airdash')));
+  let blocked = false;
+  if (guarding) { if (dAir) blocked = G; else if (ht === 'low') blocked = d.crouch; else if (ht === 'over' || (!G && (ht === 'mid' || ht === 'high'))) blocked = !d.crouch; else blocked = true; }
+  const hy = ht === 'low' ? .3 + d.y : ht === 'mid' ? 1.0 + d.y : 1.35 + d.y;
+  const remain = a.atk && a.state === 'attack' ? a.atk.def.total - a.atk.f : 0; // 攻撃側の残りフレーム（有利不利の表示用）
+  if (blocked) {
+    const just = d.jgT > 0; d.jgT = 0;
+    d.state = 'block'; d.stun = just ? Math.max(1, Math.round(h.bs * .4)) : h.bs; d.crouchBlock = d.crouch; d.vx = dir * (h.push * (just ? 1.6 : 3.2) + .6); hitstop = 3; sfx('block'); spark(hx, hy, true, just, just ? 0xffffff : 0);
+    if (just) { popText('JUST GUARD', 'jg'); if (G) d.tension = Math.min(100, d.tension + 6); }
+    else if (h.chip && d.hp > 1) d.hp = Math.max(1, d.hp - h.chip);
+    if (G) a.tension = Math.min(100, a.tension + 3);
+    if (game.mode === 'training') game.lastHit = { by: a, name, blocked: true, just, adv: d.stun - remain };
+    if (!proj && Math.abs(d.x) >= STAGE_R - .01) a.vx = -dir * 1.2; return 'block';
+  }
+  const sup = o && o.super;
+  const counter = d.state === 'attack' && d.atk && d.atk.f < (d.atk.def.hits[0] ? d.atk.def.hits[0].st : 99);
+  const inCombo = d.state === 'hit' || d.state === 'down' || (d.air && d.state !== 'jump');
+  d.combo = inCombo ? d.combo + 1 : 1;
+  const pr = G ? Math.max(.3, 1 - .09 * (d.combo - 1)) : Math.max(.5, 1 - .12 * (d.combo - 1));
+  const rage = !G && a.rage ? 1.15 : 1;
+  const dmg = Math.max(1, Math.round(h.dmg * pr * (counter ? 1.3 : 1) * rage));
+  d.hp = Math.max(0, d.hp - dmg); d.comboDmg = (inCombo ? d.comboDmg : 0) + dmg; d.crouchBlock = d.crouch; d.atk = null;
+  if (G) { a.tension = Math.min(100, a.tension + (sup ? 0 : 5)); d.tension = Math.min(100, d.tension + 2); d.burst = Math.min(100, d.burst + dmg * .6); }
+  game.lastHit = { by: a, name, dmg, combo: d.combo, total: d.comboDmg }; onScore(a, dmg);
+  if (d.hp <= 0 && game.mode !== 'training') {
+    d.state = 'ko'; d.sf = 0; d.vx = dir * 2.6; d.vy = dAir ? 1.2 : 2.4; d.y = Math.max(d.y, .01); hitstop = 16; shake = .12; spark(hx, hy, false, true); endRound(a, 'ko'); return 'hit';
+  }
+  if (d.hp <= 0) d.hp = 1;
+  d.sf = 0;
+  const atWall = Math.abs(d.x) > STAGE_R - .6 && Math.sign(d.x) === dir;
+  if (!G && atWall && !d.wallSplat && !dAir && (h.down || dmg >= 10)) { // 壁やられ（T）
+    d.wallSplat = true; d.state = 'hit'; d.air = false; d.stun = 40; d.vx = 0; hitstop = 10; shake = .08; sfx('heavy'); popText('WALL SPLAT');
+  } else if (h.down && !dAir) { d.state = 'down'; d.stun = G ? 34 : 50; d.air = true; d.vx = dir * (h.push * 4 + 1); d.vy = 2.0; d.y = .01; hitstop = 8; shake = .07; sfx('heavy'); }
+  else if (h.launch || dAir) {
+    d.state = 'hit'; d.air = true; d.vy = h.launch ? (G ? 6.6 : 5.4) : Math.max(d.vy, (G ? 3.4 : 2.4) - d.combo * .05); d.y = Math.max(d.y, .02);
+    d.vx = dir * (h.launch ? .3 : h.push * 1.5 + .3); d.stun = h.launch ? Math.max(20, 40 - d.combo * 2) : Math.max(12, (h.hs || 18) + 4 - d.combo * 1.5);
+    if (G && (dmg >= 9 || sup) && Math.abs(d.x) > STAGE_R - .6 && !d.wallBounced) { d.wallBounced = true; d.vx = -dir * 2.2; d.vy = 4.6; popText('WALL BOUNCE'); }
+    hitstop = h.launch ? 9 : 6; shake = .04; sfx(dmg >= 9 ? 'heavy' : 'hit');
+  } else {
+    d.state = 'hit'; d.air = false; d.stun = Math.max(8, (h.hs || 16) + (counter ? 6 : 0) - (G ? d.combo : 0)); d.vx = dir * (h.push * 3.2 + .5); hitstop = counter ? 8 : 5; shake = .03; sfx(dmg >= 10 ? 'heavy' : 'hit');
+  }
+  if (game.mode === 'training') game.lastHit.adv = d.state === 'down' ? 'ダウン' : d.air ? '浮き' : d.stun - remain;
+  spark(hx, hy, false, counter || dmg >= 12);
+  if (counter) popText('COUNTER!', 'ct');
+  if (!proj && Math.abs(d.x) >= STAGE_R - .01 && !dAir) a.vx = -dir * 1.4;
+  return 'hit';
+}
+
+/* ---------- 飛び道具 ---------- */
+const PROJ = [];
+function fireProj(f, p) {
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTex, color: f === P1 ? 0x6ac8ff : 0xff8a3c, transparent: true, depthTest: false, blending: THREE.AdditiveBlending }));
+  m.scale.setScalar(.55); m.renderOrder = 19; S.add(m);
+  PROJ.push({ owner: f, x: f.x + f.facing * .55, y: f.y + 1.05, dir: f.facing, life: p.life || 100, p, m }); sfx('swing');
+}
+function clearProj() { while (PROJ.length) { const q = PROJ.pop(); S.remove(q.m); q.m.material.dispose(); } }
+function stepProj() {
+  for (let i = PROJ.length - 1; i >= 0; i--) {
+    const q = PROJ[i]; q.x += q.dir * q.p.speed * DT; q.life--;
+    const d = q.owner === P1 ? P2 : P1; let gone = q.life <= 0 || q.x < STAGE_L - .3 || q.x > STAGE_R + .3;
+    const other = PROJ.find(r => r !== q && r.owner !== q.owner && Math.abs(r.x - q.x) < .35);
+    if (other) { spark((q.x + other.x) / 2, q.y, true, true); other.life = 0; gone = true; }
+    else if (!gone && d && hittable(d) && Math.abs(d.x - q.x) < .38 && d.y < .75 && q.p.h !== 'low' && heightOk(q.p.h, d, d.y)) { landHit(q.owner, d, q.p, q.p.name, q.dir, q.x, { proj: true }); gone = true; }
+    if (gone) { S.remove(q.m); q.m.material.dispose(); PROJ.splice(i, 1); }
+  }
+}
+function renderProj(t) { for (const q of PROJ) { q.m.position.set(q.x, q.y, LANE_Z + .1); q.m.material.rotation = t * 8; q.m.scale.setScalar(.5 + .08 * Math.sin(t * 30)); } }
 
 /* ---------- CPU ---------- */
 const DIFF = [{ react: .15, think: [24, 40] }, { react: .4, think: [12, 26] }, { react: .7, think: [6, 14] }];
 let diff = 1; try { const v = localStorage.getItem('crimeFight.diff'); if (v != null && +v >= 0 && +v <= 2) diff = +v; } catch (e) { }
-function cpuInput(me, op) {
-  const a = game.ai, inp = { l: 0, r: 0, u: 0, d: 0, P: 0, K: 0, S: 0, RC: 0, T: 0, uE: 0, dashF: 0, dashB: 0 }, D = DIFF[diff], G = MODE === 'G';
+function cpuInput(me, op, ai) {
+  const dv = typeof ARCADE !== 'undefined' && ARCADE && !ARCADE.challenge ? ARCADE.diff : game.demo ? 1 : diff;
+  const a = ai || game.ai, inp = { l: 0, r: 0, u: 0, d: 0, P: 0, K: 0, S: 0, RC: 0, T: 0, SP: 0, uE: 0, dashF: 0, dashB: 0 }, D = DIFF[dv], G = MODE === 'G';
   const dist = Math.abs(op.x - me.x), f = me.facing, FW = f > 0 ? 'r' : 'l', BK = f > 0 ? 'l' : 'r', rnd = Math.random;
   // 投げ抜け・バースト
-  if (me.state === 'thrown') { if (me.sf === (diff === 2 ? 6 : 9) && rnd() < [.12, .3, .55][diff]) inp.T = 1; return inp; }
-  if (G && me.state === 'hit' && me.burst >= 100 && me.combo >= 3 && rnd() < [.01, .03, .06][diff]) { inp.RC = 1; return inp; }
+  if (me.state === 'thrown') { if (me.sf === (dv === 2 ? 6 : 9) && rnd() < [.12, .3, .55][dv]) inp.T = 1; return inp; }
+  if (!G && me.state === 'down' && me.grounded && me.stun > 8 && rnd() < [.01, .03, .07][dv]) { inp.P = 1; return inp; } // 受け身
+  if (me.free() && me.grounded && op.y > .3 && op.vy < 0 && dist < 1.4 && dist > .3 && rnd() < D.react * .35) { inp.SP = 'dp'; a.t = 0; a.q = []; return inp; } // 対空
+  if (!G && me.free() && me.rage && !me.rageUsed && dist < 1 && rnd() < .02) { inp.RC = 1; return inp; }
+  if (G && me.state === 'hit' && me.burst >= 100 && me.combo >= 3 && rnd() < [.01, .03, .06][dv]) { inp.RC = 1; return inp; }
   // 相手の出だしに反応
   if (op.state === 'attack' && op.atk && op.atk.f === 1 && op.atk.def.hits[0] && dist < op.atk.def.hits[0].reach + .6 && rnd() < D.react) {
     const h = op.atk.def.hits[0].h; a.hold = h === 'low' ? { d: 1, [BK]: 1 } : (!G && h === 'high' && rnd() < .5) ? { d: 1 } : { [BK]: 1 }; a.t = op.atk.def.hits[0].st + op.atk.def.hits[0].act + 3; a.q = [];
@@ -1619,24 +1757,27 @@ function cpuInput(me, op) {
   if (me.state === 'attack' && me.atk && me.atk.hitConfirm && rnd() < .5 + D.react * .5) {
     const d = me.atk.def;
     if (G) { if ((d.lvl || 0) < 2) inp.K = 1; else if ((d.lvl || 0) < 3 && me.moves.some(Boolean) && rnd() < .5) inp.S = 1; else if (d.jc && op.air) { inp.u = 1; inp.uE = 1; a.q = [{ t: 8, b: 'P' }, { t: 16, b: 'K' }]; } }
+    else if (!d.sp && rnd() < .25) inp.SP = rnd() < .5 ? 'hadou' : 'tatsu';
     else if (d.chain) inp[d.chain.P && rnd() < .6 ? 'P' : 'K'] = 1;
     if (G && me.tension >= 50 && d.lvl >= 2 && rnd() < .05) inp.RC = 1;
   }
-  if (a.q.length) { const q = a.q[0]; if (--q.t <= 0) { inp[q.b] = 1; if (q.d) inp.d = 1; if (q.fw) inp[FW] = 1; a.q.shift(); } }
+  if (a.q.length) { const q = a.q[0]; if (--q.t <= 0) { inp[q.b] = q.v || 1; if (q.d) inp.d = 1; if (q.fw) inp[FW] = 1; a.q.shift(); } }
   if (a.t > 0) { a.t--; Object.assign(inp, a.hold); return inp; }
   const r = rnd(), T = () => D.think[0] + rnd() * (D.think[1] - D.think[0]) | 0; a.hold = {};
   if (G && me.tension >= 100 && dist < 1 && rnd() < .3) { inp.RC = 1; a.t = 30; return inp; }
   if (dist > 1.3) {
     if (r < (G ? .35 : .15)) { inp.dashF = 1; a.hold = { [FW]: 1 }; a.t = 12 + rnd() * 12 | 0; if (rnd() < .45) a.q = [{ t: 8 + rnd() * 6 | 0, b: rnd() < .5 ? 'P' : 'K' }]; }
     else if (r < .75) { a.hold = { [FW]: 1 }; a.t = 10 + rnd() * 14 | 0; }
-    else if (r < .88) { a.hold = { u: 1, [FW]: 1 }; inp.uE = 1; a.t = 4; if (G) a.q = [{ t: 14, b: 'K' }]; }
+    else if (r < .82) { a.hold = { u: 1, [FW]: 1 }; inp.uE = 1; a.t = 4; if (G) a.q = [{ t: 14, b: 'K' }]; }
+    else if (r < .94) { a.q = [{ t: 1, b: 'SP', v: 'hadou' }]; a.t = T() + 20; }
     else a.t = T();
   } else if (dist > .95) {
     if (r < .35) { a.hold = { [FW]: 1 }; a.t = 6 + rnd() * 6 | 0; }
     else if (r < .55) { a.q = [{ t: 1, b: 'K' }]; a.t = T(); }
     else if (r < .67 && me.moves.some(Boolean)) { a.q = [{ t: 1, b: 'S' }]; a.t = T(); }
     else if (r < .78) { a.hold = { d: 1 }; a.q = [{ t: 2, b: 'K', d: 1 }]; a.t = 8; }
-    else if (r < .9) { a.hold = { [BK]: 1 }; a.t = T(); }
+    else if (r < .86) { a.hold = { [BK]: 1 }; a.t = T(); }
+    else if (r < .93) { a.q = [{ t: 1, b: 'SP', v: 'tatsu' }]; a.t = T() + 10; }
     else { a.hold = { u: 1, [FW]: 1 }; inp.uE = 1; a.t = 4; a.q = [{ t: 12, b: 'K' }]; }
   } else {
     if (r < .3) { a.q = [{ t: 1, b: 'P' }]; if (rnd() < .6) a.q.push({ t: 8, b: rnd() < .5 ? 'P' : 'K' }); a.t = T(); }
@@ -1666,6 +1807,7 @@ let P1 = null, P2 = null, game = { mode: 'title' };
 function show(text, sub, cls) { $('msg').textContent = text; $('msg').className = 'on ' + (cls || ''); $('sub').textContent = sub || ''; }
 function hideMsg() { $('msg').className = ''; $('sub').textContent = ''; }
 function setFighters(e1, e2) {
+  clearProj();
   if (P1) P1.dispose(); if (P2) P2.dispose();
   P1 = new Fighter(e1, -1); P2 = new Fighter(e2, 1);
   $('n1').textContent = e1.name; $('n2').textContent = e2.name;
@@ -1674,15 +1816,16 @@ function startMatch(e1, e2) {
   setFighters(e1, e2); document.body.classList.toggle('modeG', MODE === 'G'); document.body.classList.remove('training');
   game = { mode: 'intro', round: 1, wins: [0, 0], t: 0, time: 60, ai: { t: 0, hold: {}, q: [] } }; startRound();
 }
-function startRound() { P1.reset(); P2.reset(); game.mode = 'intro'; game.t = 0; game.time = MODE === 'G' ? 99 : 60; game.ai = { t: 20, hold: {}, q: [] }; drawWins(); show('ROUND ' + game.round, '第' + game.round + 'ラウンド'); }
+function startRound() { clearProj(); P1.reset(); P2.reset(); game.mode = 'intro'; game.t = 0; game.time = MODE === 'G' ? 99 : 60; game.ai = { t: 20, hold: {}, q: [] }; drawWins(); game.firstBy = null; const fin = game.wins[0] === 1 && game.wins[1] === 1; show(fin ? 'FINAL ROUND' : 'ROUND ' + game.round, fin ? '最終ラウンド' : '第' + game.round + 'ラウンド'); }
 function drawWins() { [$('w1'), $('w2')].forEach((w, i) => w.innerHTML = '<i class="' + (game.wins[i] > 0 ? 'on' : '') + '"></i><i class="' + (game.wins[i] > 1 ? 'on' : '') + '"></i>'); }
 function endRound(winner, why) {
   game.mode = 'ko'; game.t = 0; game.winner = winner; if (winner) game.wins[winner === P1 ? 0 : 1]++;
   show(why === 'time' ? 'TIME UP' : 'K.O.', winner ? winner.name + ' の勝ち' : '引き分け', why === 'time' ? '' : 'ko');
   if (why !== 'time') { slowT = 50; sfx('ko'); }
+  if (typeof ARC !== 'undefined') ARC.roundEnd(winner, why);
 }
 function afterRound() {
-  if (game.wins[0] >= 2 || game.wins[1] >= 2 || game.round >= 5) { game.mode = 'result'; hideMsg(); SCREENS.result(game.wins[0] > game.wins[1] ? P1 : game.wins[1] > game.wins[0] ? P2 : null); return; }
+  if (game.wins[0] >= 2 || game.wins[1] >= 2 || game.round >= 5) { game.mode = 'result'; hideMsg(); const w = game.wins[0] > game.wins[1] ? P1 : game.wins[1] > game.wins[0] ? P2 : null; if (typeof ARC !== 'undefined' && ARC.matchEnd(w)) return; SCREENS.result(game.wins[0] > game.wins[1] ? P1 : game.wins[1] > game.wins[0] ? P2 : null); return; }
   game.round++; startRound();
 }
 function startTraining(e1, e2) {
@@ -1690,14 +1833,16 @@ function startTraining(e1, e2) {
   game = { mode: 'training', t: 0, time: 0, wins: [0, 0], ai: { t: 0, hold: {}, q: [] } }; hideMsg(); P1.tension = P2.tension = MODE === 'G' ? 100 : 0;
 }
 function step() {
-  const H = readHuman(P1.facing, 0), inpH = Object.assign({}, H);
-  const tr = game.mode === 'training', canAct = game.mode === 'fight' || tr, human2 = VS2 && !tr;
+  if (!P1 || !P2 || !P1.update || !P2.update) return; // 画面の切り替えで外れた直後
+  const H = game.demo ? cpuInput(P1, P2, game.ai1) : readHuman(P1.facing, 0), inpH = Object.assign({}, H);
+  const tr = game.mode === 'training', canAct = game.mode === 'fight' || tr, human2 = VS2 && !tr && !game.demo;
   const inpC = tr ? dummyInput(P2, P1) : human2 ? Object.assign({}, readHuman(P2.facing, 1)) : cpuInput(P2, P1);
   if (superT > 0) { superT--; afterHuman(inpH, 0); if (human2) afterHuman(inpC, 1); return; }
   const half = rcT > 0 && (game.t & 1); if (rcT > 0) rcT--; // ロマンキャンセルの間は相手だけ半分の速さ
   if (!(half && rcWho === P1)) P1.update(inpH, P2, canAct); afterHuman(inpH, 0);
   if (!(half && rcWho === P2)) P2.update(inpC, P1, canAct); if (human2) afterHuman(inpC, 1);
   if (canAct) { checkHit(P1, P2); if (game.mode === 'fight' || tr) checkHit(P2, P1); }
+  stepProj();
   // 押し合い
   const dx = P2.x - P1.x, minD = .42;
   if (Math.abs(dx) < minD && Math.abs(P1.y - P2.y) < .9 && P1.state !== 'ko' && P2.state !== 'ko' && P1.state !== 'thrown' && P2.state !== 'thrown') {
@@ -1732,21 +1877,24 @@ function drawHud() {
   [[P1, 'h1', 'd1', 't1', 'c1', 'b1'], [P2, 'h2', 'd2', 't2', 'c2', 'b2']].forEach(([p, h, d, t, c, bu]) => {
     $(bu).style.width = p.burst + '%'; $(bu).classList.toggle('full', p.burst >= 100);
     $(h).style.width = p.hp + '%'; if (p.shownHp > p.hp && !(p.state === 'hit' || p.state === 'down')) p.shownHp = Math.max(p.hp, p.shownHp - .6); else if (p.shownHp < p.hp) p.shownHp = p.hp;
-    $(d).style.width = p.shownHp + '%'; $(h).classList.toggle('low', p.hp <= 25);
+    $(d).style.width = p.shownHp + '%'; $(h).classList.toggle('low', p.hp <= 25); $(h).classList.toggle('rage', !!p.rage && MODE === 'T');
     $(t).style.width = p.tension + '%'; $(t).classList.toggle('full', p.tension >= 100); $(t).classList.toggle('half', p.tension >= 50);
     const other = p === P1 ? P2 : P1, ce = $(c);
     if (other.combo >= 2) { ce.innerHTML = '<b>' + other.combo + '</b> HIT<small>' + other.comboDmg + ' ダメージ</small>'; ce.className = 'combo on'; } else if (ce.className === 'combo on' && other.combo === 0) ce.className = 'combo';
   });
   $('timer').textContent = game.mode === 'training' ? '∞' : Math.max(0, game.time | 0);
-  $('bRC').classList.toggle('ready', P1.tension >= 50 || (P1.burst >= 100 && (P1.state === 'hit' || P1.state === 'block')));
-  if (game.mode === 'training' && game.lastHit) { const l = game.lastHit; $('trInfo').textContent = (l.by === P1 ? '' : '相手：') + l.name + '　' + l.dmg + 'ダメージ' + (l.combo > 1 ? '　' + l.combo + 'HIT 合計' + l.total : ''); }
+  $('bRC').classList.toggle('ready', P1.tension >= 50 || (P1.burst >= 100 && (P1.state === 'hit' || P1.state === 'block')) || (MODE === 'T' && P1.rage && !P1.rageUsed));
+  document.body.classList.toggle('p1rage', MODE === 'T' && !!P1.rage && !P1.rageUsed);
+  renderProj(performance.now() / 1000);
+  if (game.mode === 'training' && game.lastHit) { const l = game.lastHit; const adv = l.adv == null ? '' : typeof l.adv === 'string' ? '　' + l.adv : '　' + (l.adv >= 0 ? '+' : '') + l.adv + 'F（' + (l.adv > 0 ? '攻め側が有利' : l.adv < 0 ? '攻め側が不利' : '五分') + '）';
+    $('trInfo').textContent = (l.by === P1 ? '' : '相手：') + l.name + '　' + (l.blocked ? (l.just ? 'ジャストガード' : 'ガード') : l.dmg + 'ダメージ' + (l.combo > 1 ? '　' + l.combo + 'HIT 合計' + l.total : '')) + adv; }
 }
 
 /* ---- screens.js ---- */
 /* ===== 画面：タイトル・計量・入場・トレーニング・結果 ===== */
 const LIMIT_KG = 15, MB = 1e6, kg = b => (b / MB).toFixed(1);
 const SAMPLE_GLB = 'assets/spare-body-sample.glb';
-const SAMPLE_MOVES = [['seiken', '正拳突き'], ['mawashi', '回し蹴り'], ['shoryu', '昇龍アッパー'], ['kugutsu-thrust', '傀儡・蟷螂突き']];
+const SAMPLE_MOVES = [['seiken', '正拳突き'], ['mawashi', '回し蹴り'], ['shoryu', '突き上げアッパー'], ['kugutsu-thrust', '傀儡・蟷螂突き']];
 let ENT = { p1: null, p2: null }; // いま選んでいる 1P / 2P
 try { const m = localStorage.getItem('crimeFight.mode'); if (m === 'T' || m === 'G') MODE = m; } catch (e) { }
 
@@ -1787,7 +1935,7 @@ const platform = new THREE.Group(); {
   const t = new THREE.Mesh(new THREE.BoxGeometry(.82, .012, .62), new THREE.MeshStandardMaterial({ color: 0x8a939e, roughness: .3, metalness: .8 })); t.position.y = .125; platform.add(t);
   platform.position.set(0, 0, LANE_Z); platform.visible = false; S.add(platform);
 }
-function clearPlay() { if (P1) { P1.dispose(); P2.dispose(); P1 = P2 = null; } camOverride = null; hideMsg(); }
+function clearPlay() { clearProj(); if (P1) { P1.dispose(); P2.dispose(); P1 = P2 = null; } camOverride = null; hideMsg(); }
 
 /* ---------- タイトル ---------- */
 SCREENS.title = async () => {
@@ -1981,7 +2129,7 @@ let acc = 0, last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000); last = now;
   const playing = P1 && P1.update && ['intro', 'fight', 'ko', 'training'].includes(game.mode);
-  if (playing) { acc += dt * (game.mode === 'ko' && slowT > 0 ? .3 : 1); while (acc >= DT) { acc -= DT; if (hitstop > 0) { hitstop--; continue; } if (slowT > 0) slowT--; step(); } }
+  if (playing) { acc += dt * (game.mode === 'ko' && slowT > 0 ? .3 : 1); while (acc >= DT) { acc -= DT; if (hitstop > 0) { hitstop--; holdStep(); continue; } if (slowT > 0) slowT--; step(); } }
   else if (P1 && P1.update) { acc += dt; while (acc >= DT) { acc -= DT; P1.sf++; if (P2.update) P2.sf++; } }
   if (P1) { P1.render(); P2.render(); }
   for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.userData.t += dt; const t = s.userData.t / s.userData.life; s.scale.setScalar(s.userData.s * (.5 + t)); s.material.opacity = 1 - t; if (t >= 1) { S.remove(s); s.material.dispose(); sparks.splice(i, 1); } }
@@ -2003,7 +2151,161 @@ requestAnimationFrame(frame);
   if (game.mode === 'title') drawTitle();
 })();
 // 確認用（テストスクリプトから状態を読む）
-window.CF_DEBUG = { get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, IN, INS, step: () => { if (hitstop > 0) hitstop--; else step(); }, setDummy: m => dummyMode = m };
+window.CF_DEBUG = { get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, IN, INS, step: () => { if (hitstop > 0) { hitstop--; holdStep(); } else step(); }, setDummy: m => dummyMode = m };
+
+/* ---- arcade.js ---- */
+/* ===== ゲーセン：デモ・アーケード（勝ち抜き）・得点・コンティニュー・乱入・ランキング・ブラウン管 ===== */
+var ARCADE = null; // { stage, score, cont, diff, list, prevVS2, challenge }
+const LADDER = [
+  { name: '見張りの巡査', tint: 0x2050d0, diff: 0 },
+  { name: '野次馬', tint: 0xd07a20, diff: 0 },
+  { name: '鑑識官', tint: 0x30a070, diff: 1 },
+  { name: '敏腕記者', tint: 0xc03030, diff: 1 },
+  { name: '刑事', tint: 0x8a6a30, diff: 2 },
+  { name: '真犯人', tint: 0x200808, diff: 2, boss: true },
+];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const pad7 = n => String(Math.max(0, n | 0)).padStart(7, '0');
+
+/* ---------- ランキング（localStorage：crimeFight.ranking） ---------- */
+function ranking() { try { const r = JSON.parse(localStorage.getItem('crimeFight.ranking') || '[]'); if (Array.isArray(r)) return r.slice(0, 5); } catch (e) { } return []; }
+function saveRanking(r) { try { localStorage.setItem('crimeFight.ranking', JSON.stringify(r.slice(0, 5))); } catch (e) { } }
+const hiScore = () => Math.max(50000, ...ranking().map(x => x.s));
+
+/* ---------- ブラウン管（localStorage：crimeFight.crt） ---------- */
+let CRT = true; try { CRT = localStorage.getItem('crimeFight.crt') !== '0'; } catch (e) { }
+function drawCrt() { document.body.classList.toggle('crt', CRT); $('crtBtn').textContent = 'ブラウン管：' + (CRT ? 'ON' : 'OFF'); $('crtBtn').classList.toggle('sel', CRT); }
+$('crtBtn').onclick = () => { CRT = !CRT; try { localStorage.setItem('crimeFight.crt', CRT ? '1' : '0'); } catch (e) { } drawCrt(); };
+drawCrt();
+
+/* ---------- タイトルの表示（ハイスコア） ---------- */
+const _drawTitle = drawTitle;
+drawTitle = function () { _drawTitle(); $('tHi').textContent = 'HI-SCORE ' + pad7(hiScore()); };
+const _title = SCREENS.title;
+SCREENS.title = async function () { endArcade(); document.body.classList.remove('demo'); lastInput = performance.now(); return _title(); };
+function endArcade() { if (ARCADE) { VS2 = ARCADE.prevVS2; ARCADE = null; } document.body.classList.remove('arcade'); ['vs', 'cont', 'rank', 'clear', 'chal'].forEach(n => $('ov-' + n).classList.remove('on')); clearInterval(contTimer); $('tally').className = ''; }
+
+/* ---------- 相手キャラ（見本に色を付けて別人に） ---------- */
+function tint(e, col) {
+  const c = new THREE.Color(col);
+  e.scene.traverse(o => { if (!o.isMesh) return; const one = m => { const n = m.clone(); if (n.color) n.color.copy(c).multiplyScalar(.6); return n; }; o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); });
+  return e;
+}
+async function stageEntry(st) {
+  if (st.own) { const e = await freshEntry(ENT.p2); return e; }
+  const e = await sampleEntry(st.name); if (st.boss) { await loadSampleMoves(); e.moves = [['seiken', '正拳突き'], ['kugutsu-thrust', '傀儡・蟷螂突き'], ['shoryu', '突き上げアッパー']].map(([id, n]) => ({ name: n, speed: 1.25, clip: sampleMoveJSON[id] })); }
+  return tint(e, st.tint);
+}
+
+/* ---------- アーケード ---------- */
+async function startArcade() {
+  audio(); if (!ENT.p1 || !ENT.p2) return;
+  const list = LADDER.slice();
+  if (!ENT.p2.sample) list.splice(3, 0, { name: ENT.p2.name, own: true, diff: 1 }); // 取り込んだ相手はライバルとして途中に出る
+  ARCADE = { stage: 0, score: 0, cont: 0, diff: 0, list, prevVS2: VS2, challenge: null };
+  VS2 = false; document.body.classList.add('arcade'); nextStage();
+}
+$('arcade').onclick = startArcade;
+
+async function nextStage() {
+  const A = ARCADE; if (!A) return; const st = A.list[A.stage], last = A.stage === A.list.length - 1;
+  A.diff = st.diff; clearPlay(); showView(null); game = { mode: 'vs' };
+  $('vsStage').textContent = last ? 'FINAL STAGE' : 'STAGE ' + (A.stage + 1); $('vsN1').textContent = ENT.p1.name; $('vsN2').textContent = st.name;
+  $('vsSub').textContent = last ? '事件の黒幕が現れた' : (A.stage + 1) + ' / ' + A.list.length;
+  screen('vs'); sfx('stamp');
+  const [e1, e2] = await Promise.all([freshEntry(ENT.p1), stageEntry(st), sleep(2600)]);
+  if (ARCADE !== A || game.mode !== 'vs') return;
+  screen('play'); startMatch(e1, e2);
+}
+
+const ARC = {
+  roundEnd(winner, why) {
+    const A = ARCADE; if (!A || A.challenge || game.demo || winner !== P1) return;
+    const time = Math.max(0, game.time | 0) * 100, vital = Math.round(P1.hp) * 100, perfect = P1.hp >= 100 ? 30000 : 0, first = game.firstBy === P1 ? 2000 : 0;
+    A.score += time + vital + perfect + first;
+    const L = [['TIME BONUS', time], ['VITALITY', vital]]; if (first) L.push(['FIRST ATTACK', first]); if (perfect) L.push(['PERFECT', perfect]);
+    $('tally').innerHTML = (perfect ? '<h3>PERFECT!!</h3>' : '') + L.map(([k, v]) => '<p><span>' + k + '</span><b>' + v + '</b></p>').join('') + '<p class="tot"><span>SCORE</span><b>' + pad7(A.score) + '</b></p>';
+    setTimeout(() => { if (ARCADE === A) $('tally').className = 'on'; }, 1200); setTimeout(() => $('tally').className = '', 3300);
+  },
+  matchEnd(w) { // true を返すと通常の結果画面を出さない
+    if (game.demo) { SCREENS.title(); return true; }
+    const A = ARCADE; if (!A) return false;
+    if (A.challenge) {
+      A.challenge = null; VS2 = false;
+      if (w === P2) { show('2P WIN', '挑戦者の勝ち', 'ko'); setTimeout(() => ARCADE === A && continueScreen(), 1800); }
+      else { show('1P WIN', 'アーケードに戻ります', 'fight'); setTimeout(() => ARCADE === A && nextStage(), 1800); }
+      return true;
+    }
+    if (w === P1) { A.stage++; if (A.stage >= A.list.length) allClear(); else nextStage(); }
+    else continueScreen();
+    return true;
+  },
+};
+
+/* ---------- コンティニュー ---------- */
+let contTimer = 0, contN = 0;
+function continueScreen() {
+  const A = ARCADE; if (!A) return; clearPlay(); game = { mode: 'cont' }; contN = 10; $('cN').textContent = contN; $('cScore').textContent = 'SCORE ' + pad7(A.score);
+  screen('cont'); clearInterval(contTimer);
+  contTimer = setInterval(() => { contN--; if (contN < 0) { clearInterval(contTimer); gameOver(); return; } $('cN').textContent = contN; sfx('beep'); }, 1000);
+}
+function doContinue() { const A = ARCADE; if (!A || game.mode !== 'cont') return; clearInterval(contTimer); A.cont++; A.score = 0; sfx('stamp'); nextStage(); }
+$('ov-cont').addEventListener('pointerdown', e => { if (e.target.id === 'cQuit') return; doContinue(); });
+$('cQuit').onclick = () => { clearInterval(contTimer); gameOver(); };
+async function gameOver() { game = { mode: 'over' }; $('cN').textContent = ''; $('cTitle').textContent = 'GAME OVER'; await sleep(1800); $('cTitle').textContent = 'CONTINUE?'; rankScreen('GAME OVER'); }
+async function allClear() {
+  const A = ARCADE; clearPlay(); game = { mode: 'clear' }; const bonus = A.cont === 0 ? 100000 : 0; A.score += bonus;
+  $('clSub').innerHTML = '事件は解決した。<br>' + esc(ENT.p1.name) + ' の名は、事件現場の伝説になった。' + (bonus ? '<br><b>NO CONTINUE BONUS ' + bonus + '</b>' : '<br>コンティニュー ' + A.cont + '回');
+  screen('clear'); sfx('super'); await sleep(4200); if (ARCADE === A) rankScreen('ALL CLEAR');
+}
+
+/* ---------- ランキング（3文字のイニシャル） ---------- */
+function rankScreen(head) {
+  const A = ARCADE, score = A ? A.score : 0, r = ranking(), inRank = score > 0 && (r.length < 5 || score > r[r.length - 1].s);
+  game = { mode: 'rank' }; $('rkHead').textContent = head; $('rkScore').textContent = 'YOUR SCORE ' + pad7(score);
+  const draw = (mark) => { $('rkList').innerHTML = ranking().map((x, i) => '<li class="' + (i === mark ? 'me' : '') + '"><span>' + (i + 1) + '</span><b>' + esc(x.n) + '</b><em>' + pad7(x.s) + '</em></li>').join('') || '<li><i>まだ記録がありません</i></li>'; };
+  draw(-1); $('rkEntry').style.display = inRank ? '' : 'none'; $('rkIn').value = ''; screen('rank'); if (inRank) setTimeout(() => $('rkIn').focus(), 100);
+  $('rkOk').onclick = () => { const n = ($('rkIn').value || 'YOU').toUpperCase().slice(0, 3); const L = ranking().concat({ n, s: score }).sort((a, b) => b.s - a.s).slice(0, 5); saveRanking(L); draw(L.findIndex(x => x.n === n && x.s === score)); $('rkEntry').style.display = 'none'; };
+}
+$('rkIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('rkOk').onclick(); });
+$('rkTitle').onclick = () => SCREENS.title();
+$('tRank').onclick = () => { ARCADE = null; rankScreen('RANKING'); };
+
+/* ---------- 乱入（アーケード中に 2 キー／2台目のゲームパッドのSTART） ---------- */
+function challenge() {
+  const A = ARCADE; if (!A || A.challenge || !['intro', 'fight'].includes(game.mode) || game.demo) return;
+  A.challenge = { stage: A.stage }; game.mode = 'paused'; hideMsg(); screen('chal'); sfx('super');
+  setTimeout(async () => { if (ARCADE !== A) return; const [e1, e2] = await Promise.all([freshEntry(ENT.p1), freshEntry(ENT.p2)]); if (ARCADE !== A) return; VS2 = true; clearPlay(); screen('play'); startMatch(e1, e2); }, 3200);
+}
+
+/* ---------- デモ（タイトルで25秒なにもしないと CPU 同士の対戦） ---------- */
+let lastInput = performance.now(), demoLoading = false;
+async function startDemo() {
+  if (!ENT.p1 || !ENT.p2 || demoLoading) return; demoLoading = true; const tok = lastInput = performance.now();
+  const [e1, e2] = await Promise.all([freshEntry(ENT.p1), stageEntry(LADDER[(Math.random() * 5) | 0])]).finally(() => demoLoading = false);
+  if (game.mode !== 'title' || lastInput !== tok) return; // 読み込み中に触られたら中止
+  screen('play'); startMatch(e1, e2); game.demo = true; game.ai1 = { t: 20, hold: {}, q: [] }; document.body.classList.add('demo');
+}
+function anyInput(e) {
+  lastInput = performance.now();
+  if (game.demo) { e.preventDefault(); e.stopPropagation(); SCREENS.title(); return; }
+  if (e.type === 'keydown') {
+    if (game.mode === 'cont' && !e.repeat) { e.preventDefault(); doContinue(); }
+    else if (ARCADE && (e.code === 'Digit2' || e.code === 'Numpad2')) challenge();
+  }
+}
+addEventListener('keydown', anyInput, true); addEventListener('pointerdown', anyInput, true);
+addEventListener('pointermove', () => lastInput = performance.now(), { passive: true });
+let padStart = false;
+setInterval(() => {
+  if (game.mode === 'title' && !document.querySelector('.ov.on:not(#ov-title)') && performance.now() - lastInput > 25000) startDemo();
+  let pads = []; try { pads = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean); } catch (e) { }
+  const st = pads[1] && pads[1].buttons[9] && pads[1].buttons[9].pressed, any = pads.some(p => p.buttons.some(b => b.pressed));
+  if (any) { lastInput = performance.now(); if (game.demo) SCREENS.title(); else if (game.mode === 'cont') doContinue(); }
+  if (st && !padStart) challenge(); padStart = st;
+  $('score').innerHTML = ARCADE && !ARCADE.challenge ? '<span>1P</span> ' + pad7(ARCADE.score) + '　<span>HI</span> ' + pad7(Math.max(hiScore(), ARCADE.score)) + '<small>CREDIT ' + (ARCADE.cont + 1) + '</small>' : ARCADE ? '<span>CHALLENGER</span>' : '';
+}, 100);
+window.CF_DEBUG.arcade = { get A() { return ARCADE; }, demo: () => { lastInput = 0; }, challenge }; // テスト用
 
 })();
 </script>
