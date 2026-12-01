@@ -110,14 +110,19 @@ const gGlob=o=>{const G={};for(const k in GGDEF)G[k]=GGDEF[k][4];for(const k in 
 function normGroups(a){return(a||[]).filter(g=>g&&GTYPES[g.type]).map(g=>{const o={};for(const k in g){if(k in GDEF){if(Number.isFinite(+g[k]))o[k]=+g[k]}else o[k]=g[k]}
  const t=Array.isArray(g.tipOff)&&g.tipOff.length===3?g.tipOff.map(v=>+v||0):[0,0,0];return Object.assign(gNew(g.type,o),{tipOff:t})})}
 /* 始めの形（ここから自由に作り替える） */
+/* 始めの形。頭頂から生やす1つのグループ（DOME）を土台に、長さ・外形・前髪を変えて作る */
+const DOME={layBang:1,rMode:'point',rT0:.02,rT1:.2,rPh:180,rW:360,fWhorl:0,fPart:.12,n:130,bangW:110,lenF:.05,bangSoft:35,bangPart:0,bangSub:2,bangWm:1.3,prof:1,bulgeAt:.7,crownR:.6,front:.35,tuck:.55,bulge:.8,vol:1,len:1.75,sideW:.35,tipVar:.5,tipSharp:.8};
+const dome=o=>Object.assign({},DOME,o);
+/* 結ぶ髪型の前髪・触角：頭頂の1点から前へ扇形に生やす */
+const FRONT=o=>dome(Object.assign({name:'前髪・触角',rPh:0,rW:170,n:60,len:1.5,bulge:.3,tuck:.2,sideW:0,front:0},o));
 const TEMPLATES={
- bob:{name:'ボブ（頭頂から全部）',glob:{},groups:[['hang',{name:'全体（前髪つき）',layBang:1,rMode:'point',rT0:.02,rT1:.2,rPh:180,rW:360,fWhorl:0,fPart:.12,len:1.05,bulge:.6,tuck:.45,n:130,bangW:110,lenF:-.22,bangSoft:35,bangPart:0,bangSub:2,bangWm:1.3,prof:1,bulgeAt:.7,crownR:.6,front:.35,tuck:.55,bulge:.8,vol:1,len:1.75,lenF:.05,sideW:.35,tipVar:.5,tipSharp:.8}]]},
- bob0:{name:'ボブ（グループ分け）',glob:{},groups:[['hang',{name:'後ろ・横',len:1.05,bulge:.6,tuck:.45,n:150}],['bangs',{}],['side',{len:1.15}]]},
- long:{name:'ロング',glob:{},groups:[['hang',{name:'後ろ・横',len:3.4,bulge:.25,tuck:.1,front:.15,n:150}],['bangs',{sub:2}],['side',{len:2.6,n:2}]]},
- short:{name:'ショート',glob:{},groups:[['hang',{name:'後ろ・横',len:.35,bulge:.45,tuck:.3,exit:1.3,tipVar:.6,messy:.3,n:150}],['bangs',{len:-.15}]]},
- hime:{name:'姫カット',glob:{partStr:0},groups:[['hang',{name:'後ろ・横',len:3.6,bulge:.1,tuck:.05,cut:1,tipVar:.05,n:160}],['bangs',{fPart:0,cut:1,tipVar:.05,sub:1,n:18}],['side',{len:.55,cut:1,n:3,rW:20}]]},
- pony:{name:'ポニーテール',glob:{},groups:[['tie',{name:'結ぶ髪',tieTh:1.15,tlen:1.8,tamt:20,orn:'band'}],['bangs',{}],['side',{len:1.7}],['ahoge',{}]]},
- twin:{name:'ツインテール',glob:{},groups:[['tie',{name:'結ぶ髪',mirror:1,tieTh:1.5,tiePh:120,tlen:2.4,tamt:16,tflare:.35,tcurl:.3,orn:'band'}],['bangs',{}],['side',{len:1.5}]]},
+ bob:{name:'ボブ',glob:{},groups:[['hang',dome({name:'全体（前髪つき）'})]]},
+ sbob:{name:'ショートボブ',glob:{},groups:[['hang',dome({name:'全体（前髪つき）',len:1.3,bulge:.7,tuck:.6,bulgeAt:.65,front:.45,tipVar:.4})]]},
+ semi:{name:'セミロング（外ハネ）',glob:{},groups:[['hang',dome({name:'全体（前髪つき）',len:2.6,bulge:.55,bulgeAt:.55,tuck:-.6,front:.2,sideW:.2,tipVar:.55,tVol:.4})]]},
+ long:{name:'ロングストレート',glob:{},groups:[['hang',dome({name:'全体（前髪つき）',len:3.8,bulge:.3,bulgeAt:.45,tuck:.1,front:.1,sideW:0,crownR:.55,tipVar:.45,tVol:.3,tHug:.5,tBoth:1})]]},
+ hime:{name:'姫カット',glob:{},groups:[['hang',dome({name:'全体（前髪つき）',len:3.8,bulge:.25,bulgeAt:.45,tuck:.05,front:0,sideW:0,cut:1,tipVar:.04,bangSub:1,bangWm:1.6,tAdd:-1.6,tVol:.5,bangSoft:20,lenF:0})]]},
+ pony:{name:'ポニーテール',glob:{},groups:[['tie',{name:'結ぶ髪',rT0:0,rT1:2.2,rPh:180,rW:250,n:110,tieTh:1.15,tlen:2.2,tamt:24,tflare:.3,tcurl:.25,tieR:.1,orn:'band'}],['hang',FRONT({len:1.6})]]},
+ twin:{name:'ツインテール',glob:{},groups:[['tie',{name:'結ぶ髪',rT0:0,rT1:2.2,rPh:180,rW:250,n:110,mirror:1,tieTh:1.35,tiePh:115,tlen:2.6,tamt:18,tflare:.35,tcurl:.3,tieR:.09,orn:'band'}],['hang',FRONT({len:1.5})]]},
  blank:{name:'空（下地だけ）',glob:{},groups:[]}};
 function fromTemplate(id){const T=TEMPLATES[id]||TEMPLATES.bob;return{glob:gGlob(T.glob),groups:T.groups.map(([t,o])=>gNew(t,o))}}
 function normCfg(o){o=o||{};if(Array.isArray(o.groups)){const P={},OPT={},COL={};for(const k in PDEF)P[k]=PDEF[k][4];for(const k in (o.params||{}))if(k in PDEF&&Number.isFinite(+o.params[k]))P[k]=+o.params[k];
