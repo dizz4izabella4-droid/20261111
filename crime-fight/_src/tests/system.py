@@ -33,6 +33,9 @@ CASES = [
   ('T', 'レイジ→起死回生', 0, .7, [[2, ''], [1, '', 'RC'], [60, '']], 'P1.hp=20'),
   ('T', '壁やられ', 2.7, 3.4, [[1, '', 'K'], [30, '']], ''),
   ('T', '受け身', 0, .7, [[1, 'd', 'K'], [32, ''], [1, '', '', '', 'P'], [20, '']], ''),
+  ('T', 'ボタン1つ：A＝裂空弾', 0, 2.4, [[1, '', 'A'], [60, '']], ''),
+  ('T', 'ボタン1つ：B＝天衝拳', 0, 1.2, [[1, '', 'B'], [3, '']], ''),
+  ('T', 'ボタン1つ：ジャブ→C＝旋風二段脚のキャンセル', 0, .7, [[1, '', 'P'], [8, ''], [1, '', 'C'], [50, '']], ''),
   ('G', '裂空弾（G）', 0, 2.4, [[2, 'd'], [2, 'dr'], [1, 'r', 'P'], [60, '']], ''),
   ('G', 'K→旋風二段脚のキャンセル', 0, .7, [[1, '', 'K'], [8, ''], [2, 'd'], [2, 'dl'], [1, 'l', 'K'], [50, '']], ''),
 ]
@@ -53,6 +56,13 @@ async def main():
         r = await pg.evaluate(RUN, ['fight', x1, x2, seq, prep])
         print('==', mode, name); print('  ', ' → '.join(r['seen'])); print('   1P', r['p1'], r['p1x'], '2P', r['p2'], r['p2x'], '表示:', r['pop'])
       await pg.evaluate("()=>{CF_DEBUG.game.mode='paused'}"); await pg.click('#quit')
+    # 実キーとスマホのボタン（1人モード：I・O・P、画面の「旋風」）
+    await pg.click('#vs button[data-v="1"]'); await pg.click('#modes button[data-m=T]'); await pg.click('#start'); await pg.wait_for_function('CF_DEBUG.P1 && CF_DEBUG.game.mode=="intro"', timeout=90000)
+    r = await pg.evaluate('''()=>{const D=CF_DEBUG,k=c=>{dispatchEvent(new KeyboardEvent('keydown',{code:c,bubbles:true}));dispatchEvent(new KeyboardEvent('keyup',{code:c,bubbles:true}))},out=[];D.game.mode='fight';
+      for(const c of ['KeyI','KeyO','KeyP']){D.P1.reset(0);D.P2.reset(2.4);D.P2.inv=999;k(c);D.step();D.step();out.push(c+'→'+(D.P1.atk&&D.P1.atk.def.name));for(let i=0;i<120;i++)D.step()}
+      D.P1.reset(0);D.P2.reset(2.4);document.getElementById('bC').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));D.step();D.step();out.push('画面ボタン旋風→'+(D.P1.atk&&D.P1.atk.def.name));return out.join(' / ')}''')
+    print('== 実キー・画面ボタン:', r)
+    await pg.evaluate("()=>{CF_DEBUG.game.mode='paused'}"); await pg.click('#quit')
     # トレーニングの有利不利表示
     await pg.click('#modes button[data-m=T]'); await pg.click('#train'); await pg.wait_for_function('CF_DEBUG.P1 && CF_DEBUG.game.mode=="training"', timeout=90000)
     for name, dm, seq in [('ガードされたジャブ', 'guard', [[1, '', 'P'], [30, '']]), ('当たったジャブ', 'stand', [[1, '', 'P'], [30, '']]), ('ガードされた裂空弾', 'guard', [[2, 'd'], [2, 'dr'], [1, 'r', 'P'], [70, '']])]:

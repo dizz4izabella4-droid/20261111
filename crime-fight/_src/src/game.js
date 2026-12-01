@@ -23,21 +23,22 @@ function sfx(kind) {
 
 /* ---------- 入力（キーボード・タッチ・ゲームパッド。2回押しでダッシュ。P＋K同時押しで投げ） ---------- */
 let VS2 = false; try { VS2 = localStorage.getItem('crimeFight.vs') === '2'; } catch (e) { } // 同じ端末で2人対戦
-const KMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', KeyJ: 'P', KeyZ: 'P', KeyK: 'K', KeyX: 'K', KeyL: 'S', KeyC: 'S', KeyU: 'T', KeyB: 'T', Space: 'RC', Semicolon: 'RC', KeyV: 'RC' };
-// 2人対戦のとき：1P＝WASD＋F/G/H、T＝投げ、R＝RC ／ 2P＝矢印＋J/K/L、I＝投げ、O＝RC
-const KMAP2 = { KeyA: [0, 'l'], KeyD: [0, 'r'], KeyW: [0, 'u'], KeyS: [0, 'd'], KeyF: [0, 'P'], KeyG: [0, 'K'], KeyH: [0, 'S'], KeyT: [0, 'T'], KeyR: [0, 'RC'],
-  ArrowLeft: [1, 'l'], ArrowRight: [1, 'r'], ArrowUp: [1, 'u'], ArrowDown: [1, 'd'], KeyJ: [1, 'P'], KeyK: [1, 'K'], KeyL: [1, 'S'], KeyI: [1, 'T'], KeyO: [1, 'RC'] };
+const KMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', KeyJ: 'P', KeyZ: 'P', KeyK: 'K', KeyX: 'K', KeyL: 'S', KeyC: 'S', KeyU: 'T', KeyB: 'T', Space: 'RC', Semicolon: 'RC', KeyV: 'RC', KeyI: 'A', KeyO: 'B', KeyP: 'C' };
+// 2人対戦のとき：1P＝WASD＋F/G/H、T＝投げ、R＝RC、V/B/N＝必殺技 ／ 2P＝矢印＋J/K/L、I＝投げ、O＝RC、M/,/.＝必殺技
+// 必殺技ボタン：A＝裂空弾（hadou）、B＝天衝拳（dp）、C＝旋風二段脚（tatsu）
+const KMAP2 = { KeyA: [0, 'l'], KeyD: [0, 'r'], KeyW: [0, 'u'], KeyS: [0, 'd'], KeyF: [0, 'P'], KeyG: [0, 'K'], KeyH: [0, 'S'], KeyT: [0, 'T'], KeyR: [0, 'RC'], KeyV: [0, 'A'], KeyB: [0, 'B'], KeyN: [0, 'C'],
+  ArrowLeft: [1, 'l'], ArrowRight: [1, 'r'], ArrowUp: [1, 'u'], ArrowDown: [1, 'd'], KeyJ: [1, 'P'], KeyK: [1, 'K'], KeyL: [1, 'S'], KeyI: [1, 'T'], KeyO: [1, 'RC'], KeyM: [1, 'A'], Comma: [1, 'B'], Period: [1, 'C'] };
 function keyOf(code) { if (VS2) return KMAP2[code] || null; const k = KMAP[code]; return k ? [0, k] : null; }
-const BTN = ['P', 'K', 'S', 'RC', 'T'];
-function mkIN() { return { keys: {}, touch: { l: 0, r: 0, u: 0, d: 0 }, buf: { P: 0, K: 0, S: 0, RC: 0, T: 0 }, prev: { l: 0, r: 0, u: 0 }, tap: { l: -99, r: -99 }, last: { P: -99, K: -99 }, frame: 0, padPrev: {} }; }
+const BTN = ['P', 'K', 'S', 'RC', 'T', 'A', 'B', 'C'], SPB = { A: 'hadou', B: 'dp', C: 'tatsu' };
+function mkIN() { return { keys: {}, touch: { l: 0, r: 0, u: 0, d: 0 }, buf: { P: 0, K: 0, S: 0, RC: 0, T: 0, A: 0, B: 0, C: 0 }, prev: { l: 0, r: 0, u: 0 }, tap: { l: -99, r: -99 }, last: { P: -99, K: -99 }, frame: 0, padPrev: {} }; }
 const INS = [mkIN(), mkIN()], IN = INS[0];
 function press(I, k) { I.buf[k] = 8; if (k === 'P' || k === 'K') { const o = k === 'P' ? 'K' : 'P'; if (I.frame - I.last[o] <= 4) I.buf.T = 8; I.last[k] = I.frame; } }
 function typing(e) { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT'); }
 addEventListener('keydown', e => { if (typing(e)) return; const m = keyOf(e.code); if (!m) return; e.preventDefault(); audio(); const I = INS[m[0]], k = m[1]; if (BTN.includes(k) && !I.keys[e.code]) press(I, k); I.keys[e.code] = 1; });
 addEventListener('keyup', e => { INS[0].keys[e.code] = 0; INS[1].keys[e.code] = 0; });
 addEventListener('blur', () => { for (const I of INS) for (const k in I.keys) I.keys[k] = 0; });
-// ゲームパッド（標準配列）：十字キー／左スティック、□(X)=P ×(A)=K △(Y)=技 ○(B)=投げ R1・R2=RC
-const PADB = { 2: 'P', 0: 'K', 3: 'S', 1: 'T', 5: 'RC', 7: 'RC' };
+// ゲームパッド（標準配列）：十字キー／左スティック、□(X)=P ×(A)=K △(Y)=技 ○(B)=投げ R1=RC、L1=裂空弾 L2=天衝拳 R2=旋風二段脚
+const PADB = { 2: 'P', 0: 'K', 3: 'S', 1: 'T', 5: 'RC', 4: 'A', 6: 'B', 7: 'C' };
 function readPad(i, h, noPress) {
   let gp = null; try { const l = navigator.getGamepads ? navigator.getGamepads() : []; gp = [...l].filter(Boolean)[i] || null; } catch (e) { }
   const I = INS[i]; if (!gp) return;
@@ -56,13 +57,14 @@ function readHuman(facing, pi) {
   h.dashF = facing > 0 ? dash.r : dash.l; h.dashB = facing > 0 ? dash.l : dash.r;
   I.prev = { l: h.l, r: h.r, u: h.u };
   for (const b of BTN) h[b] = I.buf[b] > 0 ? 1 : 0;
+  h.SP = h.A ? SPB.A : h.B ? SPB.B : h.C ? SPB.C : 0; h._sp = h.SP; // 必殺技ボタン（ボタン1つで出る）
   return h;
 }
 /* ヒットストップ中も方向だけは記録する（コマンドのキャンセル用） */
 function readDirs(pi) { const I = INS[pi], h = pi ? { l: 0, r: 0, u: 0, d: 0 } : { l: I.touch.l, r: I.touch.r, u: I.touch.u, d: I.touch.d };
   for (const c in I.keys) if (I.keys[c]) { const m = keyOf(c); if (m && m[0] === pi && 'lrud'.includes(m[1])) h[m[1]] = 1; } readPad(pi, h, true); return h; }
 function holdStep() { if (!P1 || !P1.update || game.demo) return; P1.recordDir(readDirs(0)); if (VS2 && game.mode !== 'training' && P2 && P2.update) P2.recordDir(readDirs(1)); }
-function afterHuman(h, pi) { const I = INS[pi || 0]; for (const b of BTN) { if (I.buf[b] > 0 && !h[b]) I.buf[b] = 0; else if (I.buf[b] > 0) I.buf[b]--; } }
+function afterHuman(h, pi) { const I = INS[pi || 0]; if (h._sp && !h.SP) h.A = h.B = h.C = 0; for (const b of BTN) { if (I.buf[b] > 0 && !h[b]) I.buf[b] = 0; else if (I.buf[b] > 0) I.buf[b]--; } }
 (function touchUI() {
   const pad = $('pad'), knob = $('knob'); let pid = null;
   function set(e) { const r = pad.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), R = r.width / 2, len = Math.hypot(dx, dy);
@@ -73,7 +75,7 @@ function afterHuman(h, pi) { const I = INS[pi || 0]; for (const b of BTN) { if (
   pad.addEventListener('pointerdown', e => { e.preventDefault(); audio(); pid = e.pointerId; try { pad.setPointerCapture(pid); } catch (_) { } set(e); });
   pad.addEventListener('pointermove', e => { if (e.pointerId === pid) set(e); });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => pad.addEventListener(n, e => { if (e.pointerId === pid) clear(); }));
-  [['bP', 'P'], ['bK', 'K'], ['bS', 'S'], ['bT', 'T'], ['bRC', 'RC']].forEach(([id, k]) => { const b = $(id);
+  [['bP', 'P'], ['bK', 'K'], ['bS', 'S'], ['bT', 'T'], ['bRC', 'RC'], ['bA', 'A'], ['bB', 'B'], ['bC', 'C']].forEach(([id, k]) => { const b = $(id);
     b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); press(IN, k); b.classList.add('on'); });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => b.classList.remove('on'))); });
   addEventListener('touchstart', () => document.body.classList.add('touch'), { passive: true, once: true });
