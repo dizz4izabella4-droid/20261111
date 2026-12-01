@@ -31,7 +31,7 @@ function newStats() { return { dmg: 0, hits: 0, maxCombo: 0, ct: 0, pc: 0, thr: 
 function statsHtml() {
   if (!P1 || !P1.st) return '';
   const S = MODE === 'S', rows = [['与えたダメージ', 'dmg'], ['ヒット数', 'hits'], ['最大コンボ', 'maxCombo'], ['COUNTER', 'ct']]
-    .concat(S ? [['BREAK COUNTER', 'pc']] : []).concat([['投げ', 'thr'], ['投げ抜け', 'tech']])
+    .concat(S ? [['PUNISH COUNTER', 'pc']] : []).concat([['投げ', 'thr'], ['投げ抜け', 'tech']])
     .concat(S ? [['受け流し（うち見切り）', 'parry', 'jparry'], ['剛撃（当たった）', 'di', 'diHit'], ['踏み込み', 'dr'], ['強化技', 'ex'], ['奥義', 'sa'], ['気迫の使用量', 'drive'], ['息切れ', 'out']] : []);
   const v = (p, r) => { const a = Math.round(p.st[r[1]] * 10) / 10; return r[2] ? a + '（' + p.st[r[2]] + '）' : a; };
   let h = '<table><tr><th></th><th>' + esc(P1.name) + '</th><th>' + esc(P2.name) + '</th></tr>' + rows.map(r => '<tr><td>' + r[0] + '</td><td>' + v(P1, r) + '</td><td>' + v(P2, r) + '</td></tr>').join('') + '</table>';
