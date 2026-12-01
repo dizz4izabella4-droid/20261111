@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>対戦管理（Mac）</title>
+<style>
+  :root { --bg:#101418; --pn:#1a2027; --ln:#2c3640; --tx:#e8edf2; --mu:#8a98a6; --ac:#ffb02e; --ok:#3fcf7f; --ng:#ff5b5b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--tx); font:14px/1.6 -apple-system, "Hiragino Sans", sans-serif; }
+  header { display:flex; align-items:center; gap:12px; padding:12px 18px; border-bottom:1px solid var(--ln); }
+  header h1 { font-size:17px; margin:0; }
+  header .st { color:var(--mu); font-size:12px; }
+  main { display:grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap:14px; padding:14px; }
+  section { background:var(--pn); border:1px solid var(--ln); border-radius:10px; padding:12px 14px; }
+  h2 { font-size:15px; margin:0 0 8px; }
+  button { background:#2b3540; color:var(--tx); border:1px solid #3c4955; border-radius:7px; padding:5px 11px; font:inherit; cursor:pointer; }
+  button.main { background:var(--ac); color:#1a1200; border-color:var(--ac); font-weight:700; }
+  button.ng { color:var(--ng); }
+  input, select { background:#0d1115; color:var(--tx); border:1px solid var(--ln); border-radius:6px; padding:5px 8px; font:inherit; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:6px 0; }
+  .mu { color:var(--mu); font-size:12px; }
+  .card { border:1px solid var(--ln); border-radius:8px; padding:8px 10px; margin:8px 0; }
+  .invite { font-family:ui-monospace, monospace; font-size:12px; word-break:break-all; background:#0d1115; padding:6px 8px; border-radius:6px; }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  td, th { border-bottom:1px solid var(--ln); padding:3px 4px; text-align:left; vertical-align:top; }
+  .chip { display:inline-block; padding:0 7px; border-radius:9px; font-size:11px; background:#2b3540; }
+  .chip.ok { background:#1d4a33; color:#9ff0c4; } .chip.ng { background:#4a1d1d; color:#ffb4b4; }
+  .sw { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:middle; }
+  #log { font-family:ui-monospace, monospace; font-size:11px; max-height:300px; overflow:auto; white-space:pre-wrap; }
+  #msg { position:fixed; right:16px; bottom:16px; background:#000c; padding:8px 14px; border-radius:8px; display:none; }
+  .lock { padding:40px; text-align:center; }
+  img.th { width:40px; height:40px; object-fit:cover; border-radius:6px; vertical-align:middle; background:#0d1115; }
+</style>
+</head>
+<body>
+<header>
+  <h1>オンライン対戦｜管理</h1>
+  <span class="st" id="st">接続中…</span>
+  <span style="flex:1"></span>
+  <button class="ng" id="stop">サーバーを止める</button>
+</header>
+<div id="lock" class="lock" hidden>
+  <p>合言葉がありません。サーバーを起動したときに表示された「管理画面」のURLを、このMacのブラウザで開いてください。</p>
+  <p class="row" style="justify-content:center"><input id="tok" placeholder="合言葉（adminToken）" size="30"><button id="tokb">入る</button></p>
+</div>
+<main id="ui" hidden>
+  <section>
+    <h2>① 対戦ルームを作る</h2>
+    <div class="row">
+      <label>キャラの性能：
+        <select id="rule"><option value="look">見た目だけ（全員同じ強さ）</option><option value="stats">性能も反映（combat.json）</option></select>
+      </label>
+      <button class="main" id="mk">ルームを作る</button>
+    </div>
+    <p class="mu">作った招待URLを友人に送ります（LINE など）。友人はURLを開いてキャラを選び「準備OK」を押すだけです。</p>
+    <div id="rooms"></div>
+  </section>
+  <section>
+    <h2>② キャラクター</h2>
+    <div class="row">
+      <input type="file" id="cf" accept=".glb,.zip">
+      <input id="cn" placeholder="名前（空ならファイルから）" size="14">
+      <input id="ca" placeholder="作者" size="8">
+      <button class="main" id="cu">登録</button>
+    </div>
+    <p class="mu">格闘（crime-fight）で計量した <b>.fighter.glb</b>（15MB以下）か、受け渡し用の zip。登録時に構造・大きさ・外部参照を検証します。</p>
+    <table><thead><tr><th></th><th>名前</th><th>版</th><th>大きさ</th><th>性能</th><th></th></tr></thead><tbody id="chars"></tbody></table>
+  </section>
+  <section>
+    <h2>③ 設定</h2>
+    <div class="row"><label>公開URL <input id="pu" size="34" placeholder="https://（Macの名前）.ts.net"></label></div>
+    <div class="row">
+      <label>通信 <select id="nm"><option value="auto">自動（直接→だめなら中継）</option><option value="relay">いつもMac経由</option><option value="direct">直接だけ</option></select></label>
+      <label>招待の期限 <input id="ih" type="number" min="1" max="168" style="width:64px">時間</label>
+      <button id="cs">保存</button>
+    </div>
+    <p class="mu">公開URLは Tailscale Funnel の URL。空なら起動時に Tailscale から自動で入ります。</p>
+  </section>
+  <section>
+    <h2>ログ</h2>
+    <div id="log"></div>
+  </section>
+</main>
+<div id="msg"></div>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+let token = '';
+try {
+  const h = new URLSearchParams(location.hash.slice(1)).get('token');
+  if (h) { localStorage.setItem('onlineFight.adminToken', h); history.replaceState(null, '', location.pathname); }
+  token = localStorage.getItem('onlineFight.adminToken') || '';
+} catch (e) {}
+function toast(s) { const m = $('msg'); m.textContent = s; m.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => m.style.display = 'none', 3500); }
+async function api(path, opt) {
+  opt = opt || {};
+  opt.headers = Object.assign({ 'X-Admin-Token': token }, opt.headers || {});
+  const r = await fetch('/api/admin' + path, opt);
+  if (r.status === 403) { $('lock').hidden = false; $('ui').hidden = true; throw new Error('forbidden'); }
+  const ct = r.headers.get('content-type') || '';
+  const j = ct.includes('json') ? await r.json() : await r.blob();
+  if (!r.ok) throw new Error(j.error || r.status);
+  return j;
+}
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let lastConfig = null, editing = false;
+function fmtStats(s) {
+  if (!s) return '';
+  return `RTT ${s.rtt ?? '-'}ms 揺らぎ${s.jitter ?? '-'} 欠落${s.loss != null ? (s.loss * 100).toFixed(1) : '-'}% 戻り最大${s.maxRollback ?? '-'}F 待ち${s.stalls ?? 0} ズレ${s.desyncs ?? 0} 描画${s.fps ?? '-'}fps`;
+}
+async function refresh() {
+  let st;
+  try { st = await api('/state'); } catch (e) { $('st').textContent = e.message === 'forbidden' ? '合言葉が必要' : '止まっています'; return; }
+  $('lock').hidden = true; $('ui').hidden = false;
+  $('st').textContent = `${st.server} / ${st.core} ・ ルーム${st.rooms.length} ・ キャラ${st.chars.length}`;
+  if (!editing) {
+    lastConfig = st.config;
+    $('pu').value = st.config.publicUrl || ''; $('nm').value = st.config.netMode; $('ih').value = st.config.inviteHours;
+  }
+  // ルーム
+  $('rooms').innerHTML = st.rooms.map(r => {
+    const pl = r.players.map((p, i) => {
+      if (!p) return `<div>${i + 1}P：<span class="mu">まだ</span></div>`;
+      const live = r.live[i] || {};
+      const ch = st.chars.find(c => c.id === p.char);
+      return `<div>${i + 1}P：<b>${esc(p.name)}</b> <span class="chip ${p.connected ? 'ok' : 'ng'}">${p.connected ? '接続' : '切断'}</span>
+        ${ch ? esc(ch.name) : '<span class="mu">キャラ未選択</span>'} ${p.loaded ? '<span class="chip ok">取得済</span>' : ''} ${p.ready ? '<span class="chip ok">準備OK</span>' : ''}
+        ${p.path ? `<span class="chip">${p.path === 'direct' ? '直接' : '中継'}</span>` : ''}
+        ${p.quality ? `<span class="mu">測定 RTT${p.quality.rtt}ms 揺らぎ${p.quality.jitter} 欠落${(p.quality.loss * 100).toFixed(1)}%</span>` : ''}
+        <div class="mu">${fmtStats(live.stats)} 送受信 ${(live.bytesIn / 1024).toFixed(0)}/${(live.bytesOut / 1024).toFixed(0)}KB</div></div>`;
+    }).join('');
+    const exp = new Date(r.expires).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return `<div class="card"><div class="row"><b>ルーム ${esc(r.id)}</b><span class="chip">${r.rule === 'stats' ? '性能あり' : '見た目だけ'}</span>
+      <span class="chip">${{ lobby: '待合', playing: '対戦中' }[r.phase] || r.phase}</span>${r.match ? `<span class="mu">ディレイ${r.match.delay}F・${r.match.path === 'direct' ? '直接' : '中継'}</span>` : ''}
+      <span class="mu">試合${r.matches}・期限 ${exp}</span><span style="flex:1"></span>
+      <button data-copy="${esc(r.invite)}">URLをコピー</button><button data-share="${esc(r.invite)}">共有</button><button class="ng" data-close="${esc(r.id)}">閉じる</button></div>
+      <div class="invite">${esc(r.invite)}</div>${pl}</div>`;
+  }).join('') || '<p class="mu">ルームはまだありません。</p>';
+  // キャラ
+  $('chars').innerHTML = st.chars.map(c => {
+    const model = c.files.find(f => f.name === 'model.glb');
+    const th = c.files.find(f => f.name.startsWith('thumbnail'));
+    return `<tr><td>${th ? `<img class="th" src="/chars/${c.id}/${th.name}?v=${c.version}" data-tk>` : `<span class="sw" style="background:${esc(c.color)}"></span>`}</td>
+      <td><b>${esc(c.name)}</b><div class="mu">${esc(c.id)} ${esc(c.author || '')}</div><div class="mu">技：${(c.moves || []).filter(Boolean).map(esc).join('・') || 'なし'}</div></td>
+      <td>v${c.version}</td><td>${(model.size / 1048576).toFixed(1)}MB<div class="mu">△${c.triangles}</div></td>
+      <td><button data-stats="${c.id}">性能</button></td>
+      <td><button data-thumb="${c.id}">画像</button> <button data-zip="${c.id}">zip</button> <button class="ng" data-del="${c.id}">削除</button></td></tr>`;
+  }).join('') || '<tr><td colspan="6" class="mu">まだありません。</td></tr>';
+  // サムネイルは合言葉つきで読む
+  document.querySelectorAll('img[data-tk]').forEach(async (img) => {
+    if (img.dataset.done) return; img.dataset.done = 1;
+    try { const b = await (await fetch(img.src, { headers: { 'X-Admin-Token': token } })).blob(); img.src = URL.createObjectURL(b); } catch (e) {}
+  });
+  $('log').textContent = st.logs.slice().reverse().map(l => `${l.t.slice(5, 19).replace('T', ' ')} ${l.type}${l.room ? ' ' + l.room : ''}${l.msg ? ' ' + l.msg : ''}${l.type === 'match-end' ? (l.agree ? ' 一致' : ' 不一致/中断') : ''}`).join('\n');
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  try {
+    if (b.dataset.copy) { await navigator.clipboard.writeText(b.dataset.copy); toast('コピーしました'); }
+    else if (b.dataset.share) { if (navigator.share) await navigator.share({ title: 'オンライン対戦の招待', url: b.dataset.share }); else { await navigator.clipboard.writeText(b.dataset.share); toast('コピーしました'); } }
+    else if (b.dataset.close) { if (confirm('このルームを閉じますか？')) { await api('/rooms/' + b.dataset.close, { method: 'DELETE' }); refresh(); } }
+    else if (b.dataset.del) { if (confirm('削除しますか？（原本は server-data/originals に残ります）')) { await api('/chars/' + b.dataset.del, { method: 'DELETE' }); refresh(); } }
+    else if (b.dataset.zip) { const blob = await api('/chars/' + b.dataset.zip + '/zip'); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = b.dataset.zip + '.zip'; a.click(); }
+    else if (b.dataset.thumb) {
+      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/png,image/jpeg';
+      inp.onchange = async () => { try { await api('/chars/' + b.dataset.thumb + '/thumb', { method: 'POST', body: inp.files[0] }); toast('画像を入れました'); refresh(); } catch (er) { toast(er.message); } };
+      inp.click();
+    }
+    else if (b.dataset.stats) {
+      const id = b.dataset.stats;
+      const cur = await (await fetch('/chars/' + id + '/combat.json', { headers: { 'X-Admin-Token': token } })).json();
+      const ranges = { hp: [800, 1200, '体力'], walk: [30, 55, '歩く速さ'], back: [24, 45, '下がる速さ'], jumpV: [170, 210, 'ジャンプ高さ'], jumpX: [35, 60, 'ジャンプ距離'], atk: [85, 115, '攻撃％'], def: [85, 115, '防御％'] };
+      const def = { hp: 1000, walk: 40, back: 32, jumpV: 190, jumpX: 45, atk: 100, def: 100 };
+      const stats = {};
+      for (const k in ranges) {
+        const v = prompt(`${ranges[k][2]}（${ranges[k][0]}〜${ranges[k][1]}、標準${def[k]}）`, (cur.stats && cur.stats[k]) ?? def[k]);
+        if (v === null) return;
+        stats[k] = Number(v);
+      }
+      cur.stats = stats;
+      await api('/chars/' + id + '/combat', { method: 'POST', body: JSON.stringify(cur) });
+      toast('性能を保存しました（「性能も反映」のルームで使われます）'); refresh();
+    }
+  } catch (er) { if (er.message !== 'forbidden') toast(er.message); }
+});
+$('mk').onclick = async () => { try { const r = await api('/rooms', { method: 'POST', body: JSON.stringify({ rule: $('rule').value }) }); try { await navigator.clipboard.writeText(r.invite); toast('作りました。招待URLをコピーしました'); } catch (e) { toast('作りました'); } refresh(); } catch (e) { toast(e.message); } };
+$('cu').onclick = async () => {
+  const f = $('cf').files[0]; if (!f) return toast('ファイルを選んでください');
+  const q = new URLSearchParams(); if ($('cn').value) q.set('name', $('cn').value); if ($('ca').value) q.set('author', $('ca').value);
+  $('cu').disabled = true; toast('検証・登録中…');
+  try { const r = await api('/chars?' + q, { method: 'POST', body: f }); toast(`登録しました：${r.manifest.name} v${r.manifest.version}`); $('cf').value = ''; refresh(); }
+  catch (e) { toast('登録できません：' + e.message); }
+  $('cu').disabled = false;
+};
+['pu', 'nm', 'ih'].forEach(id => $(id).addEventListener('focus', () => editing = true));
+$('cs').onclick = async () => { try { await api('/config', { method: 'POST', body: JSON.stringify({ publicUrl: $('pu').value.trim(), netMode: $('nm').value, inviteHours: +$('ih').value }) }); editing = false; toast('保存しました'); refresh(); } catch (e) { toast(e.message); } };
+$('stop').onclick = async () => { if (confirm('サーバーを止めますか？対戦中の通信（Mac経由）も止まります。')) { try { await api('/stop', { method: 'POST' }); } catch (e) {} $('st').textContent = '止めました'; } };
+$('tokb').onclick = () => { token = $('tok').value.trim(); try { localStorage.setItem('onlineFight.adminToken', token); } catch (e) {} refresh(); };
+refresh(); setInterval(refresh, 2000);
+</script>
+</body>
+</html>
