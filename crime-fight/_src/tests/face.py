@@ -2,6 +2,13 @@
 # スマホ縦（390×844・タッチ）で S・G・T。スクリーンショットは OUT（既定 /tmp）に face_<モード>_*.png
 import asyncio, os
 from playwright.async_api import async_playwright
+import mimetypes
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../..'))
+async def serve(ctx):  # サーバーなしで、リポジトリのファイルをそのまま返す
+  async def h(route):
+    p = route.request.url.split('?')[0].replace('http://localhost:8765', ''); p += 'index.html' if p.endswith('/') else ''; f = ROOT + p
+    await (route.fulfill(path=f, content_type=mimetypes.guess_type(f)[0] or 'application/octet-stream') if os.path.isfile(f) else route.fulfill(status=404, body=''))
+  await ctx.route('http://localhost:8765/**', h)
 NM = os.environ.get('THREE_DIR', 'node_modules/three/'); OUT = os.environ.get('OUT', '/tmp')
 CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
 THREE = open(NM + 'build/three.min.js', 'rb').read(); GL = open(NM + 'examples/js/loaders/GLTFLoader.js', 'rb').read()
@@ -11,7 +18,7 @@ LAYOUT = """()=>{const q=s=>[...document.querySelectorAll(s)].map(x=>{const b=x.
  const c=document.getElementById('c');return {canvas:q('#c')[0],cpx:[c.width,c.height],pads:q('#pad'),btnP:q('#bP'),mid:q('#fmid')[0],msg:[...document.querySelectorAll('#msg')].map(m=>m.textContent),rt:CF_DEBUG.PIX.dims(CF_DEBUG.PIX.lvl)}}"""
 async def run(b, mode, vs, W=390, H=844):
   ctx = await b.new_context(viewport={'width': W, 'height': H}, is_mobile=True, has_touch=True, device_scale_factor=2)
-  pg = await ctx.new_page(); errs = []
+  await serve(ctx); pg = await ctx.new_page(); errs = []
   pg.on('pageerror', lambda e: errs.append('PE ' + str(e)))
   await pg.add_init_script("try{localStorage.setItem('crimeFight.hideHello','1');localStorage.setItem('crimeFight.vs','%s')}catch(e){}" % vs)
   await pg.route('**/three.min.js', lambda r: r.fulfill(body=THREE, content_type='application/javascript'))

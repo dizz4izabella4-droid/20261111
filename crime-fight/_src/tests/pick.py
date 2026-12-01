@@ -2,7 +2,13 @@
 # FACE_IMG に顔写真（なければ単色の仮画像を作る）。スクリーンショットは OUT（既定 /tmp）に pick_*.png
 import asyncio, os
 from playwright.async_api import async_playwright
-import sys; sys.path.insert(0,'/tmp/mb'); from serve import serve
+import mimetypes
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../..'))
+async def serve(ctx):  # サーバーなしで、リポジトリのファイルをそのまま返す
+  async def h(route):
+    p = route.request.url.split('?')[0].replace('http://localhost:8765', ''); p += 'index.html' if p.endswith('/') else ''; f = ROOT + p
+    await (route.fulfill(path=f, content_type=mimetypes.guess_type(f)[0] or 'application/octet-stream') if os.path.isfile(f) else route.fulfill(status=404, body=''))
+  await ctx.route('http://localhost:8765/**', h)
 NM = os.environ.get('THREE_DIR', 'node_modules/three/'); OUT = os.environ.get('OUT', '/tmp')
 CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome'); FACE = os.environ.get('FACE_IMG')
 THREE = open(NM + 'build/three.min.js', 'rb').read(); GL = open(NM + 'examples/js/loaders/GLTFLoader.js', 'rb').read()

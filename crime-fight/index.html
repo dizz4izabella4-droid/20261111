@@ -309,7 +309,10 @@ body.face #fmid{display:block;position:fixed;left:var(--mx);width:var(--mw);top:
 #fpause::after{content:'';position:absolute;right:3px;top:9px;width:3px;height:8px;border-left:2px solid #777;border-right:2px solid #777;background:#000;box-shadow:0 0 0 2px #000}
 body.face #faceTop{display:block;position:fixed;inset:0;transform:rotate(180deg);pointer-events:none;z-index:2}
 body.face #c{top:var(--fy);height:var(--fh)}
-body.face #hud,body.face #cabDeco,body.face .sabar,body.face .combo,body.face .bns,body.face #cutin,body.face #pop,body.face #inLog,body.face #dev,body.face #boxCv,body.face .mv,body.face #score,body.face #tally,body.face #rot{display:none!important}
+body.face #boxCv{top:var(--fy);height:var(--fh)}
+/* フレーム表示：各モニターの手前側の縁に重ねる（2P側は #faceTop の複製。180度回るので2Pの手元に来る）*/
+body.face #dev{display:block;left:var(--mx);transform:none;width:var(--mw);box-sizing:border-box;top:calc(var(--fy) + var(--fh) - 31px);bottom:auto;padding:1px 3px;font-size:9px;background:rgba(0,0,0,.55)}body.face #devFm{height:16px}body.face #devTx{margin-top:0}
+body.face #hud,body.face #cabDeco,body.face .sabar,body.face .combo,body.face .bns,body.face #cutin,body.face #pop,body.face #inLog,body.face .mv,body.face #score,body.face #tally,body.face #rot{display:none!important}
 body.face #touch{display:block;pointer-events:auto;top:auto;bottom:0;height:var(--ctl);border-top:1px solid #333;background:#0b0b0d}
 body.face.vlay #touch #spBtns{position:absolute;top:4px;bottom:auto;left:6px;right:6px;height:34px;display:flex;justify-content:space-between;gap:4px}
 body.face.vlay #touch #spBtns button{flex:1 1 0!important;width:auto!important;min-width:0;height:32px!important;font-size:12px!important;padding:0 2px}
@@ -1920,9 +1923,9 @@ if (MOBILE) document.body.classList.add('touch');
 /* 対面（2P側）：操作パネル・ラウンドの文字を複製し、180度回した箱（#faceTop）に入れる。
    配置は上下対称なので、同じ CSS（同じ id）のままで2Pの手元に来る。id の重複は意図的（$() は先にある1P側を返す） */
 const faceTop = document.createElement('div'); faceTop.id = 'faceTop';
-['touch', 'msg', 'sub'].forEach(id => faceTop.appendChild($(id).cloneNode(true)));
+['touch', 'msg', 'sub', 'dev'].forEach(id => faceTop.appendChild($(id).cloneNode(true)));
 document.body.appendChild(faceTop); bindTouch(faceTop, INS[1], true);
-const FACE_EL = { msg: faceTop.querySelector('#msg'), sub: faceTop.querySelector('#sub'), rc: faceTop.querySelector('#bRC') };
+const FACE_EL = { msg: faceTop.querySelector('#msg'), sub: faceTop.querySelector('#sub'), rc: faceTop.querySelector('#bRC'), dev: faceTop.querySelector('#devFm'), devTx: faceTop.querySelector('#devTx') };
 function faceSyncLabels() { faceTop.querySelectorAll('#touch button').forEach(b => { const o = $(b.id); if (o) b.textContent = o.textContent; }); }
 
 /* ---------- 演出 ---------- */
@@ -2020,7 +2023,10 @@ function drawBoxes() {
   const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
   if (boxCv.width !== W || boxCv.height !== H) { boxCv.width = W; boxCv.height = H; }
   boxG.clearRect(0, 0, W, H);
-  const v = new THREE.Vector3(), P = (x, y) => { v.set(x, y, LANE_Z).project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; };
+  // 対面：キャンバスは 上＝2Pのモニター（上下反転）／帯／下＝1Pのモニター。同じ箱を両方に描く
+  const Hm = FACE_ON ? H / (2 + PIX.face) : H; // 全体＝モニター2つ＋帯（帯の高さ＝モニター×PIX.face）
+  for (const fv of FACE_ON ? [0, 1] : [0]) { const y0 = FACE_ON && !fv ? H - Hm : 0;
+  const v = new THREE.Vector3(), P = (x, y) => { v.set(x, y, LANE_Z).project(cam); const sy = (1 - v.y) / 2 * Hm; return [(v.x + 1) / 2 * W, fv ? Hm - sy : y0 + sy]; };
   const rect = (x0, x1, y0, y1, stroke, fill, dash) => { const a = P(Math.min(x0, x1), Math.max(y0, y1)), b = P(Math.max(x0, x1), Math.min(y0, y1)); boxG.setLineDash(dash ? [5 * dpr, 4 * dpr] : []); if (fill) { boxG.fillStyle = fill; boxG.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); } boxG.strokeStyle = stroke; boxG.lineWidth = 1.5 * dpr; boxG.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); };
   const S = MODE === 'S';
   for (const p of [P1, P2]) {
@@ -2036,6 +2042,7 @@ function drawBoxes() {
     if (p.state === 'throw' && p.thr && !p.thr.tgt && p.thr.f >= 5 && p.thr.f <= 7) { const x0 = S ? SFM.throwX[0] - .2 : -.05, x1 = S ? SFM.throwX[1] : .78; rect(p.x + p.facing * x0, p.x + p.facing * x1, 0, 1.4, 'rgba(255,210,40,1)', 'rgba(255,210,40,.25)'); }
   }
   for (const q of PROJ) { if (q.p.box) { const b = q.p.box, hw = b.w / 2 * BR; rect(q.x - hw, q.x + hw, b.y0 * BR, b.y1 * BR, 'rgba(255,60,60,1)', 'rgba(255,60,60,.3)'); } else rect(q.x - .38 + .27, q.x + .38 - .27, q.y - .2, q.y + .2, 'rgba(255,60,60,1)', 'rgba(255,60,60,.25)', true); }
+  }
 }
 const PUSH_K = 1 / (DT * (1 / (1 - .82))); // 食らい・ガード中は毎フレーム速さが0.82倍になる → 押し戻しの距離（m）を初速に直す係数
 /* ---------- 手ごたえ：技の強さの段（0 弱・1 中・2 強・3 必殺・4 超必殺）で、止まる時間・揺れ・カメラ・火花・音・のけぞりを変える ----------
@@ -2389,6 +2396,7 @@ function drawDev() {
   g.fillStyle = '#000'; g.fillRect(0, 0, W, c.height);
   [[FM.a, 1], [FM.b, 12]].forEach(([arr, y]) => arr.forEach((v, i) => { g.fillStyle = FM_COL[v] || FM_COL['']; g.fillRect(i * cw + .5, y, cw - 1, 9); }));
   htx($('devTx'), '発生 ' + (FM.startup ? FM.startup + 'F' : '－') + '　' + lastHitText());
+  if (FACE_ON) { const d = FACE_EL.dev; d.getContext('2d').drawImage(c, 0, 0); if (d._t !== $('devTx').textContent) d._t = FACE_EL.devTx.textContent = $('devTx').textContent; } // 対面：2P側の複製へ写す
 }
 function drawTraining() {
   const cv = $('fmeter'); if (!cv) return; const g = cv.getContext('2d'), W = cv.width, n = 80, cw = W / n;
@@ -2465,7 +2473,7 @@ function drawFaceHud() {
   const m = $h('msg'), sb = $h('sub');
   if (FACE_EL.msg._t !== m.innerHTML + m.className) { FACE_EL.msg._t = m.innerHTML + m.className; FACE_EL.msg.innerHTML = m.innerHTML; FACE_EL.msg.className = m.className; }
   if (FACE_EL.sub._t !== sb.innerHTML + sb.className) { FACE_EL.sub._t = sb.innerHTML + sb.className; FACE_EL.sub.innerHTML = sb.innerHTML; FACE_EL.sub.className = sb.className; }
-  renderProj(performance.now() / 1000);
+  renderProj(performance.now() / 1000); if (DEV) drawDev();
 }
 
 /* ---- reads.js ---- */
