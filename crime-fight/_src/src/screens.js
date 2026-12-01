@@ -1,6 +1,10 @@
 /* ===== 画面：タイトル・計量・入場・トレーニング・結果 ===== */
 const LIMIT_KG = 15, MB = 1e6, kg = b => (b / MB).toFixed(1);
-const SAMPLE_GLB = 'assets/spare-body-sample.glb';
+const SAMPLE_GLB = 'assets/spare-body-sample.glb', MALE_GLB = 'assets/male-body-sample.glb'; // 見本：首なしの体／男性素体（スペアボディの「男性」を肌つきで書き出したもの。四角い頭に顔写真を貼れる）
+/* キャラ選び（1P・2P）：kind＝'file'（取り込んだキャラ）／'nohead'（首なしの見本）／'male'（男性素体）、style＝動きの系統（赤青緑）。顔写真は男性素体だけ */
+const PICK = { p1: { kind: 'nohead', style: 'red', face: null }, p2: { kind: 'nohead', style: 'red', face: null } };
+try { for (const k of ['p1', 'p2']) { const j = JSON.parse(localStorage.getItem('crimeFight.pick.' + k) || 'null'); if (j) Object.assign(PICK[k], { kind: j.kind, style: STYLES[j.style] ? j.style : 'red' }); PICK[k].face = localStorage.getItem('crimeFight.face.' + k) || null; } } catch (e) { }
+const savePick = k => { try { localStorage.setItem('crimeFight.pick.' + k, JSON.stringify({ kind: PICK[k].kind, style: PICK[k].style })); } catch (e) { } };
 const SAMPLE_MOVES = [['seiken', '正拳突き'], ['mawashi', '回し蹴り'], ['shoryu', '突き上げアッパー'], ['kugutsu-thrust', '傀儡・蟷螂突き']];
 let ENT = { p1: null, p2: null }; // いま選んでいる 1P / 2P
 try { const m = localStorage.getItem('crimeFight.mode'); if (m === 'T' || m === 'G' || m === 'S') MODE = m; } catch (e) { }
@@ -16,19 +20,47 @@ async function entryFromAB(ab, fallbackName) {
   const g = GLB.parse(ab), fd = GLB.getFighter(g), P = propFromJSON(g.json), scene = await parseScene(ab);
   return { name: fd ? fd.name : fallbackName, P, scene, moves: fd ? (fd.moves || []).concat([null, null, null]).slice(0, 3) : [null, null, null], specials: fd ? (fd.specials || []).concat([null, null, null]).slice(0, 3) : [null, null, null], fighter: fd, ab, weight: ab.byteLength };
 }
-let sampleAB = null, sampleMoveJSON = {};
+let sampleAB = null, maleAB = null, sampleMoveJSON = {};
 async function loadSampleMoves() { for (const [id] of SAMPLE_MOVES) if (!sampleMoveJSON[id]) sampleMoveJSON[id] = await (await fetch('assets/moves/' + id + '.json')).json(); }
-async function sampleEntry(name) {
-  if (!sampleAB) sampleAB = await (await fetch(SAMPLE_GLB)).arrayBuffer();
+async function sampleEntry(name, kind, face) {
+  const male = kind === 'male';
+  if (male) { if (!maleAB) maleAB = await (await fetch(MALE_GLB)).arrayBuffer(); }
+  else if (!sampleAB) sampleAB = await (await fetch(SAMPLE_GLB)).arrayBuffer();
   await loadSampleMoves();
-  const e = await entryFromAB(sampleAB, name || 'スペアボディ'); e.sample = true; e.specials = [null, null, null];
+  const e = await entryFromAB(male ? maleAB : sampleAB, name || (male ? '男性素体' : 'スペアボディ')); e.sample = true; e.kind = male ? 'male' : 'nohead'; e.face = male ? face || null : null; e.specials = [null, null, null];
+  if (male) addFacePlate(e.scene, e.face);
   e.moves = SAMPLE_MOVES.slice(0, 3).map(([id, n]) => ({ name: n, speed: 1, clip: sampleMoveJSON[id] }));
   return e;
 }
 async function freshEntry(e) { // 同じキャラを別の場面でも使えるよう、表示用の scene を作り直す
-  if (e.sample) { const n = await sampleEntry(e.name); n.moves = e.moves; n.specials = e.specials; return n; }
-  const n = await entryFromAB(e.ab, e.name); n.moves = e.moves; n.specials = e.specials; n.name = e.name; n.fighter = e.fighter; return n;
+  if (e.sample) { const n = await sampleEntry(e.name, e.kind, e.face); n.moves = e.moves; n.specials = e.specials; n.style = e.style; return n; }
+  const n = await entryFromAB(e.ab, e.name); n.moves = e.moves; n.specials = e.specials; n.name = e.name; n.fighter = e.fighter; n.style = e.style; return n;
 }
+/* 顔の板：男性素体の四角い頭の正面に、顔写真を貼る板を付ける（頭の骨の子。layer 2＝高解像度の重ね描きだけに出る）。
+   大きさ・位置は、頭の骨に強くついている頂点の範囲（立ち姿）から決める */
+function headFront(scene) {
+  scene.updateMatrixWorld(true); let mesh = null; scene.traverse(o => { if (o.isSkinnedMesh && !mesh) mesh = o; });
+  if (!mesh) return null; const bones = mesh.skeleton.bones, hb = bones.find(b => b.name === 'head'); if (!hb) return null;
+  const hi = bones.indexOf(hb), g = mesh.geometry, P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, v = new THREE.Vector3(), box = new THREE.Box3();
+  for (let i = 0; i < P.count; i++) { let w = 0; const si = [SI.getX(i), SI.getY(i), SI.getZ(i), SI.getW(i)], sw = [SW.getX(i), SW.getY(i), SW.getZ(i), SW.getW(i)]; for (let k = 0; k < 4; k++) if (si[k] === hi) w += sw[k]; if (w > .9) box.expandByPoint(v.fromBufferAttribute(P, i).applyMatrix4(mesh.matrixWorld)); }
+  return box.isEmpty() ? null : { hb, box };
+}
+const FACE_TEX = {}; // dataURL ごとに1枚
+function faceTexture(url) {
+  if (FACE_TEX[url]) return FACE_TEX[url];
+  const img = new Image(), t = new THREE.Texture(img); // 板のシェーダーは色を変換せずそのまま出す t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4;
+  img.onload = () => { t.needsUpdate = true; }; img.src = url; return (FACE_TEX[url] = t);
+}
+function addFacePlate(scene, face) {
+  if (!face) return; const hf = headFront(scene); if (!hf) return;
+  const { hb, box } = hf, w = (box.max.x - box.min.x) * .94, h = (box.max.y - box.min.y) * .78;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), PIX.faceMat(faceTexture(face)));
+  m.userData.facePlate = true; m.userData.miss = 0; m.layers.set(2); m.frustumCulled = false;
+  const at = new THREE.Vector3((box.min.x + box.max.x) / 2, box.min.y + (box.max.y - box.min.y) * .46, (box.min.z + box.max.z) / 2); // 頭の中心（ここからカメラ側へ出す。prelude.js の PIX.hiFaces）
+  m.userData.c = at.applyMatrix4(new THREE.Matrix4().copy(hb.matrixWorld).invert()); m.userData.r = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2 + .006;
+  hb.add(m); PIX.faces.push(m);
+}
+const FACE_ASPECT = .7; // 顔写真を切り抜く縦横比（板の幅÷高さに近い値）
 function download(ab, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ab], { type: 'model/gltf-binary' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
 const safeName = s => (s || 'fighter').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40);
 
@@ -55,10 +87,15 @@ function drawTitle() {
   document.querySelectorAll('#vs button').forEach(b => b.classList.toggle('sel', b.dataset.v === (FACE && VS2 ? 'f' : VS2 ? '2' : '1')));
   $('diff').style.visibility = VS2 ? 'hidden' : ''; $('p2lbl').textContent = VS2 ? '2P（人）' : '2P（CPU）'; $('how2').style.display = VS2 ? '' : 'none';
   const card = (e, el) => { if (!e) { el.innerHTML = '<span class="nm">読み込み中…</span>'; return; }
-    el.innerHTML = '<span class="nm">' + esc(e.name) + '</span><span class="wt">' + (e.sample ? '見本' : kg(e.weight) + ' kg') + '</span>' +
+    el.innerHTML = '<span class="nm">' + esc(e.name) + '</span><span class="wt">' + (e.sample ? '見本' : kg(e.weight) + ' kg') + '　動き：' + STYLES[e.style || 'red'].label + '（' + STYLES[e.style || 'red'].sub + '）' + '</span>' +
       '<ol class="mvs">' + e.moves.map((m, i) => '<li>' + ['技', '前＋技', '下＋技'][i] + '：' + (m ? esc(m.name) : '<i>空き</i>') + '</li>').join('') + ((e.specials || []).some(Boolean) ? '<li>必殺技：' + (e.specials || []).map((m, i) => m ? SP_SLOT_NAMES[i] + '＝' + esc(m.name) : '').filter(Boolean).join('、') + '</li>' : '') + '</ol>'; };
+  $('save1').style.display = ENT.p1 && !ENT.p1.sample ? '' : 'none';
+  for (const k of ['p1', 'p2']) { const pk = PICK[k], e = ENT[k]; if (e) e.style = pk.style; const kind = e ? (e.sample ? e.kind : 'file') : pk.kind;
+    document.querySelectorAll('.pk[data-p="' + k + '"] button[data-k]').forEach(b => b.classList.toggle('sel', b.dataset.k === kind));
+    document.querySelectorAll('.pk[data-p="' + k + '"] button[data-s]').forEach(b => b.classList.toggle('sel', b.dataset.s === pk.style));
+    const fr = document.querySelector('.pkf[data-p="' + k + '"]'); fr.style.display = kind === 'male' ? '' : 'none';
+    fr.querySelector('img').src = pk.face || ''; fr.querySelector('img').style.display = pk.face ? '' : 'none'; fr.querySelector('[data-f="del"]').style.display = pk.face ? '' : 'none'; }
   card(ENT.p1, $('c1card')); card(ENT.p2, $('c2card'));
-  $('save1').style.display = ENT.p1 && !ENT.p1.sample ? '' : 'none'; $('reset2').style.display = ENT.p2 && !ENT.p2.sample ? '' : 'none';
   $('howT').style.display = MODE === 'T' ? '' : 'none'; $('howG').style.display = MODE === 'G' ? '' : 'none'; $('howS').style.display = MODE === 'S' ? '' : 'none';
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -67,16 +104,34 @@ document.querySelectorAll('#vs button').forEach(b => b.onclick = () => { VS2 = b
 document.querySelectorAll('#diff button').forEach((b, i) => b.onclick = () => { diff = i; try { localStorage.setItem('crimeFight.diff', i); } catch (e) { } drawTitle(); });
 $('start').onclick = async () => { audio(); if (!ENT.p1 || !ENT.p2) return; screen('play'); startMatch(await freshEntry(ENT.p1), await freshEntry(ENT.p2)); };
 $('train').onclick = async () => { audio(); if (!ENT.p1) return; SCREENS.training(); };
-$('load1').onclick = () => $('f1').click(); $('load2').onclick = () => $('f2').click();
+/* キャラ選び：作ったキャラを読み込む／見本（首なし・男性素体）／動きの系統（赤青緑）／男性素体の顔写真 */
+const SAMPLE_NAME = { p1: { nohead: 'スペアボディ（見本）', male: '男性素体' }, p2: { nohead: 'スペアボディ', male: '男性素体' } };
+async function pickSample(k) { const pk = PICK[k]; ENT[k] = await sampleEntry(SAMPLE_NAME[k][pk.kind === 'male' ? 'male' : 'nohead'], pk.kind, pk.face); ENT[k].style = pk.style; }
+document.querySelectorAll('.pk button').forEach(b => b.onclick = async () => {
+  audio(); const k = b.closest('.pk').dataset.p, pk = PICK[k];
+  if (b.dataset.k === 'file') { $(k === 'p1' ? 'f1' : 'f2').click(); return; }
+  if (b.dataset.k) { pk.kind = b.dataset.k; savePick(k); await pickSample(k); }
+  else if (b.dataset.s) { pk.style = b.dataset.s; savePick(k); }
+  else if (b.dataset.f === 'pick') { $(k === 'p1' ? 'ff1' : 'ff2').click(); return; }
+  else if (b.dataset.f === 'del') { pk.face = null; try { localStorage.removeItem('crimeFight.face.' + k); } catch (e) { } await pickSample(k); }
+  drawTitle();
+});
+/* 顔写真：中央を縦長に切り抜き、高さ 320px の JPEG にして保存（localStorage crimeFight.face.p1 / p2） */
+['1', '2'].forEach(n => { const inp = $('ff' + n), k = 'p' + n; inp.onchange = () => { const f = inp.files[0]; inp.value = ''; if (!f) return;
+  const img = new Image(), u = URL.createObjectURL(f);
+  img.onload = async () => { URL.revokeObjectURL(u); const H = 320, Wd = Math.round(H * FACE_ASPECT), c = document.createElement('canvas'); c.width = Wd; c.height = H;
+    const s = Math.max(Wd / img.width, H / img.height), dw = img.width * s, dh = img.height * s; c.getContext('2d').drawImage(img, (Wd - dw) / 2, (H - dh) / 2, dw, dh);
+    const url = c.toDataURL('image/jpeg', .85); PICK[k].face = url; try { localStorage.setItem('crimeFight.face.' + k, url); } catch (e) { $('st').textContent = '顔写真を保存できませんでした（このあいだだけ使えます）'; }
+    PICK[k].kind = 'male'; savePick(k); await pickSample(k); drawTitle(); };
+  img.onerror = () => { URL.revokeObjectURL(u); $('st').textContent = '画像を読めませんでした'; }; img.src = u; }; });
 $('save1').onclick = () => { if (ENT.p1 && !ENT.p1.sample) download(ENT.p1.ab, safeName(ENT.p1.name) + '.fighter.glb'); };
-$('reset2').onclick = async () => { await idbSet('p2', null); ENT.p2 = await sampleEntry(); drawTitle(); };
 ['1', '2'].forEach(n => { const inp = $('f' + n); inp.onchange = async () => { const f = inp.files[0]; inp.value = ''; if (!f) return; audio(); await importFile(f, 'p' + n); }; });
 async function importFile(f, slot) {
   const st = $('st'); st.textContent = '読み込み中…（大きいファイルは時間がかかります）';
   try {
     const ab = await f.arrayBuffer(), g = GLB.parse(ab), fd = GLB.getFighter(g); propFromJSON(g.json);
     if (fd && ab.byteLength <= LIMIT_KG * MB) { // 計量済みのファイル：そのまま入場
-      const e = await entryFromAB(ab, fd.name); ENT[slot] = e; await idbSet(slot, { blob: new Blob([ab]), name: e.name }); st.textContent = '';
+      const e = await entryFromAB(ab, fd.name); ENT[slot] = e; PICK[slot].kind = 'file'; savePick(slot); await idbSet(slot, { blob: new Blob([ab]), name: e.name }); st.textContent = '';
       if (slot === 'p1') SCREENS.entry(e); else drawTitle();
     } else { st.textContent = ''; SCREENS.weigh(ab, f.name.replace(/\.glb$/i, '').replace(/\.fighter$/i, ''), slot, fd); }
   } catch (e) { st.textContent = '読み込めませんでした：' + e.message; }
@@ -143,7 +198,7 @@ $('wGo').onclick = async () => {
   const now = new Date().toISOString(), base = W.built || W.ab;
   const data = Object.assign({}, W.fd || {}, { format: 'crime-fight-fighter-v1', name, weightKg: +(base.byteLength / MB).toFixed(2), limitKg: LIMIT_KG, source: W.src, created: (W.fd && W.fd.created) || now, updated: now, moves: (W.fd && W.fd.moves) || [null, null, null] });
   const ab = GLB.setFighter(base, data), e = await entryFromAB(ab, name);
-  ENT[W.slot] = e; await idbSet(W.slot, { blob: new Blob([ab]), name }); showView(null); platform.visible = false;
+  ENT[W.slot] = e; PICK[W.slot].kind = 'file'; savePick(W.slot); await idbSet(W.slot, { blob: new Blob([ab]), name }); showView(null); platform.visible = false;
   if (W.slot === 'p1') SCREENS.entry(e); else SCREENS.title();
 };
 
@@ -373,8 +428,7 @@ requestAnimationFrame(frame);
   try {
     const s1 = await idbGet('p1'), s2 = await idbGet('p2');
     const fromSaved = async s => { if (!s) return null; const ab = await s.blob.arrayBuffer(), g = GLB.parse(ab); if (!GLB.getFighter(g)) return null; return entryFromAB(ab, s.name); };
-    ENT.p1 = (await fromSaved(s1).catch(() => null)) || await sampleEntry('スペアボディ（見本）');
-    ENT.p2 = (await fromSaved(s2).catch(() => null)) || await sampleEntry('スペアボディ');
+    for (const [k, s] of [['p1', s1], ['p2', s2]]) { const e = PICK[k].kind === 'file' ? await fromSaved(s).catch(() => null) : null; if (e) ENT[k] = e; else { if (PICK[k].kind === 'file') PICK[k].kind = 'nohead'; await pickSample(k); } }
   } catch (e) { $('st').textContent = '見本を読み込めませんでした：' + e.message; }
   if (game.mode === 'title') drawTitle();
 })();

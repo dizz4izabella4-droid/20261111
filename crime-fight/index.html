@@ -231,6 +231,10 @@ body.touch #inLog{top:200px;font-size:11px}
 .fc .nm{display:block;font-size:17px;font-weight:800;margin:4px 0 0}.fc .wt{font-size:12px;color:var(--gold)}
 .fc .mvs{margin:6px 0 8px;padding:0;list-style:none;font-size:11.5px;color:var(--dim);line-height:1.5}.fc .mvs i{opacity:.6}
 .fc button{padding:5px 9px;font-size:12px;margin:2px 2px 0 0}
+.pk{display:flex;flex-wrap:wrap;align-items:center;gap:3px;margin:5px 0 0}.pk>span{flex:0 0 100%;font-size:10.5px;color:var(--dim);letter-spacing:.1em}
+.fc .pk button{flex:1 1 28%;min-width:0;margin:0;padding:5px 4px;font-size:11.5px;line-height:1.2}.fc .pk button[data-k]{flex-basis:100%}.pk button small{display:block;font-size:9.5px;opacity:.75}
+.pk button[data-s=red].sel{background:#c8322a;border-color:#ff8a7a;color:#fff}.pk button[data-s=blue].sel{background:#2a5fc8;border-color:#8ab0ff;color:#fff}.pk button[data-s=green].sel{background:#2a8a3e;border-color:#8affa0;color:#fff}
+.pkf img{height:34px;width:auto;border:1px solid #4e4436;flex:none}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 #diff,#vs{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--dim)}#vs{margin-bottom:6px}#vs{white-space:nowrap;flex:1 1 100%;min-width:0}#vs button{flex:1 1 0;min-width:0;padding:5px 2px;line-height:1.25;font-size:12.5px;overflow:hidden}#vs button small{display:block;font-size:10px;font-weight:500;opacity:.8;letter-spacing:-.02em}
 .how{font-size:12px;line-height:1.75;color:var(--dim);margin:10px 0 0}.how b{color:var(--ink)}
@@ -580,8 +584,8 @@ input,textarea{-webkit-user-select:text;user-select:text}
  <div class="coin blink">INSERT COIN ・ FREE PLAY</div><div class="hi" id="tHi"></div>
  <div id="modes"><button data-m="T"><b>T</b><small>一撃が重い。上段・中段・下段の読み合い</small></button><button data-m="G"><b>G</b><small>ダッシュ・空中コンボ・ロマンキャンセル</small></button><button data-m="S"><b>S</b><small>ドライブゲージ・ドライブインパクト・ドライブパリィ・スーパーアーツ</small></button></div>
  <div class="slots2">
-  <div class="fc"><b>1P（あなた）</b><div id="c1card"></div><button id="load1">キャラを取り込む</button><button id="save1">ファイルに書き出す</button><input type="file" id="f1" accept=".glb" hidden></div>
-  <div class="fc"><b id="p2lbl">2P（CPU）</b><div id="c2card"></div><button id="load2">相手を取り込む</button><button id="reset2">見本に戻す</button><input type="file" id="f2" accept=".glb" hidden></div>
+  <div class="fc"><b>1P（あなた）</b><div class="pk" data-p="p1"><span>キャラ</span><button data-k="file">キャラを読み込む</button><button data-k="nohead">見本：首なし</button><button data-k="male">見本：男性素体</button></div><div class="pk pkf" data-p="p1"><span>顔写真（男性素体）</span><button data-f="pick">写真を選ぶ</button><button data-f="del">外す</button><img alt=""></div><div class="pk" data-p="p1"><span>動き（系統）</span><button data-s="red">赤<small>標準</small></button><button data-s="blue">青<small>速い</small></button><button data-s="green">緑<small>重い</small></button></div><div id="c1card"></div><button id="save1">ファイルに書き出す</button><input type="file" id="f1" accept=".glb" hidden><input type="file" id="ff1" accept="image/*" hidden></div>
+  <div class="fc"><b id="p2lbl">2P（CPU）</b><div class="pk" data-p="p2"><span>キャラ</span><button data-k="file">キャラを読み込む</button><button data-k="nohead">見本：首なし</button><button data-k="male">見本：男性素体</button></div><div class="pk pkf" data-p="p2"><span>顔写真（男性素体）</span><button data-f="pick">写真を選ぶ</button><button data-f="del">外す</button><img alt=""></div><div class="pk" data-p="p2"><span>動き（系統）</span><button data-s="red">赤<small>標準</small></button><button data-s="blue">青<small>速い</small></button><button data-s="green">緑<small>重い</small></button></div><div id="c2card"></div><input type="file" id="f2" accept=".glb" hidden><input type="file" id="ff2" accept="image/*" hidden></div>
  </div>
  <div class="row"><div id="vs">対戦：<button data-v="1">1人<small>CPUと<br>対戦</small></button><button data-v="2">2人・同じ端末<small>コントローラー<br>必須</small></button><button data-v="f">2人・対面<small>机に置いて<br>対戦台方式</small></button></div></div>
  <div class="row"><div id="diff">CPU：<button>やさしい</button><button>ふつう</button><button>つよい</button></div></div>
@@ -664,12 +668,43 @@ PIX.dims = i => { const w = PIX.levels[i][0]; return [w, Math.round(w / PIX.aspe
 PIX.setLevel = i => { PIX.lvl = i; const [w, h] = PIX.dims(i); PIX.rt.setSize(w, h); PIX.mat.uniforms.res.value.set(w, h); PIX.gap = PIX.face ? Math.round(h * 3 * PIX.face) : 0; R.setSize(w * 3, PIX.face ? h * 6 + PIX.gap : h * 3, false); };
 PIX.setLayout = (aspect, face) => { if (PIX.aspect === aspect && PIX.face === face) return; PIX.aspect = aspect; PIX.face = face; PIX.setLevel(PIX.lvl); };
 PIX.render = () => { R.info.reset(); PIX.mat.uniforms.crt.value = PIX.crt ? 1 : 0; R.setRenderTarget(PIX.rt); R.render(S, cam); PIX.calls = R.info.render.calls; PIX.tris = R.info.render.triangles; R.setRenderTarget(null);
-  if (!PIX.face) { R.render(PIX.scene, PIX.cam); return; }
-  const [w, h] = PIX.dims(PIX.lvl), W3 = w * 3, H3 = h * 3, all = H3 * 2 + PIX.gap;
+  const [w, h] = PIX.dims(PIX.lvl), W3 = w * 3, H3 = h * 3;
+  if (!PIX.face) { R.render(PIX.scene, PIX.cam); PIX.hiFaces([[0, false]], W3, H3); return; }
+  const all = H3 * 2 + PIX.gap;
   R.autoClear = false; R.setViewport(0, 0, W3, all); R.clear();
   R.setViewport(0, 0, W3, H3); R.render(PIX.scene, PIX.cam);
   R.setViewport(0, H3 + PIX.gap, W3, H3); R.render(PIX.scene2, PIX.cam);
-  R.setViewport(0, 0, W3, all); R.autoClear = true; };
+  R.setViewport(0, 0, W3, all); R.autoClear = true; PIX.hiFaces([[0, false], [H3 + PIX.gap, true]], W3, H3); };
+/* 顔の板（layer 2）だけ、仕上がりの画面の解像度（内部の3倍）で上に重ねる。ブラウン管の処理はかからない（顔だけくっきり＝浮いてよい、2026-12-02 利用者）。
+   手前に腕などがあれば隠れるよう、低解像度で描いたときの奥行き（PIX.rt.depthTexture）と比べる（体を描き直さないので軽い）。
+   対面の上（2P）は上下反転して描く。板が場面になければ何もしない */
+PIX.rt.depthTexture = new THREE.DepthTexture(384, 216); PIX.rt.depthTexture.type = THREE.UnsignedIntType;
+PIX.faces = []; PIX._v1 = new THREE.Vector3(); PIX._v2 = new THREE.Vector3(); PIX._v3 = new THREE.Vector3(); PIX._q = new THREE.Quaternion(); PIX._q2 = new THREE.Quaternion(); PIX._up = new THREE.Vector3(0, 1, 0); PIX.faceU = { dep: { value: PIX.rt.depthTexture }, vp: { value: new THREE.Vector4(0, 0, 1, 1) }, flip: { value: 0 }, near: { value: cam.near }, far: { value: cam.far } };
+PIX.faceMat = map => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: Object.assign({ map: { value: map } }, PIX.faceU),
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: '#include <packing>\nuniform sampler2D map; uniform sampler2D dep; uniform vec4 vp; uniform float flip, near, far; varying vec2 vUv;\n' +
+    'void main(){ vec2 s = (gl_FragCoord.xy - vp.xy) / vp.zw; if (flip > .5) s.y = 1. - s.y;\n' +
+    ' float sz = perspectiveDepthToViewZ(texture2D(dep, s).x, near, far), fz = perspectiveDepthToViewZ(gl_FragCoord.z, near, far);\n' +
+    ' if (sz > fz + .03) discard;\n' + // 3cm より手前に何かある（腕・相手の体）→ 隠れる
+    ' gl_FragColor = vec4(texture2D(map, vUv).rgb * .9, 1.); }' });
+PIX.hiFaces = (views, W3, H3) => {
+  let any = false;
+  for (let i = PIX.faces.length - 1; i >= 0; i--) { let o = PIX.faces[i]; const f = o; while (o.parent) o = o.parent; if (o === S && f.visible) { any = true; f.userData.miss = 0; } else if (++f.userData.miss > 600) PIX.faces.splice(i, 1); }
+  if (!any) return;
+  // 横から見る場面が多いので、板は頭の中心からカメラ側へ出し、カメラへ向ける（左右の回転だけ。頭の傾きには付いていかない）
+  for (const f of PIX.faces) { const u = f.userData, p = f.parent; if (!u.c || !p) continue;
+    p.updateWorldMatrix(true, false); const c = PIX._v1.copy(u.c).applyMatrix4(p.matrixWorld), d = PIX._v2.set(cam.position.x - c.x, 0, cam.position.z - c.z).normalize();
+    c.addScaledVector(d, u.r); f.position.copy(p.worldToLocal(PIX._v3.copy(c)));
+    PIX._q.setFromAxisAngle(PIX._up, Math.atan2(d.x, d.z)); p.getWorldQuaternion(PIX._q2); f.quaternion.copy(PIX._q2.invert().multiply(PIX._q)); f.updateMatrixWorld(); }
+  const bg = S.background, pm = cam.projectionMatrix, keep = pm.clone(); S.background = null; R.autoClear = false; R.setScissorTest(true);
+  for (const [y, flip] of views) {
+    R.setViewport(0, y, W3, H3); R.setScissor(0, y, W3, H3); R.clearDepth(); PIX.faceU.vp.value.set(0, y, W3, H3); PIX.faceU.flip.value = flip ? 1 : 0;
+    if (flip) { const e = pm.elements; e[1] *= -1; e[5] *= -1; e[9] *= -1; e[13] *= -1; }
+    cam.layers.set(2); R.render(S, cam);
+    pm.copy(keep);
+  }
+  cam.layers.set(0); S.background = bg; R.setScissorTest(false); R.setViewport(0, 0, W3, PIX.face ? H3 * 2 + PIX.gap : H3); R.autoClear = true;
+};
 PIX.setLevel(0);
 
 /* ---- stage.js ---- */
@@ -1400,12 +1435,14 @@ function fitAttackPoses(P) {
   }
   FIT_CACHE.set(P, map); return map;
 }
+/* 系統（DESIGN.md 6-2）。いまは赤の技一式を共用し、速さ・攻撃力・受けるダメージだけ変えた仮の版（青・緑の技はまだない） */
+const STYLES = { red: { label: '赤', sub: '標準', spd: 1, atk: 1, def: 1 }, blue: { label: '青', sub: '速い', spd: 1.15, atk: .95, def: 1.12 }, green: { label: '緑', sub: '重い', spd: .85, atk: 1.15, def: .85 } };
 class Fighter {
   constructor(entry, side) {
-    this.entry = entry; this.side = side; this.name = entry.name; this.P = entry.P;
+    this.entry = entry; this.side = side; this.name = entry.name; this.P = entry.P; this.ST = STYLES[entry.style] || STYLES.red;
     this.R = buildRig(entry.P); S.add(this.R.root); this.fit = fitAttackPoses(entry.P);
     this.full = prepareFull(entry.scene); this.R.root.add(entry.scene);
-    entry.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    entry.scene.traverse(o => { if (o.isMesh && !o.userData.facePlate) { o.castShadow = true; o.frustumCulled = false; } });
     this.moves = (entry.moves || []).map(m => m ? makeMoveDef(m, entry.P) : null);
     this.spMoves = (entry.specials || [null, null, null]).map((m, i) => m ? makeSpDef(m, entry.P, i) : null);
     this.cur = STANCE.slice(); this.tmp = STANCE.slice(); this.burst = 100; this.sa = 0; this.hist = []; this.st = newStats(); this.hab = null; this.reset();
@@ -1496,8 +1533,8 @@ class Fighter {
       else if (inp.dashF) { this.state = 'dash'; this.sf = 0; }
       else if (inp.d) { if (this.state !== 'crouch') this.sf = 0; this.state = 'crouch'; this.vx = 0; }
       else if (this.state === 'dash' && fw) { this.vx = (G ? 4.4 : SF ? 4 : 3.3) * F2; this.tension = Math.min(100, this.tension + .35); }
-      else if (fw) { this.state = 'walk'; this.vx = (G ? 2.1 : SF ? SFM.walkF : 1.55) * F2; if (G) this.tension = Math.min(100, this.tension + .12); }
-      else if (bk) { this.state = 'walkB'; this.vx = -(G ? 1.6 : SF ? SFM.walkB : 1.2) * F2; }
+      else if (fw) { this.state = 'walk'; this.vx = (G ? 2.1 : SF ? SFM.walkF : 1.55) * F2 * this.ST.spd; if (G) this.tension = Math.min(100, this.tension + .12); }
+      else if (bk) { this.state = 'walkB'; this.vx = -(G ? 1.6 : SF ? SFM.walkB : 1.2) * F2 * this.ST.spd; }
       else { this.state = 'idle'; this.vx = 0; }
     } else if (this.state === 'jump' && canAct) {
       if (G && inp.uE && this.jumps > 0 && this.sf > 5) { this.jumps--; this.jump(fwd, back, 5.0); }
@@ -1912,7 +1949,7 @@ FX = {
   tech: (a, d) => { d.st.tech++; for (const p of [a, d]) { const t = p.thr && p.thr.tgt; p.thr = null; p.thrownBy = null; p.state = 'block'; p.stun = 16; p.crouchBlock = false; p.atk = null; p.y = 0; p.vy = 0; if (t && t.state === 'thrown') t.state = 'idle'; }
     const s = Math.sign(d.x - a.x) || a.facing; a.vx = -s * 2.6; d.vx = s * 2.6; hitstop = 4; sfx('block'); spark((a.x + d.x) / 2, 1.1, true, true); banner(d, '投げ抜け'); },
   throwHit: (a, d, back) => {
-    const G = MODE === 'G', dmg = Math.round((G ? 14 : MODE === 'S' ? 12 : 18) * (d.punishThrow ? 1.5 : 1)), dir = back ? -a.facing : a.facing, live = game.mode === 'fight' || game.mode === 'training';
+    const G = MODE === 'G', dmg = Math.round((G ? 14 : MODE === 'S' ? 12 : 18) * (d.punishThrow ? 1.5 : 1) * a.ST.atk * d.ST.def), dir = back ? -a.facing : a.facing, live = game.mode === 'fight' || game.mode === 'training';
     if (live) { d.hp = Math.max(0, d.hp - dmg); d.combo = 1; d.comboDmg = dmg; game.lastHit = { by: a, name: back ? '後ろ投げ' : '投げ', dmg, combo: 1, total: dmg }; onScore(a, dmg); a.st.thr++; a.st.dmg += dmg; readWin(a); if (G) { a.tension = Math.min(100, a.tension + 10); d.burst = Math.min(100, d.burst + dmg * .6); } }
     hitstop = 8; shake = .09; sfx('heavy'); spark(d.x, d.y + .6, false, true);
     if (d.hp <= 0 && game.mode === 'fight') { game.finish = 'V'; d.state = 'ko'; d.sf = 0; d.vx = dir * 2.6; d.vy = 2.4; d.y = Math.max(d.y, .01); hitstop = 16; endRound(a, 'ko'); return; }
@@ -2068,7 +2105,7 @@ function landHit(a, d, h, name, dir, hx, o) {
   if (SF) pr *= d.comboMul || 1;
   d.lastPr = pr;
   const rage = !G && a.rage ? 1.15 : 1;
-  const dmg = Math.max(1, Math.round(h.dmg * pr * (counter ? (SF ? 1.2 : 1.3) : punish ? 1.2 : 1) * rage * (o && o.assist ? .8 : 1))); // ボタン1つで出した必殺技は8割（S の SP・T と G の「必殺」ボタン。コマンドなら等倍）
+  const dmg = Math.max(1, Math.round(h.dmg * pr * (counter ? (SF ? 1.2 : 1.3) : punish ? 1.2 : 1) * rage * (o && o.assist ? .8 : 1) * a.ST.atk * d.ST.def)); // 系統（赤青緑）の攻撃力・受けるダメージ。ボタン1つで出した必殺技は8割（S の SP・T と G の「必殺」ボタン。コマンドなら等倍）
   d.hp = Math.max(0, d.hp - dmg); d.comboDmg = (inCombo ? d.comboDmg : 0) + dmg; d.crouchBlock = d.crouch; d.atk = null;
   if (G) { a.tension = Math.min(100, a.tension + (sup ? 0 : 5)); d.tension = Math.min(100, d.tension + 2); d.burst = Math.min(100, d.burst + dmg * .6); }
   game.lastHit = { by: a, name, dmg, combo: d.combo, total: d.comboDmg }; onScore(a, dmg);
@@ -2499,7 +2536,11 @@ function revInput(me, inp) {
 /* ---- screens.js ---- */
 /* ===== 画面：タイトル・計量・入場・トレーニング・結果 ===== */
 const LIMIT_KG = 15, MB = 1e6, kg = b => (b / MB).toFixed(1);
-const SAMPLE_GLB = 'assets/spare-body-sample.glb';
+const SAMPLE_GLB = 'assets/spare-body-sample.glb', MALE_GLB = 'assets/male-body-sample.glb'; // 見本：首なしの体／男性素体（スペアボディの「男性」を肌つきで書き出したもの。四角い頭に顔写真を貼れる）
+/* キャラ選び（1P・2P）：kind＝'file'（取り込んだキャラ）／'nohead'（首なしの見本）／'male'（男性素体）、style＝動きの系統（赤青緑）。顔写真は男性素体だけ */
+const PICK = { p1: { kind: 'nohead', style: 'red', face: null }, p2: { kind: 'nohead', style: 'red', face: null } };
+try { for (const k of ['p1', 'p2']) { const j = JSON.parse(localStorage.getItem('crimeFight.pick.' + k) || 'null'); if (j) Object.assign(PICK[k], { kind: j.kind, style: STYLES[j.style] ? j.style : 'red' }); PICK[k].face = localStorage.getItem('crimeFight.face.' + k) || null; } } catch (e) { }
+const savePick = k => { try { localStorage.setItem('crimeFight.pick.' + k, JSON.stringify({ kind: PICK[k].kind, style: PICK[k].style })); } catch (e) { } };
 const SAMPLE_MOVES = [['seiken', '正拳突き'], ['mawashi', '回し蹴り'], ['shoryu', '突き上げアッパー'], ['kugutsu-thrust', '傀儡・蟷螂突き']];
 let ENT = { p1: null, p2: null }; // いま選んでいる 1P / 2P
 try { const m = localStorage.getItem('crimeFight.mode'); if (m === 'T' || m === 'G' || m === 'S') MODE = m; } catch (e) { }
@@ -2515,19 +2556,47 @@ async function entryFromAB(ab, fallbackName) {
   const g = GLB.parse(ab), fd = GLB.getFighter(g), P = propFromJSON(g.json), scene = await parseScene(ab);
   return { name: fd ? fd.name : fallbackName, P, scene, moves: fd ? (fd.moves || []).concat([null, null, null]).slice(0, 3) : [null, null, null], specials: fd ? (fd.specials || []).concat([null, null, null]).slice(0, 3) : [null, null, null], fighter: fd, ab, weight: ab.byteLength };
 }
-let sampleAB = null, sampleMoveJSON = {};
+let sampleAB = null, maleAB = null, sampleMoveJSON = {};
 async function loadSampleMoves() { for (const [id] of SAMPLE_MOVES) if (!sampleMoveJSON[id]) sampleMoveJSON[id] = await (await fetch('assets/moves/' + id + '.json')).json(); }
-async function sampleEntry(name) {
-  if (!sampleAB) sampleAB = await (await fetch(SAMPLE_GLB)).arrayBuffer();
+async function sampleEntry(name, kind, face) {
+  const male = kind === 'male';
+  if (male) { if (!maleAB) maleAB = await (await fetch(MALE_GLB)).arrayBuffer(); }
+  else if (!sampleAB) sampleAB = await (await fetch(SAMPLE_GLB)).arrayBuffer();
   await loadSampleMoves();
-  const e = await entryFromAB(sampleAB, name || 'スペアボディ'); e.sample = true; e.specials = [null, null, null];
+  const e = await entryFromAB(male ? maleAB : sampleAB, name || (male ? '男性素体' : 'スペアボディ')); e.sample = true; e.kind = male ? 'male' : 'nohead'; e.face = male ? face || null : null; e.specials = [null, null, null];
+  if (male) addFacePlate(e.scene, e.face);
   e.moves = SAMPLE_MOVES.slice(0, 3).map(([id, n]) => ({ name: n, speed: 1, clip: sampleMoveJSON[id] }));
   return e;
 }
 async function freshEntry(e) { // 同じキャラを別の場面でも使えるよう、表示用の scene を作り直す
-  if (e.sample) { const n = await sampleEntry(e.name); n.moves = e.moves; n.specials = e.specials; return n; }
-  const n = await entryFromAB(e.ab, e.name); n.moves = e.moves; n.specials = e.specials; n.name = e.name; n.fighter = e.fighter; return n;
+  if (e.sample) { const n = await sampleEntry(e.name, e.kind, e.face); n.moves = e.moves; n.specials = e.specials; n.style = e.style; return n; }
+  const n = await entryFromAB(e.ab, e.name); n.moves = e.moves; n.specials = e.specials; n.name = e.name; n.fighter = e.fighter; n.style = e.style; return n;
 }
+/* 顔の板：男性素体の四角い頭の正面に、顔写真を貼る板を付ける（頭の骨の子。layer 2＝高解像度の重ね描きだけに出る）。
+   大きさ・位置は、頭の骨に強くついている頂点の範囲（立ち姿）から決める */
+function headFront(scene) {
+  scene.updateMatrixWorld(true); let mesh = null; scene.traverse(o => { if (o.isSkinnedMesh && !mesh) mesh = o; });
+  if (!mesh) return null; const bones = mesh.skeleton.bones, hb = bones.find(b => b.name === 'head'); if (!hb) return null;
+  const hi = bones.indexOf(hb), g = mesh.geometry, P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, v = new THREE.Vector3(), box = new THREE.Box3();
+  for (let i = 0; i < P.count; i++) { let w = 0; const si = [SI.getX(i), SI.getY(i), SI.getZ(i), SI.getW(i)], sw = [SW.getX(i), SW.getY(i), SW.getZ(i), SW.getW(i)]; for (let k = 0; k < 4; k++) if (si[k] === hi) w += sw[k]; if (w > .9) box.expandByPoint(v.fromBufferAttribute(P, i).applyMatrix4(mesh.matrixWorld)); }
+  return box.isEmpty() ? null : { hb, box };
+}
+const FACE_TEX = {}; // dataURL ごとに1枚
+function faceTexture(url) {
+  if (FACE_TEX[url]) return FACE_TEX[url];
+  const img = new Image(), t = new THREE.Texture(img); // 板のシェーダーは色を変換せずそのまま出す t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4;
+  img.onload = () => { t.needsUpdate = true; }; img.src = url; return (FACE_TEX[url] = t);
+}
+function addFacePlate(scene, face) {
+  if (!face) return; const hf = headFront(scene); if (!hf) return;
+  const { hb, box } = hf, w = (box.max.x - box.min.x) * .94, h = (box.max.y - box.min.y) * .78;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), PIX.faceMat(faceTexture(face)));
+  m.userData.facePlate = true; m.userData.miss = 0; m.layers.set(2); m.frustumCulled = false;
+  const at = new THREE.Vector3((box.min.x + box.max.x) / 2, box.min.y + (box.max.y - box.min.y) * .46, (box.min.z + box.max.z) / 2); // 頭の中心（ここからカメラ側へ出す。prelude.js の PIX.hiFaces）
+  m.userData.c = at.applyMatrix4(new THREE.Matrix4().copy(hb.matrixWorld).invert()); m.userData.r = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2 + .006;
+  hb.add(m); PIX.faces.push(m);
+}
+const FACE_ASPECT = .7; // 顔写真を切り抜く縦横比（板の幅÷高さに近い値）
 function download(ab, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ab], { type: 'model/gltf-binary' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
 const safeName = s => (s || 'fighter').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40);
 
@@ -2554,10 +2623,15 @@ function drawTitle() {
   document.querySelectorAll('#vs button').forEach(b => b.classList.toggle('sel', b.dataset.v === (FACE && VS2 ? 'f' : VS2 ? '2' : '1')));
   $('diff').style.visibility = VS2 ? 'hidden' : ''; $('p2lbl').textContent = VS2 ? '2P（人）' : '2P（CPU）'; $('how2').style.display = VS2 ? '' : 'none';
   const card = (e, el) => { if (!e) { el.innerHTML = '<span class="nm">読み込み中…</span>'; return; }
-    el.innerHTML = '<span class="nm">' + esc(e.name) + '</span><span class="wt">' + (e.sample ? '見本' : kg(e.weight) + ' kg') + '</span>' +
+    el.innerHTML = '<span class="nm">' + esc(e.name) + '</span><span class="wt">' + (e.sample ? '見本' : kg(e.weight) + ' kg') + '　動き：' + STYLES[e.style || 'red'].label + '（' + STYLES[e.style || 'red'].sub + '）' + '</span>' +
       '<ol class="mvs">' + e.moves.map((m, i) => '<li>' + ['技', '前＋技', '下＋技'][i] + '：' + (m ? esc(m.name) : '<i>空き</i>') + '</li>').join('') + ((e.specials || []).some(Boolean) ? '<li>必殺技：' + (e.specials || []).map((m, i) => m ? SP_SLOT_NAMES[i] + '＝' + esc(m.name) : '').filter(Boolean).join('、') + '</li>' : '') + '</ol>'; };
+  $('save1').style.display = ENT.p1 && !ENT.p1.sample ? '' : 'none';
+  for (const k of ['p1', 'p2']) { const pk = PICK[k], e = ENT[k]; if (e) e.style = pk.style; const kind = e ? (e.sample ? e.kind : 'file') : pk.kind;
+    document.querySelectorAll('.pk[data-p="' + k + '"] button[data-k]').forEach(b => b.classList.toggle('sel', b.dataset.k === kind));
+    document.querySelectorAll('.pk[data-p="' + k + '"] button[data-s]').forEach(b => b.classList.toggle('sel', b.dataset.s === pk.style));
+    const fr = document.querySelector('.pkf[data-p="' + k + '"]'); fr.style.display = kind === 'male' ? '' : 'none';
+    fr.querySelector('img').src = pk.face || ''; fr.querySelector('img').style.display = pk.face ? '' : 'none'; fr.querySelector('[data-f="del"]').style.display = pk.face ? '' : 'none'; }
   card(ENT.p1, $('c1card')); card(ENT.p2, $('c2card'));
-  $('save1').style.display = ENT.p1 && !ENT.p1.sample ? '' : 'none'; $('reset2').style.display = ENT.p2 && !ENT.p2.sample ? '' : 'none';
   $('howT').style.display = MODE === 'T' ? '' : 'none'; $('howG').style.display = MODE === 'G' ? '' : 'none'; $('howS').style.display = MODE === 'S' ? '' : 'none';
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -2566,16 +2640,34 @@ document.querySelectorAll('#vs button').forEach(b => b.onclick = () => { VS2 = b
 document.querySelectorAll('#diff button').forEach((b, i) => b.onclick = () => { diff = i; try { localStorage.setItem('crimeFight.diff', i); } catch (e) { } drawTitle(); });
 $('start').onclick = async () => { audio(); if (!ENT.p1 || !ENT.p2) return; screen('play'); startMatch(await freshEntry(ENT.p1), await freshEntry(ENT.p2)); };
 $('train').onclick = async () => { audio(); if (!ENT.p1) return; SCREENS.training(); };
-$('load1').onclick = () => $('f1').click(); $('load2').onclick = () => $('f2').click();
+/* キャラ選び：作ったキャラを読み込む／見本（首なし・男性素体）／動きの系統（赤青緑）／男性素体の顔写真 */
+const SAMPLE_NAME = { p1: { nohead: 'スペアボディ（見本）', male: '男性素体' }, p2: { nohead: 'スペアボディ', male: '男性素体' } };
+async function pickSample(k) { const pk = PICK[k]; ENT[k] = await sampleEntry(SAMPLE_NAME[k][pk.kind === 'male' ? 'male' : 'nohead'], pk.kind, pk.face); ENT[k].style = pk.style; }
+document.querySelectorAll('.pk button').forEach(b => b.onclick = async () => {
+  audio(); const k = b.closest('.pk').dataset.p, pk = PICK[k];
+  if (b.dataset.k === 'file') { $(k === 'p1' ? 'f1' : 'f2').click(); return; }
+  if (b.dataset.k) { pk.kind = b.dataset.k; savePick(k); await pickSample(k); }
+  else if (b.dataset.s) { pk.style = b.dataset.s; savePick(k); }
+  else if (b.dataset.f === 'pick') { $(k === 'p1' ? 'ff1' : 'ff2').click(); return; }
+  else if (b.dataset.f === 'del') { pk.face = null; try { localStorage.removeItem('crimeFight.face.' + k); } catch (e) { } await pickSample(k); }
+  drawTitle();
+});
+/* 顔写真：中央を縦長に切り抜き、高さ 320px の JPEG にして保存（localStorage crimeFight.face.p1 / p2） */
+['1', '2'].forEach(n => { const inp = $('ff' + n), k = 'p' + n; inp.onchange = () => { const f = inp.files[0]; inp.value = ''; if (!f) return;
+  const img = new Image(), u = URL.createObjectURL(f);
+  img.onload = async () => { URL.revokeObjectURL(u); const H = 320, Wd = Math.round(H * FACE_ASPECT), c = document.createElement('canvas'); c.width = Wd; c.height = H;
+    const s = Math.max(Wd / img.width, H / img.height), dw = img.width * s, dh = img.height * s; c.getContext('2d').drawImage(img, (Wd - dw) / 2, (H - dh) / 2, dw, dh);
+    const url = c.toDataURL('image/jpeg', .85); PICK[k].face = url; try { localStorage.setItem('crimeFight.face.' + k, url); } catch (e) { $('st').textContent = '顔写真を保存できませんでした（このあいだだけ使えます）'; }
+    PICK[k].kind = 'male'; savePick(k); await pickSample(k); drawTitle(); };
+  img.onerror = () => { URL.revokeObjectURL(u); $('st').textContent = '画像を読めませんでした'; }; img.src = u; }; });
 $('save1').onclick = () => { if (ENT.p1 && !ENT.p1.sample) download(ENT.p1.ab, safeName(ENT.p1.name) + '.fighter.glb'); };
-$('reset2').onclick = async () => { await idbSet('p2', null); ENT.p2 = await sampleEntry(); drawTitle(); };
 ['1', '2'].forEach(n => { const inp = $('f' + n); inp.onchange = async () => { const f = inp.files[0]; inp.value = ''; if (!f) return; audio(); await importFile(f, 'p' + n); }; });
 async function importFile(f, slot) {
   const st = $('st'); st.textContent = '読み込み中…（大きいファイルは時間がかかります）';
   try {
     const ab = await f.arrayBuffer(), g = GLB.parse(ab), fd = GLB.getFighter(g); propFromJSON(g.json);
     if (fd && ab.byteLength <= LIMIT_KG * MB) { // 計量済みのファイル：そのまま入場
-      const e = await entryFromAB(ab, fd.name); ENT[slot] = e; await idbSet(slot, { blob: new Blob([ab]), name: e.name }); st.textContent = '';
+      const e = await entryFromAB(ab, fd.name); ENT[slot] = e; PICK[slot].kind = 'file'; savePick(slot); await idbSet(slot, { blob: new Blob([ab]), name: e.name }); st.textContent = '';
       if (slot === 'p1') SCREENS.entry(e); else drawTitle();
     } else { st.textContent = ''; SCREENS.weigh(ab, f.name.replace(/\.glb$/i, '').replace(/\.fighter$/i, ''), slot, fd); }
   } catch (e) { st.textContent = '読み込めませんでした：' + e.message; }
@@ -2642,7 +2734,7 @@ $('wGo').onclick = async () => {
   const now = new Date().toISOString(), base = W.built || W.ab;
   const data = Object.assign({}, W.fd || {}, { format: 'crime-fight-fighter-v1', name, weightKg: +(base.byteLength / MB).toFixed(2), limitKg: LIMIT_KG, source: W.src, created: (W.fd && W.fd.created) || now, updated: now, moves: (W.fd && W.fd.moves) || [null, null, null] });
   const ab = GLB.setFighter(base, data), e = await entryFromAB(ab, name);
-  ENT[W.slot] = e; await idbSet(W.slot, { blob: new Blob([ab]), name }); showView(null); platform.visible = false;
+  ENT[W.slot] = e; PICK[W.slot].kind = 'file'; savePick(W.slot); await idbSet(W.slot, { blob: new Blob([ab]), name }); showView(null); platform.visible = false;
   if (W.slot === 'p1') SCREENS.entry(e); else SCREENS.title();
 };
 
@@ -2872,8 +2964,7 @@ requestAnimationFrame(frame);
   try {
     const s1 = await idbGet('p1'), s2 = await idbGet('p2');
     const fromSaved = async s => { if (!s) return null; const ab = await s.blob.arrayBuffer(), g = GLB.parse(ab); if (!GLB.getFighter(g)) return null; return entryFromAB(ab, s.name); };
-    ENT.p1 = (await fromSaved(s1).catch(() => null)) || await sampleEntry('スペアボディ（見本）');
-    ENT.p2 = (await fromSaved(s2).catch(() => null)) || await sampleEntry('スペアボディ');
+    for (const [k, s] of [['p1', s1], ['p2', s2]]) { const e = PICK[k].kind === 'file' ? await fromSaved(s).catch(() => null) : null; if (e) ENT[k] = e; else { if (PICK[k].kind === 'file') PICK[k].kind = 'nohead'; await pickSample(k); } }
   } catch (e) { $('st').textContent = '見本を読み込めませんでした：' + e.message; }
   if (game.mode === 'title') drawTitle();
 })();
