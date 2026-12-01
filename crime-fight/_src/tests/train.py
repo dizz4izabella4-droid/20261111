@@ -42,7 +42,7 @@ async def main():
     r = await pg.evaluate(RUN, ['training', 0, .8, [[2, 'd'], [2, 'dr'], [1, 'r', 'P'], [3, '']], ''])
     print('↓↘→Pで出た技:', r['seen'])
     r = await pg.evaluate(RUN, ['training', 0, .8, [[1, '', 'A'], [2, ''], [1, '', 'A'], [3, '']], ''])
-    print('2回押しで強化:', r['seen'], '気迫', r['p1x']['drive'])
+    print('2回押しで強化:', r['seen'], 'ドライブ', r['p1x']['drive'])
     r = await pg.evaluate(RUN, ['training', 0, 2.4, [[1, '', 'B'], [3, '']], ''])
     print('天衝（空き）は組み込み:', r['seen'])
     # フレームメーター・入力表示
@@ -54,10 +54,10 @@ async def main():
     # ゲージ満タン
     await pg.click('#trGauge'); await pg.evaluate("()=>{const D=CF_DEBUG;D.P1.drive=1;D.P1.sa=0;D.step();D.step()}")
     print('ゲージ満タン:', await pg.inner_text('#trGauge'), await pg.evaluate("[CF_DEBUG.P1.drive,CF_DEBUG.P1.sa]"))
-    # 相手：受け流し・ランダムガード
+    # 相手：ドライブパリィ・ランダムガード
     await pg.evaluate("()=>CF_DEBUG.setDummy('parry')")
     r = await pg.evaluate(RUN, ['training', 0, .7, [[3, ''], [1, '', 'K'], [25, '']], ''])
-    print('相手＝受け流し:', r['seen'])
+    print('相手＝ドライブパリィ:', r['seen'])
     await pg.evaluate("()=>CF_DEBUG.setDummy('rguard')")
     r = await pg.evaluate(RUN, ['training', 0, .7, [[1, '', 'K'], [30, ''], [1, '', 'dK'], [40, '']], ''])
     print('相手＝ランダムガード:', r['seen'])

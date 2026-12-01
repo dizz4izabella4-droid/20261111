@@ -1,4 +1,4 @@
-"""S（ストリート風）：剛撃・受け流し・見切り・踏み込み・強化技・切り返し・息切れ・奥義・PUNISH COUNTER の確認（ヘッドレスChrome）。
+"""S（ストリート風）：ドライブインパクト・ドライブパリィ・パーフェクトパリィ・ドライブラッシュ・オーバードライブ・ドライブリバーサル・バーンアウト・スーパーアーツ・PUNISH COUNTER の確認（ヘッドレスChrome）。
 リポジトリ直下で python3 -m http.server 8765 を立ててから：
 THREE_DIR=.../node_modules/three/ python3 crime-fight/_src/tests/sf.py
 """
@@ -23,19 +23,19 @@ RUN = '''([mode, x1, x2, seq, prep]) => {
  return { seen, p1: { x: +P1.x.toFixed(2), hp: Math.round(P1.hp), burst: Math.round(P1.burst) }, p2: { x: +P2.x.toFixed(2), hp: Math.round(P2.hp), burst: Math.round(P2.burst) }, pop: document.getElementById('pop').textContent, p1x: { drive: +P1.drive.toFixed(2), out: P1.burnout, sa: +(P1.sa||0).toFixed(2) }, p2x: { drive: +P2.drive.toFixed(2), out: P2.burnout, stun: P2.stun, crumple: P2.crumple } };
 }'''
 CASES = [
-  ('剛撃が当たる（気迫−1）', 0, 1.1, [[1, '', 'RC'], [40, '']], ''),
-  ('剛撃はジャブを2発まで耐える', 0, .7, [[1, '', 'RC'], [6, ''], [1, '', '', '', 'P'], [6, ''], [1, '', '', '', 'P'], [30, '']], ''),
-  ('剛撃が壁際で当たるとクラッシュ', 2.5, 3.4, [[1, '', 'RC'], [32, '']], ''),
-  ('受け流し（2Pがずっと押す）でダメージなし', 0, .7, [[1, '', 'K', 'g'], [20, '', '', 'g'], [10, '']], ''),
-  ('見切り（当たる直前に押す）', 0, .7, [[1, '', 'K'], [7, ''], [1, '', '', 'g'], [3, '', '', 'g'], [6, '']], ''),
-  ('受け流し中に→→で踏み込み', 0, 2.5, [[4, 'g'], [1, 'gr'], [1, 'g'], [1, 'gr'], [6, '']], ''),
-  ('小Pが当たってから受け流しボタンで踏み込みキャンセル（3本）', 0, .7, [[1, '', 'P'], [7, ''], [8, 'g'], [5, '']], ''),
-  ('必殺技ボタンをすばやく2回で強化技（2本）', 0, 2.4, [[1, '', 'A'], [2, ''], [1, '', 'A'], [60, '']], ''),
-  ('ガード中に剛撃ボタンで切り返し（2本）', 0, .7, [[1, '', 'K', 'r'], [12, '', '', 'r'], [1, '', '', 'r', 'RC'], [30, '']], ''),
-  ('気迫が尽きると息切れ→必殺技のガードで削られる', 0, 2.4, [[1, '', 'A', 'r'], [70, '', '', 'r']], 'P2.drive=.05;P2.hurtDrive(.1)'),
-  ('奥義・参（↓＋奥義）', 0, .9, [[1, 'd', 'X'], [80, '']], 'P1.sa=3'),
-  ('体力25%以下なら極み', 0, .9, [[1, 'd', 'X'], [80, '']], 'P1.sa=3;P1.hp=20'),
-  ('奥義・壱（飛び道具）', 0, 2.4, [[1, '', 'X'], [80, '']], 'P1.sa=1'),
+  ('ドライブインパクトが当たる（ドライブ−1）', 0, 1.1, [[1, '', 'RC'], [40, '']], ''),
+  ('ドライブインパクトはジャブを2発まで耐える', 0, .7, [[1, '', 'RC'], [6, ''], [1, '', '', '', 'P'], [6, ''], [1, '', '', '', 'P'], [30, '']], ''),
+  ('ドライブインパクトが壁際で当たるとクラッシュ', 2.5, 3.4, [[1, '', 'RC'], [32, '']], ''),
+  ('ドライブパリィ（2Pがずっと押す）でダメージなし', 0, .7, [[1, '', 'K', 'g'], [20, '', '', 'g'], [10, '']], ''),
+  ('パーフェクトパリィ（当たる直前に押す）', 0, .7, [[1, '', 'K'], [7, ''], [1, '', '', 'g'], [3, '', '', 'g'], [6, '']], ''),
+  ('ドライブパリィ中に→→でドライブラッシュ', 0, 2.5, [[4, 'g'], [1, 'gr'], [1, 'g'], [1, 'gr'], [6, '']], ''),
+  ('小Pが当たってからドライブパリィボタンでドライブラッシュキャンセル（3本）', 0, .7, [[1, '', 'P'], [7, ''], [8, 'g'], [5, '']], ''),
+  ('必殺技ボタンをすばやく2回でオーバードライブ（2本）', 0, 2.4, [[1, '', 'A'], [2, ''], [1, '', 'A'], [60, '']], ''),
+  ('ガード中にドライブインパクトボタンでドライブリバーサル（2本）', 0, .7, [[1, '', 'K', 'r'], [12, '', '', 'r'], [1, '', '', 'r', 'RC'], [30, '']], ''),
+  ('ドライブが尽きるとバーンアウト→必殺技のガードで削られる', 0, 2.4, [[1, '', 'A', 'r'], [70, '', '', 'r']], 'P2.drive=.05;P2.hurtDrive(.1)'),
+  ('SA3（↓＋スーパーアーツ）', 0, .9, [[1, 'd', 'X'], [80, '']], 'P1.sa=3'),
+  ('体力25%以下ならクリティカルアーツ', 0, .9, [[1, 'd', 'X'], [80, '']], 'P1.sa=3;P1.hp=20'),
+  ('SA1（飛び道具）', 0, 2.4, [[1, '', 'X'], [80, '']], 'P1.sa=1'),
   ('起き上がり：ダウン中にPでその場', 0, .7, [[1, 'd', 'K'], [30, ''], [1, '', '', '', 'P'], [20, '']], ''),
   ('起き上がり：ダウン中に後ろで後ろ受け身', 0, .7, [[1, 'd', 'K'], [30, ''], [6, '', '', 'r'], [20, '']], ''),
   ('投げ抜け：つかまれてすぐ（7F以内）なら抜けられる', 0, .7, [[1, '', 'T'], [6, ''], [1, '', '', '', 'T'], [30, '']], ''),
@@ -61,8 +61,8 @@ async def main():
       r = await pg.evaluate(RUN, ['fight', x1, x2, seq, prep + ';P1.drive=P2.drive>.5||P2.burnout?P1.drive:6;'])
       print('==', name); print('  ', ' → '.join(r['seen'])); print('   1P', r['p1'], r['p1x'], '／2P', r['p2'], r['p2x'], '表示:', r['pop'])
     r = await pg.evaluate(RUN, ['fight', 0, 1.1, [[1, '', 'RC'], [3, '']], ''])
-    print('== 気迫の使用量表示:', await pg.evaluate("[...document.querySelectorAll('.cost')].map(e=>e.textContent)"))
-    # 重ね・息切れ中のガード・ダウンの有利（トレーニングの表示で比べる）
+    print('== ドライブの使用量表示:', await pg.evaluate("[...document.querySelectorAll('.cost')].map(e=>e.textContent)"))
+    # 重ね・バーンアウト中のガード・ダウンの有利（トレーニングの表示で比べる）
     await pg.evaluate("()=>{CF_DEBUG.game.mode='fight'}"); await pg.click('#quit'); await pg.click('#pzQuit'); await pg.click('#train'); await pg.wait_for_function('CF_DEBUG.P1 && CF_DEBUG.game.mode=="training"', timeout=90000)
     adv = "CF_DEBUG.game.lastHit && CF_DEBUG.game.lastHit.adv"
     await pg.evaluate("()=>CF_DEBUG.setDummy('stand')")
@@ -72,20 +72,20 @@ async def main():
     await pg.evaluate("()=>CF_DEBUG.setDummy('guard')")
     await pg.evaluate(RUN, ['training', 0, .55, [[1, '', 'P'], [30, '']], '']); b1 = await pg.evaluate(adv)
     await pg.evaluate(RUN, ['training', 0, .55, [[1, '', 'P'], [30, '']], 'P2.drive=0;P2.burnout=true']); b2 = await pg.evaluate(adv)
-    print('== 息切れ：ふつうのガード', b1, '／息切れ中のガード', b2)
+    print('== バーンアウト：ふつうのガード', b1, '／バーンアウト中のガード', b2)
     await pg.evaluate("()=>CF_DEBUG.setDummy('stand')")
     await pg.evaluate(RUN, ['training', 0, .7, [[1, 'd', 'K'], [30, '']], '']); print('== ダウンの有利:', await pg.evaluate(adv))
     await pg.evaluate("()=>{CF_DEBUG.game.mode='training'}"); await pg.click('#quit'); await pg.click('#pzQuit'); await pg.click('#xTitle')
     # CPU 同士（デモ）で S の行動を数える
     await pg.evaluate("()=>CF_DEBUG.arcade.demo()"); await pg.wait_for_function("CF_DEBUG.game.demo===true", timeout=60000)
-    cnt = await pg.evaluate('''()=>{const D=CF_DEBUG,c={};const seen=new Set();for(let i=0;i<5000&&D.game.demo&&D.P1&&D.P1.update;i++){D.step();if(!D.P1||!D.P1.update)break;for(const p of [D.P1,D.P2]){const k=p.state==='attack'&&p.atk?p.atk.def.name:p.state;if(['throw','parry','drush','getup'].includes(p.state)||(p.atk&&/剛撃|切り返し|奥義|強化/.test(p.atk.def.name))){const key=p.state+':'+(p.atk?p.atk.def.name:'')+':'+(p.sf|0);if(!seen.has(key)){seen.add(key);}c[k]=(c[k]||0)+1}}}
+    cnt = await pg.evaluate('''()=>{const D=CF_DEBUG,c={};const seen=new Set();for(let i=0;i<5000&&D.game.demo&&D.P1&&D.P1.update;i++){D.step();if(!D.P1||!D.P1.update)break;for(const p of [D.P1,D.P2]){const k=p.state==='attack'&&p.atk?p.atk.def.name:p.state;if(['throw','parry','drush','getup'].includes(p.state)||(p.atk&&/ドライブインパクト|ドライブリバーサル|スーパーアーツ|強化/.test(p.atk.def.name))){const key=p.state+':'+(p.atk?p.atk.def.name:'')+':'+(p.sf|0);if(!seen.has(key)){seen.add(key);}c[k]=(c[k]||0)+1}}}
       [...document.querySelectorAll('.bn')].forEach(e=>c['帯:'+e.textContent]=(c['帯:'+e.textContent]||0)+1);return c}''')
     print('== CPU同士の S の行動（フレーム数）:', cnt)
     await pg.evaluate("()=>{}")
     await pg.goto('http://localhost:8765/crime-fight/'); await pg.wait_for_function("document.getElementById('c2card').textContent.indexOf('読み込み中')<0", timeout=90000)
     await pg.click('#modes button[data-m=S]'); await pg.click('#start'); await pg.wait_for_function('CF_DEBUG.P1 && CF_DEBUG.game.mode=="intro"', timeout=90000)
     r = await pg.evaluate(RUN, ['fight', 0, .7, [[1, '', 'K'], [7, ''], [1, '', '', 'g'], [3, '', '', 'g']], ''])
-    print('== 見切りでスローモーション:', r['pop'], await pg.evaluate('document.getElementById("flash").className'))
+    print('== パーフェクトパリィでスローモーション:', r['pop'], await pg.evaluate('document.getElementById("flash").className'))
     await pg.evaluate("()=>{CF_DEBUG.game.mode='paused'}")
     print('エラー:', errs[:10] or 'なし'); await b.close()
 asyncio.run(main())

@@ -1,4 +1,4 @@
-"""S の空中コンボ制限・空中リセット・回復できる体力・見切り後の補正・決まり手、画面（バナー・カットイン・ポーズ・技表）の確認（ヘッドレスChrome）。
+"""S の空中コンボ制限・空中リセット・回復できる体力・パーフェクトパリィ後の補正・決まり手、画面（バナー・カットイン・ポーズ・技表）の確認（ヘッドレスChrome）。
 リポジトリ直下で python3 -m http.server 8765 を立ててから：
 THREE_DIR=.../node_modules/three/ python3 crime-fight/_src/tests/ui.py
 """
@@ -26,10 +26,10 @@ CASES = [
   ('空中の相手に通常技→空中で立て直して着地（ダウンしない）', 0, .55, [[1, '', 'P'], [40, '']], 'P2.state="hit";P2.air=true;P2.y=.5;P2.vy=1;P2.stun=20'),
   ('空中コンボ3発を超えると当たらない（必殺技）', 0, .9, [[1, '', 'C'], [40, '']], 'P2.state="hit";P2.air=true;P2.y=.4;P2.vy=1.5;P2.stun=30;P2.jug=3'),
   ('空中コンボ3発までなら当たる', 0, .9, [[1, '', 'C'], [40, '']], 'P2.state="hit";P2.air=true;P2.y=.4;P2.vy=1.5;P2.stun=30;P2.jug=0'),
-  ('剛撃のアーマーで受けた分は白く残る', 0, .7, [[1, '', 'RC'], [6, ''], [1, '', '', '', 'P'], [10, '']], ''),
+  ('ドライブインパクトのアーマーで受けた分は白く残る', 0, .7, [[1, '', 'RC'], [6, ''], [1, '', '', '', 'P'], [10, '']], ''),
   ('白い分は1.5秒ほどで戻る', 0, 2.5, [[1, '', 'RC'], [6, ''], [130, '']], 'P1.hp=80;P1.white=10'),
   ('通常の大K（比べる用）', 0, .7, [[1, '', 'K'], [30, '']], ''),
-  ('見切りのあとの反撃は半分', 0, .7, [[1, '', '', '', 'K'], [8, ''], [1, '', '', '', ''], [1, '', 'K'], [30, '']], 'P1.ppT=60'),
+  ('パーフェクトパリィのあとの反撃は半分', 0, .7, [[1, '', '', '', 'K'], [8, ''], [1, '', '', '', ''], [1, '', 'K'], [30, '']], 'P1.ppT=60'),
 ]
 async def main():
   async with async_playwright() as p:
@@ -49,15 +49,15 @@ async def main():
     r = await pg.evaluate(RUN, ['fight', 0, .75, [[1, '', 'P'], [5, '']], 'P2.startAtk(P2.normals().dK);P2.atk.f=17'])
     print('== 横のバナー（1P側）:', await pg.evaluate("[...document.querySelectorAll('#bn1 .bn')].map(e=>e.textContent)"))
     r = await pg.evaluate(RUN, ['fight', 0, .9, [[1, 'd', 'X'], [5, '']], 'P1.sa=3'])
-    print('== 奥義のカットイン:', await pg.evaluate("document.getElementById('cutin').className+' '+document.getElementById('cutin').textContent"))
-    # 決まり手（奥義でKO）
+    print('== スーパーアーツのカットイン:', await pg.evaluate("document.getElementById('cutin').className+' '+document.getElementById('cutin').textContent"))
+    # 決まり手（スーパーアーツでKO）
     await pg.evaluate("()=>{const D=CF_DEBUG;for(let i=0;i<60;i++)D.step();D.P1.reset(0);D.P2.reset(.9);D.P2.hp=5;D.P1.hp=50;D.P1.sa=1;D.INS[0].buf.X=8;for(let i=0;i<120;i++)D.step()}")
     print('== 決まり手:', await pg.evaluate("[CF_DEBUG.game.winTypes, document.getElementById('w1').textContent]"))
     await pg.screenshot(path='/home/claude/tw/ui_ko.png')
     # ポーズと技表
     await pg.evaluate("()=>{const D=CF_DEBUG;for(let i=0;i<400&&D.game.mode!=='intro';i++)D.step();for(let i=0;i<200&&D.game.mode==='intro';i++)D.step()}")
     await pg.keyboard.press('Escape'); print('== Escでポーズ:', await pg.evaluate("[CF_DEBUG.game.mode, document.getElementById('ov-pause').classList.contains('on')]"))
-    await pg.click('#pzMoves'); txt = await pg.inner_text('#mvBody'); print('== 技表:', txt.split('\n')[0], '/', '剛撃' in txt, '受け流し' in txt, '大K' in txt)
+    await pg.click('#pzMoves'); txt = await pg.inner_text('#mvBody'); print('== 技表:', txt.split('\n')[0], '/', 'ドライブインパクト' in txt, 'ドライブパリィ' in txt, '大K' in txt)
     await pg.screenshot(path='/home/claude/tw/ui_moves.png')
     await pg.click('#mvClose'); await pg.click('#pzResume'); print('== 再開:', await pg.evaluate("CF_DEBUG.game.mode"))
     print('エラー:', errs[:10] or 'なし'); await b.close()

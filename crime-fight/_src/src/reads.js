@@ -2,7 +2,7 @@
 
 /* ---------- 癖を数える（ガードのあと・起き上がりのあと、12F のうちに何をしたか） ---------- */
 const HAB_OPTS = ['block', 'tech', 'attack', 'jump', 'parry', 'back'];
-const HAB_NAMES = { block: 'ガード', tech: '投げ抜け', attack: '暴れ', jump: 'ジャンプ', parry: '受け流し', back: 'バックステップ' };
+const HAB_NAMES = { block: 'ガード', tech: '投げ抜け', attack: '暴れ', jump: 'ジャンプ', parry: 'ドライブパリィ', back: 'バックステップ' };
 function newHab() { const o = {}; for (const k of ['wake', 'block']) { o[k] = {}; HAB_OPTS.forEach(x => o[k][x] = 0); } return o; }
 function watchHabit(p, op) {
   if (!p.hab) p.hab = newHab();
@@ -32,7 +32,7 @@ function statsHtml() {
   if (!P1 || !P1.st) return '';
   const S = MODE === 'S', rows = [['与えたダメージ', 'dmg'], ['ヒット数', 'hits'], ['最大コンボ', 'maxCombo'], ['COUNTER', 'ct']]
     .concat(S ? [['PUNISH COUNTER', 'pc']] : []).concat([['投げ', 'thr'], ['投げ抜け', 'tech']])
-    .concat(S ? [['受け流し（うち見切り）', 'parry', 'jparry'], ['剛撃（当たった）', 'di', 'diHit'], ['踏み込み', 'dr'], ['強化技', 'ex'], ['奥義', 'sa'], ['気迫の使用量', 'drive'], ['息切れ', 'out']] : []);
+    .concat(S ? [['ドライブパリィ（うちパーフェクトパリィ）', 'parry', 'jparry'], ['ドライブインパクト（当たった）', 'di', 'diHit'], ['ドライブラッシュ', 'dr'], ['オーバードライブ', 'ex'], ['スーパーアーツ', 'sa'], ['ドライブの使用量', 'drive'], ['バーンアウト', 'out']] : []);
   const v = (p, r) => { const a = Math.round(p.st[r[1]] * 10) / 10; return r[2] ? a + '（' + p.st[r[2]] + '）' : a; };
   let h = '<table><tr><th></th><th>' + esc(P1.name) + '</th><th>' + esc(P2.name) + '</th></tr>' + rows.map(r => '<tr><td>' + r[0] + '</td><td>' + v(P1, r) + '</td><td>' + v(P2, r) + '</td></tr>').join('') + '</table>';
   const hb = P1.hab; if (hb) { const line = k => HAB_OPTS.filter(x => hb[k][x]).map(x => HAB_NAMES[x] + ' ' + hb[k][x]).join('・') || 'なし';
@@ -43,7 +43,7 @@ function statsHtml() {
 /* ---------- トレーニング：録画・再生と、相手のガード後・起き上がりの行動 ---------- */
 const REC = { on: false, buf: [], i: 0 }, REC_MAX = 600;
 let dummyRev = 'none';
-const DUMMY_REV = { none: 'なし', tech: '投げ抜け', dp: '天衝拳', parry: '受け流し（S）', mash: '暴れ（小P）' };
+const DUMMY_REV = { none: 'なし', tech: '投げ抜け', dp: '天衝拳', parry: 'ドライブパリィ（S）', mash: '暴れ（小P）' };
 function recFrame(h) {
   if (!REC.on) return; const f = P1.facing;
   REC.buf.push({ f: f > 0 ? h.r : h.l, b: f > 0 ? h.l : h.r, u: h.u, d: h.d, uE: h.uE, dashF: h.dashF, dashB: h.dashB, P: h.P, K: h.K, S: h.S, T: h.T, RC: h.RC, SP: h.SP, X: h.X, PR: h.PR, PRe: h.PRe, AS: h.AS });
