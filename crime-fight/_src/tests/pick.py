@@ -2,6 +2,7 @@
 # FACE_IMG に顔写真（なければ単色の仮画像を作る）。スクリーンショットは OUT（既定 /tmp）に pick_*.png
 import asyncio, os
 from playwright.async_api import async_playwright
+import sys; sys.path.insert(0,'/tmp/mb'); from serve import serve
 NM = os.environ.get('THREE_DIR', 'node_modules/three/'); OUT = os.environ.get('OUT', '/tmp')
 CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome'); FACE = os.environ.get('FACE_IMG')
 THREE = open(NM + 'build/three.min.js', 'rb').read(); GL = open(NM + 'examples/js/loaders/GLTFLoader.js', 'rb').read()
@@ -9,7 +10,7 @@ MEASURE = """()=>new Promise(res=>{let n=0,ts=[],l=performance.now();
  function f(t){ts.push(t-l);l=t;if(++n<60)requestAnimationFrame(f);else{ts.sort((a,b)=>a-b);res({medianMs:+ts[30].toFixed(1),calls:CF_DEBUG.PIX.calls,faces:CF_DEBUG.PIX.faces.length})}}requestAnimationFrame(f)})"""
 async def run(b, vs, W, H, tag):
   ctx = await b.new_context(viewport={'width': W, 'height': H}, is_mobile=W < 500, has_touch=W < 500, device_scale_factor=2 if W < 500 else 1)
-  pg = await ctx.new_page(); errs = []
+  await serve(ctx); pg = await ctx.new_page(); errs = []
   pg.on('pageerror', lambda e: errs.append('PE ' + str(e)))
   await pg.add_init_script("try{localStorage.setItem('crimeFight.hideHello','1');localStorage.setItem('crimeFight.vs','%s');localStorage.setItem('crimeFight.mode','S')}catch(e){}" % vs)
   await pg.route('**/three.min.js', lambda r: r.fulfill(body=THREE, content_type='application/javascript'))
