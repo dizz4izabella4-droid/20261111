@@ -185,7 +185,43 @@ function analyzeJSON(g, bytes) {
 // three で読み込んだ後に分かること（大きさ・向き・姿勢）
 function analyzeScene(sc) {
   sc.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(sc);
+  // 骨で動かした後の頂点で測る（圧縮・量子化した GLB でも正しい大きさになる）
+  const box = new THREE.Box3(), v = new THREE.Vector3();
+  sc.traverse(o => {
+    if (!o.isMesh) return;
+    const pos = o.geometry.attributes.position; if (!pos) return;
+    if (o.isSkinnedMesh) {
+      // three r128 は量子化（normalized）された値を戻さないので、ここで戻してから骨で動かす
+      const den = (a, x) => {
+        if (!a.normalized) return x;
+        const arr = a.isInterleavedBufferAttribute ? a.data.array : a.array;
+        if (arr instanceof Int8Array) return Math.max(x / 127, -1);
+        if (arr instanceof Uint8Array) return x / 255;
+        if (arr instanceof Int16Array) return Math.max(x / 32767, -1);
+        if (arr instanceof Uint16Array) return x / 65535;
+        return x;
+      };
+      const get = (a, i, c) => den(a, c === 0 ? a.getX(i) : c === 1 ? a.getY(i) : c === 2 ? a.getZ(i) : a.getW(i));
+      const sk = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight;
+      o.skeleton.update();
+      const bm = o.skeleton.boneMatrices, m = new THREE.Matrix4(), base = new THREE.Vector3(), acc = new THREE.Vector3(), t = new THREE.Vector3();
+      const step = Math.max(1, Math.floor(pos.count / 20000));
+      for (let i = 0; i < pos.count; i += step) {
+        base.set(get(pos, i, 0), get(pos, i, 1), get(pos, i, 2)).applyMatrix4(o.bindMatrix);
+        acc.set(0, 0, 0);
+        for (let k = 0; k < 4; k++) {
+          const w = sw ? get(sw, i, k) : 0; if (!w) continue;
+          m.fromArray(bm, (sk.isInterleavedBufferAttribute ? [sk.getX(i), sk.getY(i), sk.getZ(i), sk.getW(i)][k] : sk.array[i * 4 + k]) * 16);
+          acc.addScaledVector(t.copy(base).applyMatrix4(m), w);
+        }
+        box.expandByPoint(acc.applyMatrix4(o.bindMatrixInverse).applyMatrix4(o.matrixWorld));
+      }
+    } else {
+      o.geometry.computeBoundingBox();
+      box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));
+    }
+  });
+  if (box.isEmpty()) box.setFromObject(sc);
   const size = box.getSize(new THREE.Vector3());
   const bones = {};
   sc.traverse(o => { if (o.isBone && !bones[o.name]) bones[o.name] = o; });
