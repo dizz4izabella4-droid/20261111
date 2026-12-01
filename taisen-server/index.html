@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ja">
+<head><script>/*iz-guard v1: ダブルタップ拡大の防止／iPhoneのマナーモードに従う*/try{navigator.audioSession&&(navigator.audioSession.type='ambient')}catch(e){}(function(){try{var s=document.createElement('style');s.textContent='html{-webkit-text-size-adjust:100%}*{touch-action:manipulation}';document.documentElement.appendChild(s);['gesturestart','gesturechange','gestureend','dblclick'].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});}catch(e){}})();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101418">
+<title>対戦サーバー設置（Mac用） | izのおもちゃ箱</title>
+<style>
+  :root { --bg:#101418; --pn:#1a2027; --ln:#2c3640; --tx:#e8edf2; --mu:#8d9aa7; --ac:#4fb3ff; --ok:#3fcf7f; --wa:#ffbf3a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--tx); font:15px/1.7 -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  header { padding:16px 16px 4px; max-width:760px; margin:0 auto; }
+  header h1 { margin:0; font-size:22px; } header h1 span { font-size:12px; color:#04121f; background:var(--ac); border-radius:6px; padding:1px 8px; margin-left:8px; vertical-align:middle; }
+  header p { margin:4px 0 0; color:var(--mu); font-size:13px; }
+  nav { max-width:760px; margin:0 auto; padding:2px 16px; font-size:13px; } nav a { color:var(--ac); }
+  main { max-width:760px; margin:0 auto; padding:8px 12px 48px; display:grid; gap:12px; }
+  section { background:var(--pn); border:1px solid var(--ln); border-radius:12px; padding:12px 16px; }
+  h2 { font-size:16px; margin:0 0 6px; }
+  ol, ul { margin:6px 0; padding-left:1.4em; } li { margin:4px 0; }
+  code { background:#0b0e11; border:1px solid var(--ln); border-radius:5px; padding:0 5px; font:13px ui-monospace, Menlo, monospace; word-break:break-all; }
+  a { color:var(--ac); }
+  .note { color:var(--mu); font-size:13px; }
+  .warn { color:var(--wa); }
+  #notMac { display:none; background:#3a2d10; border:1px solid #6b5217; border-radius:10px; padding:10px 14px; color:#ffe2a0; }
+  .ok { color:var(--ok); }
+  .btn { display:inline-block; background:var(--ac); color:#04121f; font-weight:700; border-radius:9px; padding:9px 16px; text-decoration:none; margin:4px 8px 4px 0; }
+  .btn.sub { background:#2b3540; color:var(--tx); border:1px solid #3c4955; font-weight:400; }
+</style>
+</head>
+<body>
+<header>
+  <h1>対戦サーバー設置<span>Mac専用</span></h1>
+  <p>格闘オンライン（友人とのスマホ対戦）を遊べるようにするための、自宅Macの準備です。<b>スマホ側は何も準備しません</b>（招待URLを開くだけ）。</p>
+</header>
+<nav><a href="../lab-fight/">← 格闘ゲーム制作へ</a></nav>
+<main>
+  <div id="notMac">このページは<b>Mac</b>での作業用です。いま開いている端末はMacではなさそうです。読むだけなら、そのままどうぞ。</div>
+
+  <section>
+    <h2>これは何</h2>
+    <p>自宅のMacを「対戦の受付係」にします。Macが招待URLを発行し、2人のスマホをつなぎます。Tailscale の Funnel で、<b>遊ぶ画面だけ</b>をインターネットに公開します（管理画面はMac本体からしか開けません）。使わないときは止められます。</p>
+  </section>
+
+  <section>
+    <h2>初回の準備（Macだけ・1回だけ）</h2>
+    <ol>
+      <li><b>Node.js（LTS）</b>を入れる：<a href="https://nodejs.org/" target="_blank" rel="noopener">nodejs.org</a></li>
+      <li><b>Tailscale</b> をMacに入れてログイン：<a href="https://tailscale.com/download" target="_blank" rel="noopener">tailscale.com/download</a></li>
+      <li>Tailscale の管理画面で、このMacの <b>Funnel を許可</b>する（初回だけ。<code>tailscale funnel</code> を実行すると許可の案内が出ます）</li>
+      <li>このリポジトリをMacに用意する：下の「入手」から ZIP をダウンロードして展開（または <code>git clone</code>）</li>
+      <li><code>online-fight/server/start.command</code> をダブルクリック
+        <ul><li>「開発元を確認できない」と出たら、<b>右クリック →「開く」</b></li>
+        <li>ターミナルに<b>管理画面のURL</b>（<code>http://localhost:3000/admin#token=…</code>）が出るので、Macのブラウザで開く</li></ul></li>
+      <li>管理画面の「キャラクター」で、キャラ（<code>.fighter.glb</code>、15MB以下）を登録する</li>
+      <li>「ルームを作る」→ 招待URLが自動でコピーされるので、LINEなどで友人に送る</li>
+    </ol>
+    <p class="note">公開URL（招待URLの頭）はTailscaleから自動で入ります。入らないときは、管理画面の「設定」に <code>https://（Macの名前）.（tailnet名）.ts.net</code> を入れて保存します。</p>
+    <a class="btn" href="https://github.com/dizz4izabella4-droid/20261111/archive/refs/heads/main.zip">入手：リポジトリのZIP</a>
+    <a class="btn sub" href="https://github.com/dizz4izabella4-droid/20261111/tree/main/online-fight/server" target="_blank" rel="noopener">server フォルダを見る</a>
+  </section>
+
+  <section>
+    <h2>遊ぶとき（毎回）</h2>
+    <ol>
+      <li>Macを起動（できれば有線LAN）→ <code>start.command</code> をダブルクリック（スリープしないようにします）</li>
+      <li>管理画面でルームを作り、招待URLを友人に送る（期限は既定12時間）</li>
+      <li>友人は、招待URLを開く →「キャラを選ぶ」→「準備OK」。2人とも押すと始まります</li>
+      <li>対戦の様子（回線の状態など）は、管理画面に2秒ごとに出ます</li>
+      <li>終わったら管理画面の「サーバーを止める」。Funnel も止まります</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>キャラを増やす・入れ替える</h2>
+    <p>管理画面の「キャラクター」から登録します。同じIDで登録し直すと版が上がり、友人のスマホは差分だけ取り直します。友人から<b>zip</b>で受け取ったキャラも、管理画面から登録できます（中身は自動で検査されます）。</p>
+  </section>
+
+  <section>
+    <h2>うまくいかないとき</h2>
+    <ul>
+      <li><b>招待URLの頭が空／ローカルのまま</b>：Tailscale にログインしているか、Funnel が許可されているかを確認。管理画面の「設定」に公開URLを手で入れてもOK</li>
+      <li><b>友人がつながらない</b>：直接つなげないときは、自動でMac経由に切り替わって続きます（少し遅れが増えます）</li>
+      <li><b>start.command が開かない</b>：右クリック →「開く」。Node.js が入っているかも確認</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>安全について</h2>
+    <ul>
+      <li>公開するのは遊ぶ画面だけ。キャラ一覧・素材・通信は招待キーが必要です</li>
+      <li>管理画面は「Mac本体から」＋合言葉のときだけ開けます。<b>管理画面のURLは人に送らないでください</b></li>
+      <li>キャラは登録のときに構造・大きさ・不正な中身を検査します</li>
+    </ul>
+    <p class="note warn">実機（Mac・iPhone・Android・別回線）での通しは<b>まだ確認できていません</b>。最初は、近い人と試してください。</p>
+    <p class="note">くわしい仕様・つなぎ目は <code>online-fight/HANDOFF.md</code> にあります。</p>
+  </section>
+</main>
+<script>
+  try { if (!/Mac/i.test(navigator.platform || '') || /iPhone|iPad/.test(navigator.userAgent)) document.getElementById('notMac').style.display = 'block'; } catch (e) {}
+</script>
+</body>
+</html>
