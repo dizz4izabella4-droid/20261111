@@ -17,7 +17,7 @@ function watchHabit(p, op) {
 /* ---------- CPU の読み（S）：癖から次の行動を予想して、それに勝つ行動を選ぶ ---------- */
 const BEATS = { block: 'throw', tech: 'shimmy', attack: 'meaty', jump: 'anti', parry: 'throw', back: 'dash' };
 function readPlan(op, kind, dv) {
-  const h = (op.hab || newHab())[kind], readP = [.2, .5, .8][dv];
+  const h = (op.hab || newHab())[kind], readP = [.1, .3, .55][dv];
   let guess;
   if (Math.random() < readP) { let tot = 0; HAB_OPTS.forEach(k => tot += h[k] + .5); let r = Math.random() * tot; guess = HAB_OPTS.find(k => (r -= h[k] + .5) < 0) || 'block'; }
   else guess = HAB_OPTS[(Math.random() * HAB_OPTS.length) | 0];

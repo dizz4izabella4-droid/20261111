@@ -277,10 +277,12 @@ function renderProj(t) { for (const q of PROJ) { q.m.position.set(q.x, q.y, LANE
 
 /* ---------- CPU ---------- */
 const DIFF = [{ react: .15, think: [24, 40] }, { react: .4, think: [12, 26] }, { react: .7, think: [6, 14] }];
+// G・S は技が速く CPU の反応が強く出すぎるので、反応を下げ、考える間を長くする（T はそのまま）
+const DIFF_GS = [{ react: .08, think: [32, 52] }, { react: .22, think: [18, 34] }, { react: .42, think: [10, 20] }];
 let diff = 1; try { const v = localStorage.getItem('crimeFight.diff'); if (v != null && +v >= 0 && +v <= 2) diff = +v; } catch (e) { }
 function cpuInput(me, op, ai) {
   const dv = typeof ARCADE !== 'undefined' && ARCADE && !ARCADE.challenge ? ARCADE.diff : game.demo ? 1 : diff;
-  const a = ai || game.ai, inp = { l: 0, r: 0, u: 0, d: 0, P: 0, K: 0, S: 0, RC: 0, T: 0, SP: 0, X: 0, PR: 0, PRe: 0, uE: 0, dashF: 0, dashB: 0 }, D = DIFF[dv], G = MODE === 'G';
+  const a = ai || game.ai, inp = { l: 0, r: 0, u: 0, d: 0, P: 0, K: 0, S: 0, RC: 0, T: 0, SP: 0, X: 0, PR: 0, PRe: 0, uE: 0, dashF: 0, dashB: 0 }, D = (MODE === 'T' ? DIFF : DIFF_GS)[dv], G = MODE === 'G';
   const dist = Math.abs(op.x - me.x), f = me.facing, FW = f > 0 ? 'r' : 'l', BK = f > 0 ? 'l' : 'r', rnd = Math.random;
   // 投げ抜け・バースト
   if (me.state === 'thrown') { if (me.sf === (dv === 2 ? 6 : 9) && rnd() < [.12, .3, .55][dv] * (MODE === 'S' ? .3 : 1)) inp.T = 1; return inp; }
@@ -302,8 +304,8 @@ function cpuInput(me, op, ai) {
       else if (PL === 'dash' && op.stun === 1) { inp.dashF = 1; a.hold = { [FW]: 1 }; a.t = 10; a.q = [{ t: 8, b: 'K' }]; me.readT = 50; }
       return inp;
     } else if (op.state !== 'down') a.okiPlan = null;
-    if (((me.state === 'block' && me.stun === 1) || (me.state === 'getup' && me.stun === 1)) && dist < .8 && rnd() < [.12, .25, .4][dv]) { inp.T = 1; return inp; } // 投げ抜けを先に入れる（外れると空振り）
-    if (op.state === 'block' && op.stun === 2 && dist < .9 && me.free() && rnd() < .3 + dv * .15) { // ガードさせたあと：相手のくせを読む
+    if (((me.state === 'block' && me.stun === 1) || (me.state === 'getup' && me.stun === 1)) && dist < .8 && rnd() < [.05, .12, .25][dv]) { inp.T = 1; return inp; } // 投げ抜けを先に入れる（外れると空振り）
+    if (op.state === 'block' && op.stun === 2 && dist < .9 && me.free() && rnd() < .12 + dv * .12) { // ガードさせたあと：相手のくせを読む
       const PL = readPlan(op, 'block', dv); me.readT = 50;
       if (PL === 'throw') { a.q = [{ t: 2, b: 'T' }]; a.t = 6; }
       else if (PL === 'shimmy') { a.hold = { [BK]: 1 }; a.t = 10; a.shimmy = 24; }
@@ -313,14 +315,14 @@ function cpuInput(me, op, ai) {
       return inp;
     }
     if (me.state === 'parry') { if (dist > 1.1 && me.drive >= 2 && rnd() < .08) { inp.PR = 1; inp.dashF = 1; a.pt = 0; a.q = [{ t: 8, b: 'P' }, { t: 14, b: 'P' }]; return inp; } if (a.pt-- > 0) { inp.PR = 1; return inp; } }
-    if (me.state === 'attack' && me.atk && me.atk.hitConfirm && !me.atk.def.sp && me.drive >= 4 && rnd() < .05 * (dv + 1)) { inp.PR = inp.PRe = 1; a.q = [{ t: 12, b: 'K' }]; return inp; } // ドライブラッシュキャンセル
+    if (me.state === 'attack' && me.atk && me.atk.hitConfirm && !me.atk.def.sp && me.drive >= 4 && rnd() < .03 * dv) { inp.PR = inp.PRe = 1; a.q = [{ t: 12, b: 'K' }]; return inp; } // ドライブラッシュキャンセル
 
     if (me.free() && op.state === 'attack' && op.atk && op.atk.f === 2 && dist < 1.4 && !me.burnout && rnd() < D.react * .3) { inp.PR = inp.PRe = 1; a.pt = 14; a.t = 0; a.q = []; return inp; }
     if (me.state === 'block' && me.drive >= 4 && rnd() < .01 * (dv + 1)) { inp.RC = 1; return inp; }
     if (me.free() && me.drive >= 3 && dist > .9 && dist < 1.8 && rnd() < .006 * (dv + 1)) { inp.RC = 1; return inp; }
-    if (me.state === 'attack' && me.atk && me.atk.hitConfirm && me.sa >= 1 && rnd() < .08) { inp.X = 1; if (me.sa >= 3 && rnd() < .5) inp.d = 1; return inp; }
+    if (me.state === 'attack' && me.atk && me.atk.hitConfirm && me.sa >= 1 && rnd() < .03 + dv * .025) { inp.X = 1; if (me.sa >= 3 && rnd() < .5) inp.d = 1; return inp; }
   }
-  if (G && me.state === 'hit' && me.burst >= 100 && me.combo >= 3 && rnd() < [.01, .03, .06][dv]) { inp.RC = 1; return inp; }
+  if (G && me.state === 'hit' && me.burst >= 100 && me.combo >= 3 && rnd() < [.005, .015, .04][dv]) { inp.RC = 1; return inp; }
   // 相手の出だしに反応
   if (op.state === 'attack' && op.atk && op.atk.f === 1 && op.atk.def.hits[0] && dist < op.atk.def.hits[0].reach + .6 && rnd() < D.react) {
     const h = op.atk.def.hits[0].h; a.hold = h === 'low' ? { d: 1, [BK]: 1 } : (!G && h === 'high' && rnd() < .5) ? { d: 1 } : { [BK]: 1 }; a.t = op.atk.def.hits[0].st + op.atk.def.hits[0].act + 3; a.q = [];
@@ -487,20 +489,25 @@ function updateCamera() {
   cam.position.copy(camPos); if (shake > 0) { cam.position.x += (Math.random() - .5) * shake; cam.position.y += (Math.random() - .5) * shake; shake *= .85; if (shake < .002) shake = 0; }
   cam.lookAt(camLook);
 }
+// HUD は毎フレーム呼ばれるので、要素は覚えておき、値が変わったときだけ書き換える（軽くするため）
+const HUD_EL = {}, $h = id => HUD_EL[id] || (HUD_EL[id] = $(id));
+const hw = (e, v) => { v = (Math.round(v * 10) / 10) + '%'; if (e._w !== v) { e._w = v; e.style.width = v; } };
+const hc = (e, c, on) => { on = !!on; if (e['_c' + c] !== on) { e['_c' + c] = on; e.classList.toggle(c, on); } };
+const htx = (e, s, html) => { s = String(s); if (e._t !== s) { e._t = s; if (html) e.innerHTML = s; else e.textContent = s; } };
 function drawHud() {
   if (!P1) return;
   [[P1, 'h1', 'd1', 't1', 'c1', 'b1', 'v1', 's1'], [P2, 'h2', 'd2', 't2', 'c2', 'b2', 'v2', 's2']].forEach(([p, h, d, t, c, bu, dv, sv]) => {
-    if (MODE === 'S') { const e = $(dv); e.classList.toggle('low', !p.burnout && p.drive < 1.5); e.firstChild.style.width = (p.drive / SF_DRIVE * 100) + '%'; e.classList.toggle('out', !!p.burnout); const sa = $(sv); sa.firstChild.style.width = ((p.sa || 0) / SF_SA * 100) + '%'; sa.lastChild.textContent = 'SA ' + Math.floor(p.sa || 0); }
-    $(bu).style.width = p.burst + '%'; $(bu).classList.toggle('full', p.burst >= 100);
-    $(h).style.width = p.hp + '%'; if (p.shownHp > p.hp && !(p.state === 'hit' || p.state === 'down')) p.shownHp = Math.max(p.hp, p.shownHp - .6); else if (p.shownHp < p.hp) p.shownHp = p.hp;
-    $(h.replace('h', 'r')).style.width = Math.min(100, p.hp + (p.white || 0)) + '%'; $(d).style.width = p.shownHp + '%'; $(h).classList.toggle('low', p.hp <= 25); $(h).classList.toggle('rage', !!p.rage && MODE === 'T');
-    $(t).style.width = p.tension + '%'; $(t).classList.toggle('full', p.tension >= 100); $(t).classList.toggle('half', p.tension >= 50);
-    const other = p === P1 ? P2 : P1, ce = $(c);
-    if (other.combo >= 2) { ce.innerHTML = '<b>' + other.combo + '</b><em>HITS</em><small>' + other.comboDmg + ' ダメージ' + (other.lastPr != null && other.lastPr < .999 ? '　補正 ' + Math.round(other.lastPr * 100) + '%' : '') + '</small>'; ce.className = 'combo on'; } else if (ce.className === 'combo on' && other.combo === 0) ce.className = 'combo';
+    if (MODE === 'S') { const e = $h(dv); hc(e, 'low', !p.burnout && p.drive < 1.5); hw(e.firstChild, p.drive / SF_DRIVE * 100); hc(e, 'out', p.burnout); const sa = $h(sv); hw(sa.firstChild, (p.sa || 0) / SF_SA * 100); htx(sa.lastChild, 'SA ' + Math.floor(p.sa || 0)); }
+    hw($h(bu), p.burst); hc($h(bu), 'full', p.burst >= 100);
+    hw($h(h), p.hp); if (p.shownHp > p.hp && !(p.state === 'hit' || p.state === 'down')) p.shownHp = Math.max(p.hp, p.shownHp - .6); else if (p.shownHp < p.hp) p.shownHp = p.hp;
+    hw($h(h.replace('h', 'r')), Math.min(100, p.hp + (p.white || 0))); hw($h(d), p.shownHp); hc($h(h), 'low', p.hp <= 25); hc($h(h), 'rage', !!p.rage && MODE === 'T');
+    hw($h(t), p.tension); hc($h(t), 'full', p.tension >= 100); hc($h(t), 'half', p.tension >= 50);
+    const other = p === P1 ? P2 : P1, ce = $h(c);
+    if (other.combo >= 2) { htx(ce, '<b>' + other.combo + '</b><em>HITS</em><small>' + other.comboDmg + ' ダメージ' + (other.lastPr != null && other.lastPr < .999 ? '　補正 ' + Math.round(other.lastPr * 100) + '%' : '') + '</small>', true); ce.className = 'combo on'; } else if (ce.className === 'combo on' && other.combo === 0) ce.className = 'combo';
   });
-  $('timer').textContent = game.mode === 'training' ? '∞' : Math.max(0, game.time | 0);
-  $('bRC').classList.toggle('ready', P1.tension >= 50 || (P1.burst >= 100 && (P1.state === 'hit' || P1.state === 'block')) || (MODE === 'T' && P1.rage && !P1.rageUsed));
-  document.body.classList.toggle('p1rage', MODE === 'T' && !!P1.rage && !P1.rageUsed);
+  htx($h('timer'), game.mode === 'training' ? '∞' : Math.max(0, game.time | 0));
+  hc($h('bRC'), 'ready', P1.tension >= 50 || (P1.burst >= 100 && (P1.state === 'hit' || P1.state === 'block')) || (MODE === 'T' && P1.rage && !P1.rageUsed));
+  hc(document.body, 'p1rage', MODE === 'T' && !!P1.rage && !P1.rageUsed);
   renderProj(performance.now() / 1000);
   if (game.mode === 'training') drawTraining();
   if (game.mode === 'training' && game.lastHit) { const l = game.lastHit; const adv = l.adv == null ? '' : typeof l.adv === 'string' ? '　' + l.adv : '　' + (l.adv >= 0 ? '+' : '') + l.adv + 'F（' + (l.adv > 0 ? '攻め側が有利' : l.adv < 0 ? '攻め側が不利' : '五分') + '）';

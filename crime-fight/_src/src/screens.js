@@ -289,7 +289,6 @@ function frame(now) {
   else if (P1 && P1.update) { acc += dt; while (acc >= DT) { acc -= DT; P1.sf++; if (P2.update) P2.sf++; } }
   if (P1) { P1.render(); P2.render(); }
   for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.userData.t += dt; const t = s.userData.t / s.userData.life; s.scale.set(s.userData.s * (.5 + t) * (s.userData.flip || 1), s.userData.s * (.5 + t), 1); s.material.opacity = 1 - t; if (t >= 1) { S.remove(s); s.material.dispose(); sparks.splice(i, 1); } }
-  { const pa = dust.geometry.attributes.position; for (let i = 0; i < pa.count; i += 3) { pa.setY(i, pa.getY(i) + .0006); if (pa.getY(i) > 3) pa.setY(i, .1); } pa.needsUpdate = true; }
   if (viewObj && game.mode === 'weigh') viewObj.rotation.y += dt * .3;
   updateCamera(); if (P1 && P1.update && game.mode !== 'entry') drawHud(); R.render(S, cam);
 }
