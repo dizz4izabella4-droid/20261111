@@ -168,7 +168,8 @@ SCREENS.training = async () => {
   const e1 = await freshEntry(ENT.p1), e2 = await sampleEntry('練習相手'); e2.moves = [null, null, null].map((_, i) => ENT.p2 ? ENT.p2.moves[i] : null);
   clearPlay(); screen('play'); startTraining(e1, e2); document.body.classList.add('training'); drawDummy(); drawSlots(); $('trInfo').textContent = '技を当てると、ここにダメージが出ます';
 };
-function drawDummy() { $('dummy').innerHTML = '相手：' + Object.entries(DUMMY).filter(([k]) => k !== 'parry' || MODE === 'S').map(([k, v]) => '<button data-k="' + k + '" class="' + (k === dummyMode ? 'sel' : '') + '">' + v + '</button>').join(''); $('dummy').querySelectorAll('button').forEach(b => b.onclick = () => { dummyMode = b.dataset.k; drawDummy(); }); }
+function drawRev() { $('dummyRev').innerHTML = 'ガード後・起き上がりに：' + Object.entries(DUMMY_REV).filter(([k]) => k !== 'parry' || MODE === 'S').map(([k, v]) => '<button data-k="' + k + '" class="' + (k === dummyRev ? 'sel' : '') + '">' + v + '</button>').join(''); $('dummyRev').querySelectorAll('button').forEach(b => b.onclick = () => { dummyRev = b.dataset.k; drawRev(); }); }
+function drawDummy() { drawRev(); drawRec(); $('dummy').innerHTML = '相手：' + Object.entries(DUMMY).filter(([k]) => k !== 'parry' || MODE === 'S').map(([k, v]) => '<button data-k="' + k + '" class="' + (k === dummyMode ? 'sel' : '') + '">' + v + '</button>').join(''); $('dummy').querySelectorAll('button').forEach(b => b.onclick = () => { dummyMode = b.dataset.k; drawDummy(); }); }
 function drawSlots() {
   const e = ENT.p1;
   $('slots').innerHTML = [0, 1, 2, 3, 4, 5].map(i => { const m = slotMove(e, i), d = P1 && (i < 3 ? P1.moves[i] : P1.spMoves[i - 3]);
@@ -229,6 +230,7 @@ $('xTitle').onclick = () => { $('ov-exit').classList.remove('on'); SCREENS.title
 SCREENS.result = (w) => {
   $('rTitle').textContent = VS2 ? (w === P1 ? '1P WIN' : w === P2 ? '2P WIN' : 'DRAW') : w === P1 ? 'YOU WIN' : w === P2 ? 'YOU LOSE' : 'DRAW';
   $('rSub').textContent = (w ? w.name + ' の勝利' : '引き分け') + '（' + game.wins[0] + ' - ' + game.wins[1] + '）';
+  $('rStats').innerHTML = statsHtml();
   $('ov-result').classList.add('on');
 };
 $('again').onclick = async () => { $('ov-result').classList.remove('on'); const e1 = await freshEntry(ENT.p1), e2 = await freshEntry(ENT.p2); clearPlay(); screen('play'); startMatch(e1, e2); };
@@ -260,7 +262,7 @@ const NM_KEY = { jab: 'J', cross: 'J→J', fkick: 'K（J→Kでも）', hkick: '
 const SYS = {
   T: [['レイジ', '体力25%以下', '攻撃力アップ'], ['起死回生', 'レイジ中に Space（1回）', '無敵の大技'], ['壁やられ', '壁際で強い攻撃', '壁に張り付いてよろける'], ['受け身', 'ダウン中に J／K', 'すぐ起き上がる']],
   G: [['ガトリング', 'J→K→L の順', '当たったら次の技につながる'], ['ジャンプキャンセル', 'K・↓Kが当たったら ↑', '追いかけて空中コンボ'], ['ロマンキャンセル', 'テンション50%で Space', '技の隙を消す'], ['覚醒必殺技', 'テンション100%で Space', '技1を強化して出す'], ['バースト', '食らい中・ガード中に Space（青ゲージ満タン）', '相手を吹き飛ばす'], ['空中ダッシュ・二段ジャンプ', '空中で →→ ／ ↑', '']],
-  S: [['剛撃', 'Space（気迫1）', '2発まで耐えて突っ込む。壁際・カウンターでクラッシュ'], ['受け流し', 'H 長押し（気迫0.5＋α）', '攻撃をさばく。押した直後は見切り（反撃は半分）'], ['踏み込み', '受け流し中に →→（気迫1）／技が当たったら H（気迫3）', '一気に詰める。次の技が有利に'], ['強化技', '必殺技をすばやく2回（気迫2）', '強い版の必殺技'], ['切り返し', 'ガード中に Space（気迫2）', '相手を押し返す'], ['息切れ', '気迫0', '気迫の行動ができず、ガードでも削られる'], ['奥義', 'Y／→＋Y／↓＋Y（奥義1〜3）', '壱・弐・参。体力25%以下の参は極み'], ['起き上がり', 'ダウン中に J／K ／ ←', 'その場／後ろ受け身']],
+  S: [['剛撃', 'Space（気迫1）', '2発まで耐えて突っ込む。壁際・カウンターでクラッシュ'], ['受け流し', 'H 長押し（気迫0.5＋α）', '攻撃をさばく。押した直後は見切り（反撃は半分）'], ['踏み込み', '受け流し中に →→（気迫1）／技が当たったら H（気迫3）', '一気に詰める。次の技が有利に'], ['強化技', '必殺技をすばやく2回（気迫2）', '強い版の必殺技'], ['切り返し', 'ガード中に Space（気迫2）', '相手を押し返す'], ['息切れ', '気迫0', '気迫の行動ができず、ガードでも削られる'], ['奥義', 'Y／→＋Y／↓＋Y（奥義1〜3）', '壱・弐・参。体力25%以下の参は極み'], ['起き上がり', 'ダウン中に J／K ／ ←', 'その場／後ろ受け身。起き上がった瞬間から当たる'], ['モダン操作', '必殺技ボタン（I・O・P）', 'ボタン1つで出すと威力8割、コマンドなら満額'], ['アシスト', 'Shift を押しながら J／K／↓J を連打', '小P→小P→旋風二段脚→奥義・弐（ゲージがあれば）／大K→天衝拳／しゃがみ小P→しゃがみ小P→裂空弾。威力8割'], ['投げ抜け', 'つかまれた直後7F以内に投げ', '見てからは間に合わない。先に入れて空振りすると PUNISH COUNTER'], ['重ね', '起き上がりに攻撃判定の後半を当てる', '後半ほど有利が増える（最大+6F）']],
 };
 function openMoves() {
   const NMs = NORMALS[MODE], SP = SPECIALS[MODE], e = ENT.p1 || {}, row = (a, b, c) => '<tr><th>' + esc(a) + '</th><td>' + esc(b) + '</td><td>' + esc(c || '') + '</td></tr>';

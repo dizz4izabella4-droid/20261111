@@ -60,6 +60,7 @@ async function nextStage() {
   const [e1, e2] = await Promise.all([freshEntry(ENT.p1), stageEntry(st), sleep(2600)]);
   if (ARCADE !== A || game.mode !== 'vs') return;
   screen('play'); startMatch(e1, e2);
+  if (A.hab) P1.hab = A.hab; else A.hab = P1.hab = newHab(); // CPU は勝ち抜きのあいだ 1P のくせを覚えている
 }
 
 const ARC = {

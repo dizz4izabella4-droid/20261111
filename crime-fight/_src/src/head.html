@@ -28,6 +28,7 @@ body.scr-play.touch #touch{display:block}body.scr-play.portrait #rot{display:blo
 .bar i{position:absolute;top:0;bottom:0;right:0;width:100%}
 .bar .dmg{background:var(--red)}.bar .cur.rage{background:linear-gradient(#ff7a6b,#c8201e)!important;animation:glow .35s infinite alternate}.bar .cur{background:linear-gradient(#fff6b0 0%,#ffd23c 38%,#e59a00 100%)}.bar .cur.low{background:linear-gradient(#ff9a6b,#e5482a)}
 .p2 .bar i,.p2 .tbar i{left:0;right:auto}.p2 .nm,.p2 .wins{text-align:right}
+.side{position:relative}.cost{position:absolute;top:52px;font-size:15px;font-weight:900;color:#ff6b4b;text-shadow:0 1px 3px #000;animation:cost .9s ease-out forwards;pointer-events:none}.p1 .cost{right:8px}.p2 .cost{left:8px}@keyframes cost{0%{transform:translateY(0);opacity:1}100%{transform:translateY(14px);opacity:0}}
 .tbar{display:none;position:relative;height:7px;margin-top:4px;background:rgba(0,0,0,.5);border:1px solid #9cc8ff;transform:skewX(-14deg);overflow:hidden}
 body.modeG .tbar{display:block}
 .dbar{display:none;position:relative;height:8px;margin-top:4px;background:rgba(0,0,0,.55);border:1px solid #9cff6a;transform:skewX(-14deg);overflow:hidden}body.modeS .dbar{display:block}
@@ -124,7 +125,7 @@ body.demo #demo{display:block}body.demo #quit,body.demo #touch{display:none!impo
 #bP{left:0;bottom:8px;background:rgba(214,72,52,.72)}#bK{left:64px;bottom:72px;background:rgba(52,118,214,.72)}#bS{right:0;bottom:8px;background:rgba(230,170,20,.8)}
 #bRC{right:0;top:0;width:54px!important;height:54px!important;font-size:12px!important;background:rgba(120,120,120,.5);display:none}
 body.modeG #bRC,body.modeS #bRC{display:block}body.modeS #bRC{background:rgba(70,170,60,.8)}
-#bPR,#bSA{display:none}body.modeS #bPR,body.modeS #bSA{display:block}#spBtns #bPR{background:rgba(40,190,140,.8)}#spBtns #bSA{background:rgba(220,170,20,.85);color:#1e1608}body.p1rage #bRC{display:block;background:rgba(220,30,30,.85)}
+#bPR,#bSA,#bAS{display:none}body.modeS #bPR,body.modeS #bSA,body.modeS #bAS{display:block}#spBtns #bAS{background:rgba(90,90,200,.8);font-size:11px}#spBtns #bPR{background:rgba(40,190,140,.8)}#spBtns #bSA{background:rgba(220,170,20,.85);color:#1e1608}body.p1rage #bRC{display:block;background:rgba(220,30,30,.85)}
 #bT{left:0;top:0;width:54px!important;height:54px!important;font-size:12px!important;background:rgba(150,80,200,.72)}#bRC.ready{background:rgba(255,60,100,.8)}
 #spBtns{position:fixed;right:calc(env(safe-area-inset-right,0px) + 16px);bottom:calc(env(safe-area-inset-bottom,0px) + 194px);display:flex;gap:6px;touch-action:none}
 #spBtns button{width:60px;height:40px;border-radius:20px;padding:0;font-size:13px;font-weight:900;color:#fff;border:2px solid rgba(255,255,255,.7);background:rgba(40,150,120,.75);touch-action:none;box-shadow:0 2px 8px rgba(0,0,0,.4)}#spBtns button:nth-child(2){background:rgba(200,110,30,.8)}#spBtns button:nth-child(3){background:rgba(120,70,200,.75)}
@@ -134,7 +135,9 @@ body.modeG #bRC,body.modeS #bRC{display:block}body.modeS #bRC{background:rgba(70
 #trPanel{position:fixed;left:50%;transform:translateX(-50%);top:84px;width:min(560px,94vw);pointer-events:none}
 #trPanel>*{pointer-events:auto}
 #trTop{display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:var(--panel);padding:6px 8px;border-left:4px solid var(--gold);font-size:12px}
-#trTop button{padding:4px 8px;font-size:12px}#dummy{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+#trTop button{padding:4px 8px;font-size:12px}#dummy,#dummyRev{display:flex;gap:4px;align-items:center;flex-wrap:wrap}#dummyRev{flex-basis:100%}
+#rStats table{width:100%;border-collapse:collapse;font-size:12.5px;margin:6px 0 10px}#rStats th,#rStats td{padding:3px 6px;border-bottom:1px solid #3a332a;text-align:center}#rStats td:first-child{text-align:left;color:var(--dim)}#rStats th{color:var(--gold)}
+.habit{font-size:12px;color:var(--dim);text-align:left;line-height:1.6;margin:0 0 10px}.habit b{color:#fff}
 #trInfo{flex-basis:100%;color:var(--dim);font-size:12px;min-height:1.3em}
 #fmWrap{margin-top:4px;background:var(--panel);padding:4px 6px}#fmeter{width:100%;height:30px;display:block}#fmInfo{font-size:10.5px;color:var(--dim);margin-top:2px}
 #inLog{display:none;position:fixed;left:max(10px,env(safe-area-inset-left,0px));top:230px;font-family:"Courier New",monospace;font-size:13px;pointer-events:none}body.scr-play.training #inLog{display:block}
@@ -214,11 +217,11 @@ a.back{color:var(--dim);font-size:12px}
 <div class="sabar" id="s1"><i></i><b></b></div><div class="sabar" id="s2"><i></i><b></b></div><div id="inLog"></div><div class="bns" id="bn1"></div><div class="bns" id="bn2"></div><div id="cutin"></div><div id="flash"></div><div id="score"></div><div id="tally"></div><div id="demo"><span class="blink">DEMO PLAY ・ PRESS START</span></div>
 <div id="msg"></div><div id="sub"></div><div id="pop"></div>
 <div class="combo" id="c1"></div><div class="combo" id="c2"></div><div class="mv" id="mv1"></div><div class="mv" id="mv2"></div>
-<div id="touch"><div id="pad"><div id="knob"></div></div><div id="btns"><button id="bP">パンチ</button><button id="bK">キック</button><button id="bS">技</button><button id="bT">投げ</button><button id="bRC">RC</button></div><div id="spBtns"><button id="bA">裂空</button><button id="bB">天衝</button><button id="bC">旋風</button><button id="bPR">受流</button><button id="bSA">奥義</button></div></div>
+<div id="touch"><div id="pad"><div id="knob"></div></div><div id="btns"><button id="bP">パンチ</button><button id="bK">キック</button><button id="bS">技</button><button id="bT">投げ</button><button id="bRC">RC</button></div><div id="spBtns"><button id="bA">裂空</button><button id="bB">天衝</button><button id="bC">旋風</button><button id="bAS">アシスト</button><button id="bPR">受流</button><button id="bSA">奥義</button></div></div>
 <div id="rot">横向きにすると広く見えます</div>
 
 <div id="trPanel">
- <div id="trTop"><b style="color:var(--gold)">トレーニング</b><div id="dummy"></div><button id="trGauge">ゲージ</button><button id="trReset">位置リセット</button><button onclick="document.getElementById('trPanel').classList.toggle('open')">技の登録</button><button id="trExit">トレーニングを出る</button><div id="trInfo"></div></div>
+ <div id="trTop"><b style="color:var(--gold)">トレーニング</b><div id="dummy"></div><div id="dummyRev"></div><button id="trGauge">ゲージ</button><button id="trRec">録画</button><button id="trReset">位置リセット</button><button onclick="document.getElementById('trPanel').classList.toggle('open')">技の登録</button><button id="trExit">トレーニングを出る</button><div id="trInfo"></div></div>
  <div id="fmWrap"><canvas id="fmeter" width="560" height="30"></canvas><div id="fmInfo"></div></div><div id="slotsWrap"><div id="slots"></div><p class="how" style="margin:6px 0 0">「モーション」で撮った動き（JSON・dizz-mocap-v1）を3秒まで使えます。手先・足先が前へ速く伸びきった瞬間が当たりになります。</p></div>
 </div>
 <input type="file" id="fm" accept=".json,application/json" hidden>
@@ -251,7 +254,7 @@ a.back{color:var(--dim);font-size:12px}
  <p class="how">アーケード：6人（取り込んだ相手がいれば7人）と勝ち抜き戦。だんだん強くなります。途中で<b>2キー</b>（または2台目のゲームパッドのSTART）を押すと、2Pが<b>乱入</b>できます（乱入中のキーは2人対戦と同じ）。</p>
  <p class="how" id="howT"><b>T</b>：←→移動（下がるとガード）／↓しゃがみ／↑ジャンプ／<b>J</b>パンチ <b>K</b>キック <b>L</b>技（→＋L・↓＋Lで技2・技3）／<b>J＋K同時</b>（または<b>U</b>）で投げ（←を押しながらで後ろ投げ。つかまれたら投げを入れて投げ抜け）／→→ダッシュ中にJ・Kでダッシュ攻撃。パンチ→パンチ→キックでつながる。しゃがむと上段をかわせ、跳ぶと足払いをかわせる。<br><b>必殺技</b>：<b>I</b> 裂空弾／<b>O</b> 天衝拳（出だし無敵）／<b>P</b> 旋風二段脚（ボタン1つで出る。コマンドなら ↓↘→＋J／→↓↘＋J／↓↙←＋K でも出る）。通常技が当たったら必殺技でキャンセルできる。当たる直前に←を入れると<b>ジャストガード</b>。体力25%以下で<b>レイジ</b>（攻撃力アップ、Spaceで起死回生1回）。壁際の強い攻撃で<b>壁やられ</b>。ダウン中にJかKで<b>受け身</b>。</p>
  <p class="how" id="howG"><b>G</b>：→→ダッシュ、←←バックステップ、空中で↑二段ジャンプ・→→空中ダッシュ。<b>J</b>P→<b>K</b>K→<b>L</b>技の順につながる（ガトリング）。Kを当てると浮く→↑で追いかけて空中コンボ。<b>Space</b>：テンション50%でロマンキャンセル、100%で覚醒必殺技。食らっている間・ガード中は、青いゲージが満タンならバースト（相手を吹き飛ばす）。投げ・ダッシュ攻撃・必殺技・ジャストガードはTと同じ。</p>
- <p class="how" id="howS"><b>S</b>：J小P K大K（↓で、しゃがみ技）、→→ダッシュ・←←バックステップ。必殺技は I・O・P（またはコマンド）、すばやく2回押すと<b>強化技</b>（気迫2本）。緑の<b>気迫ゲージ</b>（6本）：<b>Space＝剛撃</b>（2発まで耐えて突っ込む。壁際・カウンターでよろけ）、<b>H長押し＝受け流し</b>（押した直後は見切り）、受け流し中に→→で<b>踏み込み</b>、技が当たったあとHで踏み込みキャンセル（3本）、ガード中にSpaceで<b>切り返し</b>（2本）。0本になると<b>息切れ</b>（ガードでも削られる）。黄色の<b>奥義ゲージ</b>（3本）：<b>Y＝壱</b>、→＋Y＝弐、↓＋Y＝参（体力25%以下は極み）。技の隙に当てると PUNISH COUNTER。</p>
+ <p class="how" id="howS"><b>S</b>：J小P K大K（↓で、しゃがみ技）、→→ダッシュ・←←バックステップ。必殺技は I・O・P（またはコマンド）、すばやく2回押すと<b>強化技</b>（気迫2本）。緑の<b>気迫ゲージ</b>（6本）：<b>Space＝剛撃</b>（2発まで耐えて突っ込む。壁際・カウンターでよろけ）、<b>H長押し＝受け流し</b>（押した直後は見切り）、受け流し中に→→で<b>踏み込み</b>、技が当たったあとHで踏み込みキャンセル（3本）、ガード中にSpaceで<b>切り返し</b>（2本）。0本になると<b>息切れ</b>（ガードでも削られ、ガードの硬直も長くなる）。必殺技はボタン1つ（モダン）だと威力8割、コマンドなら満額。投げ抜けはつかまれた直後だけ（先に投げを入れておく。空振りは PUNISH COUNTER）。起き上がりは無敵が切れた瞬間から当たる。黄色の<b>奥義ゲージ</b>（3本）：<b>Y＝壱</b>、→＋Y＝弐、↓＋Y＝参（体力25%以下は極み）。<b>Shift</b>を押しながら J／K／↓J を連打で<b>アシスト</b>（自動の連続技、威力8割）。CPU はあなたの起き上がり・ガード後のくせを読んできます（強いほどよく読む）。技の隙に当てると PUNISH COUNTER。</p>
  <p class="how" id="how2"><b>2人対戦</b>：1P＝<b>WASD</b>移動、<b>F</b>パンチ <b>G</b>キック <b>H</b>技 <b>T</b>投げ <b>R</b>RC（Sは剛撃） <b>V/B/N</b>必殺技 <b>E</b>受け流し <b>Q</b>奥義（S）／2P＝<b>矢印</b>移動、<b>J</b>パンチ <b>K</b>キック <b>L</b>技 <b>I</b>投げ <b>O</b>RC（Sは剛撃） <b>M/,/.</b>必殺技 <b>U</b>受け流し <b>P</b>奥義（S）。ゲームパッドもつなげば使えます（□P ×K △技 ○投げ R1 RC、L1 裂空弾 L2 天衝拳 R2 旋風二段脚）。スマホの画面ボタンは1Pだけです。</p>
  <p class="how">キャラは「３Dキャラクター制作」「スペアボディ」で書き出したGLB。取り込むと計量があり、<b>15kg（15MB）以下</b>にすると参戦できます。技はトレーニングで、「モーション」で撮った動きから3つまで覚えられます。キャラと技は1つのファイル（.fighter.glb）にまとまります。</p>
 </div></div>
@@ -267,7 +270,7 @@ a.back{color:var(--dim);font-size:12px}
 </div></div>
 
 <div id="ov-entry" class="ov"><div id="eTitle"><div id="eName"></div><div id="eKg"></div></div><div id="eBtns"><button id="eFight">すぐ対戦</button><button id="eTrain">トレーニング</button></div></div>
-<div id="ov-result" class="ov"><div class="card"><h1 id="rTitle"></h1><p id="rSub" style="margin:8px 0 4px;color:var(--dim)"></p><button class="big" id="again">もう一度</button><div class="two"><button id="toTrain">トレーニング</button><button id="toTitle">タイトルへ</button></div></div></div>
+<div id="ov-result" class="ov"><div class="card"><h1 id="rTitle"></h1><p id="rSub" style="margin:8px 0 4px;color:var(--dim)"></p><div id="rStats"></div><button class="big" id="again">もう一度</button><div class="two"><button id="toTrain">トレーニング</button><button id="toTitle">タイトルへ</button></div></div></div>
 <div id="ov-vs" class="ov"><div class="vsn" id="vsN1"></div><div id="vsVS">VS</div><div class="vsn" id="vsN2"></div><div id="vsStage"></div><div id="vsSub"></div></div>
 <div id="ov-cont" class="ov"><div id="cTitle">CONTINUE?</div><div id="cN">10</div><div id="cScore"></div><div id="cHow">画面をタップ／どれかのキーで、もう一度この相手から</div><button id="cQuit">あきらめる</button></div>
 <div id="ov-clear" class="ov"><h1>ALL CLEAR</h1><p id="clSub"></p></div>

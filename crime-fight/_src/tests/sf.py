@@ -38,6 +38,12 @@ CASES = [
   ('奥義・壱（飛び道具）', 0, 2.4, [[1, '', 'X'], [80, '']], 'P1.sa=1'),
   ('起き上がり：ダウン中にPでその場', 0, .7, [[1, 'd', 'K'], [30, ''], [1, '', '', '', 'P'], [20, '']], ''),
   ('起き上がり：ダウン中に後ろで後ろ受け身', 0, .7, [[1, 'd', 'K'], [30, ''], [6, '', '', 'r'], [20, '']], ''),
+  ('投げ抜け：つかまれてすぐ（7F以内）なら抜けられる', 0, .7, [[1, '', 'T'], [6, ''], [1, '', '', '', 'T'], [30, '']], ''),
+  ('投げ抜け：遅い（10F後）と間に合わない', 0, .7, [[1, '', 'T'], [16, ''], [1, '', '', '', 'T'], [40, '']], ''),
+  ('投げの空振りを大Kで狩ると PUNISH COUNTER', 0, 1.0, [[1, '', '', '', 'T'], [10, ''], [1, '', 'K'], [30, '']], ''),
+  ('投げの出だしを小Pでつぶすと COUNTER', 0, .7, [[1, '', 'P', '', 'T'], [20, '']], ''),
+  ('モダン：ボタン1つの裂空弾は8割', 0, 2.4, [[1, '', 'A'], [70, '']], ''),
+  ('コマンドの裂空弾は満額', 0, 2.4, [[2, 'd'], [2, 'dr'], [1, 'r', 'P'], [70, '']], ''),
   ('足払いの隙に当てると PUNISH COUNTER', 0, .75, [[1, '', 'P'], [20, '']], 'P2.startAtk(P2.normals().dK);P2.atk.f=17'),
 ]
 async def main():
@@ -54,6 +60,30 @@ async def main():
     for name, x1, x2, seq, prep in CASES:
       r = await pg.evaluate(RUN, ['fight', x1, x2, seq, prep + ';P1.drive=P2.drive>.5||P2.burnout?P1.drive:6;'])
       print('==', name); print('  ', ' → '.join(r['seen'])); print('   1P', r['p1'], r['p1x'], '／2P', r['p2'], r['p2x'], '表示:', r['pop'])
+    r = await pg.evaluate(RUN, ['fight', 0, 1.1, [[1, '', 'RC'], [3, '']], ''])
+    print('== 気迫の使用量表示:', await pg.evaluate("[...document.querySelectorAll('.cost')].map(e=>e.textContent)"))
+    # 重ね・息切れ中のガード・ダウンの有利（トレーニングの表示で比べる）
+    await pg.evaluate("()=>{CF_DEBUG.game.mode='fight'}"); await pg.click('#quit'); await pg.click('#pzQuit'); await pg.click('#train'); await pg.wait_for_function('CF_DEBUG.P1 && CF_DEBUG.game.mode=="training"', timeout=90000)
+    adv = "CF_DEBUG.game.lastHit && CF_DEBUG.game.lastHit.adv"
+    await pg.evaluate("()=>CF_DEBUG.setDummy('stand')")
+    await pg.evaluate(RUN, ['training', 0, .7, [[1, '', 'K'], [30, '']], '']); a1 = await pg.evaluate(adv)
+    await pg.evaluate(RUN, ['training', 0, .7, [[1, '', 'K'], [30, '']], 'P2.state="getup";P2.stun=12;P2.inv=12']); a2 = await pg.evaluate(adv)
+    print('== 重ね：ふつうの大K', a1, '／起き上がりに重ねた大K', a2)
+    await pg.evaluate("()=>CF_DEBUG.setDummy('guard')")
+    await pg.evaluate(RUN, ['training', 0, .55, [[1, '', 'P'], [30, '']], '']); b1 = await pg.evaluate(adv)
+    await pg.evaluate(RUN, ['training', 0, .55, [[1, '', 'P'], [30, '']], 'P2.drive=0;P2.burnout=true']); b2 = await pg.evaluate(adv)
+    print('== 息切れ：ふつうのガード', b1, '／息切れ中のガード', b2)
+    await pg.evaluate("()=>CF_DEBUG.setDummy('stand')")
+    await pg.evaluate(RUN, ['training', 0, .7, [[1, 'd', 'K'], [30, '']], '']); print('== ダウンの有利:', await pg.evaluate(adv))
+    await pg.evaluate("()=>{CF_DEBUG.game.mode='training'}"); await pg.click('#quit'); await pg.click('#pzQuit'); await pg.click('#xTitle')
+    # CPU 同士（デモ）で S の行動を数える
+    await pg.evaluate("()=>CF_DEBUG.arcade.demo()"); await pg.wait_for_function("CF_DEBUG.game.demo===true", timeout=60000)
+    cnt = await pg.evaluate('''()=>{const D=CF_DEBUG,c={};const seen=new Set();for(let i=0;i<5000&&D.game.demo&&D.P1&&D.P1.update;i++){D.step();if(!D.P1||!D.P1.update)break;for(const p of [D.P1,D.P2]){const k=p.state==='attack'&&p.atk?p.atk.def.name:p.state;if(['throw','parry','drush','getup'].includes(p.state)||(p.atk&&/剛撃|切り返し|奥義|強化/.test(p.atk.def.name))){const key=p.state+':'+(p.atk?p.atk.def.name:'')+':'+(p.sf|0);if(!seen.has(key)){seen.add(key);}c[k]=(c[k]||0)+1}}}
+      [...document.querySelectorAll('.bn')].forEach(e=>c['帯:'+e.textContent]=(c['帯:'+e.textContent]||0)+1);return c}''')
+    print('== CPU同士の S の行動（フレーム数）:', cnt)
+    await pg.evaluate("()=>{}")
+    await pg.goto('http://localhost:8765/crime-fight/'); await pg.wait_for_function("document.getElementById('c2card').textContent.indexOf('読み込み中')<0", timeout=90000)
+    await pg.click('#modes button[data-m=S]'); await pg.click('#start'); await pg.wait_for_function('CF_DEBUG.P1 && CF_DEBUG.game.mode=="intro"', timeout=90000)
     r = await pg.evaluate(RUN, ['fight', 0, .7, [[1, '', 'K'], [7, ''], [1, '', '', 'g'], [3, '', '', 'g']], ''])
     print('== 見切りでスローモーション:', r['pop'], await pg.evaluate('document.getElementById("flash").className'))
     await pg.evaluate("()=>{CF_DEBUG.game.mode='paused'}")

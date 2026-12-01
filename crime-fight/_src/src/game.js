@@ -23,10 +23,10 @@ function sfx(kind) {
 
 /* ---------- 入力（キーボード・タッチ・ゲームパッド。2回押しでダッシュ。P＋K同時押しで投げ） ---------- */
 let VS2 = false; try { VS2 = localStorage.getItem('crimeFight.vs') === '2'; } catch (e) { } // 同じ端末で2人対戦
-const KMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', KeyJ: 'P', KeyZ: 'P', KeyK: 'K', KeyX: 'K', KeyL: 'S', KeyC: 'S', KeyU: 'T', KeyB: 'T', Space: 'RC', Semicolon: 'RC', KeyV: 'RC', KeyI: 'A', KeyO: 'B', KeyP: 'C', KeyH: 'PR', KeyY: 'X' };
+const KMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', KeyJ: 'P', KeyZ: 'P', KeyK: 'K', KeyX: 'K', KeyL: 'S', KeyC: 'S', KeyU: 'T', KeyB: 'T', Space: 'RC', Semicolon: 'RC', KeyV: 'RC', ShiftLeft: 'AS', ShiftRight: 'AS', KeyI: 'A', KeyO: 'B', KeyP: 'C', KeyH: 'PR', KeyY: 'X' };
 // 2人対戦のとき：1P＝WASD＋F/G/H、T＝投げ、R＝RC、V/B/N＝必殺技 ／ 2P＝矢印＋J/K/L、I＝投げ、O＝RC、M/,/.＝必殺技
 // 必殺技ボタン：A＝裂空弾（hadou）、B＝天衝拳（dp）、C＝旋風二段脚（tatsu）
-const KMAP2 = { KeyA: [0, 'l'], KeyD: [0, 'r'], KeyW: [0, 'u'], KeyS: [0, 'd'], KeyF: [0, 'P'], KeyG: [0, 'K'], KeyH: [0, 'S'], KeyT: [0, 'T'], KeyR: [0, 'RC'], KeyV: [0, 'A'], KeyB: [0, 'B'], KeyN: [0, 'C'], KeyE: [0, 'PR'], KeyQ: [0, 'X'],
+const KMAP2 = { KeyA: [0, 'l'], KeyD: [0, 'r'], KeyW: [0, 'u'], KeyS: [0, 'd'], KeyF: [0, 'P'], KeyG: [0, 'K'], KeyH: [0, 'S'], KeyT: [0, 'T'], KeyR: [0, 'RC'], KeyV: [0, 'A'], KeyB: [0, 'B'], KeyN: [0, 'C'], KeyE: [0, 'PR'], KeyQ: [0, 'X'], ShiftLeft: [0, 'AS'], ShiftRight: [1, 'AS'],
   ArrowLeft: [1, 'l'], ArrowRight: [1, 'r'], ArrowUp: [1, 'u'], ArrowDown: [1, 'd'], KeyJ: [1, 'P'], KeyK: [1, 'K'], KeyL: [1, 'S'], KeyI: [1, 'T'], KeyO: [1, 'RC'], KeyM: [1, 'A'], Comma: [1, 'B'], Period: [1, 'C'], KeyU: [1, 'PR'], KeyP: [1, 'X'] };
 function keyOf(code) { if (VS2) return KMAP2[code] || null; const k = KMAP[code]; return k ? [0, k] : null; }
 // S：PR＝受け流し（押している間）、X＝奥義
@@ -44,13 +44,14 @@ function readPad(i, h, noPress) {
   let gp = null; try { const l = navigator.getGamepads ? navigator.getGamepads() : []; gp = [...l].filter(Boolean)[i] || null; } catch (e) { }
   const I = INS[i]; if (!gp) return;
   const b = n => gp.buttons[n] && gp.buttons[n].pressed, ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
+  if (b(10)) h.AS = 1; // L3＝アシスト（押している間）
   if (b(8)) { h.PR = 1; if (!noPress && !I.padPrev[8]) press(I, 'PRe'); } if (!noPress) I.padPrev[8] = b(8);
   if (b(14) || ax < -.5) h.l = 1; if (b(15) || ax > .5) h.r = 1; if (b(12) || ay < -.6) h.u = 1; if (b(13) || ay > .6) h.d = 1;
   if (!noPress) for (const n in PADB) { const on = b(+n); if (on && !I.padPrev[n]) press(I, PADB[n]); I.padPrev[n] = on; }
 }
 function readHuman(facing, pi) {
-  const I = INS[pi || 0], h = pi ? { l: 0, r: 0, u: 0, d: 0, PR: 0 } : { l: I.touch.l, r: I.touch.r, u: I.touch.u, d: I.touch.d, PR: I.touch.PR || 0 };
-  for (const c in I.keys) if (I.keys[c]) { const m = keyOf(c); if (m && m[0] === (pi || 0) && (m[1] === 'PR' || 'lrud'.includes(m[1]))) h[m[1]] = 1; }
+  const I = INS[pi || 0], h = pi ? { l: 0, r: 0, u: 0, d: 0, PR: 0, AS: 0 } : { l: I.touch.l, r: I.touch.r, u: I.touch.u, d: I.touch.d, PR: I.touch.PR || 0, AS: I.touch.AS || 0 };
+  for (const c in I.keys) if (I.keys[c]) { const m = keyOf(c); if (m && m[0] === (pi || 0) && (m[1] === 'PR' || m[1] === 'AS' || 'lrud'.includes(m[1]))) h[m[1]] = 1; }
   readPad(pi || 0, h);
   I.frame++;
   h.uE = h.u && !I.prev.u;
@@ -60,7 +61,7 @@ function readHuman(facing, pi) {
   if (h.PR && !I.prev.PR) I.buf.PRe = Math.max(I.buf.PRe, 8); // 押し始め（キー・画面ボタン・パッドの取りこぼし対策）
   I.prev = { l: h.l, r: h.r, u: h.u, PR: h.PR };
   for (const b of BTN) h[b] = I.buf[b] > 0 ? 1 : 0;
-  h.SP = h.A ? SPB.A : h.B ? SPB.B : h.C ? SPB.C : 0; h._sp = h.SP; // 必殺技ボタン（ボタン1つで出る）
+  h.SP = h.A ? SPB.A : h.B ? SPB.B : h.C ? SPB.C : 0; h._sp = h.SP; h.SPbtn = h.SP ? 1 : 0; // 必殺技ボタン（ボタン1つで出る）
   return h;
 }
 /* ヒットストップ中も方向だけは記録する（コマンドのキャンセル用） */
@@ -81,6 +82,7 @@ function afterHuman(h, pi) { const I = INS[pi || 0]; if (h._sp && !h.SP) h.A = h
   [['bP', 'P'], ['bK', 'K'], ['bS', 'S'], ['bT', 'T'], ['bRC', 'RC'], ['bA', 'A'], ['bB', 'B'], ['bC', 'C'], ['bSA', 'X']].forEach(([id, k]) => { const b = $(id);
     b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); press(IN, k); b.classList.add('on'); });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => b.classList.remove('on'))); });
+  { const b = $('bAS'); b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); IN.touch.AS = 1; b.classList.add('on'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => { IN.touch.AS = 0; b.classList.remove('on'); })); }
   { const b = $('bPR'); b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); IN.touch.PR = 1; press(IN, 'PRe'); b.classList.add('on'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => { IN.touch.PR = 0; b.classList.remove('on'); })); }
   addEventListener('touchstart', () => document.body.classList.add('touch'), { passive: true, once: true });
   if (MOBILE) document.body.classList.add('touch');
@@ -112,15 +114,15 @@ FX = {
   pop: (f, t) => banner(f, t),
   moveName: (f, n) => { const e = $(f === P1 ? 'mv1' : 'mv2'); if (!e) return; e.textContent = n; e.className = 'mv'; void e.offsetWidth; e.className = 'mv on'; },
   rc: f => { sfx('rc'); rcT = 24; rcWho = f === P1 ? P2 : P1; banner(f, 'ロマンキャンセル', 'rc'); const r = $('flash'); r.className = ''; void r.offsetWidth; r.className = 'rc'; spark(f.x, 1.0, false, true, 0xff3c64); },
-  tech: (a, d) => { for (const p of [a, d]) { const t = p.thr && p.thr.tgt; p.thr = null; p.thrownBy = null; p.state = 'block'; p.stun = 16; p.crouchBlock = false; p.atk = null; p.y = 0; p.vy = 0; if (t && t.state === 'thrown') t.state = 'idle'; }
+  tech: (a, d) => { d.st.tech++; for (const p of [a, d]) { const t = p.thr && p.thr.tgt; p.thr = null; p.thrownBy = null; p.state = 'block'; p.stun = 16; p.crouchBlock = false; p.atk = null; p.y = 0; p.vy = 0; if (t && t.state === 'thrown') t.state = 'idle'; }
     const s = Math.sign(d.x - a.x) || a.facing; a.vx = -s * 2.6; d.vx = s * 2.6; hitstop = 4; sfx('block'); spark((a.x + d.x) / 2, 1.1, true, true); banner(d, '投げ抜け'); },
   throwHit: (a, d, back) => {
     const G = MODE === 'G', dmg = Math.round((G ? 14 : MODE === 'S' ? 16 : 18) * (d.punishThrow ? 1.5 : 1)), dir = back ? -a.facing : a.facing, live = game.mode === 'fight' || game.mode === 'training';
-    if (live) { d.hp = Math.max(0, d.hp - dmg); d.combo = 1; d.comboDmg = dmg; game.lastHit = { by: a, name: back ? '後ろ投げ' : '投げ', dmg, combo: 1, total: dmg }; onScore(a, dmg); if (G) { a.tension = Math.min(100, a.tension + 10); d.burst = Math.min(100, d.burst + dmg * .6); } }
+    if (live) { d.hp = Math.max(0, d.hp - dmg); d.combo = 1; d.comboDmg = dmg; game.lastHit = { by: a, name: back ? '後ろ投げ' : '投げ', dmg, combo: 1, total: dmg }; onScore(a, dmg); a.st.thr++; a.st.dmg += dmg; readWin(a); if (G) { a.tension = Math.min(100, a.tension + 10); d.burst = Math.min(100, d.burst + dmg * .6); } }
     hitstop = 8; shake = .09; sfx('heavy'); spark(d.x, d.y + .6, false, true);
     if (d.hp <= 0 && game.mode === 'fight') { game.finish = 'V'; d.state = 'ko'; d.sf = 0; d.vx = dir * 2.6; d.vy = 2.4; d.y = Math.max(d.y, .01); hitstop = 16; endRound(a, 'ko'); return; }
     if (d.hp <= 0) d.hp = 1;
-    d.state = 'down'; d.sf = 0; d.stun = G ? 34 : 50; d.air = true; d.vx = dir * 2.2; d.vy = 2.4; d.y = Math.max(d.y, .01); banner(a, d.punishThrow ? 'PUNISH COUNTER' : back ? '後ろ投げ' : '投げ', d.punishThrow ? 'ct' : ''); d.punishThrow = false;
+    d.state = 'down'; d.sf = 0; d.stun = G ? 34 : 50; d.air = true; d.vx = dir * 2.2; d.vy = 2.4; d.y = Math.max(d.y, .01); if (game.mode === 'training' && game.lastHit) game.lastHit.adv = 'ダウン（起き上がりまで +' + (d.stun + 20 - 16) + 'F）'; banner(a, d.punishThrow ? 'PUNISH COUNTER' : back ? '後ろ投げ' : '投げ', d.punishThrow ? 'ct' : ''); d.punishThrow = false;
   },
   burst: f => { sfx('rc'); const r = $('flash'); r.className = ''; void r.offsetWidth; r.className = 'burst'; banner(f, 'バースト', 'bs'); spark(f.x, f.y + 1, false, true, 0x5ad8ff); hitstop = 6; },
   burstHit: (f, o) => {
@@ -132,6 +134,7 @@ FX = {
   superFlash: (f, label) => { sfx('super'); superT = 40; superWho = f; hitstop = 0; const r = $('flash'); r.className = ''; void r.offsetWidth; r.className = 'super'; cutin(f, label || '覚醒'); },
   fire: fireProj, hasProj: f => PROJ.some(q => q.owner === f),
   di: f => { banner(f, '剛撃', 'di'); spark(f.x, 1.0, false, true, 0x9cff6a); sfx('rc'); },
+  cost: (f, n) => { const v = $(f === P1 ? 'v1' : 'v2'); if (!v) return; const e = document.createElement('b'); e.className = 'cost'; e.textContent = '−' + n; v.parentNode.appendChild(e); setTimeout(() => e.remove(), 900); },
   rush: f => { spark(f.x - f.facing * .3, .4, false, false, 0x9cff6a); },
   rage: f => { banner(f, 'RAGE', 'rg'); spark(f.x, 1.0, false, true, 0xff3030); },
 };
@@ -162,7 +165,7 @@ function checkHit(a, d) {
     at.done[k] = true;
     const hx = a.x + a.facing * Math.min(Math.max(dx, .2), h.reach * .9);
     const fin = NORMALS.S && def === NORMALS.S.ca ? 'CA' : def.sa || at.super ? 'SA' : def.ex ? 'EX' : def.sp ? 'SP' : '';
-    const r = landHit(a, d, h, def.name, a.facing, hx, { super: at.super, sp: !!def.sp, fin });
+    const r = landHit(a, d, h, def.name, a.facing, hx, { super: at.super, sp: !!def.sp, fin, assist: at.assist, late: at.f - h.st });
     if (r !== 'miss') at.contact = true; if (r === 'hit') at.hitConfirm = true;
   });
 }
@@ -171,7 +174,7 @@ function landHit(a, d, h, name, dir, hx, o) {
   const G = MODE === 'G', SF = MODE === 'S', dAir = d.y > .08, ht = h.h, proj = o && o.proj;
   const remain0 = a.atk && a.state === 'attack' ? a.atk.def.total - a.atk.f : 0;
   if (SF && d.state === 'parry') { // 受け流し（押した直後2Fは見切り）
-    const perfect = d.sf <= 2; d.drive = Math.min(SF_DRIVE, d.drive + (perfect ? .5 : .25)); d.vx = dir * .5; sfx('block'); spark(hx, d.y + 1, true, true, 0x40ff90);
+    const perfect = d.sf <= 2; d.st.parry++; if (perfect) d.st.jparry++; d.drive = Math.min(SF_DRIVE, d.drive + (perfect ? .5 : .25)); d.vx = dir * .5; sfx('block'); spark(hx, d.y + 1, true, true, 0x40ff90);
     if (perfect) { d.ppT = 60; hitstop = 16; slowMoT = 45; const r = $('flash'); r.className = ''; void r.offsetWidth; r.className = 'parry'; banner(d, '見切り', 'jg'); d.state = 'idle'; d.sf = 0; if (!proj && a.atk) { a.atk = null; a.state = 'block'; a.stun = 22; a.crouchBlock = false; } }
     else hitstop = 4;
     if (game.mode === 'training') game.lastHit = { by: a, name, blocked: true, parry: perfect ? '見切り' : '受け流し', adv: perfect ? '' : d.stun - remain0 };
@@ -193,6 +196,8 @@ function landHit(a, d, h, name, dir, hx, o) {
     else if (SF && d.burnout) { d.hp = Math.max(0, d.hp - Math.max(1, Math.round(h.dmg * .2))); if (d.hp <= 0 && game.mode === 'fight') { game.finish = 'C'; d.state = 'ko'; d.sf = 0; d.vx = dir * 2.6; d.vy = 2.4; d.y = .01; hitstop = 16; endRound(a, 'ko'); return 'block'; } d.hp = Math.max(1, d.hp); }
     else if (h.chip && d.hp > 1) d.hp = Math.max(1, d.hp - h.chip);
     if (SF) {
+      if (d.burnout) d.stun += 4; // 息切れ中はガードが苦しい
+      if (o && o.late > 0) d.stun += Math.min(o.late, 6); // 重ね（攻撃判定の後半で当てる）ほど有利
       if (!just) d.hurtDrive(h.ddmg || (a.atk && a.atk.def.sp ? .15 : .08)); a.addSA(.03);
       if (a.atk && a.atk.dr) d.stun += a.atk.dr;
       if (h.di && (d.burnout || (Math.abs(d.x) > STAGE_R - .6 && Math.sign(d.x) === dir))) { d.state = 'hit'; d.crumple = true; d.stun = 50; d.vx = 0; banner(a, 'CRUSH', 'ct'); shake = .08; }
@@ -202,8 +207,8 @@ function landHit(a, d, h, name, dir, hx, o) {
     if (!proj && Math.abs(d.x) >= STAGE_R - .01) a.vx = -dir * 1.2; return 'block';
   }
   const sup = o && o.super;
-  const counter = d.state === 'attack' && d.atk && d.atk.f < (d.atk.def.hits[0] ? d.atk.def.hits[0].st : 99);
-  const punish = SF && !counter && d.state === 'attack' && d.atk && d.atk.def.hits[0] && d.atk.f >= d.atk.def.hits[0].st + d.atk.def.hits[0].act;
+  const counter = (d.state === 'attack' && d.atk && d.atk.f < (d.atk.def.hits[0] ? d.atk.def.hits[0].st : 99)) || (SF && d.state === 'throw' && d.thr && !d.thr.tgt && d.thr.f < 5);
+  const punish = SF && !counter && ((d.state === 'attack' && d.atk && d.atk.def.hits[0] && d.atk.f >= d.atk.def.hits[0].st + d.atk.def.hits[0].act) || (d.state === 'throw' && d.thr && !d.thr.tgt && d.thr.f > 7)); // 空振りした投げも PUNISH
   const inCombo = d.state === 'hit' || d.state === 'down' || (d.air && d.state !== 'jump');
   d.combo = inCombo ? d.combo + 1 : 1;
   let pr = G ? Math.max(.3, 1 - .09 * (d.combo - 1)) : SF ? (d.combo <= 2 ? 1 : Math.max(.1, 1 - .1 * (d.combo - 1))) : Math.max(.5, 1 - .12 * (d.combo - 1));
@@ -212,10 +217,11 @@ function landHit(a, d, h, name, dir, hx, o) {
   if (SF) pr *= d.comboMul || 1;
   d.lastPr = pr;
   const rage = !G && a.rage ? 1.15 : 1;
-  const dmg = Math.max(1, Math.round(h.dmg * pr * (counter ? (SF ? 1.2 : 1.3) : punish ? 1.2 : 1) * rage));
+  const dmg = Math.max(1, Math.round(h.dmg * pr * (counter ? (SF ? 1.2 : 1.3) : punish ? 1.2 : 1) * rage * (SF && o && o.assist ? .8 : 1))); // S：ボタン1つで出した必殺技は8割
   d.hp = Math.max(0, d.hp - dmg); d.comboDmg = (inCombo ? d.comboDmg : 0) + dmg; d.crouchBlock = d.crouch; d.atk = null;
   if (G) { a.tension = Math.min(100, a.tension + (sup ? 0 : 5)); d.tension = Math.min(100, d.tension + 2); d.burst = Math.min(100, d.burst + dmg * .6); }
   game.lastHit = { by: a, name, dmg, combo: d.combo, total: d.comboDmg }; onScore(a, dmg);
+  a.st.dmg += dmg; a.st.hits++; if (d.combo > a.st.maxCombo) a.st.maxCombo = d.combo; if (counter) a.st.ct++; if (punish) a.st.pc++; if (h.di) a.st.diHit++; if (counter || punish || dAir) readWin(a);
   if (SF) { d.white = 0; d.whiteT = 0; a.addSA(dmg * .02); d.addSA(dmg * .008); if (!a.burnout) a.drive = Math.min(SF_DRIVE, a.drive + .1); if (punish) d.hurtDrive(.5); }
   if (h.nokill && d.hp <= 0) d.hp = 1;
   if (d.hp <= 0 && game.mode !== 'training') {
@@ -240,9 +246,9 @@ function landHit(a, d, h, name, dir, hx, o) {
     if (G && (dmg >= 9 || sup) && Math.abs(d.x) > STAGE_R - .6 && !d.wallBounced) { d.wallBounced = true; d.vx = -dir * 2.2; d.vy = 4.6; banner(a, 'WALL BOUNCE'); }
     hitstop = h.launch ? 9 : 6; shake = .04; sfx(dmg >= 9 ? 'heavy' : 'hit');
   } else {
-    d.state = 'hit'; d.air = false; d.stun = Math.max(8, (h.hs || 16) + (counter ? (SF ? 2 : 6) : 0) + (punish ? 4 : 0) + (a.atk && a.atk.dr ? a.atk.dr : 0) - (G ? d.combo : 0)); d.vx = dir * (h.push * 3.2 + .5); hitstop = counter ? 8 : 5; shake = .03; sfx(dmg >= 10 ? 'heavy' : 'hit');
+    d.state = 'hit'; d.air = false; d.stun = Math.max(8, (h.hs || 16) + (counter ? (SF ? 2 : 6) : 0) + (punish ? 4 : 0) + (a.atk && a.atk.dr ? a.atk.dr : 0) + (SF && o && o.late > 0 ? Math.min(o.late, 6) : 0) - (G ? d.combo : 0)); d.vx = dir * (h.push * 3.2 + .5); hitstop = counter ? 8 : 5; shake = .03; sfx(dmg >= 10 ? 'heavy' : 'hit');
   }
-  if (game.mode === 'training') game.lastHit.adv = d.state === 'down' ? 'ダウン' : d.air ? '浮き' : d.stun - remain;
+  if (game.mode === 'training') game.lastHit.adv = d.state === 'down' ? 'ダウン（起き上がりまで ' + (d.stun + 20 - remain >= 0 ? '+' : '') + (d.stun + 20 - remain) + 'F）' : d.air ? '浮き' : d.stun - remain;
   spark(hx, hy, false, counter || dmg >= 12);
   if (counter) banner(a, 'COUNTER', 'ct'); else if (punish && !d.crumple) banner(a, 'PUNISH COUNTER', 'ct');
   if (!proj && Math.abs(d.x) >= STAGE_R - .01 && !dAir) a.vx = -dir * 1.4;
@@ -254,7 +260,7 @@ const PROJ = [];
 function fireProj(f, p) {
   const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: FXT.hit || sparkTex, color: f === P1 ? 0x6ac8ff : 0xff8a3c, transparent: true, depthTest: false, blending: THREE.AdditiveBlending }));
   m.scale.setScalar(.55); m.renderOrder = 19; S.add(m);
-  PROJ.push({ fin: f.atk && f.atk.def.sa ? 'SA' : f.atk && f.atk.def.ex ? 'EX' : 'SP', big: !!p.big, owner: f, x: f.x + f.facing * .55, y: f.y + 1.05, dir: f.facing, life: p.life || 100, p, m }); sfx('swing');
+  PROJ.push({ assist: !!(f.atk && f.atk.assist), fin: f.atk && f.atk.def.sa ? 'SA' : f.atk && f.atk.def.ex ? 'EX' : 'SP', big: !!p.big, owner: f, x: f.x + f.facing * .55, y: f.y + 1.05, dir: f.facing, life: p.life || 100, p, m }); sfx('swing');
 }
 function clearProj() { while (PROJ.length) { const q = PROJ.pop(); S.remove(q.m); q.m.material.dispose(); } }
 function stepProj() {
@@ -263,7 +269,7 @@ function stepProj() {
     const d = q.owner === P1 ? P2 : P1; let gone = q.life <= 0 || q.x < STAGE_L - .3 || q.x > STAGE_R + .3;
     const other = PROJ.find(r => r !== q && r.owner !== q.owner && Math.abs(r.x - q.x) < .35);
     if (other) { spark((q.x + other.x) / 2, q.y, true, true); other.life = 0; gone = true; }
-    else if (!gone && d && hittable(d) && Math.abs(d.x - q.x) < .38 && d.y < .75 && q.p.h !== 'low' && heightOk(q.p.h, d, d.y)) { if (landHit(q.owner, d, q.p, q.p.name, q.dir, q.x, { proj: true, fin: q.fin }) !== 'miss') gone = true; }
+    else if (!gone && d && hittable(d) && Math.abs(d.x - q.x) < .38 && d.y < .75 && q.p.h !== 'low' && heightOk(q.p.h, d, d.y)) { if (landHit(q.owner, d, q.p, q.p.name, q.dir, q.x, { proj: true, fin: q.fin, assist: q.assist }) !== 'miss') gone = true; }
     if (gone) { S.remove(q.m); q.m.material.dispose(); PROJ.splice(i, 1); }
   }
 }
@@ -277,14 +283,38 @@ function cpuInput(me, op, ai) {
   const a = ai || game.ai, inp = { l: 0, r: 0, u: 0, d: 0, P: 0, K: 0, S: 0, RC: 0, T: 0, SP: 0, X: 0, PR: 0, PRe: 0, uE: 0, dashF: 0, dashB: 0 }, D = DIFF[dv], G = MODE === 'G';
   const dist = Math.abs(op.x - me.x), f = me.facing, FW = f > 0 ? 'r' : 'l', BK = f > 0 ? 'l' : 'r', rnd = Math.random;
   // 投げ抜け・バースト
-  if (me.state === 'thrown') { if (me.sf === (dv === 2 ? 6 : 9) && rnd() < [.12, .3, .55][dv]) inp.T = 1; return inp; }
+  if (me.state === 'thrown') { if (me.sf === (dv === 2 ? 6 : 9) && rnd() < [.12, .3, .55][dv] * (MODE === 'S' ? .3 : 1)) inp.T = 1; return inp; }
   if (!G && me.state === 'down' && me.grounded && me.stun > 8 && rnd() < [.01, .03, .07][dv]) { inp.P = 1; return inp; } // 受け身
   if (me.free() && me.grounded && op.y > .3 && op.vy < 0 && dist < 1.4 && dist > .3 && rnd() < D.react * .35) { inp.SP = 'dp'; a.t = 0; a.q = []; return inp; } // 対空
   if (!G && me.free() && me.rage && !me.rageUsed && dist < 1 && rnd() < .02) { inp.RC = 1; return inp; }
-  if (MODE === 'S') { // S：受け流し・剛撃・切り返し・奥義
+  if (MODE === 'S') { // S：受け流し・剛撃・切り返し・奥義・起き攻め・投げ抜け・投げ抜け狩り
+    if (a.shimmy > 0) { a.shimmy--; if (op.state === 'throw' && op.thr && !op.thr.tgt && op.thr.f > 7) { a.shimmy = 0; a.t = 0; a.hold = {}; inp.K = 1; return inp; } }
+    if (op.state === 'down' && dist > .85 && me.free()) { inp[FW] = 1; a.okiPlan = null; return inp; }
+    if (a.antiT > 0) { a.antiT--; if (op.y > .3 && op.vy < 0 && dist < 1.4 && me.free()) { inp.SP = 'dp'; a.antiT = 0; me.readT = 40; return inp; } }
+    if (op.state === 'getup' && me.free()) { // 起き攻め：相手のくせを読んで、重ね／投げ／投げ抜け狩り／対空待ち／ダッシュ
+      if (a.okiPlan == null) a.okiPlan = readPlan(op, 'wake', dv);
+      const PL = a.okiPlan;
+      if (dist > 1 && op.stun > 10) { inp[FW] = 1; return inp; }
+      if (PL === 'meaty' && op.stun === 9) { inp.K = 1; me.readT = 40; }
+      else if (PL === 'throw' && op.stun === 4) { inp.T = 1; me.readT = 40; }
+      else if (PL === 'shimmy' && op.stun === 2) { a.hold = { [BK]: 1 }; a.t = 10; a.shimmy = 26; me.readT = 50; }
+      else if (PL === 'anti' && op.stun === 2) { a.antiT = 30; a.t = 0; }
+      else if (PL === 'dash' && op.stun === 1) { inp.dashF = 1; a.hold = { [FW]: 1 }; a.t = 10; a.q = [{ t: 8, b: 'K' }]; me.readT = 50; }
+      return inp;
+    } else if (op.state !== 'down') a.okiPlan = null;
+    if (((me.state === 'block' && me.stun === 1) || (me.state === 'getup' && me.stun === 1)) && dist < .8 && rnd() < [.12, .25, .4][dv]) { inp.T = 1; return inp; } // 投げ抜けを先に入れる（外れると空振り）
+    if (op.state === 'block' && op.stun === 2 && dist < .9 && me.free() && rnd() < .3 + dv * .15) { // ガードさせたあと：相手のくせを読む
+      const PL = readPlan(op, 'block', dv); me.readT = 50;
+      if (PL === 'throw') { a.q = [{ t: 2, b: 'T' }]; a.t = 6; }
+      else if (PL === 'shimmy') { a.hold = { [BK]: 1 }; a.t = 10; a.shimmy = 24; }
+      else if (PL === 'meaty') { a.q = [{ t: 2, b: 'P' }]; a.t = 8; }
+      else if (PL === 'anti') { a.antiT = 30; a.hold = {}; a.t = 12; }
+      else { a.q = [{ t: 3, b: 'K' }]; a.hold = { [FW]: 1 }; a.t = 8; }
+      return inp;
+    }
     if (me.state === 'parry') { if (dist > 1.1 && me.drive >= 2 && rnd() < .08) { inp.PR = 1; inp.dashF = 1; a.pt = 0; a.q = [{ t: 8, b: 'P' }, { t: 14, b: 'P' }]; return inp; } if (a.pt-- > 0) { inp.PR = 1; return inp; } }
     if (me.state === 'attack' && me.atk && me.atk.hitConfirm && !me.atk.def.sp && me.drive >= 4 && rnd() < .05 * (dv + 1)) { inp.PR = inp.PRe = 1; a.q = [{ t: 12, b: 'K' }]; return inp; } // 踏み込みキャンセル
-    if (op.state === 'block' && dist < .8 && me.free() && rnd() < .04 * (dv + 1)) { a.q = [{ t: Math.max(1, op.stun + 1), b: 'T' }]; a.t = op.stun + 4; } // ガードさせて投げ
+
     if (me.free() && op.state === 'attack' && op.atk && op.atk.f === 2 && dist < 1.4 && !me.burnout && rnd() < D.react * .3) { inp.PR = inp.PRe = 1; a.pt = 14; a.t = 0; a.q = []; return inp; }
     if (me.state === 'block' && me.drive >= 4 && rnd() < .01 * (dv + 1)) { inp.RC = 1; return inp; }
     if (me.free() && me.drive >= 3 && dist > .9 && dist < 1.8 && rnd() < .006 * (dv + 1)) { inp.RC = 1; return inp; }
@@ -335,15 +365,16 @@ function cpuInput(me, op, ai) {
   Object.assign(inp, a.hold); return inp;
 }
 /* トレーニングの相手 */
-const DUMMY = { stand: '立つ', guard: 'ガード', cguard: 'しゃがみガード', rguard: 'ランダムガード', jump: 'ジャンプ', parry: '受け流し（S）', cpu: 'CPU' };
+const DUMMY = { stand: '立つ', guard: 'ガード', cguard: 'しゃがみガード', rguard: 'ランダムガード', jump: 'ジャンプ', parry: '受け流し（S）', replay: '録画を再生', cpu: 'CPU' };
 let dummyMode = 'stand';
 function dummyInput(me, op) {
   if (dummyMode === 'cpu') return cpuInput(me, op);
+  if (dummyMode === 'replay') return revInput(me, replayInput(me));
   const inp = { l: 0, r: 0, u: 0, d: 0 }, BK = me.facing > 0 ? 'l' : 'r';
   if (dummyMode === 'guard') inp[BK] = 1; else if (dummyMode === 'cguard') { inp[BK] = 1; inp.d = 1; } else if (dummyMode === 'jump') inp.u = 1;
   else if (dummyMode === 'rguard') { if (game.t % 40 === 0) game.rg = Math.random() < .5; inp[BK] = 1; inp.d = game.rg ? 1 : 0; }
   else if (dummyMode === 'parry' && MODE === 'S') { inp.PR = 1; inp.PRe = me.state !== 'parry' ? 1 : 0; me.drive = SF_DRIVE; }
-  return inp;
+  return revInput(me, inp);
 }
 
 /* ---------- 試合 ---------- */
@@ -389,6 +420,7 @@ function step() {
   if (!(half && rcWho === P2)) P2.update(inpC, P1, canAct); if (human2) afterHuman(inpC, 1);
   if (canAct) { checkHit(P1, P2); if (game.mode === 'fight' || tr) checkHit(P2, P1); }
   stepProj();
+  if (canAct) { watchHabit(P1, P2); watchHabit(P2, P1); } P1.cpu = !!game.demo; P2.cpu = !human2; for (const p of [P1, P2]) if (p.readT > 0) p.readT--;
   // 押し合い
   const dx = P2.x - P1.x, minD = .42;
   if (Math.abs(dx) < minD && Math.abs(P1.y - P2.y) < .9 && P1.state !== 'ko' && P2.state !== 'ko' && P1.state !== 'thrown' && P2.state !== 'thrown') {
@@ -397,7 +429,7 @@ function step() {
     if (Math.abs(P2.x - P1.x) < minD - .01) { const l = P1.x < P2.x ? P1 : P2, r = l === P1 ? P2 : P1; if (l.x <= STAGE_L + .01) r.x = l.x + minD; else l.x = r.x - minD; }
   }
   game.t++; if (slowMoT > 0) slowMoT--;
-  if (tr) trainRecord(H);
+  if (tr) { trainRecord(H); recFrame(H); }
   if (tr) { [P1, P2].forEach(p => { if (p.free() && p.combo === 0 && p.hp < 100) p.hp = Math.min(100, p.hp + 1.5); if (MODE === 'G' && p.free()) { p.tension = Math.min(100, p.tension + .5); p.burst = Math.min(100, p.burst + .5); } if (trGaugeMax) { p.tension = 100; p.burst = 100; p.drive = SF_DRIVE; p.burnout = false; p.sa = SF_SA; }
     if (MODE === 'S' && p.free() && p.combo === 0) { p.drive = Math.min(SF_DRIVE, p.drive + .05); if (p.drive >= SF_DRIVE) p.burnout = false; p.sa = Math.min(SF_SA, (p.sa || 0) + .01); } }); }
   else if (game.mode === 'intro') { if (game.t === 70) show('FIGHT!', '', 'fight'); if (game.t >= 110) { hideMsg(); game.mode = 'fight'; game.t = 0; } }
