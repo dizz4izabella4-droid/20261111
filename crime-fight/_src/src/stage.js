@@ -7,15 +7,15 @@ function tex(n, rx, ry) { const t = new THREE.TextureLoader().load(TX[n]); t.enc
 const LT = (n, rx, ry, c) => new THREE.MeshLambertMaterial({ map: tex(n, rx, ry), color: c });
 
 // 床・壁（テクスチャ1枚ずつ。法線マップなし）
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(9, 12), LT('floor', 6, 7.7, 0xb59a82)); // 縦画面でカメラが引いても床が切れないよう手前に長く
-floor.rotation.x = -Math.PI / 2; floor.position.z = 2.5; floor.receiveShadow = true; S.add(floor);
-const wallM = LT('wallpaper', 3.75, 1.3, 0x9aa08e);
-box(9, 3.2, .2, wallM, 0, 1.6, -3.5); box(.2, 3.2, 7, wallM, 4.5, 1.6, 0); box(.2, 3.2, 7, wallM, -4.5, 1.6, 0);
-box(9, .2, 7, L(0x6a6a68), 0, 3.2, 0);                       // 天井
-const wn = LT('wainscot', 7.5, .7, 0xb0a090);                                       // 腰板
-box(9, .85, .04, wn, 0, .425, -3.38); box(.04, .85, 7, wn, 4.38, .425, 0); box(.04, .85, 7, wn, -4.38, .425, 0);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(15, 12), LT('floor', 10, 7.7, 0xb59a82)); // 幅15m（ステージ幅 13.5m＋端） // 縦画面でカメラが引いても床が切れないよう手前に長く
+floor.rotation.x = -Math.PI / 2; floor.position.z = 2.5; S.add(floor);
+const wallM = LT('wallpaper', 6.25, 1.3, 0x9aa08e), wallS = LT('wallpaper', 2.9, 1.3, 0x9aa08e);
+box(15, 3.2, .2, wallM, 0, 1.6, -3.5); box(.2, 3.2, 7, wallS, 7.5, 1.6, 0); box(.2, 3.2, 7, wallS, -7.5, 1.6, 0);
+box(15, .2, 7, L(0x6a6a68), 0, 3.2, 0);                       // 天井
+const wn = LT('wainscot', 12.5, .7, 0xb0a090), wnS = LT('wainscot', 5.8, .7, 0xb0a090);                                       // 腰板
+box(15, .85, .04, wn, 0, .425, -3.38); box(.04, .85, 7, wnS, 7.38, .425, 0); box(.04, .85, 7, wnS, -7.38, .425, 0);
 // 窓（光る板1枚）
-box(.06, 1.5, 1.8, new THREE.MeshBasicMaterial({ color: 0x9fb8e8 }), -4.38, 1.7, -.2);
+box(.06, 1.5, 1.8, new THREE.MeshBasicMaterial({ color: 0x9fb8e8 }), -7.38, 1.7, -.2);
 // 机・本棚（色の箱だけ）
 box(2.2, .06, .9, L(0x24160c), 1.2, .8, -2.75); box(2.2, .5, .85, L(0x1a1008), 1.2, .45, -2.75);
 { const k = document.createElement('canvas'); k.width = 256; k.height = 256; const g = k.getContext('2d'); g.fillStyle = '#4a3a2c'; g.fillRect(0, 0, 256, 256);
@@ -34,12 +34,9 @@ box(2.2, .06, .9, L(0x24160c), 1.2, .8, -2.75); box(2.2, .5, .85, L(0x1a1008), 1
 
 /* ---------- 明かり ---------- */
 S.fog = null; S.background = new THREE.Color(0x2a241e);
-// 格闘家（MeshStandard）の映り込み用。最初に1回作るだけ
-try { const k = document.createElement('canvas'); k.width = 64; k.height = 32; const g = k.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 32); gr.addColorStop(0, '#fff6ea'); gr.addColorStop(.5, '#b8a898'); gr.addColorStop(1, '#4a3c30'); g.fillStyle = gr; g.fillRect(0, 0, 64, 32);
-  const t = new THREE.CanvasTexture(k); t.mapping = THREE.EquirectangularReflectionMapping; const pm = new THREE.PMREMGenerator(R); S.environment = pm.fromEquirectangular(t).texture; pm.dispose(); } catch (e) { }
-S.add(new THREE.HemisphereLight(0xfff3e4, 0x5c4838, 1.5));
+// 映り込み（環境マップ）・影は使わない（方針書 4-1）。その分、半球光を強めにする
+S.add(new THREE.HemisphereLight(0xfff3e4, 0x5c4838, 1.9));
 S.add(new THREE.AmbientLight(0xffffff, .35));
 { const fill = new THREE.DirectionalLight(0xfff0e0, .9); fill.position.set(-2, 2.5, 8); S.add(fill); } // 正面からの補助光（影なし）。以前の灯り数個の代わり
 const key = new THREE.DirectionalLight(0xfff8f0, 1.4); key.position.set(1.2, 4.6, .75 + 4.2); key.target.position.set(0, 0, .75 - .4);
-key.castShadow = true; { const sc = key.shadow.camera; sc.left = -4.6; sc.right = 4.6; sc.top = 3.2; sc.bottom = -3.2; sc.near = .5; sc.far = 14; }
-key.shadow.mapSize.set(MOBILE ? 512 : 1024, MOBILE ? 512 : 1024); key.shadow.bias = -.0004; key.shadow.normalBias = .02; S.add(key, key.target);
+key.castShadow = false; S.add(key, key.target);

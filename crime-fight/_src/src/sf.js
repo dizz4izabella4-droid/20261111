@@ -1,37 +1,54 @@
 /* ===== S（ストリート風）：ドライブゲージ・ドライブインパクト・ドライブパリィ・ドライブラッシュ・オーバードライブ・ドライブリバーサル・バーンアウト・スーパーアーツ ===== */
 const SF_DRIVE = 6, SF_SA = 3;
+/* ===== S の技：プリセット「赤（標準型）」（DESIGN.md 6-7 の表 v0.2）=====
+   表の数値をそのまま入れる。換算だけ行う：
+   - ダメージ：表の値÷100（体力100の作りのため。表は体力10000）
+   - 発生F → st＝発生−1（st は0から数える）。のけぞり hs＝ヒット時有利＋持続＋硬直、ガード硬直 bs＝ガード時有利＋持続＋硬直
+   - 判定の箱（box）・手足の食らい判定（limb）・押し戻し（pushH／pushB）は体格比（1.0＝1.8m）のまま持ち、game.js の boxHit で m にする
+   - box：[x0, x1, y0, y1]（x は自分の体の中心から前、y は足元から上）。段：上＝high、下＝low、中段＝over */
+const SF_HP_SCALE = 100;
+function RN(pose, F, act, rec, advH, advB, dmg, h, box, limb, pushH, pushB, o) {
+  const hit = Object.assign({ dmg: dmg / SF_HP_SCALE, h, box, hs: advH === 'down' ? 30 : advH + act + rec, bs: advB + act + rec, pushH, pushB: pushB, push: .15 }, advH === 'down' ? { down: true } : {}, (o && o.hit) || {});
+  return Object.assign({ pose, total: (F - 1) + act + rec, hits: [Object.assign({ st: F - 1, act }, hit)], limb }, o || {}, { hit: undefined });
+}
 NORMALS.S = {
-  P: N('jab', 4, 3, 8, { name: '小P', lunge: .3, chain: { P: 'P2' }, hit: { dmg: 4, reach: .6, h: 'mid', hs: 14, bs: 9, push: .1 } }),
-  P2: N('jab', 4, 3, 9, { name: '小P', lunge: .2, hit: { dmg: 4, reach: .6, h: 'mid', hs: 14, bs: 9, push: .14 } }),
-  K: N('fkick', 9, 4, 17, { name: '大K', lunge: .4, hit: { dmg: 9, reach: .9, h: 'mid', hs: 20, bs: 12, push: .35 } }),
-  // 4ボタン（強P・弱K）。小P・大K・しゃがみ小P・足払い・ジャンプ小P/大K は上と下の既存
-  HP: N('cross', 8, 4, 18, { name: '大P', lunge: .5, hit: { dmg: 9, reach: .76, h: 'mid', hs: 19, bs: 12, push: .3 } }),
-  LK: N('fkick', 5, 3, 11, { name: '小K', lunge: .2, hit: { dmg: 4, reach: .8, h: 'mid', hs: 14, bs: 9, push: .12 } }),
-  dHP: N('upper', 7, 5, 20, { name: 'しゃがみ大P', crouch: true, hit: { dmg: 9, reach: .7, h: 'mid', hs: 19, bs: 12, push: .2 } }),
-  dLK: N('ckick', 5, 3, 10, { name: 'しゃがみ小K', crouch: true, hit: { dmg: 3, reach: .82, h: 'low', hs: 13, bs: 9, push: .1 } }),
-  jHP: N('jpunch', 7, 6, 4, { name: 'ジャンプ大P', air: true, hit: { dmg: 9, reach: .66, h: 'over', hs: 19, bs: 12, push: .18 } }),
-  jLK: N('jkick', 5, 7, 4, { name: 'ジャンプ小K', air: true, hit: { dmg: 5, reach: .72, h: 'over', hs: 15, bs: 9, push: .12 } }),
-  dP: N('cpunch', 4, 3, 8, { name: 'しゃがみ小P', crouch: true, chain: { P: 'dP2' }, hit: { dmg: 3, reach: .56, h: 'low', hs: 13, bs: 9, push: .1 } }),
-  dP2: N('cpunch', 4, 3, 9, { name: 'しゃがみ小P', crouch: true, hit: { dmg: 3, reach: .56, h: 'low', hs: 13, bs: 9, push: .12 } }),
-  dK: N('sweep', 10, 4, 24, { name: '足払い', crouch: true, nocancel: true, hit: { dmg: 9, reach: 1.0, h: 'low', bs: 12, push: .3, down: true } }),
-  jP: N('jpunch', 5, 6, 4, { name: 'ジャンプ小P', air: true, hit: { dmg: 5, reach: .6, h: 'over', hs: 15, bs: 9, push: .12 } }),
-  jK: N('jkick', 7, 8, 4, { name: 'ジャンプ大K', air: true, hit: { dmg: 9, reach: .78, h: 'over', hs: 20, bs: 12, push: .2 } }),
+  //            ポーズ      発生 持続 硬直 ヒット ガード ダメージ 段      攻撃判定 x0,x1,y0,y1        手足の食らい  押し戻し
+  L:   RN('jab',    4, 3, 8,  4,  -1, 300, 'high', [.15, .55, .70, .85], [.15, .45], .10, .12, { name: '5弱', rapid: true }),
+  dL:  RN('cpunch', 5, 2, 10, 2,  -2, 200, 'low',  [.15, .55, .00, .20], [.15, .45], .10, .12, { name: '2弱', crouch: true, rapid: true }),
+  M:   RN('cross',  6, 3, 13, 6,  -1, 600, 'high', [.15, .70, .60, .85], [.15, .60], .14, .16, { name: '5中' }),
+  dM:  RN('ckick',  7, 3, 17, 2,  -5, 500, 'low',  [.15, .85, .00, .20], [.15, .75], .16, .20, { name: '2中', crouch: true, lowBody: .60, startPr: .8 }),
+  H:   RN('fkick', 10, 4, 18, 3,  -2, 800, 'high', [.20, 1.00, .65, .95], [.15, .90], .20, .25, { name: '5強' }),
+  dH:  RN('sweep',  9, 3, 23, 'down', -12, 900, 'low', [.15, .95, .00, .15], [.15, .85], .20, .20, { name: '2強（足払い）', crouch: true, nocancel: true }),
+  fM:  RN('hkick', 20, 3, 19, 2,  -3, 600, 'over', [.15, .60, .60, 1.00], [.15, .50], .14, .16, { name: '6中（中段）', nocancel: true }),
+  // ジャンプ攻撃：表にヒット・ガードの値がないので hs・bs は仮（18/14・20/16・22/18）。着地の隙3Fは共通の着地硬直で代用
+  jL:  RN('jpunch', 4, 8, 4, 10, 6, 300, 'over', [.05, .45, -.05, .25], null, .10, .12, { name: 'j弱', air: true, nocancel: true }),
+  jM:  RN('jkick',  7, 4, 4, 12, 8, 600, 'over', [-.10, .40, -.20, .10], null, .12, .14, { name: 'j中（めくり可）', air: true, nocancel: true }),
+  jH:  RN('jkick',  9, 4, 4, 14, 10, 800, 'over', [.10, .55, -.25, .05], null, .14, .16, { name: 'j強', air: true, nocancel: true }),
+  // 超必殺技（SP＋強・ゲージ3本）：発生7・1〜10F 無敵・持続5・硬直40・ダウン・ガード-30・4000
+  sa3: RN('cross',  7, 5, 40, 'down', -30, 4000, 'high', [.15, .75, .30, 1.20], null, .30, .30, { name: '超必殺技 紅蓮', sp: true, sa: 3, invuln: 10, lunge: 1.2 }),
   di: N('cross', 26, 4, 35, { name: 'ドライブインパクト', armor: 2, lunge: 2.4, slide: true, drive: true, hit: { dmg: 9, reach: .85, h: 'mid', hs: 26, bs: 30, push: .9, di: true, ddmg: .5 } }),
   rev: N('hkick', 18, 4, 26, { name: 'ドライブリバーサル', invuln: 22, drive: true, hit: { dmg: 4, reach: .95, h: 'mid', hs: 26, bs: 16, push: .9, down: true, nokill: true } }),
-  sa1: { name: 'SA1 烈空砲', pose: 'cross', sp: true, sa: 1, total: 50, hits: [], anim: { st: 10, act: 8 }, invuln: 10,
-    proj: { at: 10, speed: 6, life: 120, name: 'SA1 烈空砲', dmg: 20, h: 'mid', hs: 30, bs: 18, push: .4, chip: 4, big: true } },
-  sa2: N('upper', 8, 6, 36, { name: 'SA2 天翔撃', sp: true, sa: 2, invuln: 14, lunge: 3, slide: true, hit: { dmg: 28, reach: .9, h: 'mid', hs: 40, bs: 20, push: .2, launch: true } }),
-  sa3: N('cross', 10, 6, 40, { name: 'SA3 崩天', sp: true, sa: 3, invuln: 16, lunge: 2.8, slide: true, hit: { dmg: 36, reach: .95, h: 'mid', hs: 40, bs: 22, push: .3, down: true } }),
-  ca: N('cross', 10, 6, 40, { name: 'CA 崩天・終', sp: true, sa: 3, invuln: 16, lunge: 2.8, slide: true, hit: { dmg: 44, reach: .95, h: 'mid', hs: 40, bs: 22, push: .3, down: true } }),
 };
+NORMALS.S.ca = NORMALS.S.sa3; // クリティカルアーツは今は超必殺技と同じ
 /* アシスト（モダン）：Shift を押しながら P／K を連打すると、この順に自動でつなぐ。威力は8割 */
-const AS_ROUTE = { P: ['P', 'P2', 'tatsu', 'sa2'], K: ['K', 'dp'], dP: ['dP', 'dP2', 'hadou'], dK: ['dK'] };
-/* 必殺技（T と同じ強さ）とオーバードライブ（ドライブ2本） */
-SPECIALS.S = mkSpecials(false);
-for (const k of ['hadou', 'dp', 'tatsu']) SPECIALS.S[k].key = k;
-SPECIALS.S.hadouEX = Object.assign({}, SPECIALS.S.hadou, { name: '強化・裂空弾', ex: true, proj: Object.assign({}, SPECIALS.S.hadou.proj, { name: '強化・裂空弾', speed: 6, dmg: 16, hs: 24, chip: 3 }) });
-SPECIALS.S.dpEX = Object.assign({}, SPECIALS.S.dp, { name: '強化・天衝拳', ex: true, invuln: 14, hits: SPECIALS.S.dp.hits.map(h => Object.assign({}, h, { dmg: 19 })) });
-SPECIALS.S.tatsuEX = Object.assign({}, SPECIALS.S.tatsu, { name: '強化・旋風二段脚', ex: true, travel: 2.4, invuln: 6, hits: SPECIALS.S.tatsu.hits.map(h => Object.assign({}, h, { dmg: h.dmg + 3 })) });
+// 赤の基本コンボ（6-7）に合わせた順：2弱→5弱→SP／5中→5弱→4SP／5強→4SP
+const AS_ROUTE = { L: ['L', 'L', 'hadou'], dL: ['dL', 'L', 'hadou'], M: ['M', 'L', 'tatsu'], dM: ['dM', 'tatsu'], H: ['H', 'tatsu'], dH: ['dH'] };
+/* 必殺技（6-7）：SP＝飛び道具、6＋SP＝対空無敵技、4＋SP＝突進技（SP ボタンは×0.8、コマンドは等倍）。キーは既存の hadou・dp・tatsu を流用 */
+SPECIALS.S = {
+  // 飛び道具：発生14・全体46・ヒット+1・ガード-4（密着）・600。弾は出現 0.50・大きさ 0.25×0.25・速さ 0.06/F・高さ 0.65〜0.90
+  hadou: { name: '裂空弾', pose: 'cross', sp: true, key: 'hadou', total: 46, hits: [], anim: { st: 13, act: 6 }, limb: [.15, .45], limbY: [.45, .70],
+    proj: { at: 13, speed: .06 * 1.8 * 60, life: 110, name: '裂空弾', dmg: 6, h: 'high', hs: 1 + 33, bs: -4 + 33, pushH: .20, pushB: .20, box: { spawn: .50, w: .25, y0: .45, y1: .70 } } }, // 高さは元ネタ準拠でしゃがみ（y0.65 まで）にも当たるよう 0.45〜0.70（表は 0.65〜0.90）
+  // 対空無敵技：発生6（1〜8F 無敵）・持続12・硬直30・ダウン・ガード-30・1200。判定 y 0.40〜1.80（上昇しながら）
+  dp: RN('upper', 6, 12, 30, 'down', -30, 1200, 'high', [.10, .45, .40, 1.80], null, .15, .15, { name: '天衝拳', sp: true, key: 'dp', invuln: 8, boxAbs: true }),
+  // 突進技：発生12・多段・硬直20・ダウン・ガード-6・900。全体で前へ1.60移動。判定 x 0.15〜0.60・y 0.50〜0.90
+  tatsu: { name: '旋風突', pose: 'hkick', sp: true, key: 'tatsu', total: 16 + 3 + 20, travel: 1.60 * 1.8 / (19 / 60), travelEnd: 19, limb: null,
+    hits: [{ st: 11, act: 3, dmg: 4, h: 'high', box: [.15, .60, .50, .90], hs: 14, bs: 14, pushH: 0, pushB: 0, push: .05 },
+           { st: 16, act: 3, dmg: 5, h: 'high', box: [.15, .60, .50, .90], down: true, hs: 30, bs: -6 + 3 + 20, pushH: .30, pushB: .30, push: .3 }] },
+};
+// オーバードライブ（ドライブ2本）：表にないので、今は威力だけ少し上げた版（仮）
+SPECIALS.S.hadouEX = Object.assign({}, SPECIALS.S.hadou, { name: '強化・裂空弾', ex: true, proj: Object.assign({}, SPECIALS.S.hadou.proj, { name: '強化・裂空弾', dmg: 8 }) });
+SPECIALS.S.dpEX = Object.assign({}, SPECIALS.S.dp, { name: '強化・天衝拳', ex: true, hits: SPECIALS.S.dp.hits.map(h => Object.assign({}, h, { dmg: 14 })) });
+SPECIALS.S.tatsuEX = Object.assign({}, SPECIALS.S.tatsu, { name: '強化・旋風突', ex: true, hits: SPECIALS.S.tatsu.hits.map(h => Object.assign({}, h, { dmg: h.dmg + 1 })) });
 
 Object.assign(Fighter.prototype, {
   sfReset() { this.drive = SF_DRIVE; this.burnout = false; this.drBonus = 0; },
@@ -65,8 +82,8 @@ Object.assign(Fighter.prototype, {
     if (this.free() && this.grounded) {
       if (inp.PRe && !this.burnout && this.drive >= .5) { inp.PRe = 0; this.facing = Math.sign(opp.x - this.x) || f; this.spendDrive(.5); this.state = 'parry'; this.sf = 0; this.vx = 0; return true; }
       if (inp.RC && this.spendDrive(1)) { inp.RC = 0; this.st.di++; this.facing = Math.sign(opp.x - this.x) || f; this.startAtk(NM.di); FX && FX.di(this); return true; }
-      if (inp.AS && (inp.P || inp.K)) { const r = AS_ROUTE[(inp.d ? 'd' : '') + (inp.P ? 'P' : 'K')]; inp.P = inp.K = 0; this.facing = Math.sign(opp.x - this.x) || f; this.startAtk(NM[r[0]], { assist: true }); this.atk.asR = r; this.atk.asI = 0; return true; }
-      if (inp.X) { const lv = inp.d ? 3 : (f > 0 ? inp.r : inp.l) ? 2 : 1; inp.X = 0; if (this.trySA(lv)) return true; }
+      if (inp.AS && inp.btn) { const r = AS_ROUTE[(inp.d ? 'd' : '') + inp.btn]; inp.P = inp.K = 0; this.facing = Math.sign(opp.x - this.x) || f; this.startAtk(NM[r[0]], { assist: true }); this.atk.asR = r; this.atk.asI = 0; return true; }
+      if (inp.X) { inp.X = 0; if (this.trySA(3)) return true; }
     }
     return false;
   },
@@ -79,16 +96,16 @@ Object.assign(Fighter.prototype, {
   /* 攻撃中の S 専用処理（オーバードライブ・スーパーアーツキャンセル・ドライブラッシュキャンセル） */
   sfAttack(inp) {
     const a = this.atk, d = a.def;
-    if (inp.AS && a.asR && a.contact && (inp.P || inp.K)) { // アシスト：決まった順に自動でつなぐ
+    if (inp.AS && a.asR && a.contact && inp.btn) { // アシスト：決まった順に自動でつなぐ
       const k = a.asR[a.asI + 1]; inp.P = inp.K = 0;
       if (k && /^sa\d$/.test(k)) return this.trySA(+k[2]);
       const nd = k && (SPECIALS.S[k] ? this.special({ SP: k }) : NORMALS.S[k]);
       if (nd) { const r = a.asR, i = a.asI + 1; this.startAtk(nd, { assist: true }); this.atk.asR = r; this.atk.asI = i; return true; }
     }
-    if (d.sp && !d.ex && !d.sa && d.key && a.f <= 6 && (inp.SP === d.key || (d.key === 'tatsu' ? inp.K : inp.P)) && this.spendDrive(2)) { // オーバードライブ：すぐにもう一度
+    if (d.sp && !d.ex && !d.sa && d.key && a.f <= 6 && (inp.SP === d.key || inp.P) && this.spendDrive(2)) { // オーバードライブ：すぐにもう一度
       const ex = d.exDef || SPECIALS.S[d.key + 'EX']; const ab = !!inp.SPbtn && inp.SP === d.key; inp.SP = inp.P = inp.K = 0; this.startAtk(ex, { assist: ab || a.assist }); this.st.ex++; FX && FX.pop(this, '強化'); return true;
     }
-    if (a.contact && inp.X && !d.sa) { const lv = inp.d ? 3 : (this.facing > 0 ? inp.r : inp.l) ? 2 : 1; inp.X = 0; if (this.trySA(lv)) return true; }
+    if (a.contact && inp.X && !d.sa && !d.nocancel) { inp.X = 0; if (this.trySA(3)) return true; }
     if (a.contact && !d.sp && !d.drive && !d.nocancel && inp.PRe && this.spendDrive(3)) { this.atk = null; this.startRush(); return true; } // ドライブラッシュキャンセル
     return false;
   },

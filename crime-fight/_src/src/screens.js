@@ -264,15 +264,26 @@ const SYS = {
   G: [['ガトリング', 'J→K→L の順', '当たったら次の技につながる'], ['ジャンプキャンセル', 'K・↓Kが当たったら ↑', '追いかけて空中コンボ'], ['ロマンキャンセル', 'テンション50%で Space', '技の隙を消す'], ['覚醒必殺技', 'テンション100%で Space', '技1を強化して出す'], ['バースト', '食らい中・ガード中に Space（青ゲージ満タン）', '相手を吹き飛ばす'], ['空中ダッシュ・二段ジャンプ', '空中で →→ ／ ↑', '']],
   S: [['ドライブインパクト', 'Space（ドライブ1）', '2発まで耐えて突っ込む。壁際・カウンターでクラッシュ'], ['ドライブパリィ', 'H 長押し（ドライブ0.5＋α）', '攻撃をさばく。押した直後はパーフェクトパリィ（反撃は半分）'], ['ドライブラッシュ', 'ドライブパリィ中に →→（ドライブ1）／技が当たったら H（ドライブ3）', '一気に詰める。次の技が有利に'], ['オーバードライブ', '必殺技をすばやく2回（ドライブ2）', '強い版の必殺技'], ['ドライブリバーサル', 'ガード中に Space（ドライブ2）', '相手を押し返す'], ['バーンアウト', 'ドライブ0', 'ドライブの行動ができず、ガードでも削られる'], ['スーパーアーツ', 'Y／→＋Y／↓＋Y（SA1〜3）', 'SA1・SA2・SA3。体力25%以下のSA3はクリティカルアーツ'], ['起き上がり', 'ダウン中に J／K ／ ←', 'その場／後ろ受け身。起き上がった瞬間から当たる'], ['モダン操作', '必殺技ボタン（I・O・P）', 'ボタン1つで出すと威力8割、コマンドなら満額'], ['アシスト', 'Shift を押しながら J／K／↓J を連打', '小P→小P→旋風二段脚→SA2（ゲージがあれば）／大K→天衝拳／しゃがみ小P→しゃがみ小P→裂空弾。威力8割'], ['投げ抜け', 'つかまれた直後7F以内に投げ', '見てからは間に合わない。先に入れて空振りすると PUNISH COUNTER'], ['重ね', '起き上がりに攻撃判定の後半を当てる', '後半ほど有利が増える（最大+6F）']],
 };
+// S（赤・モダン）の技表：発生・ヒット／ガード時の有利・ダメージ（表の値）
+function sMoveList(row) {
+  const NM = NORMALS.S, SP = SPECIALS.S, LVJ = { high: '上', low: '下', over: '中段' };
+  const fr = d => { const h = d.hits[0] || {}, act = h.act || 0, rec = d.total - (h.st || 0) - act, adv = v => (v >= 0 ? '+' : '') + v;
+    return '発生' + ((h.st || 0) + 1) + '・' + (h.down ? 'ダウン' : 'ヒット' + adv(h.hs - act - rec)) + '・ガード' + adv(h.bs - act - rec) + '・' + Math.round(h.dmg * SF_HP_SCALE) + (LVJ[h.h] ? '・' + LVJ[h.h] : ''); };
+  const N = [['L', '弱'], ['dL', '↓＋弱'], ['M', '中'], ['dM', '↓＋中'], ['H', '強'], ['dH', '↓＋強'], ['fM', '→＋中'], ['jL', '空中で弱'], ['jM', '空中で中'], ['jH', '空中で強']];
+  let h = '<h3>通常技（赤）</h3><table>' + N.map(([k, key]) => row(NM[k].name, key, fr(NM[k]))).join('') + row('投げ', '投げボタン（弱＋強K…パンチとキック同時）', '発生5・1200') + '</table>';
+  h += '<h3>必殺技（SP ボタンは威力0.8倍、コマンドは等倍）</h3><table>' + row(SP.hadou.name, 'SP ／ ↓↘→＋攻撃', '飛び道具・発生14・ヒット+1・ガード-4・600') + row(SP.dp.name, '→＋SP ／ →↓↘＋攻撃', '対空・1〜8F無敵・' + fr(SP.dp)) + row(SP.tatsu.name, '←＋SP ／ ↓↙←＋攻撃', '突進・ダウン・ガード-6・900') + row(NM.sa3.name, 'SP＋強（ゲージ3本）', '1〜10F無敵・' + fr(NM.sa3)) + '</table>';
+  return h;
+}
 function openMoves() {
   const NMs = NORMALS[MODE], SP = SPECIALS[MODE], e = ENT.p1 || {}, row = (a, b, c) => '<tr><th>' + esc(a) + '</th><td>' + esc(b) + '</td><td>' + esc(c || '') + '</td></tr>';
   let h = '<h2>' + { T: 'T 重撃', G: 'G 空中', S: 'S ドライブ' }[MODE] + '</h2>';
   h += '<h3>基本</h3><table>' + row('移動・ジャンプ・しゃがみ', '←→ ↑ ↓（WASD）', '下がるとガード、↙でしゃがみガード') + row('ダッシュ', '→→', MODE === 'T' ? '' : '←←でバックステップ') + row('投げ', 'P＋K同時（U）', '←を押しながらで後ろ投げ。つかまれたら投げで投げ抜け') + row('ジャストガード', '当たる直前に ←', 'ガードの硬直が短くなる') + '</table>';
-  h += '<h3>通常技</h3><table>' + Object.keys(NM_KEY).filter(k => NMs[k] && NMs[k].hits[0]).map(k => { const d = NMs[k], h0 = d.hits[0]; return row(d.name, NM_KEY[k], '発生' + (h0.st + 1) + 'F・' + (LV[h0.h] || '') + (h0.down ? '・ダウン' : h0.launch ? '・浮かせ' : '')); }).join('') + '</table>';
-  if (!BASIC_ONLY) h += '<h3>必殺技</h3><table>' + SP_KEYS.map((k, i) => { const own = (e.specials || [])[i]; return row(own ? own.name + '（自分の技）' : SP[k].name, ['I ／ ↓↘→J', 'O ／ →↓↘J', 'P ／ ↓↙←K'][i], own ? SP_SLOT_NAMES[i] + 'の枠' : ['飛び道具', '出だし無敵の対空', '前進2段・ダウン'][i]); }).join('') + '</table>';
+  if (MODE !== 'S') h += '<h3>通常技</h3><table>' + Object.keys(NM_KEY).filter(k => NMs[k] && NMs[k].hits[0]).map(k => { const d = NMs[k], h0 = d.hits[0]; return row(d.name, NM_KEY[k], '発生' + (h0.st + 1) + 'F・' + (LV[h0.h] || '') + (h0.down ? '・ダウン' : h0.launch ? '・浮かせ' : '')); }).join('') + '</table>';
+  if (MODE === 'S') h += sMoveList(row);
+  else if (!basicOnly()) h += '<h3>必殺技</h3><table>' + SP_KEYS.map((k, i) => { const own = (e.specials || [])[i]; return row(own ? own.name + '（自分の技）' : SP[k].name, ['I ／ ↓↘→J', 'O ／ →↓↘J', 'P ／ ↓↙←K'][i], own ? SP_SLOT_NAMES[i] + 'の枠' : ['飛び道具', '出だし無敵の対空', '前進2段・ダウン'][i]); }).join('') + '</table>';
   if (!BASIC_ONLY) h += '<h3>技1〜3（自分の技）</h3><table>' + [0, 1, 2].map(i => row((e.moves || [])[i] ? e.moves[i].name : '空き', ['L', '→＋L', '↓＋L'][i], '')).join('') + '</table>';
   h += '<h3>キー</h3><table>' + row('弱P・強P', 'J ／ I', 'スマホは右上の2つ') + row('弱K・強K', 'K ／ O', 'スマホは右下の2つ') + '</table>';
-  h += '<h3>システム</h3><table>' + SYS[MODE].filter(r => !BASIC_ONLY || !/技|必殺|スーパーアーツ|オーバードライブ/.test(r[0])).map(r => row(...r)).join('') + '</table>';
+  h += '<h3>システム</h3><table>' + SYS[MODE].filter(r => !basicOnly() || !/技|必殺|スーパーアーツ|オーバードライブ/.test(r[0])).map(r => row(...r)).join('') + '</table>';
   h += '<p class="how">スマホは画面のボタン、2人対戦とゲームパッドのボタンはタイトルの説明を見てください。</p>';
   $('mvBody').innerHTML = h; $('ov-moves').classList.add('on');
 }
@@ -280,30 +291,40 @@ $('mvClose').onclick = () => $('ov-moves').classList.remove('on');
 $('tMoves').onclick = openMoves;
 
 /* ---------- ループ ---------- */
-// スマホ（短い辺が600px未満）は縦画面に固定：上を試合、下（--ctl）をボタン欄に分ける。横にすると「縦にしてください」
+// 画面の割り付け。スマホ（短い辺600px未満）は縦画面に固定：上から マーキー（筐体）→ 体力などの帯 → モニター（16:9）→ 操作パネル。
+// 横にすると「縦にしてください」。PC・タブレットはモニター（16:9）を画面いっぱいに収める。位置は CSS 変数（--mx・--my・--mw・--mh）で渡す
+let CAB = true; try { CAB = localStorage.getItem('crimeFight.cab') !== '0'; } catch (e) { }
+const safeProbe = document.createElement('div'); safeProbe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none'; document.body.appendChild(safeProbe);
 function resize() {
-  const W = innerWidth, H = innerHeight, phone = MOBILE && Math.min(W, H) < 600, v = phone && H >= W, ctl = v ? Math.round(Math.min(280, H * .38)) : 0, gh = H - ctl;
-  document.body.classList.toggle('vlay', v); document.body.classList.toggle('turn', phone && !v); document.body.classList.toggle('portrait', H > W && MOBILE && !v);
-  document.documentElement.style.setProperty('--ctl', ctl + 'px');
-  R.setSize(W, gh); cam.aspect = W / gh; cam.fov = cam.aspect < 1 ? 55 : 40; cam.updateProjectionMatrix();
+  const W = innerWidth, H = innerHeight, phone = MOBILE && Math.min(W, H) < 600, v = phone && H >= W, cab = v && CAB, b = document.body, st = safeProbe.offsetHeight || 0;
+  b.classList.toggle('vlay', v); b.classList.toggle('turn', phone && !v); b.classList.toggle('portrait', H > W && MOBILE && !v); b.classList.toggle('cab', cab);
+  let mx, my, mw, mh, hudY = 0, marq = 0;
+  if (v) { marq = cab ? Math.round(W * .1) : 0; hudY = st + marq + 4; const pad = cab ? 14 : 4; mw = W - pad * 2; mh = Math.round(mw * 9 / 16); mx = pad; my = hudY + 84 + (cab ? 10 : 2); }
+  else { mw = Math.min(W, H * 16 / 9); mh = mw * 9 / 16; mx = (W - mw) / 2; my = (H - mh) / 2; }
+  const ds = document.documentElement.style, px = n => Math.round(n) + 'px';
+  ds.setProperty('--mx', px(mx)); ds.setProperty('--my', px(my)); ds.setProperty('--mw', px(mw)); ds.setProperty('--mh', px(mh)); ds.setProperty('--hudY', px(hudY)); ds.setProperty('--marq', px(marq + st));
+  ds.setProperty('--ctl', px(v ? H - (my + mh + (cab ? 12 : 4)) : 0));
+  cam.aspect = 16 / 9; cam.fov = 40; cam.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
 let acc = 0, last = performance.now();
-/* ---------- フレームレート：表示（F2 か URL に ?fps、localStorage crimeFight.fps）と自動の画質調整 ---------- */
-const PERF = { show: false, n: 0, sum: 0, worst: 0, t: 0, lvl: 0, slow: 0, base: R.getPixelRatio() };
+/* ---------- フレームレート：表示（F2 か URL に ?fps、localStorage crimeFight.fps）と動的解像度 ---------- */
+const PERF = { show: false, n: 0, sum: 0, worst: 0, t: 0, slow: 0, good: 0, since: 0 };
 try { PERF.show = /[?&]fps\b/.test(location.search) || localStorage.getItem('crimeFight.fps') === '1'; } catch (e) { }
 const fpsEl = document.createElement('div'); fpsEl.id = 'fps'; document.body.appendChild(fpsEl);
 fpsEl.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:60;font:12px/1.3 monospace;color:#9f9;background:rgba(0,0,0,.6);padding:2px 6px;pointer-events:none;white-space:pre;display:' + (PERF.show ? 'block' : 'none');
 addEventListener('keydown', e => { if (e.code !== 'F2') return; e.preventDefault(); PERF.show = !PERF.show; fpsEl.style.display = PERF.show ? 'block' : 'none'; try { localStorage.setItem('crimeFight.fps', PERF.show ? '1' : '0'); } catch (e2) { } });
-// 画質の段階：0＝そのまま、1＝解像度8割、2＝解像度0.75倍・影なし。戦闘中に平均が 50fps を下回り続けたら1段ずつ下げる（上げ戻しはしない）
-const PERF_LV = [() => R.setPixelRatio(PERF.base), () => R.setPixelRatio(Math.max(.75, PERF.base * .8)), () => { R.setPixelRatio(.75); key.castShadow = false; }];
+// 60fps を割りそうなら内部解像度を1段下げ（2秒続いたら）、余裕が戻れば上げる（8秒続いたら）。変更のあとは4秒あける
 function perfTick(dt, playing) {
-  PERF.n++; PERF.sum += dt; PERF.worst = Math.max(PERF.worst, dt); PERF.t += dt;
+  PERF.n++; PERF.sum += dt; PERF.worst = Math.max(PERF.worst, dt); PERF.t += dt; PERF.since += dt;
   if (PERF.t < 1) return;
-  const avg = PERF.sum / PERF.n, fps = 1 / avg;
-  if (playing && fps < 50) PERF.slow++; else PERF.slow = 0;
-  if (PERF.slow >= 3 && PERF.lvl < PERF_LV.length - 1) { PERF.lvl++; PERF_LV[PERF.lvl](); resize(); PERF.slow = 0; }
-  if (PERF.show) fpsEl.textContent = fps.toFixed(0) + ' fps  最悪 ' + (PERF.worst * 1000).toFixed(0) + 'ms  画質 ' + ['標準', '中', '低'][PERF.lvl] + '\n描画 ' + R.info.render.calls + '回 ' + (R.info.render.triangles / 1000).toFixed(0) + 'k三角形';
+  const fps = PERF.n / PERF.sum;
+  if (playing && fps < 55) { PERF.slow++; PERF.good = 0; } else if (fps >= 58.5) { PERF.good++; PERF.slow = 0; } else { PERF.slow = 0; PERF.good = 0; }
+  if (PERF.since > 4) {
+    if (PERF.slow >= 2 && PIX.lvl < PIX.levels.length - 1) { PIX.setLevel(PIX.lvl + 1); PERF.since = 0; PERF.slow = 0; }
+    else if (PERF.good >= 8 && PIX.lvl > 0) { PIX.setLevel(PIX.lvl - 1); PERF.since = 0; PERF.good = 0; }
+  }
+  if (PERF.show) fpsEl.textContent = fps.toFixed(0) + ' fps  最悪 ' + (PERF.worst * 1000).toFixed(0) + 'ms\n内部 ' + PIX.levels[PIX.lvl].join('×') + '  ブラウン管 ' + (PIX.crt ? 'ON' : 'OFF') + '\n描画 ' + PIX.calls + '回 ' + ((PIX.tris || 0) / 1000).toFixed(0) + 'k三角形';
   PERF.n = 0; PERF.sum = 0; PERF.worst = 0; PERF.t = 0;
 }
 function frame(now) {
@@ -314,7 +335,7 @@ function frame(now) {
   if (P1) { P1.render(); P2.render(); }
   for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.userData.t += dt; const t = s.userData.t / s.userData.life; s.scale.set(s.userData.s * (.5 + t) * (s.userData.flip || 1), s.userData.s * (.5 + t), 1); s.material.opacity = 1 - t; if (t >= 1) { S.remove(s); s.material.dispose(); sparks.splice(i, 1); } }
   if (viewObj && game.mode === 'weigh') viewObj.rotation.y += dt * .3;
-  updateCamera(); if (P1 && P1.update && game.mode !== 'entry') drawHud(); R.render(S, cam);
+  updateCamera(); if (P1 && P1.update && game.mode !== 'entry') drawHud(); PIX.render();
   if (!document.hidden && rawDt < .5) perfTick(rawDt, playing);
 }
 requestAnimationFrame(frame);
@@ -331,7 +352,7 @@ requestAnimationFrame(frame);
   if (game.mode === 'title') drawTitle();
 })();
 // 確認用（テストスクリプトから状態を読む）
-window.CF_DEBUG = { PERF, get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, IN, INS, step: () => { if (hitstop > 0) { hitstop--; holdStep(); } else step(); }, setDummy: m => dummyMode = m };
+window.CF_DEBUG = { PERF, PIX, SFM, STAGE: [STAGE_L, STAGE_R], press, get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, IN, INS, step: () => { if (hitstop > 0) { hitstop--; holdStep(); } else step(); }, setDummy: m => dummyMode = m };
 
 /* ===== 最初の案内：横画面・ホーム画面に追加（全画面）===== */
 (function () {
