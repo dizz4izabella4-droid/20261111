@@ -4,7 +4,7 @@ const SF_DRIVE = 6, SF_SA = 3;
    表の数値をそのまま入れる。換算だけ行う：
    - ダメージ：表の値÷100（体力100の作りのため。表は体力10000）
    - 発生F → st＝発生−1（st は0から数える）。のけぞり hs＝ヒット時有利＋持続＋硬直、ガード硬直 bs＝ガード時有利＋持続＋硬直
-   - 判定の箱（box）・手足の食らい判定（limb）・押し戻し（pushH／pushB）は体格比（1.0＝1.8m）のまま持ち、game.js の boxHit で m にする
+   - 判定の箱（box）・手足の食らい判定（limb）・押し戻し（pushH／pushB）は体格比（1.0＝BODY）のまま持ち、game.js の boxHit で m にする
    - box：[x0, x1, y0, y1]（x は自分の体の中心から前、y は足元から上）。段：上＝high、下＝low、中段＝over */
 const SF_HP_SCALE = 100;
 function RN(pose, F, act, rec, advH, advB, dmg, h, box, limb, pushH, pushB, o) {
@@ -37,11 +37,11 @@ const AS_ROUTE = { L: ['L', 'L', 'hadou'], dL: ['dL', 'L', 'hadou'], M: ['M', 'L
 SPECIALS.S = {
   // 飛び道具：発生14・全体46・ヒット+1・ガード-4（密着）・600。弾は出現 0.50・大きさ 0.25×0.25・速さ 0.06/F・高さ 0.65〜0.90
   hadou: { name: '裂空弾', pose: 'cross', sp: true, key: 'hadou', total: 46, hits: [], anim: { st: 13, act: 6 }, limb: [.15, .45], limbY: [.45, .70],
-    proj: { at: 13, speed: .06 * 1.8 * 60, life: 110, name: '裂空弾', dmg: 6, h: 'high', hs: 1 + 33, bs: -4 + 33, pushH: .20, pushB: .20, box: { spawn: .50, w: .25, y0: .45, y1: .70 } } }, // 高さは元ネタ準拠でしゃがみ（y0.65 まで）にも当たるよう 0.45〜0.70（表は 0.65〜0.90）
+    proj: { at: 13, speed: .06 * BODY * 60, life: 110, name: '裂空弾', dmg: 6, h: 'high', hs: 1 + 33, bs: -4 + 33, pushH: .20, pushB: .20, box: { spawn: .50, w: .25, y0: .45, y1: .70 } } }, // 高さは元ネタ準拠でしゃがみ（y0.65 まで）にも当たるよう 0.45〜0.70（表は 0.65〜0.90）
   // 対空無敵技：発生6（1〜8F 無敵）・持続12・硬直30・ダウン・ガード-30・1200。判定 y 0.40〜1.80（上昇しながら）
   dp: RN('upper', 6, 12, 30, 'down', -30, 1200, 'high', [.10, .45, .40, 1.80], null, .15, .15, { name: '天衝拳', sp: true, key: 'dp', invuln: 8, boxAbs: true }),
   // 突進技：発生12・多段・硬直20・ダウン・ガード-6・900。全体で前へ1.60移動。判定 x 0.15〜0.60・y 0.50〜0.90
-  tatsu: { name: '旋風突', pose: 'hkick', sp: true, key: 'tatsu', total: 16 + 3 + 20, travel: 1.60 * 1.8 / (19 / 60), travelEnd: 19, limb: null,
+  tatsu: { name: '旋風突', pose: 'hkick', sp: true, key: 'tatsu', total: 16 + 3 + 20, travel: 1.60 * BODY / (19 / 60), travelEnd: 19, limb: null,
     hits: [{ st: 11, act: 3, dmg: 4, h: 'high', box: [.15, .60, .50, .90], hs: 14, bs: 14, pushH: 0, pushB: 0, push: .05 },
            { st: 16, act: 3, dmg: 5, h: 'high', box: [.15, .60, .50, .90], down: true, hs: 30, bs: -6 + 3 + 20, pushH: .30, pushB: .30, push: .3 }] },
 };

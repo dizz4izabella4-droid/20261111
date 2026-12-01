@@ -1,7 +1,9 @@
 /* ===== 格闘家（T・G 共通） ===== */
-const LANE_Z = .75, STAGE_L = -(7.5 / 2 - .15) * 1.8, STAGE_R = (7.5 / 2 - .15) * 1.8, DT = 1 / 60; // ステージ幅 7.50（体格比・全モード共通）＝13.5m
-/* S の赤：体格・移動（DESIGN.md 6-7）。体格比 1.0＝1.8m、1F＝1/60秒 */
-const SFM = { walkF: .030 * 1.8 * 60, walkB: .024 * 1.8 * 60, dashF: 19, dashD: .90 * 1.8, backF: 23, backD: .80 * 1.8, backThrowInv: 15, jumpF: 45, preJ: 4, jumpH: 1.00 * 1.8, jumpX: 1.40 * 1.8, start: 1.60 * 1.8, push: .30 * 1.8, throwX: [.15 * 1.8, (.55 + .15) * 1.8] };
+// 体格比 1.0 の長さ（m）。方針書の例は 1.8m だが、利用者の判断で見本の体（標準の体格）の身長 1.60m に合わせた（2026-12-01）。全キャラ共通（キャラごとには変えない）
+const BODY = 1.6;
+const LANE_Z = .75, STAGE_L = -(7.5 / 2 - .15) * BODY, STAGE_R = (7.5 / 2 - .15) * BODY, DT = 1 / 60; // ステージ幅 7.50（体格比・全モード共通）
+/* S の赤：体格・移動（DESIGN.md 6-7）。体格比 1.0＝BODY（m）、1F＝1/60秒 */
+const SFM = { walkF: .030 * BODY * 60, walkB: .024 * BODY * 60, dashF: 19, dashD: .90 * BODY, backF: 23, backD: .80 * BODY, backThrowInv: 15, jumpF: 45, preJ: 4, jumpH: 1.00 * BODY, jumpX: 1.40 * BODY, start: 1.60 * BODY, push: .30 * BODY, throwX: [.15 * BODY, (.55 + .15) * BODY] };
 // ジャンプは1フレームずつの計算（速さ→位置の順）で、ちょうど air フレームで着地・最高点 jumpH になる重力と初速
 SFM.air = SFM.jumpF - SFM.preJ; SFM.g = SFM.jumpH / (DT * DT * Math.floor(SFM.air / 2) * Math.ceil(SFM.air / 2) / 2); SFM.vy = SFM.g * DT * (SFM.air + 1) / 2; SFM.vx = SFM.jumpX / ((SFM.air - 1) * DT); // 着地のフレームは横に動かないので air−1 フレームで進む
 let MODE = 'T'; // 'T' 鉄拳風 / 'G' ギルティ風 / 'S' ストリート風（sf.js）
@@ -92,10 +94,38 @@ function makeMoveDef(m, P) {
 }
 
 let FX = null; // 演出（game.js が設定）：spark, pop, sfx, flash, slowmo, superFlash
+/* ---------- 技の動きを判定の箱に合わせる（DESIGN.md 6-0「データが先、動きはあと」） ----------
+   キャラの体格（P）ごとに、S の技のポーズの角度を少しずつ動かして、持続中に「殴る手首・蹴る足先」が攻撃判定の箱の中に来るようにする。
+   動かすのはその技で使う腕（肩・肩の開き・肘）か脚（股・股の開き・膝）と、背中の曲げ・ひねりだけ。元のポーズから離れすぎないよう小さな重みで引き戻す */
+const FIT_LIMB = { jab: ['l', 'arm'], cpunch: ['l', 'arm'], jpunch: ['l', 'arm'], cross: ['r', 'arm'], upper: ['r', 'arm'], fkick: ['r', 'leg'], hkick: ['r', 'leg'], ckick: ['r', 'leg'], sweep: ['r', 'leg'], jkick: ['l', 'leg'] };
+const FIT_CACHE = new WeakMap();
+function fitAttackPoses(P) {
+  if (FIT_CACHE.has(P)) return FIT_CACHE.get(P);
+  const R = buildRig(P), map = new Map(), v = new THREE.Vector3(), defs = [];
+  for (const T of [NORMALS.S || {}, SPECIALS.S || {}]) for (const k in T) { const d = T[k]; if (d && d.hits && d.hits[0] && d.hits[0].box && FIT_LIMB[d.pose] && !defs.includes(d)) defs.push(d); }
+  for (const d of defs) {
+    const [s, kind] = FIT_LIMB[d.pose], i = s === 'l' ? 0 : 1, b = d.hits[0].box, M = .15;
+    // 箱（前 z・上 y、m）を少し内側に縮めた範囲
+    const bx0 = Math.min(b[0], b[1]) * BODY, bx1 = Math.max(b[0], b[1]) * BODY, by0 = b[2] * BODY, by1 = b[3] * BODY, mx = (bx1 - bx0) * M, my = (by1 - by0) * M;
+    const lo = [bx0 + mx, by0 + my], hi = [bx1 - mx, by1 - my], aim = [bx0 + (bx1 - bx0) * .75, (by0 + by1) / 2];
+    const keys = kind === 'arm' ? [s + 'S', s + 'So', s + 'E', 'sp', 'tw'] : [s + 'H', s + 'Ho', s + 'K', 'sp'];
+    const orig = POSES[d.pose], p = orig.slice();
+    const tip = q => { applyPose(R, q, 0); R.root.updateMatrixWorld(true); if (kind === 'arm') { v.set(0, -.08, 0); R.wr[i].localToWorld(v); } else { v.set(0, -P.ankleY + .02, P.footL * .72); R.an[i].localToWorld(v); } return [v.z, v.y]; };
+    const cost = q => { const t = tip(q); let c = 0; for (let j = 0; j < 2; j++) { const o = t[j] < lo[j] ? lo[j] - t[j] : t[j] > hi[j] ? t[j] - hi[j] : 0; c += o * o * 40; c += (t[j] - aim[j]) * (t[j] - aim[j]) * .5; }
+      for (const k of keys) { const di = q[PI_(k)] - orig[PI_(k)]; c += di * di * .01; } return c; };
+    let best = cost(p);
+    for (let step = .4; step > .005; step /= 2) for (let it = 0; it < 30; it++) { let moved = false;
+      for (const k of keys) for (const sg of [1, -1]) { const j = PI_(k), old = p[j]; p[j] = old + sg * step; const c = cost(p); if (c < best - 1e-9) { best = c; moved = true; } else p[j] = old; }
+      if (!moved) break; }
+    const t = tip(p); d.fitInBox = t[0] >= bx0 && t[0] <= bx1 && t[1] >= by0 && t[1] <= by1; // 確認用：箱の中に入ったか
+    map.set(d, p);
+  }
+  FIT_CACHE.set(P, map); return map;
+}
 class Fighter {
   constructor(entry, side) {
     this.entry = entry; this.side = side; this.name = entry.name; this.P = entry.P;
-    this.R = buildRig(entry.P); S.add(this.R.root);
+    this.R = buildRig(entry.P); S.add(this.R.root); this.fit = fitAttackPoses(entry.P);
     this.full = prepareFull(entry.scene); this.R.root.add(entry.scene);
     entry.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
     this.moves = (entry.moves || []).map(m => m ? makeMoveDef(m, entry.P) : null);
@@ -303,7 +333,7 @@ class Fighter {
     if (s === 'attack') { const a = this.atk, d = a.def; if (d.mocap) return lerpA(T, STANCE, STANCE, 0);
       const h = d.hits[0] || d.anim, base = d.air ? POSES.jump : d.crouch ? POSES.crouch : STANCE, rec = d.total - h.st - h.act; let t;
       if (a.f < h.st) t = ease(a.f / h.st); else if (a.f < h.st + h.act) t = 1; else t = 1 - ease((a.f - h.st - h.act) / Math.max(1, rec));
-      return lerpA(T, base, POSES[d.pose], t); }
+      return lerpA(T, base, (this.fit && this.fit.get(d)) || POSES[d.pose], t); }
     if (s === 'throw') { const t = this.thr, k = t && t.tgt ? 1 : t ? (t.f < 6 ? ease(t.f / 6) : t.f < 10 ? 1 : 1 - ease((t.f - 10) / 22)) : 0; if (t && t.tgt && t.hold > 18) return lerpA(T, POSES.grab, POSES.upper, ease(Math.min(1, (t.hold - 18) / 6))); return lerpA(T, STANCE, POSES.grab, k); }
     if (s === 'thrown') return lerpA(T, POSES.hit, POSES.airhit, ease(Math.min(1, this.sf / 20)));
     if (s === 'burst') return lerpA(T, POSES.crouch, POSES.burst, ease(Math.min(1, this.sf / 7)));
@@ -314,8 +344,17 @@ class Fighter {
     if (s === 'walkin') { this.walkPh += .14; const ph = this.walkPh; lerpA(T, POSES.walkin, POSES.walkin, 0); T[9] = .35 * Math.sin(ph); T[11] = .2 + .4 * Math.max(0, Math.sin(ph + 1.2)); T[12] = .35 * Math.sin(ph + Math.PI); T[14] = .2 + .4 * Math.max(0, Math.sin(ph + Math.PI + 1.2)); T[3] = -.35 * Math.sin(ph); T[6] = .35 * Math.sin(ph); return T; }
     return lerpA(T, STANCE, STANCE, 0);
   }
+  // 確認用：いまの姿勢で、殴る手首・蹴る足先が攻撃判定の箱の中にあるか（render のあとに呼ぶ）
+  tipInBox() {
+    const a = this.atk; if (this.state !== 'attack' || !a || !a.def.hits[0] || !a.def.hits[0].box) return null;
+    const d = a.def, L = FIT_LIMB[d.pose]; if (!L) return null; const i = L[0] === 'l' ? 0 : 1, v = new THREE.Vector3();
+    this.R.root.updateMatrixWorld(true);
+    if (L[1] === 'arm') { v.set(0, -.08, 0); this.R.wr[i].localToWorld(v); } else { v.set(0, -this.P.ankleY + .02, this.P.footL * .72); this.R.an[i].localToWorld(v); }
+    const b = d.hits[0].box, base = d.boxAbs ? 0 : this.y, fx = (v.x - this.x) * this.facing / BODY, fy = (v.y - base) / BODY;
+    return { name: d.name, x: +fx.toFixed(3), y: +fy.toFixed(3), box: b, inside: fx >= Math.min(b[0], b[1]) && fx <= Math.max(b[0], b[1]) && fy >= b[2] && fy <= b[3] };
+  }
   render() {
-    const T = this.targetPose(), k = this.state === 'attack' ? .55 : .3; lerpA(this.cur, this.cur, T, k);
+    const T = this.targetPose(), k = this.state === 'attack' ? (this.fit && this.atk && this.fit.has(this.atk.def) ? 1 : .55) : .3; lerpA(this.cur, this.cur, T, k); // 箱に合わせた技は遅れなしで（持続の瞬間に手足が箱の中）
     applyPose(this.R, this.cur, this.y);
     const r = this.R.root; r.position.set(this.x, 0, LANE_Z);
     const ty = this.facing > 0 ? Math.PI / 2 : -Math.PI / 2; r.rotation.y += (ty - r.rotation.y) * .35;

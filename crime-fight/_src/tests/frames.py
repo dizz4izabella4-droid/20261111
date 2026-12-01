@@ -77,7 +77,8 @@ async def main():
     await pg.evaluate("document.querySelector('#modes button[data-m=S]').click();document.getElementById('train').click()")
     await pg.wait_for_function('CF_DEBUG.P1 && CF_DEBUG.game.mode=="training"', timeout=90000); await pg.wait_for_timeout(500)
     await pg.evaluate("window.NORMALS_S = () => CF_DEBUG.P1.normals(); 0")
-    await pg.evaluate("window.SFMx = CF_DEBUG.SFM; window.STAGE_R_x = CF_DEBUG.STAGE[1]; window.STAGE_L_x = CF_DEBUG.STAGE[0]; window.__press = CF_DEBUG.press; 0")
+    await pg.evaluate("window.SFMx = CF_DEBUG.SFM; window.STAGE_R_x = CF_DEBUG.STAGE[1]; window.STAGE_L_x = CF_DEBUG.STAGE[0]; window.__press = CF_DEBUG.press; window.BODY_x = CF_DEBUG.BODY; 0")
+    BODY = await pg.evaluate("CF_DEBUG.BODY")
     await pg.evaluate(JS)
     ok = ng = 0
     def chk(label, cond, info=''):
@@ -121,29 +122,33 @@ async def main():
     chk('2中→SP（飛び道具）がキャンセルでつながる', r[0] == '裂空弾' and r[1] >= 2, r)
     r = await pg.evaluate("""(()=>{__F.setup(.6,'stand');const D=CF_DEBUG,P2=D.P2;__F.press('LK','d');let n='';for(let i=0;i<40;i++){D.step();if(i===0){__F.clear();D.IN.touch.d=1}if(i===10){D.IN.touch.d=0;D.IN.buf.K=8}if(D.P1.state==='attack'&&D.P1.atk)n=D.P1.atk.def.name}__F.clear();return n})()""")
     chk('2強（C×）からはキャンセルできない', r != '裂空弾', r)
-    print('== 体格・移動（6-7。体格比→m は ×1.8）')
+    print('== 体格・移動（6-7。体格比→m は ×BODY）')
     mv = await pg.evaluate("""(()=>{const D=CF_DEBUG,I=D.IN,P1=D.P1,out={};
-      for (const [key, sgn] of [['walkF', 1], ['walkB', -1]]) { __F.setup(3,'stand'); const f=P1.facing>0; I.touch[(f===(sgn>0))?'r':'l']=1; for(let i=0;i<5;i++)D.step(); const x0=P1.x; for(let i=0;i<20;i++)D.step(); out[key]=+(sgn*(P1.x-x0)/20*P1.facing/1.8).toFixed(4); __F.clear(); }
+      for (const [key, sgn] of [['walkF', 1], ['walkB', -1]]) { __F.setup(3,'stand'); const f=P1.facing>0; I.touch[(f===(sgn>0))?'r':'l']=1; for(let i=0;i<5;i++)D.step(); const x0=P1.x; for(let i=0;i<20;i++)D.step(); out[key]=+(sgn*(P1.x-x0)/20*P1.facing/window.BODY_x).toFixed(4); __F.clear(); }
       return out})()""")
     chk('前歩き 0.030/F', abs(mv['walkF'] - .030) < .0015, mv['walkF']); chk('後ろ歩き 0.024/F', abs(mv['walkB'] - .024) < .0015, mv['walkB'])
     for lab, fwd, total, dist in [('前ダッシュ（→→）全体19F・0.90', True, 19, .90), ('バックステップ（←←）全体23F・0.80', False, 23, -.80)]:
       r = await pg.evaluate("""(fwd)=>{__F.setup(3,'stand');const D=CF_DEBUG,I=D.IN,P1=D.P1,f=P1.facing>0,k=(f===fwd)?'r':'l';
         I.touch[k]=1;D.step();I.touch[k]=0;I.touch.hold[k]=0;D.step();D.step();const x0=P1.x;I.touch[k]=1;let t=0,st='';for(;t<60;t++){D.step();if(t===0){I.touch[k]=0;I.touch.hold[k]=0;st=P1.state}if(t>0&&P1.free())break}
-        return{state:st,t,d:+((P1.x-x0)*P1.facing/1.8).toFixed(3)}}""", fwd)
+        return{state:st,t,d:+((P1.x-x0)*P1.facing/window.BODY_x).toFixed(3)}}""", fwd)
       chk(lab, r['state'] in ('sdash', 'sback') and r['t'] == total and abs(r['d'] - dist) < .03, r)
-    r = await pg.evaluate("""(()=>{__F.setup(3,'stand');const D=CF_DEBUG,I=D.IN,P1=D.P1,f=P1.facing>0;const x0=P1.x;I.touch.u=1;I.touch[f?'r':'l']=1;let y=0,t=0,lift=-1,land=-1;for(;t<80;t++){D.step();if(t===0)__F.clear();if(lift<0&&P1.y>0)lift=t+1;if(lift>0&&land<0&&P1.state==='land')land=t+1;y=Math.max(y,P1.y);if(t>5&&P1.free())break}return{lift,air:land-lift,t:t+1,apex:+(y/1.8).toFixed(3),dx:+((P1.x-x0)*P1.facing/1.8).toFixed(3)}})()""")
+    r = await pg.evaluate("""(()=>{__F.setup(3,'stand');const D=CF_DEBUG,I=D.IN,P1=D.P1,f=P1.facing>0;const x0=P1.x;I.touch.u=1;I.touch[f?'r':'l']=1;let y=0,t=0,lift=-1,land=-1;for(;t<80;t++){D.step();if(t===0)__F.clear();if(lift<0&&P1.y>0)lift=t+1;if(lift>0&&land<0&&P1.state==='land')land=t+1;y=Math.max(y,P1.y);if(t>5&&P1.free())break}return{lift,air:land-lift,t:t+1,apex:+(y/window.BODY_x).toFixed(3),dx:+((P1.x-x0)*P1.facing/window.BODY_x).toFixed(3)}})()""")
     chk('前ジャンプ 跳び出し4F・全体45F（跳んでから着地まで41F）・最高点1.00・横1.40（着地の隙3Fは別）', r['lift'] == 5 and r['air'] == 40 and abs(r['apex'] - 1.0) < .01 and abs(r['dx'] - 1.4) < .02, r)
-    r = await pg.evaluate("(()=>{CF_DEBUG.P1.reset();CF_DEBUG.P2.reset();return +((CF_DEBUG.P2.x-CF_DEBUG.P1.x)/1.8).toFixed(3)})()")
+    r = await pg.evaluate("(()=>{CF_DEBUG.P1.reset();CF_DEBUG.P2.reset();return +((CF_DEBUG.P2.x-CF_DEBUG.P1.x)/window.BODY_x).toFixed(3)})()")
     chk('ラウンド開始の距離 1.60', abs(r - 1.6) < .01, r)
-    r = await pg.evaluate("+((STAGE_R_x - STAGE_L_x + .3 * 1.8) / 1.8).toFixed(3)")
+    r = await pg.evaluate("+((STAGE_R_x - STAGE_L_x + .3 * window.BODY_x) / window.BODY_x).toFixed(3)")
     chk('ステージ幅 7.50', abs(r - 7.5) < .01, r)
-    for lab, dist, want in [('投げ間合いの内（0.65）', .65 * 1.8, True), ('投げ間合いの外（0.80）', .80 * 1.8, False)]:
+    for lab, dist, want in [('投げ間合いの内（0.65）', .65 * BODY, True), ('投げ間合いの外（0.80）', .80 * BODY, False)]:
       r = await pg.evaluate("""(d)=>{__F.setup(d,'stand');const D=CF_DEBUG;D.IN.buf.T=8;let s=false;for(let i=0;i<30;i++){D.step();if(i===0)__F.clear();if(D.P2.state==='thrown'){s=true;break}}__F.clear();return s}""", dist)
       chk(lab, r == want, r)
-    r = await pg.evaluate("""(()=>{__F.setup(.6*1.8,'stand');const D=CF_DEBUG,P2=D.P2;P2.state='sback';P2.sf=0;P2.thrInv=15;D.IN.buf.T=8;let s=false;for(let i=0;i<12;i++){D.step();if(i===0)__F.clear();if(P2.state==='thrown'){s=true;break}}__F.clear();return s})()""")
+    r = await pg.evaluate("""(()=>{__F.setup(.6*window.BODY_x,'stand');const D=CF_DEBUG,P2=D.P2;P2.state='sback';P2.sf=0;P2.thrInv=15;D.IN.buf.T=8;let s=false;for(let i=0;i<12;i++){D.step();if(i===0)__F.clear();if(P2.state==='thrown'){s=true;break}}__F.clear();return s})()""")
     chk('バックステップ（1〜15F 投げ無敵）は投げを避ける', r is False, r)
-    r = await pg.evaluate("""(()=>{__F.setup(.6*1.8,'stand');const D=CF_DEBUG,I=D.IN;I.last.P=I.frame;I.buf.P=8;D.step();__F.clear();window.__press(I,'P');window.__press(I,'HP');let s=false;for(let i=0;i<30;i++){D.step();if(i===0)__F.clear();if(D.P2.state==='thrown'){s=true;break}}__F.clear();return s})()""")
+    r = await pg.evaluate("""(()=>{__F.setup(.6*window.BODY_x,'stand');const D=CF_DEBUG,I=D.IN;I.last.P=I.frame;I.buf.P=8;D.step();__F.clear();window.__press(I,'P');window.__press(I,'HP');let s=false;for(let i=0;i<30;i++){D.step();if(i===0)__F.clear();if(D.P2.state==='thrown'){s=true;break}}__F.clear();return s})()""")
     chk('弱＋中の同時押しで投げ（モダン）', r is True, r)
+    print('== 動きと判定（6-0）：持続中に、殴る手首・蹴る足先が攻撃判定の箱の中にあるか')
+    for name, btn, d in [('5弱', 'P', ''), ('2弱', 'P', 'd'), ('5中', 'HP', ''), ('2中', 'HP', 'd'), ('5強', 'LK', ''), ('2強', 'LK', 'd'), ('6中', 'HP', 'f')]:
+      r = await pg.evaluate("""([btn,d])=>{__F.setup(2.4,'stand');const D=CF_DEBUG,P1=D.P1;__F.press(btn,d);let res=null;for(let i=0;i<40;i++){D.step();if(i===0){__F.clear();if(d==='d')D.IN.touch.d=1}const a=P1.atk;if(P1.state==='attack'&&a&&a.def.hits[0]&&a.f>=a.def.hits[0].st){P1.render();res=P1.tipInBox();break}}__F.clear();return res}""", [btn, d])
+      chk(f'{name} の持続1F目', r is not None and r['inside'], r)
     print(f'結果: PASS {ok} / FAIL {ng}', 'エラー:', errs[:5] or 'なし')
     await b.close()
 asyncio.run(main())

@@ -181,6 +181,13 @@ body.vlay.modeG #btns #bP{left:0;bottom:82px}body.vlay.modeG #btns #bHP{left:69p
 /* T・G の「必殺」ボタン（サンプルの必殺技。威力0.8倍）。S は SP ボタンがあるので出さない */
 #bQ{display:none}body.modeT #bQ,body.modeG #bQ{display:block}#spBtns #bQ{position:static;width:64px!important;height:40px!important;font-size:12px!important;border-radius:20px;background:rgba(230,170,20,.9);color:#1e1608}
 body.vlay #spBtns #bQ{flex:0 0 27%;height:44px!important;font-size:13px!important}
+/* 判定の箱（トレーニング）：モニターに重ねる */
+#boxCv{display:none;position:fixed;left:var(--mx);top:var(--my);width:var(--mw);height:var(--mh);pointer-events:none;z-index:1}
+
+/* 開発表示（対戦中のフレームメーター・発生・有利不利）。トレーニング中はトレーニングの欄を使う */
+#dev{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--my) * 0 + 8px);width:min(420px,92vw);background:rgba(0,0,0,.6);padding:3px 5px;pointer-events:none;z-index:3;font-size:11px;color:#dfe;font-family:monospace}
+body.scr-play:not(.training) #dev{display:block}#devFm{width:100%;height:22px;display:block}#devTx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+body.vlay #dev{bottom:auto;top:calc(var(--my) + var(--mh) + 62px)}
 /* スマホを横にしたとき：縦にしてもらう */
 #turn{display:none;position:fixed;inset:0;z-index:100;background:#0e0b08;color:var(--ink);align-items:center;justify-content:center;text-align:center;font-size:18px;font-weight:800;line-height:1.7;padding:20px}
 body.turn #turn{display:flex}#turn span{font-size:44px;display:block}
@@ -272,7 +279,7 @@ body.vlay #hud{top:var(--hudY)}
 body.vlay #touch{top:auto;height:var(--ctl)}
 body.vlay #spBtns{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 186px)}
 body.vlay #trPanel{top:calc(var(--my) + var(--mh) + 18px);z-index:3}
-body.vlay .sabar,body.vlay.modeS.scr-play.touch .sabar{top:calc(var(--my) + var(--mh) + 34px);bottom:auto}body.vlay.training .sabar{display:none}
+body.vlay .sabar,body.vlay.modeS.scr-play.touch .sabar{top:calc(var(--my) + var(--mh) + 34px);bottom:auto;z-index:3}body.vlay.training .sabar{display:none}
 body.vlay.touch #inLog{bottom:auto;top:calc(var(--my) + 4px)}
 /* 筐体（ガラスブレイカーの筐体の色・形を流用） */
 #cabDeco{display:none}
@@ -309,6 +316,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
  <div class="side p2"><div class="nm"><span class="tag">2P</span><span id="n2"></span></div><div class="bar"><i class="dmg" id="d2"></i><i class="rec" id="r2"></i><i class="cur" id="h2"></i></div><div class="tbar"><i id="t2"></i></div><div class="bbar"><i id="b2"></i></div><div class="dbar" id="v2"><i></i></div><div class="wins" id="w2"></div></div>
 </div>
 <div class="sabar" id="s1"><i></i><b></b></div><div class="sabar" id="s2"><i></i><b></b></div><div id="inLog"></div><div class="bns" id="bn1"></div><div class="bns" id="bn2"></div><div id="cutin"></div><div id="flash"></div><div id="score"></div><div id="tally"></div><div id="demo"><span class="blink">DEMO PLAY ・ PRESS START</span></div>
+<div id="dev"><canvas id="devFm" width="400" height="22"></canvas><div id="devTx"></div></div>
 <div id="msg"></div><div id="sub"></div><div id="pop"></div>
 <div class="combo" id="c1"></div><div class="combo" id="c2"></div><div class="mv" id="mv1"></div><div class="mv" id="mv2"></div>
 <div id="touch"><div id="pad"><div id="knob"></div></div><div id="btns"><button id="bP">弱P</button><button id="bHP">強P</button><button id="bLK">弱K</button><button id="bK">強K</button><button id="bD">D</button></div><div id="spBtns"><button id="bT">投げ</button><button id="bQ">必殺</button><button id="bAS">アシスト</button><button id="bPR">パリィ</button><button id="bRC">RC</button></div></div>
@@ -316,7 +324,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="turn"><div><span>📱</span>スマホは<b>縦向き</b>で遊びます。<br>画面を縦にしてください。</div></div>
 
 <div id="trPanel">
- <div id="trTop"><b style="color:var(--gold)">トレーニング</b><div id="dummy"></div><div id="dummyRev"></div><button id="trGauge">ゲージ</button><button id="trRec">録画</button><button id="trCfg" onclick="document.getElementById('trPanel').classList.toggle('cfg')">設定</button><button id="trReset">位置リセット</button><button id="trSlots" onclick="document.getElementById('trPanel').classList.toggle('open')" style="display:none">技の登録</button><button id="trExit">トレーニングを出る</button><div id="trInfo"></div></div>
+ <div id="trTop"><b style="color:var(--gold)">トレーニング</b><div id="dummy"></div><div id="dummyRev"></div><button id="trGauge">ゲージ</button><button id="trRec">録画</button><button id="trBox">判定</button><button id="trCfg" onclick="document.getElementById('trPanel').classList.toggle('cfg')">設定</button><button id="trReset">位置リセット</button><button id="trSlots" onclick="document.getElementById('trPanel').classList.toggle('open')" style="display:none">技の登録</button><button id="trExit">トレーニングを出る</button><div id="trInfo"></div></div>
  <div id="fmWrap"><canvas id="fmeter" width="560" height="30"></canvas><div id="fmInfo"></div></div><div id="slotsWrap"><div id="slots"></div><p class="how" style="margin:6px 0 0">「モーション」で撮った動き（JSON・dizz-mocap-v1）を3秒まで使えます。手先・足先が前へ速く伸びきった瞬間が当たりになります。</p></div>
 </div>
 <input type="file" id="fm" accept=".json,application/json" hidden>
@@ -345,7 +353,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
  <div id="st"></div>
  <button class="big" id="arcade" style="margin-top:10px">アーケード（CPUと勝ち抜き）</button>
  <div class="two"><button class="big" id="start">フリー対戦</button><button id="train" style="flex:.6">トレーニング</button></div>
- <div class="two"><button id="tMoves">技表</button><button id="tRank">ランキング</button><button id="crtBtn">ブラウン管</button><button id="cabBtn">筐体</button></div>
+ <div class="two"><button id="tMoves">技表</button><button id="tRank">ランキング</button><button id="crtBtn">ブラウン管</button><button id="cabBtn">筐体</button><button id="boxBtn">判定</button></div>
  <p class="how">アーケード：6人（取り込んだ相手がいれば7人）と勝ち抜き戦。だんだん強くなります。途中で<b>2キー</b>（または2台目のゲームパッドのSTART）を押すと、2Pが<b>乱入</b>できます（乱入中のキーは2人対戦と同じ）。</p>
  <p class="how" id="howT"><b>T</b>：←→移動（下がるとガード）／↓しゃがみ／↑ジャンプ／<b>J</b>左P <b>I</b>右P <b>K</b>左K <b>O</b>右K（スマホは右の4つ）／<b>左P＋左K</b>か<b>右P＋右K</b>の同時押し（または<b>U</b>）で投げ／→→ダッシュ中にP・Kでダッシュ攻撃。しゃがむと上段をかわせる。当たる直前に←で<b>ジャストガード</b>。体力25%以下で<b>レイジ</b>。いまは<b>基本攻撃だけ</b>。</p>
  <p class="how" id="howG"><b>G</b>：<b>J</b>P <b>K</b>K <b>I</b>S <b>O</b>HS <b>L</b>D（スマホは右の5つ）。P→K→S→HS→D の順につながる（ガトリング）。5D は中段で浮かせる、2D は足払い、2HS は対空。<b>前か後ろ＋D</b>で投げ。<b>P＋K＋S 同時</b>（またはSpace）でロマンキャンセル（テンション50%）。→→ダッシュ、←←バックステップ、空中で↑二段ジャンプ・→→空中ダッシュ。食らい中・ガード中は青いゲージが満タンならバースト。いまは<b>基本攻撃だけ</b>。</p>

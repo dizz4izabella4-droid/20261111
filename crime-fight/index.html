@@ -181,6 +181,13 @@ body.vlay.modeG #btns #bP{left:0;bottom:82px}body.vlay.modeG #btns #bHP{left:69p
 /* T・G の「必殺」ボタン（サンプルの必殺技。威力0.8倍）。S は SP ボタンがあるので出さない */
 #bQ{display:none}body.modeT #bQ,body.modeG #bQ{display:block}#spBtns #bQ{position:static;width:64px!important;height:40px!important;font-size:12px!important;border-radius:20px;background:rgba(230,170,20,.9);color:#1e1608}
 body.vlay #spBtns #bQ{flex:0 0 27%;height:44px!important;font-size:13px!important}
+/* 判定の箱（トレーニング）：モニターに重ねる */
+#boxCv{display:none;position:fixed;left:var(--mx);top:var(--my);width:var(--mw);height:var(--mh);pointer-events:none;z-index:1}
+
+/* 開発表示（対戦中のフレームメーター・発生・有利不利）。トレーニング中はトレーニングの欄を使う */
+#dev{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--my) * 0 + 8px);width:min(420px,92vw);background:rgba(0,0,0,.6);padding:3px 5px;pointer-events:none;z-index:3;font-size:11px;color:#dfe;font-family:monospace}
+body.scr-play:not(.training) #dev{display:block}#devFm{width:100%;height:22px;display:block}#devTx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+body.vlay #dev{bottom:auto;top:calc(var(--my) + var(--mh) + 62px)}
 /* スマホを横にしたとき：縦にしてもらう */
 #turn{display:none;position:fixed;inset:0;z-index:100;background:#0e0b08;color:var(--ink);align-items:center;justify-content:center;text-align:center;font-size:18px;font-weight:800;line-height:1.7;padding:20px}
 body.turn #turn{display:flex}#turn span{font-size:44px;display:block}
@@ -272,7 +279,7 @@ body.vlay #hud{top:var(--hudY)}
 body.vlay #touch{top:auto;height:var(--ctl)}
 body.vlay #spBtns{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 186px)}
 body.vlay #trPanel{top:calc(var(--my) + var(--mh) + 18px);z-index:3}
-body.vlay .sabar,body.vlay.modeS.scr-play.touch .sabar{top:calc(var(--my) + var(--mh) + 34px);bottom:auto}body.vlay.training .sabar{display:none}
+body.vlay .sabar,body.vlay.modeS.scr-play.touch .sabar{top:calc(var(--my) + var(--mh) + 34px);bottom:auto;z-index:3}body.vlay.training .sabar{display:none}
 body.vlay.touch #inLog{bottom:auto;top:calc(var(--my) + 4px)}
 /* 筐体（ガラスブレイカーの筐体の色・形を流用） */
 #cabDeco{display:none}
@@ -520,6 +527,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
  <div class="side p2"><div class="nm"><span class="tag">2P</span><span id="n2"></span></div><div class="bar"><i class="dmg" id="d2"></i><i class="rec" id="r2"></i><i class="cur" id="h2"></i></div><div class="tbar"><i id="t2"></i></div><div class="bbar"><i id="b2"></i></div><div class="dbar" id="v2"><i></i></div><div class="wins" id="w2"></div></div>
 </div>
 <div class="sabar" id="s1"><i></i><b></b></div><div class="sabar" id="s2"><i></i><b></b></div><div id="inLog"></div><div class="bns" id="bn1"></div><div class="bns" id="bn2"></div><div id="cutin"></div><div id="flash"></div><div id="score"></div><div id="tally"></div><div id="demo"><span class="blink">DEMO PLAY ・ PRESS START</span></div>
+<div id="dev"><canvas id="devFm" width="400" height="22"></canvas><div id="devTx"></div></div>
 <div id="msg"></div><div id="sub"></div><div id="pop"></div>
 <div class="combo" id="c1"></div><div class="combo" id="c2"></div><div class="mv" id="mv1"></div><div class="mv" id="mv2"></div>
 <div id="touch"><div id="pad"><div id="knob"></div></div><div id="btns"><button id="bP">弱P</button><button id="bHP">強P</button><button id="bLK">弱K</button><button id="bK">強K</button><button id="bD">D</button></div><div id="spBtns"><button id="bT">投げ</button><button id="bQ">必殺</button><button id="bAS">アシスト</button><button id="bPR">パリィ</button><button id="bRC">RC</button></div></div>
@@ -527,7 +535,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="turn"><div><span>📱</span>スマホは<b>縦向き</b>で遊びます。<br>画面を縦にしてください。</div></div>
 
 <div id="trPanel">
- <div id="trTop"><b style="color:var(--gold)">トレーニング</b><div id="dummy"></div><div id="dummyRev"></div><button id="trGauge">ゲージ</button><button id="trRec">録画</button><button id="trCfg" onclick="document.getElementById('trPanel').classList.toggle('cfg')">設定</button><button id="trReset">位置リセット</button><button id="trSlots" onclick="document.getElementById('trPanel').classList.toggle('open')" style="display:none">技の登録</button><button id="trExit">トレーニングを出る</button><div id="trInfo"></div></div>
+ <div id="trTop"><b style="color:var(--gold)">トレーニング</b><div id="dummy"></div><div id="dummyRev"></div><button id="trGauge">ゲージ</button><button id="trRec">録画</button><button id="trBox">判定</button><button id="trCfg" onclick="document.getElementById('trPanel').classList.toggle('cfg')">設定</button><button id="trReset">位置リセット</button><button id="trSlots" onclick="document.getElementById('trPanel').classList.toggle('open')" style="display:none">技の登録</button><button id="trExit">トレーニングを出る</button><div id="trInfo"></div></div>
  <div id="fmWrap"><canvas id="fmeter" width="560" height="30"></canvas><div id="fmInfo"></div></div><div id="slotsWrap"><div id="slots"></div><p class="how" style="margin:6px 0 0">「モーション」で撮った動き（JSON・dizz-mocap-v1）を3秒まで使えます。手先・足先が前へ速く伸びきった瞬間が当たりになります。</p></div>
 </div>
 <input type="file" id="fm" accept=".json,application/json" hidden>
@@ -556,7 +564,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
  <div id="st"></div>
  <button class="big" id="arcade" style="margin-top:10px">アーケード（CPUと勝ち抜き）</button>
  <div class="two"><button class="big" id="start">フリー対戦</button><button id="train" style="flex:.6">トレーニング</button></div>
- <div class="two"><button id="tMoves">技表</button><button id="tRank">ランキング</button><button id="crtBtn">ブラウン管</button><button id="cabBtn">筐体</button></div>
+ <div class="two"><button id="tMoves">技表</button><button id="tRank">ランキング</button><button id="crtBtn">ブラウン管</button><button id="cabBtn">筐体</button><button id="boxBtn">判定</button></div>
  <p class="how">アーケード：6人（取り込んだ相手がいれば7人）と勝ち抜き戦。だんだん強くなります。途中で<b>2キー</b>（または2台目のゲームパッドのSTART）を押すと、2Pが<b>乱入</b>できます（乱入中のキーは2人対戦と同じ）。</p>
  <p class="how" id="howT"><b>T</b>：←→移動（下がるとガード）／↓しゃがみ／↑ジャンプ／<b>J</b>左P <b>I</b>右P <b>K</b>左K <b>O</b>右K（スマホは右の4つ）／<b>左P＋左K</b>か<b>右P＋右K</b>の同時押し（または<b>U</b>）で投げ／→→ダッシュ中にP・Kでダッシュ攻撃。しゃがむと上段をかわせる。当たる直前に←で<b>ジャストガード</b>。体力25%以下で<b>レイジ</b>。いまは<b>基本攻撃だけ</b>。</p>
  <p class="how" id="howG"><b>G</b>：<b>J</b>P <b>K</b>K <b>I</b>S <b>O</b>HS <b>L</b>D（スマホは右の5つ）。P→K→S→HS→D の順につながる（ガトリング）。5D は中段で浮かせる、2D は足払い、2HS は対空。<b>前か後ろ＋D</b>で投げ。<b>P＋K＋S 同時</b>（またはSpace）でロマンキャンセル（テンション50%）。→→ダッシュ、←←バックステップ、空中で↑二段ジャンプ・→→空中ダッシュ。食らい中・ガード中は青いゲージが満タンならバースト。いまは<b>基本攻撃だけ</b>。</p>
@@ -1232,9 +1240,11 @@ if (false) module.exports = { BASE_PROP, buildRig, pose, POSES, STANCE, lerpA, e
 
 /* ---- fighter.js ---- */
 /* ===== 格闘家（T・G 共通） ===== */
-const LANE_Z = .75, STAGE_L = -(7.5 / 2 - .15) * 1.8, STAGE_R = (7.5 / 2 - .15) * 1.8, DT = 1 / 60; // ステージ幅 7.50（体格比・全モード共通）＝13.5m
-/* S の赤：体格・移動（DESIGN.md 6-7）。体格比 1.0＝1.8m、1F＝1/60秒 */
-const SFM = { walkF: .030 * 1.8 * 60, walkB: .024 * 1.8 * 60, dashF: 19, dashD: .90 * 1.8, backF: 23, backD: .80 * 1.8, backThrowInv: 15, jumpF: 45, preJ: 4, jumpH: 1.00 * 1.8, jumpX: 1.40 * 1.8, start: 1.60 * 1.8, push: .30 * 1.8, throwX: [.15 * 1.8, (.55 + .15) * 1.8] };
+// 体格比 1.0 の長さ（m）。方針書の例は 1.8m だが、利用者の判断で見本の体（標準の体格）の身長 1.60m に合わせた（2026-12-01）。全キャラ共通（キャラごとには変えない）
+const BODY = 1.6;
+const LANE_Z = .75, STAGE_L = -(7.5 / 2 - .15) * BODY, STAGE_R = (7.5 / 2 - .15) * BODY, DT = 1 / 60; // ステージ幅 7.50（体格比・全モード共通）
+/* S の赤：体格・移動（DESIGN.md 6-7）。体格比 1.0＝BODY（m）、1F＝1/60秒 */
+const SFM = { walkF: .030 * BODY * 60, walkB: .024 * BODY * 60, dashF: 19, dashD: .90 * BODY, backF: 23, backD: .80 * BODY, backThrowInv: 15, jumpF: 45, preJ: 4, jumpH: 1.00 * BODY, jumpX: 1.40 * BODY, start: 1.60 * BODY, push: .30 * BODY, throwX: [.15 * BODY, (.55 + .15) * BODY] };
 // ジャンプは1フレームずつの計算（速さ→位置の順）で、ちょうど air フレームで着地・最高点 jumpH になる重力と初速
 SFM.air = SFM.jumpF - SFM.preJ; SFM.g = SFM.jumpH / (DT * DT * Math.floor(SFM.air / 2) * Math.ceil(SFM.air / 2) / 2); SFM.vy = SFM.g * DT * (SFM.air + 1) / 2; SFM.vx = SFM.jumpX / ((SFM.air - 1) * DT); // 着地のフレームは横に動かないので air−1 フレームで進む
 let MODE = 'T'; // 'T' 鉄拳風 / 'G' ギルティ風 / 'S' ストリート風（sf.js）
@@ -1325,10 +1335,38 @@ function makeMoveDef(m, P) {
 }
 
 let FX = null; // 演出（game.js が設定）：spark, pop, sfx, flash, slowmo, superFlash
+/* ---------- 技の動きを判定の箱に合わせる（DESIGN.md 6-0「データが先、動きはあと」） ----------
+   キャラの体格（P）ごとに、S の技のポーズの角度を少しずつ動かして、持続中に「殴る手首・蹴る足先」が攻撃判定の箱の中に来るようにする。
+   動かすのはその技で使う腕（肩・肩の開き・肘）か脚（股・股の開き・膝）と、背中の曲げ・ひねりだけ。元のポーズから離れすぎないよう小さな重みで引き戻す */
+const FIT_LIMB = { jab: ['l', 'arm'], cpunch: ['l', 'arm'], jpunch: ['l', 'arm'], cross: ['r', 'arm'], upper: ['r', 'arm'], fkick: ['r', 'leg'], hkick: ['r', 'leg'], ckick: ['r', 'leg'], sweep: ['r', 'leg'], jkick: ['l', 'leg'] };
+const FIT_CACHE = new WeakMap();
+function fitAttackPoses(P) {
+  if (FIT_CACHE.has(P)) return FIT_CACHE.get(P);
+  const R = buildRig(P), map = new Map(), v = new THREE.Vector3(), defs = [];
+  for (const T of [NORMALS.S || {}, SPECIALS.S || {}]) for (const k in T) { const d = T[k]; if (d && d.hits && d.hits[0] && d.hits[0].box && FIT_LIMB[d.pose] && !defs.includes(d)) defs.push(d); }
+  for (const d of defs) {
+    const [s, kind] = FIT_LIMB[d.pose], i = s === 'l' ? 0 : 1, b = d.hits[0].box, M = .15;
+    // 箱（前 z・上 y、m）を少し内側に縮めた範囲
+    const bx0 = Math.min(b[0], b[1]) * BODY, bx1 = Math.max(b[0], b[1]) * BODY, by0 = b[2] * BODY, by1 = b[3] * BODY, mx = (bx1 - bx0) * M, my = (by1 - by0) * M;
+    const lo = [bx0 + mx, by0 + my], hi = [bx1 - mx, by1 - my], aim = [bx0 + (bx1 - bx0) * .75, (by0 + by1) / 2];
+    const keys = kind === 'arm' ? [s + 'S', s + 'So', s + 'E', 'sp', 'tw'] : [s + 'H', s + 'Ho', s + 'K', 'sp'];
+    const orig = POSES[d.pose], p = orig.slice();
+    const tip = q => { applyPose(R, q, 0); R.root.updateMatrixWorld(true); if (kind === 'arm') { v.set(0, -.08, 0); R.wr[i].localToWorld(v); } else { v.set(0, -P.ankleY + .02, P.footL * .72); R.an[i].localToWorld(v); } return [v.z, v.y]; };
+    const cost = q => { const t = tip(q); let c = 0; for (let j = 0; j < 2; j++) { const o = t[j] < lo[j] ? lo[j] - t[j] : t[j] > hi[j] ? t[j] - hi[j] : 0; c += o * o * 40; c += (t[j] - aim[j]) * (t[j] - aim[j]) * .5; }
+      for (const k of keys) { const di = q[PI_(k)] - orig[PI_(k)]; c += di * di * .01; } return c; };
+    let best = cost(p);
+    for (let step = .4; step > .005; step /= 2) for (let it = 0; it < 30; it++) { let moved = false;
+      for (const k of keys) for (const sg of [1, -1]) { const j = PI_(k), old = p[j]; p[j] = old + sg * step; const c = cost(p); if (c < best - 1e-9) { best = c; moved = true; } else p[j] = old; }
+      if (!moved) break; }
+    const t = tip(p); d.fitInBox = t[0] >= bx0 && t[0] <= bx1 && t[1] >= by0 && t[1] <= by1; // 確認用：箱の中に入ったか
+    map.set(d, p);
+  }
+  FIT_CACHE.set(P, map); return map;
+}
 class Fighter {
   constructor(entry, side) {
     this.entry = entry; this.side = side; this.name = entry.name; this.P = entry.P;
-    this.R = buildRig(entry.P); S.add(this.R.root);
+    this.R = buildRig(entry.P); S.add(this.R.root); this.fit = fitAttackPoses(entry.P);
     this.full = prepareFull(entry.scene); this.R.root.add(entry.scene);
     entry.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
     this.moves = (entry.moves || []).map(m => m ? makeMoveDef(m, entry.P) : null);
@@ -1536,7 +1574,7 @@ class Fighter {
     if (s === 'attack') { const a = this.atk, d = a.def; if (d.mocap) return lerpA(T, STANCE, STANCE, 0);
       const h = d.hits[0] || d.anim, base = d.air ? POSES.jump : d.crouch ? POSES.crouch : STANCE, rec = d.total - h.st - h.act; let t;
       if (a.f < h.st) t = ease(a.f / h.st); else if (a.f < h.st + h.act) t = 1; else t = 1 - ease((a.f - h.st - h.act) / Math.max(1, rec));
-      return lerpA(T, base, POSES[d.pose], t); }
+      return lerpA(T, base, (this.fit && this.fit.get(d)) || POSES[d.pose], t); }
     if (s === 'throw') { const t = this.thr, k = t && t.tgt ? 1 : t ? (t.f < 6 ? ease(t.f / 6) : t.f < 10 ? 1 : 1 - ease((t.f - 10) / 22)) : 0; if (t && t.tgt && t.hold > 18) return lerpA(T, POSES.grab, POSES.upper, ease(Math.min(1, (t.hold - 18) / 6))); return lerpA(T, STANCE, POSES.grab, k); }
     if (s === 'thrown') return lerpA(T, POSES.hit, POSES.airhit, ease(Math.min(1, this.sf / 20)));
     if (s === 'burst') return lerpA(T, POSES.crouch, POSES.burst, ease(Math.min(1, this.sf / 7)));
@@ -1547,8 +1585,17 @@ class Fighter {
     if (s === 'walkin') { this.walkPh += .14; const ph = this.walkPh; lerpA(T, POSES.walkin, POSES.walkin, 0); T[9] = .35 * Math.sin(ph); T[11] = .2 + .4 * Math.max(0, Math.sin(ph + 1.2)); T[12] = .35 * Math.sin(ph + Math.PI); T[14] = .2 + .4 * Math.max(0, Math.sin(ph + Math.PI + 1.2)); T[3] = -.35 * Math.sin(ph); T[6] = .35 * Math.sin(ph); return T; }
     return lerpA(T, STANCE, STANCE, 0);
   }
+  // 確認用：いまの姿勢で、殴る手首・蹴る足先が攻撃判定の箱の中にあるか（render のあとに呼ぶ）
+  tipInBox() {
+    const a = this.atk; if (this.state !== 'attack' || !a || !a.def.hits[0] || !a.def.hits[0].box) return null;
+    const d = a.def, L = FIT_LIMB[d.pose]; if (!L) return null; const i = L[0] === 'l' ? 0 : 1, v = new THREE.Vector3();
+    this.R.root.updateMatrixWorld(true);
+    if (L[1] === 'arm') { v.set(0, -.08, 0); this.R.wr[i].localToWorld(v); } else { v.set(0, -this.P.ankleY + .02, this.P.footL * .72); this.R.an[i].localToWorld(v); }
+    const b = d.hits[0].box, base = d.boxAbs ? 0 : this.y, fx = (v.x - this.x) * this.facing / BODY, fy = (v.y - base) / BODY;
+    return { name: d.name, x: +fx.toFixed(3), y: +fy.toFixed(3), box: b, inside: fx >= Math.min(b[0], b[1]) && fx <= Math.max(b[0], b[1]) && fy >= b[2] && fy <= b[3] };
+  }
   render() {
-    const T = this.targetPose(), k = this.state === 'attack' ? .55 : .3; lerpA(this.cur, this.cur, T, k);
+    const T = this.targetPose(), k = this.state === 'attack' ? (this.fit && this.atk && this.fit.has(this.atk.def) ? 1 : .55) : .3; lerpA(this.cur, this.cur, T, k); // 箱に合わせた技は遅れなしで（持続の瞬間に手足が箱の中）
     applyPose(this.R, this.cur, this.y);
     const r = this.R.root; r.position.set(this.x, 0, LANE_Z);
     const ty = this.facing > 0 ? Math.PI / 2 : -Math.PI / 2; r.rotation.y += (ty - r.rotation.y) * .35;
@@ -1573,7 +1620,7 @@ const SF_DRIVE = 6, SF_SA = 3;
    表の数値をそのまま入れる。換算だけ行う：
    - ダメージ：表の値÷100（体力100の作りのため。表は体力10000）
    - 発生F → st＝発生−1（st は0から数える）。のけぞり hs＝ヒット時有利＋持続＋硬直、ガード硬直 bs＝ガード時有利＋持続＋硬直
-   - 判定の箱（box）・手足の食らい判定（limb）・押し戻し（pushH／pushB）は体格比（1.0＝1.8m）のまま持ち、game.js の boxHit で m にする
+   - 判定の箱（box）・手足の食らい判定（limb）・押し戻し（pushH／pushB）は体格比（1.0＝BODY）のまま持ち、game.js の boxHit で m にする
    - box：[x0, x1, y0, y1]（x は自分の体の中心から前、y は足元から上）。段：上＝high、下＝low、中段＝over */
 const SF_HP_SCALE = 100;
 function RN(pose, F, act, rec, advH, advB, dmg, h, box, limb, pushH, pushB, o) {
@@ -1606,11 +1653,11 @@ const AS_ROUTE = { L: ['L', 'L', 'hadou'], dL: ['dL', 'L', 'hadou'], M: ['M', 'L
 SPECIALS.S = {
   // 飛び道具：発生14・全体46・ヒット+1・ガード-4（密着）・600。弾は出現 0.50・大きさ 0.25×0.25・速さ 0.06/F・高さ 0.65〜0.90
   hadou: { name: '裂空弾', pose: 'cross', sp: true, key: 'hadou', total: 46, hits: [], anim: { st: 13, act: 6 }, limb: [.15, .45], limbY: [.45, .70],
-    proj: { at: 13, speed: .06 * 1.8 * 60, life: 110, name: '裂空弾', dmg: 6, h: 'high', hs: 1 + 33, bs: -4 + 33, pushH: .20, pushB: .20, box: { spawn: .50, w: .25, y0: .45, y1: .70 } } }, // 高さは元ネタ準拠でしゃがみ（y0.65 まで）にも当たるよう 0.45〜0.70（表は 0.65〜0.90）
+    proj: { at: 13, speed: .06 * BODY * 60, life: 110, name: '裂空弾', dmg: 6, h: 'high', hs: 1 + 33, bs: -4 + 33, pushH: .20, pushB: .20, box: { spawn: .50, w: .25, y0: .45, y1: .70 } } }, // 高さは元ネタ準拠でしゃがみ（y0.65 まで）にも当たるよう 0.45〜0.70（表は 0.65〜0.90）
   // 対空無敵技：発生6（1〜8F 無敵）・持続12・硬直30・ダウン・ガード-30・1200。判定 y 0.40〜1.80（上昇しながら）
   dp: RN('upper', 6, 12, 30, 'down', -30, 1200, 'high', [.10, .45, .40, 1.80], null, .15, .15, { name: '天衝拳', sp: true, key: 'dp', invuln: 8, boxAbs: true }),
   // 突進技：発生12・多段・硬直20・ダウン・ガード-6・900。全体で前へ1.60移動。判定 x 0.15〜0.60・y 0.50〜0.90
-  tatsu: { name: '旋風突', pose: 'hkick', sp: true, key: 'tatsu', total: 16 + 3 + 20, travel: 1.60 * 1.8 / (19 / 60), travelEnd: 19, limb: null,
+  tatsu: { name: '旋風突', pose: 'hkick', sp: true, key: 'tatsu', total: 16 + 3 + 20, travel: 1.60 * BODY / (19 / 60), travelEnd: 19, limb: null,
     hits: [{ st: 11, act: 3, dmg: 4, h: 'high', box: [.15, .60, .50, .90], hs: 14, bs: 14, pushH: 0, pushB: 0, push: .05 },
            { st: 16, act: 3, dmg: 5, h: 'high', box: [.15, .60, .50, .90], down: true, hs: 30, bs: -6 + 3 + 20, pushH: .30, pushB: .30, push: .3 }] },
 };
@@ -1814,7 +1861,7 @@ FX = {
     hitstop = 8; shake = .09; sfx('heavy'); spark(d.x, d.y + .6, false, true);
     if (d.hp <= 0 && game.mode === 'fight') { game.finish = 'V'; d.state = 'ko'; d.sf = 0; d.vx = dir * 2.6; d.vy = 2.4; d.y = Math.max(d.y, .01); hitstop = 16; endRound(a, 'ko'); return; }
     if (d.hp <= 0) d.hp = 1;
-    d.state = 'down'; d.sf = 0; d.stun = G ? 34 : 50; d.air = true; d.vx = dir * 2.2; d.vy = 2.4; d.y = Math.max(d.y, .01); if (game.mode === 'training' && game.lastHit) game.lastHit.adv = 'ダウン（起き上がりまで +' + (d.stun + 20 - 16) + 'F）'; banner(a, d.punishThrow ? 'PUNISH COUNTER' : back ? '後ろ投げ' : '投げ', d.punishThrow ? 'ct' : ''); d.punishThrow = false;
+    d.state = 'down'; d.sf = 0; d.stun = G ? 34 : 50; d.air = true; d.vx = dir * 2.2; d.vy = 2.4; d.y = Math.max(d.y, .01); if ((DEV || game.mode === 'training') && game.lastHit) game.lastHit.adv = 'ダウン（起き上がりまで +' + (d.stun + 20 - 16) + 'F）'; banner(a, d.punishThrow ? 'PUNISH COUNTER' : back ? '後ろ投げ' : '投げ', d.punishThrow ? 'ct' : ''); d.punishThrow = false;
   },
   burst: f => { sfx('rc'); const r = $('flash'); r.className = ''; void r.offsetWidth; r.className = 'burst'; banner(f, 'バースト', 'bs'); spark(f.x, f.y + 1, false, true, 0x5ad8ff); hitstop = 6; },
   burstHit: (f, o) => {
@@ -1846,8 +1893,8 @@ function heightOk(ht, d, ay) {
   if (ht === 'low' && dAir) return false;
   return Math.abs(ay - d.y) <= 1.25;
 }
-/* S：判定の箱（DESIGN.md 6-0・6-7）。体格比 1.0＝1.8m。食らい判定は 体（立ち／しゃがみ）＋技を出している間の手足 */
-const BR = 1.8;
+/* S：判定の箱（DESIGN.md 6-0・6-7）。体格比 1.0＝BODY（1.60m）。食らい判定は 体（立ち／しゃがみ）＋技を出している間の手足 */
+const BR = BODY; // 体格比 1.0 の長さ（fighter.js）
 function hurtBoxes(d) {
   const dl = d.state === 'attack' && d.atk ? d.atk.def : null, cr = d.crouch || (dl && dl.crouch);
   const top = dl && dl.lowBody ? dl.lowBody : cr ? .65 : 1.0, bx = cr ? [-.15, .18] : [-.15, .15];
@@ -1861,6 +1908,36 @@ function boxHit(a, h, d) {
   const b = h.box, x0 = a.x + a.facing * b[0] * BR, x1 = a.x + a.facing * b[1] * BR, base = a.atk && a.atk.def.boxAbs ? 0 : a.y;
   const ax0 = Math.min(x0, x1), ax1 = Math.max(x0, x1), ay0 = base + b[2] * BR, ay1 = base + b[3] * BR;
   return hurtBoxes(d).some(q => ax0 <= q[1] && ax1 >= q[0] && ay0 <= q[3] && ay1 >= q[2]);
+}
+/* 開発段階なので、対戦中もフレームメーター・発生・有利不利を出す（DEV）。完成時に false にする */
+const DEV = true;
+/* ---------- 判定の箱の表示（対戦中・トレーニング。タイトルとトレーニングの「判定」ボタンで切り替え）（DESIGN.md 6-0・4-1。3D とは別の板に端末の解像度で描く。勝ち負けの計算には関わらない） ----------
+   青＝体の食らい判定／水色＝手足の食らい判定（技を出している間）／赤＝攻撃判定（持続中）・飛び道具／黄＝投げ（判定のフレーム）／灰＝押し合いの幅
+   S は判定データそのもの。T・G は箱を持っていないので、リーチと段から作った目安（点線） */
+let SHOW_BOX = true; try { SHOW_BOX = localStorage.getItem('crimeFight.boxes') !== '0'; } catch (e) { } // テスト段階なので初期値は表示（対戦中も）
+const boxCv = document.createElement('canvas'); boxCv.id = 'boxCv'; document.body.appendChild(boxCv); const boxG = boxCv.getContext('2d');
+const BOX_Y = { high: [1.2, 1.65], mid: [.75, 1.3], low: [0, .45], over: [.9, 1.5] };
+function drawBoxes() {
+  const on = SHOW_BOX && P1 && P1.update && ['intro', 'fight', 'ko', 'training'].includes(game.mode); boxCv.style.display = on ? 'block' : 'none'; if (!on) return;
+  const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
+  if (boxCv.width !== W || boxCv.height !== H) { boxCv.width = W; boxCv.height = H; }
+  boxG.clearRect(0, 0, W, H);
+  const v = new THREE.Vector3(), P = (x, y) => { v.set(x, y, LANE_Z).project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; };
+  const rect = (x0, x1, y0, y1, stroke, fill, dash) => { const a = P(Math.min(x0, x1), Math.max(y0, y1)), b = P(Math.max(x0, x1), Math.min(y0, y1)); boxG.setLineDash(dash ? [5 * dpr, 4 * dpr] : []); if (fill) { boxG.fillStyle = fill; boxG.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); } boxG.strokeStyle = stroke; boxG.lineWidth = 1.5 * dpr; boxG.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); };
+  const S = MODE === 'S';
+  for (const p of [P1, P2]) {
+    // 押し合いの幅
+    const pw = (S ? SFM.push : .42) / 2; rect(p.x - pw, p.x + pw, p.y, p.y + .08, 'rgba(200,200,200,.8)', null);
+    // 食らい判定
+    if (!['down', 'ko', 'getup'].includes(p.state)) { const hb = hurtBoxes(p); hb.forEach((q, i) => rect(q[0], q[1], q[2], q[3], i ? 'rgba(80,220,255,.95)' : 'rgba(60,140,255,.95)', i ? 'rgba(80,220,255,.15)' : 'rgba(60,140,255,.12)', !S)); }
+    // 攻撃判定（持続中だけ）
+    const a = p.atk; if (p.state === 'attack' && a) a.def.hits.forEach(h => { if (a.f < h.st || a.f >= h.st + h.act) return;
+      if (h.box) { const b = h.box, base = a.def.boxAbs ? 0 : p.y; rect(p.x + p.facing * b[0] * BR, p.x + p.facing * b[1] * BR, base + b[2] * BR, base + b[3] * BR, 'rgba(255,60,60,1)', 'rgba(255,60,60,.3)'); }
+      else { const y = BOX_Y[h.h] || BOX_Y.mid; rect(p.x, p.x + p.facing * (h.reach + .18), p.y + y[0], p.y + y[1], 'rgba(255,60,60,1)', 'rgba(255,60,60,.25)', true); } });
+    // 投げ（判定のフレーム 5〜7）
+    if (p.state === 'throw' && p.thr && !p.thr.tgt && p.thr.f >= 5 && p.thr.f <= 7) { const x0 = S ? SFM.throwX[0] - .2 : -.05, x1 = S ? SFM.throwX[1] : .78; rect(p.x + p.facing * x0, p.x + p.facing * x1, 0, 1.4, 'rgba(255,210,40,1)', 'rgba(255,210,40,.25)'); }
+  }
+  for (const q of PROJ) { if (q.p.box) { const b = q.p.box, hw = b.w / 2 * BR; rect(q.x - hw, q.x + hw, b.y0 * BR, b.y1 * BR, 'rgba(255,60,60,1)', 'rgba(255,60,60,.3)'); } else rect(q.x - .38 + .27, q.x + .38 - .27, q.y - .2, q.y + .2, 'rgba(255,60,60,1)', 'rgba(255,60,60,.25)', true); }
 }
 const PUSH_K = 1 / (DT * (1 / (1 - .82))); // 食らい・ガード中は毎フレーム速さが0.82倍になる → 押し戻しの距離（m）を初速に直す係数
 function checkHit(a, d) {
@@ -1887,7 +1964,7 @@ function landHit(a, d, h, name, dir, hx, o) {
     const perfect = d.sf <= 2; d.st.parry++; if (perfect) d.st.jparry++; d.drive = Math.min(SF_DRIVE, d.drive + (perfect ? .5 : .25)); d.vx = dir * .5; sfx('block'); spark(hx, d.y + 1, true, true, 0x40ff90);
     if (perfect) { d.ppT = 60; hitstop = 16; slowMoT = 45; const r = $('flash'); r.className = ''; void r.offsetWidth; r.className = 'parry'; banner(d, 'パーフェクトパリィ', 'jg'); d.state = 'idle'; d.sf = 0; if (!proj && a.atk) { a.atk = null; a.state = 'block'; a.stun = 22; a.crouchBlock = false; } }
     else hitstop = 4;
-    if (game.mode === 'training') game.lastHit = { by: a, name, blocked: true, parry: perfect ? 'パーフェクトパリィ' : 'ドライブパリィ', adv: perfect ? '' : d.stun - remain0 };
+    if (DEV || game.mode === 'training') game.lastHit = { by: a, name, blocked: true, parry: perfect ? 'パーフェクトパリィ' : 'ドライブパリィ', adv: perfect ? '' : d.stun - remain0 };
     return 'block';
   }
   if (SF && dAir && d.air && d.state === 'hit' && (d.jug || 0) >= 3 && !(o && o.super)) return 'miss'; // 空中コンボは3発まで（スーパーアーツは別）
@@ -1913,7 +1990,7 @@ function landHit(a, d, h, name, dir, hx, o) {
       if (h.di && (d.burnout || (Math.abs(d.x) > STAGE_R - .6 && Math.sign(d.x) === dir))) { d.state = 'hit'; d.crumple = true; d.stun = 50; d.vx = 0; banner(a, 'CRUSH', 'ct'); shake = .08; }
     }
     if (G) a.tension = Math.min(100, a.tension + 3);
-    if (game.mode === 'training') game.lastHit = { by: a, name, blocked: true, just, adv: d.stun - remain };
+    if (DEV || game.mode === 'training') game.lastHit = { by: a, name, blocked: true, just, adv: d.stun - remain };
     if (!proj && Math.abs(d.x) >= STAGE_R - .01) a.vx = -dir * 1.2; return 'block';
   }
   const sup = o && o.super;
@@ -1958,7 +2035,7 @@ function landHit(a, d, h, name, dir, hx, o) {
   } else {
     d.state = 'hit'; d.air = false; d.stun = Math.max(8, (h.hs || 16) + (counter ? (SF ? 2 : 6) : 0) + (punish ? 4 : 0) + (a.atk && a.atk.dr ? a.atk.dr : 0) + (SF && o && o.late > 0 ? Math.min(o.late, 6) : 0) - (G ? d.combo : 0)); d.vx = h.pushH != null ? dir * h.pushH * BR * PUSH_K : dir * (h.push * 3.2 + .5); hitstop = counter ? 8 : 5; shake = .03; sfx(dmg >= 10 ? 'heavy' : 'hit');
   }
-  if (game.mode === 'training') game.lastHit.adv = d.state === 'down' ? 'ダウン（起き上がりまで ' + (d.stun + 20 - remain >= 0 ? '+' : '') + (d.stun + 20 - remain) + 'F）' : d.air ? '浮き' : d.stun - remain;
+  if (DEV || game.mode === 'training') game.lastHit.adv = d.state === 'down' ? 'ダウン（起き上がりまで ' + (d.stun + 20 - remain >= 0 ? '+' : '') + (d.stun + 20 - remain) + 'F）' : d.air ? '浮き' : d.stun - remain;
   spark(hx, hy, false, counter || dmg >= 12);
   if (counter) banner(a, 'COUNTER', 'ct'); else if (punish && !d.crumple) banner(a, 'PUNISH COUNTER', 'ct');
   if (!proj && Math.abs(d.x) >= STAGE_R - .01 && !dAir) a.vx = -dir * 1.4;
@@ -2158,7 +2235,7 @@ function step() {
     if (Math.abs(P2.x - P1.x) < minD - .01) { const l = P1.x < P2.x ? P1 : P2, r = l === P1 ? P2 : P1; if (l.x <= STAGE_L + .01) r.x = l.x + minD; else l.x = r.x - minD; }
   }
   game.t++; if (slowMoT > 0) slowMoT--;
-  if (tr) { trainRecord(H); recFrame(H); }
+  if (tr || DEV) trainRecord(H); if (tr) recFrame(H);
   if (tr) { [P1, P2].forEach(p => { if (p.free() && p.combo === 0 && p.hp < 100) p.hp = Math.min(100, p.hp + 1.5); if (MODE === 'G' && p.free()) { p.tension = Math.min(100, p.tension + .5); p.burst = Math.min(100, p.burst + .5); } if (trGaugeMax) { p.tension = 100; p.burst = 100; p.drive = SF_DRIVE; p.burnout = false; p.sa = SF_SA; }
     if (MODE === 'S' && p.free() && p.combo === 0) { p.drive = Math.min(SF_DRIVE, p.drive + .05); if (p.drive >= SF_DRIVE) p.burnout = false; p.sa = Math.min(SF_SA, (p.sa || 0) + .01); } }); }
   else if (game.mode === 'intro') { if (game.t === 70) show('FIGHT!', '', 'fight'); if (game.t >= 110) { hideMsg(); game.mode = 'fight'; game.t = 0; } }
@@ -2190,6 +2267,14 @@ function trainRecord(h) {
 }
 const FM_COL = { s: '#3cdc6e', a: '#ff4b4b', r: '#3c8cff', h: '#f2c500', p: '#40ffd0', m: '#8a8a8a', i: '#c88cff', '': '#2a2520' };
 const ARROW = { 1: '↙', 2: '↓', 3: '↘', 4: '←', 5: '・', 6: '→', 7: '↖', 8: '↑', 9: '↗' };
+// 対戦中の開発表示（#dev）：フレームメーター・発生・最後の技のダメージと有利不利
+function lastHitText() { const l = game.lastHit; if (!l) return ''; const adv = l.adv == null ? '' : typeof l.adv === 'string' ? '　' + l.adv : '　' + (l.adv >= 0 ? '+' : '') + l.adv + 'F'; return (l.by === P1 ? '1P ' : '2P ') + l.name + '　' + (l.blocked ? (l.parry || (l.just ? 'ジャストガード' : 'ガード')) : l.dmg + 'ダメージ' + (l.combo > 1 ? '・' + l.combo + 'HIT ' + l.total : '')) + adv; }
+function drawDev() {
+  const c = $('devFm'); if (!c) return; const g = c.getContext('2d'), W = c.width, n = 80, cw = W / n;
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, c.height);
+  [[FM.a, 1], [FM.b, 12]].forEach(([arr, y]) => arr.forEach((v, i) => { g.fillStyle = FM_COL[v] || FM_COL['']; g.fillRect(i * cw + .5, y, cw - 1, 9); }));
+  htx($('devTx'), '発生 ' + (FM.startup ? FM.startup + 'F' : '－') + '　' + lastHitText());
+}
 function drawTraining() {
   const cv = $('fmeter'); if (!cv) return; const g = cv.getContext('2d'), W = cv.width, n = 80, cw = W / n;
   g.fillStyle = '#000'; g.fillRect(0, 0, W, cv.height);
@@ -2197,6 +2282,9 @@ function drawTraining() {
   $('fmInfo').textContent = '1P（上）・相手（下）　発生 ' + (FM.startup ? FM.startup + 'F' : '－') + '　緑＝出だし 赤＝攻撃判定 青＝硬直 黄＝食らい・ガード 水色＝ドライブパリィ 紫＝無敵';
   $('inLog').innerHTML = INLOG.map(e => '<div><b>' + ARROW[e.dir] + '</b>' + (e.btn ? '<i>' + esc(e.btn) + '</i>' : '') + '<small>' + Math.min(99, e.n) + '</small></div>').join('');
 }
+function drawBoxBtn() { for (const id of ['trBox', 'boxBtn']) { $(id).textContent = '判定：' + (SHOW_BOX ? 'ON' : 'OFF'); $(id).classList.toggle('sel', SHOW_BOX); } }
+$('boxBtn').onclick = $('trBox').onclick = () => { SHOW_BOX = !SHOW_BOX; try { localStorage.setItem('crimeFight.boxes', SHOW_BOX ? '1' : '0'); } catch (e) { } drawBoxBtn(); };
+drawBoxBtn();
 function drawTrGauge() { $('trGauge').textContent = 'ゲージ：' + (trGaugeMax ? '満タン' : '自然'); $('trGauge').classList.toggle('sel', trGaugeMax); }
 $('trGauge').onclick = () => { trGaugeMax = !trGaugeMax; drawTrGauge(); };
 drawTrGauge();
@@ -2236,7 +2324,7 @@ function drawHud() {
   hc($h('bRC'), 'ready', P1.tension >= 50 || (P1.burst >= 100 && (P1.state === 'hit' || P1.state === 'block')) || (MODE === 'T' && P1.rage && !P1.rageUsed));
   hc(document.body, 'p1rage', MODE === 'T' && !!P1.rage && !P1.rageUsed);
   renderProj(performance.now() / 1000);
-  if (game.mode === 'training') drawTraining();
+  if (game.mode === 'training') drawTraining(); else if (DEV) drawDev();
   if (game.mode === 'training' && game.lastHit) { const l = game.lastHit; const adv = l.adv == null ? '' : typeof l.adv === 'string' ? '　' + l.adv : '　' + (l.adv >= 0 ? '+' : '') + l.adv + 'F（' + (l.adv > 0 ? '攻め側が有利' : l.adv < 0 ? '攻め側が不利' : '五分') + '）';
     $('trInfo').textContent = (l.by === P1 ? '' : '相手：') + l.name + '　' + (l.blocked ? (l.parry || (l.just ? 'ジャストガード' : 'ガード')) : l.dmg + 'ダメージ' + (l.combo > 1 ? '　' + l.combo + 'HIT 合計' + l.total : '')) + adv; }
 }
@@ -2626,7 +2714,7 @@ addEventListener('resize', resize); resize();
 let acc = 0, last = performance.now();
 /* ---------- フレームレート：表示（F2 か URL に ?fps、localStorage crimeFight.fps）と動的解像度 ---------- */
 const PERF = { show: false, n: 0, sum: 0, worst: 0, t: 0, slow: 0, good: 0, since: 0 };
-try { PERF.show = /[?&]fps\b/.test(location.search) || localStorage.getItem('crimeFight.fps') === '1'; } catch (e) { }
+PERF.show = true; try { PERF.show = /[?&]fps\b/.test(location.search) || localStorage.getItem('crimeFight.fps') !== '0'; } catch (e) { } // 開発段階なので初期値は表示（F2 で切り替え）
 const fpsEl = document.createElement('div'); fpsEl.id = 'fps'; document.body.appendChild(fpsEl);
 fpsEl.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:60;font:12px/1.3 monospace;color:#9f9;background:rgba(0,0,0,.6);padding:2px 6px;pointer-events:none;white-space:pre;display:' + (PERF.show ? 'block' : 'none');
 addEventListener('keydown', e => { if (e.code !== 'F2') return; e.preventDefault(); PERF.show = !PERF.show; fpsEl.style.display = PERF.show ? 'block' : 'none'; try { localStorage.setItem('crimeFight.fps', PERF.show ? '1' : '0'); } catch (e2) { } });
@@ -2646,12 +2734,12 @@ function perfTick(dt, playing) {
 function frame(now) {
   requestAnimationFrame(frame); const rawDt = (now - last) / 1000, dt = Math.min(.1, rawDt); last = now;
   const playing = P1 && P1.update && ['intro', 'fight', 'ko', 'training'].includes(game.mode);
-  if (playing) { acc += dt * ((game.mode === 'ko' && slowT > 0) || slowMoT > 0 ? .3 : 1); while (acc >= DT) { acc -= DT; if (hitstop > 0) { hitstop--; holdStep(); continue; } if (slowT > 0) slowT--; step(); } }
+  if (playing && !window.CF_FREEZE) { acc += dt * ((game.mode === 'ko' && slowT > 0) || slowMoT > 0 ? .3 : 1); while (acc >= DT) { acc -= DT; if (hitstop > 0) { hitstop--; holdStep(); continue; } if (slowT > 0) slowT--; step(); } }
   else if (P1 && P1.update) { acc += dt; while (acc >= DT) { acc -= DT; P1.sf++; if (P2.update) P2.sf++; } }
   if (P1) { P1.render(); P2.render(); }
   for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.userData.t += dt; const t = s.userData.t / s.userData.life; s.scale.set(s.userData.s * (.5 + t) * (s.userData.flip || 1), s.userData.s * (.5 + t), 1); s.material.opacity = 1 - t; if (t >= 1) { S.remove(s); s.material.dispose(); sparks.splice(i, 1); } }
   if (viewObj && game.mode === 'weigh') viewObj.rotation.y += dt * .3;
-  updateCamera(); if (P1 && P1.update && game.mode !== 'entry') drawHud(); PIX.render();
+  updateCamera(); if (P1 && P1.update && game.mode !== 'entry') drawHud(); PIX.render(); drawBoxes();
   if (!document.hidden && rawDt < .5) perfTick(rawDt, playing);
 }
 requestAnimationFrame(frame);
@@ -2668,7 +2756,7 @@ requestAnimationFrame(frame);
   if (game.mode === 'title') drawTitle();
 })();
 // 確認用（テストスクリプトから状態を読む）
-window.CF_DEBUG = { PERF, PIX, SFM, STAGE: [STAGE_L, STAGE_R], press, get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, IN, INS, step: () => { if (hitstop > 0) { hitstop--; holdStep(); } else step(); }, setDummy: m => dummyMode = m };
+window.CF_DEBUG = { BODY, PERF, PIX, SFM, STAGE: [STAGE_L, STAGE_R], press, get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, IN, INS, step: () => { if (hitstop > 0) { hitstop--; holdStep(); } else step(); }, setDummy: m => dummyMode = m };
 
 /* ===== 最初の案内：横画面・ホーム画面に追加（全画面）===== */
 (function () {
