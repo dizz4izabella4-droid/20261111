@@ -1,0 +1,133 @@
+// 2台の端末を仮想時計で動かし、遅延・揺らぎ・欠落・切断のある回線でロールバックが正しいか確かめる。
+// 使い方：node online-fight/tests/netsim.js
+'use strict';
+const path = require('path');
+const core = require(path.join(__dirname, '../js/core.js'));
+const { Session, chooseDelay } = require(path.join(__dirname, '../js/rollback.js'));
+
+function mulberry(seed) {
+  return function () {
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// プレイヤー p のフレーム f の入力（数フレームごとに変わる、決まった乱数）
+function gen(p, f) {
+  const block = Math.floor(f / (5 + p * 2));
+  let h = Math.imul(block ^ (p * 0x9E3779B1), 0x85EBCA6B) ^ 0x1234;
+  h ^= h >>> 13; h = Math.imul(h, 0xC2B2AE35); h ^= h >>> 16;
+  let v = 0;
+  const r = h >>> 0;
+  if ((r & 3) === 1) v |= 1; else if ((r & 3) === 2) v |= 2;
+  if (((r >>> 2) & 15) === 0) v |= 4;
+  if (((r >>> 6) & 7) === 0) v |= 8;
+  if (((r >>> 9) & 7) === 0) v |= 16;
+  if (((r >>> 12) & 7) === 0) v |= 32;
+  return v;
+}
+
+function run(o) {
+  const rnd = mulberry(o.seed || 1);
+  const cfg = core.makeConfig({ hp: 1100, atk: 110 }, { walk: 50, def: 90 }, !!o.stats);
+  const seed = 987654;
+  const queue = []; // {t, to, buf}
+  const sessions = [];
+  const delay = o.delay != null ? o.delay : chooseDelay(o.rtt, o.jitter);
+  for (let p = 0; p < 2; p++) {
+    const s = new Session({
+      core, cfg, seed, local: p, delay, maxPred: o.maxPred || 8, hist: 120,
+      send: (buf) => {
+        const t = now;
+        if (o.cut && t >= o.cut[0] && t < o.cut[1]) return;
+        if (rnd() < (o.loss || 0)) return;
+        const lat = o.rtt / 2 + (rnd() * 2 - 1) * (o.jitter || 0);
+        queue.push({ t: t + Math.max(0, lat), to: 1 - p, buf: buf.slice(0) });
+      }
+    });
+    sessions.push(s);
+  }
+  const step = 1000 / 60;
+  const next = [0, o.offset || 0];
+  let now = 0;
+  const N = o.frames || 3000;
+  const results = { stall: [0, 0], sync: [0, 0] };
+  while ((sessions[0].frame < N || sessions[1].frame < N) && now < N * step * 4 + 20000) {
+    const p = next[0] <= next[1] ? 0 : 1;
+    now = next[p];
+    // その時刻までに届いたパケットを配る
+    queue.sort((a, b) => a.t - b.t);
+    while (queue.length && queue[0].t <= now) { const q = queue.shift(); sessions[q.to].onPacket(q.buf); }
+    const s = sessions[p];
+    if (s.frame < N + 200) {
+      const r = s.tick(s.frame + s.delay < delay ? 0 : gen(p, s.frame + s.delay));
+      if (r === 'stall') results.stall[p]++;
+      if (r === 'sync') results.sync[p]++;
+      if (r === 'desync') break;
+    }
+    next[p] += step * (o.speed ? o.speed[p] : 1);
+  }
+  // 参照：遅延なしで同じ入力を流した結果と、確定ハッシュがすべて一致するか
+  const ref = core.create(cfg, seed);
+  const refHash = new Map();
+  const maxF = Math.max(...sessions.map(s => s.frame)) + 1;
+  for (let f = 0; f <= maxF; f++) {
+    refHash.set(f, core.hash(ref));
+    const i0 = f < delay ? 0 : gen(0, f), i1 = f < delay ? 0 : gen(1, f);
+    core.step(ref, i0, i1, cfg);
+  }
+  let checked = 0, bad = 0;
+  for (const s of sessions) for (const [f, h] of s.confirmedHashes) { checked++; if (refHash.get(f) !== h) bad++; }
+  return {
+    delay, frames: sessions.map(s => s.frame), checked, bad,
+    desyncs: sessions.map(s => s.stats.desyncs), hashChecks: sessions.map(s => s.stats.hashChecks),
+    maxRollback: sessions.map(s => s.stats.maxRollback), rollbacks: sessions.map(s => s.stats.rollbacks),
+    stalls: results.stall, syncWaits: results.sync,
+    result: ref[core.G.RESULT], round: ref[core.G.ROUND]
+  };
+}
+
+function determinism() {
+  const cfg = core.makeConfig(null, null, false);
+  const a = core.create(cfg, 42), b = core.create(cfg, 42);
+  let snap = null, snapF = 777, after = null;
+  for (let f = 0; f < 4000; f++) {
+    if (f === snapF) snap = a.slice();
+    core.step(a, gen(0, f), gen(1, f), cfg);
+    core.step(b, gen(0, f), gen(1, f), cfg);
+  }
+  // 途中の状態から再開しても同じになるか（保存・復元）
+  const c = core.create(cfg, 42); c.set(snap);
+  for (let f = snapF; f < 4000; f++) core.step(c, gen(0, f), gen(1, f), cfg);
+  after = core.hash(c);
+  return core.hash(a) === core.hash(b) && after === core.hash(a);
+}
+
+const cases = [
+  { name: 'RTT 0ms', rtt: 0, jitter: 0, loss: 0 },
+  { name: 'RTT 30ms', rtt: 30, jitter: 5, loss: 0 },
+  { name: 'RTT 60ms 揺らぎ10', rtt: 60, jitter: 10, loss: 0.01 },
+  { name: 'RTT 100ms 揺らぎ20 欠落3%', rtt: 100, jitter: 20, loss: 0.03 },
+  { name: 'RTT 150ms 揺らぎ30 欠落5%', rtt: 150, jitter: 30, loss: 0.05 },
+  { name: 'RTT 200ms 揺らぎ30 欠落5%', rtt: 200, jitter: 30, loss: 0.05 },
+  { name: 'RTT 60ms 2秒切断', rtt: 60, jitter: 10, loss: 0.01, cut: [15000, 17000] },
+  { name: 'RTT 60ms 5秒切断', rtt: 60, jitter: 10, loss: 0.01, cut: [20000, 25000] },
+  { name: 'RTT 80ms 開始ずれ300ms・時計ずれ', rtt: 80, jitter: 15, loss: 0.02, offset: 300, speed: [1, 1.004] },
+  { name: '性能あり RTT 60ms', rtt: 60, jitter: 10, loss: 0.02, stats: true },
+  { name: '長時間 RTT 60ms（約10分）', rtt: 60, jitter: 15, loss: 0.02, frames: 36000 }
+];
+
+let fail = 0;
+const det = determinism();
+console.log((det ? 'PASS' : 'FAIL') + '  決定論・保存復元');
+if (!det) fail++;
+for (const c of cases) {
+  const r = run(Object.assign({ seed: 7 }, c));
+  const ok = r.bad === 0 && r.checked > 10 && r.desyncs.every(d => d === 0) && r.frames.every(f => f >= (c.frames || 3000)) && r.maxRollback.every(m => m <= 9);
+  if (!ok) fail++;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${c.name}  遅延${r.delay}F  照合${r.checked}件(不一致${r.bad})  最大戻り${r.maxRollback.join('/')}F  戻り回数${r.rollbacks.join('/')}  相手待ち${r.stalls.join('/')}  時間合わせ${r.syncWaits.join('/')}  ラウンド${r.round} 結果${r.result}`);
+}
+console.log(fail ? `FAIL ${fail}` : 'ALL PASS');
+process.exit(fail ? 1 : 0);
