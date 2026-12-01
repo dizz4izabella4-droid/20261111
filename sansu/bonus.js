@@ -34,6 +34,12 @@ const ITEMS = [
 ];
 const ITEM = Object.fromEntries(ITEMS.map(x => [x.id, x]));
 
+// 画像（sansu/assets/。ChatGPT の画像生成で作成）。読めなかったときは絵文字に戻す
+const IMG = { coin: ["assets/coin.png", "🪙"], chest: ["assets/chest-closed.png", "🎁"], chestOpen: ["assets/chest-open.png", "🎁"], stamp: ["assets/stamp.png", "🎴"] };
+const ico = (k, cls) => `<img class="${cls || "kico"}" src="${IMG[k][0]}" alt="" onerror="this.replaceWith('${IMG[k][1]}')">`;
+// 段位章：10級〜1級／初段〜五段／六段〜十段
+const rankImg = i => i < 10 ? "assets/rank-kyu.png" : i < 15 ? "assets/rank-dan.png" : "assets/rank-kodan.png";
+
 function bnInit() {
   const v = V4;
   if (v.coin == null) v.coin = 0;
@@ -89,9 +95,9 @@ function bnLogin(after) {
   const t = today();
   if (V4.stamp.last === t) return false;
   const n = V4.stamp.n, slot = n % 7, coin = BN_STAMP[slot];
-  bnModal(`<div class="meta"><span>🎴 来場スタンプ</span><span>通算 ${n + 1}日目</span></div>
-<div class="kstamp">${BN_STAMP.map((c, i) => `<div class="${i < slot ? "got" : i === slot ? "now" : ""}"><b>${i < slot ? "済" : i === slot ? "🎴" : i + 1}</b><small>${i === 6 ? "🪙" + c + "+🎁" : "🪙" + c}</small></div>`).join("")}</div>
-<p style="text-align:center;margin:10px 0 4px;font-size:18px;font-weight:700">今日のごほうび 🪙${coin}${slot === 6 ? " ＋ 🎁宝箱" : ""}</p>
+  bnModal(`<div class="meta"><span>${ico("stamp")} 来場スタンプ</span><span>通算 ${n + 1}日目</span></div>
+<div class="kstamp">${BN_STAMP.map((c, i) => `<div class="${i < slot ? "got" : i === slot ? "now" : ""}"><b>${i <= slot ? ico("stamp", "kst") : i + 1}</b><small>${ico("coin")}${c}${i === 6 ? "+" + ico("chest") : ""}</small></div>`).join("")}</div>
+<p style="text-align:center;margin:10px 0 4px;font-size:18px;font-weight:700">今日のごほうび ${ico("coin", "kico big")}${coin}${slot === 6 ? " ＋ " + ico("chest", "kico big") + "宝箱" : ""}</p>
 <p class="knote" style="text-align:center">今日の最初のセットは、小判が2倍。<br>スタンプは休んでも消えません。来た日の分だけ進みます。</p>
 <button class="p" id="bnGet" style="width:100%;margin-top:10px">受け取る</button>`);
   $("bnGet").onclick = () => {
@@ -111,11 +117,13 @@ function bnOpenChest(after) {
   let msg;
   if (r < .25 && notOwn.length) { const it = notOwn[Math.floor(Math.random() * notOwn.length)]; V4.own.push(it.id); msg = `${it.kind === "theme" ? "🎨 色" : "🔔 正解音"}「${it.name}」を手に入れた!<br><small>ショップで切りかえられます</small>` }
   else if (r < .4 && HB.fr < 2) { HB.fr++; saveHB(); msg = "🎫 お休み券を1枚手に入れた!" }
-  else { const c = pick([20, 20, 30, 30, 40, 50, 80, 120]); V4.coin += c; msg = `🪙 小判 ${c}枚!${c >= 80 ? " 大当たり!" : ""}` }
+  else { const c = pick([20, 20, 30, 30, 40, 50, 80, 120]); V4.coin += c; msg = `${ico("coin", "kico big")} 小判 ${c}枚!${c >= 80 ? " 大当たり!" : ""}` }
   v4save();
-  bnModal(`<div class="kchest">🎁</div><p style="text-align:center;font-size:18px;font-weight:700;margin:6px 0">${msg}</p>
+  // 閉じた宝箱 → 少しして開く → 中身
+  bnModal(`<div class="kchest">${ico("chest", "kchestimg")}</div><p id="bnMsg" style="text-align:center;font-size:18px;font-weight:700;margin:6px 0;visibility:hidden">${msg}</p>
 <button class="p" id="bnOk" style="width:100%;margin-top:10px">${V4.chest > 0 ? `つぎの宝箱も開ける(のこり${V4.chest})` : "とじる"}</button>`, after);
-  sfx("level"); fx(30, $("bnModal"));
+  sfx("tick");
+  setTimeout(() => { const m = $("bnModal"), im = m && m.querySelector(".kchestimg"); if (!m) return; if (im) { im.src = IMG.chestOpen[0]; im.classList.add("open") } $("bnMsg").style.visibility = "visible"; sfx("level"); fx(30, m) }, 450);
   $("bnOk").onclick = () => { if (V4.chest > 0) bnOpenChest(after); else { bnClose(); after && after() } };
 }
 
@@ -124,14 +132,14 @@ function bnShop(after) {
   const row = x => {
     const own = V4.own.includes(x.id), eq = V4.eq[x.kind] === x.id;
     const sw = x.kind === "theme" ? `<i class="ksw" style="background:${x.l[0]}"></i>` : "🔔";
-    return `<div class="kitem">${sw}<b>${x.name}</b>${eq ? `<span class="knote">使用中</span>` : own ? `<button class="s" data-eq="${x.id}">使う</button>` : `<button class="p" data-buy="${x.id}"${V4.coin < x.price ? " disabled" : ""}>🪙${x.price}</button>`}${x.kind === "snd" ? `<button class="s" data-try="${x.id}" aria-label="試し聞き">▶</button>` : ""}</div>`;
+    return `<div class="kitem">${sw}<b>${x.name}</b>${eq ? `<span class="knote">使用中</span>` : own ? `<button class="s" data-eq="${x.id}">使う</button>` : `<button class="p" data-buy="${x.id}"${V4.coin < x.price ? " disabled" : ""}>${ico("coin")}${x.price}</button>`}${x.kind === "snd" ? `<button class="s" data-try="${x.id}" aria-label="試し聞き">▶</button>` : ""}</div>`;
   };
   const frCost = 150;
-  bnModal(`<div class="meta"><span>🛍 ショップ</span><span>🪙 ${V4.coin}</span></div>
+  bnModal(`<div class="meta"><span>🛍 ショップ</span><span>${ico("coin")} ${V4.coin}</span></div>
 <p class="knote">小判は見た目とお休み券にだけ使えます。★や段位は、解いて上げるものなので売っていません。</p>
 <div class="meta" style="margin-top:8px"><span>色</span></div>${ITEMS.filter(x => x.kind === "theme").map(row).join("")}
 <div class="meta" style="margin-top:8px"><span>正解音（コンボで音が上がっていきます）</span></div>${ITEMS.filter(x => x.kind === "snd").map(row).join("")}
-<div class="meta" style="margin-top:8px"><span>そのほか</span></div><div class="kitem">🎫<b>お休み券（いま${HB.fr}枚・最大2枚）</b><button class="p" id="bnFr"${V4.coin < frCost || HB.fr >= 2 ? " disabled" : ""}>🪙${frCost}</button></div>
+<div class="meta" style="margin-top:8px"><span>そのほか</span></div><div class="kitem">🎫<b>お休み券（いま${HB.fr}枚・最大2枚）</b><button class="p" id="bnFr"${V4.coin < frCost || HB.fr >= 2 ? " disabled" : ""}>${ico("coin")}${frCost}</button></div>
 <button class="s" id="bnX" style="width:100%;margin-top:12px">とじる</button>`, after);
   const m = $("bnModal");
   m.querySelectorAll("[data-buy]").forEach(b => b.onclick = () => { const x = ITEM[b.dataset.buy]; if (V4.coin < x.price) return; V4.coin -= x.price; V4.own.push(x.id); V4.eq[x.kind] = x.id; v4save(); bnApply(); sfx("jingle"); bnShop(after) });
@@ -144,11 +152,11 @@ function bnShop(after) {
 // ホームに出す「ごほうび」の帯
 function bnHomeHtml() {
   const ms = bnMis();
-  return `<div class="kbonus"><span class="kcoin">🪙 ${V4.coin}</span>
-<button class="${V4.chest > 0 ? "p" : "s"}" id="bnChest"${V4.chest > 0 ? "" : " disabled"}>🎁 宝箱 ${V4.chest}</button>
+  return `<div class="kbonus"><span class="kcoin">${ico("coin", "kico big")} ${V4.coin}</span>
+<button class="${V4.chest > 0 ? "p" : "s"}" id="bnChest"${V4.chest > 0 ? "" : " disabled"}>${ico("chest")} 宝箱 ${V4.chest}</button>
 <button class="s" id="bnShopB">🛍 ショップ</button></div>
-<div class="kmis"><div class="meta"><span>今日のお題（3つクリアで🎁）</span><span>🎴 通算${V4.stamp.n}日</span></div>
-${ms.ids.map(id => { const m = MISSIONS.find(x => x.id === id), d = ms.done.includes(id); return `<div class="${d ? "done" : ""}">${d ? "✅" : "⬜"} ${m.t} <small>🪙15</small></div>` }).join("")}</div>`;
+<div class="kmis"><div class="meta"><span>今日のお題（3つクリアで${ico("chest")}）</span><span>${ico("stamp")} 通算${V4.stamp.n}日</span></div>
+${ms.ids.map(id => { const m = MISSIONS.find(x => x.id === id), d = ms.done.includes(id); return `<div class="${d ? "done" : ""}">${d ? "✅" : "⬜"} ${m.t} <small>${ico("coin")}15</small></div>` }).join("")}</div>`;
 }
 function bnHomeWire(redraw) {
   $("bnChest").onclick = () => bnOpenChest(redraw);

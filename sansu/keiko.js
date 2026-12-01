@@ -78,7 +78,7 @@ function kHome() {
   const gauge = rk.next ? (tot - rk.lo) / (rk.hi - rk.lo) * 100 : 100;
   $("keiko").innerHTML = `<div class="kgrid"><div class="kmain">
 <div class="meta"><span>今日の稽古 ・ ${TIER}学生の範囲</span><span>🔥 ${live ? DY.days : 0}日連続</span></div>
-<div class="krank"><b>${rk.name}</b><span>★${tot}${rk.next ? ` ・ ${rk.next}まで★あと${rk.need}個` : " ・ 最高位"}${rk.i > 0 ? ` <button class="klink" id="kCert">証</button>` : ""}</span></div>
+<div class="krank"><b><img class="krk" src="${rankImg(rk.i)}" alt="" onerror="this.remove()">${rk.name}</b><span>★${tot}${rk.next ? ` ・ ${rk.next}まで★あと${rk.need}個` : " ・ 最高位"}${rk.i > 0 ? ` <button class="klink" id="kCert">証</button>` : ""}</span></div>
 <div class="bar"><i style="width:${gauge}%"></i></div>
 <div class="meta" style="margin-top:10px"><span>今日のノルマ ${Math.min(d.sets, g)}/${g}セット${d.sets >= g ? " ✓ 達成!" : ""}</span><span>${kBestText(b, len)}</span></div>
 <div class="bar"><i style="width:${Math.min(100, d.sets / g * 100)}%"></i></div>
@@ -243,19 +243,19 @@ function kEnd() {
 <div class="meta"><span>${s.len === 60 ? "60秒" : `タイム ${sec.toFixed(1)}秒`} ・ 最大 ${s.maxc}コンボ</span><span>${nb ? "🎉 自己ベスト更新!" : old ? kBestText(old, s.len) : ""}</span></div>
 ${!n ? `<p class="knote">1問も答えていないので、記録には入れていません。</p>` : ""}
 ${ups.length ? `<div class="kup">${ups.map(id => `<div>⭐ ${esc(kLabel(SK[id]))} ${kStars(s.star0[id])} → ${kStars(starOf(id))}</div>`).join("")}</div>` : ""}
-${bn.total ? `<div class="kgain"><div class="meta"><span>🪙 ごほうび</span><b>+${bn.total}</b></div>${bn.lines.map(l => `<div><span>${esc(l[0])}</span><span>+${l[1]}</span></div>`).join("")}${bn.chest ? `<div class="kgchest">🎁 宝箱 ×${bn.chest} を手に入れた!</div>` : ""}</div>` : ""}
-<div class="krank" style="margin-top:12px"><b>${rk.name}</b><span>★${s.tot0}${tot > s.tot0 ? ` → ★${tot}` : ""}${rk.next ? ` ・ ${rk.next}まで★あと${rk.need}個` : ""}</span></div>
+${bn.total ? `<div class="kgain"><div class="meta"><span>${ico("coin")} ごほうび</span><b>+${bn.total}</b></div>${bn.lines.map(l => `<div><span>${esc(l[0])}</span><span>+${l[1]}</span></div>`).join("")}${bn.chest ? `<div class="kgchest">${ico("chest", "kico big")} 宝箱 ×${bn.chest} を手に入れた!</div>` : ""}</div>` : ""}
+<div class="krank" style="margin-top:12px"><b><img class="krk" src="${rankImg(rk.i)}" alt="" onerror="this.remove()">${rk.name}</b><span>★${s.tot0}${tot > s.tot0 ? ` → ★${tot}` : ""}${rk.next ? ` ・ ${rk.next}まで★あと${rk.need}個` : ""}</span></div>
 <div class="bar"><i style="width:${rk.next ? (tot - rk.lo) / (rk.hi - rk.lo) * 100 : 100}%"></i></div>
-${rankUp ? `<div class="fb ok" style="display:block;text-align:center;font-size:18px">🎉 昇段!「${rk.name}」になりました<br><button class="p" id="kCertR" style="margin-top:8px">段位の証を見る</button></div>` : ""}
+${rankUp ? `<div class="fb ok" style="display:block;text-align:center;font-size:18px"><img class="krkbig" src="${rankImg(rk.i)}" alt="" onerror="this.remove()"><br>🎉 昇段!「${rk.name}」になりました<br><button class="p" id="kCertR" style="margin-top:8px">段位の証を見る</button></div>` : ""}
 <div class="meta" style="margin-top:12px"><span>このセットで出た技能（次の★まで）</span></div>
 ${seen.map(id => `<div class="kneed"><b>${esc(kLabel(SK[id]))}</b> <i>${kStars(starOf(id))}</i><span>${esc(kNeed(id))}</span></div>`).join("")}
 ${miss.length ? `<div class="meta" style="margin-top:12px"><span>まちがえた問題（押すと解説）</span></div>${miss.map(r => `<details class="kmiss"><summary>${esc(r.p.q)}　<span class="ng">あなた ${esc(kShow(r.v))}</span> → 答え ${esc(kShow(String(r.p.s || r.p.a)))}</summary>
 <div class="hint" style="display:block">ヒント: ${esc(r.p.h || "")}</div><div style="white-space:pre-line;font-size:14px;margin-top:6px">考え方: ${esc(r.p.e || "")}</div>
 ${r.sk.gen ? `<button class="s" data-fix2="${r.sk.id}" style="margin-top:8px;font-size:13px">この技能だけ練習する</button>` : `<button class="s" data-k="${r.sk.k}" data-l="${r.sk.L}" style="margin-top:8px;font-size:13px">じっくり学ぶ（ミニ授業）</button>`}</details>`).join("")}` : n ? `<p class="knote" style="margin-top:12px">まちがいなし。お見事です。</p>` : ""}
 ${d.sets && d.sets % 5 === 0 ? `<p class="knote">今日は${d.sets}セット。ここで一息いれても大丈夫ですよ。</p>` : d.sets === V4.opt.goal ? `<p class="knote">🎯 今日のノルマ達成! この先はおまけです。</p>` : ""}
-<div class="row" style="margin-top:14px"><button class="p" id="kAg" style="flex:2">もう1セット</button><button class="s" id="kFin" style="flex:1">終える</button></div>${V4.chest > 0 ? `<button class="s" id="kChest" style="width:100%;margin-top:8px">🎁 宝箱を開ける（${V4.chest}）</button>` : ""}</div>`;
+<div class="row" style="margin-top:14px"><button class="p" id="kAg" style="flex:2">もう1セット</button><button class="s" id="kFin" style="flex:1">終える</button></div>${V4.chest > 0 ? `<button class="s" id="kChest" style="width:100%;margin-top:8px">${ico("chest")} 宝箱を開ける（${V4.chest}）</button>` : ""}</div>`;
   $("kAg").onclick = () => kStart(KLAST); $("kFin").onclick = () => s.fix ? kPick() : kHome();
-  if ($("kChest")) $("kChest").onclick = () => bnOpenChest(() => { if ($("kChest")) { if (V4.chest > 0) $("kChest").textContent = `🎁 宝箱を開ける（${V4.chest}）`; else $("kChest").remove() } });
+  if ($("kChest")) $("kChest").onclick = () => bnOpenChest(() => { if ($("kChest")) { if (V4.chest > 0) $("kChest").innerHTML = `${ico("chest")} 宝箱を開ける（${V4.chest}）`; else $("kChest").remove() } });
   if ($("kCertR")) $("kCertR").onclick = () => kCert(rk.i);
   document.querySelectorAll(".kmiss [data-k]").forEach(b => b.onclick = () => { cur = b.dataset.k; S[cur].L = +b.dataset.l; S[cur].st = 0; save(); setMode("L") });
   document.querySelectorAll(".kmiss [data-fix2]").forEach(b => b.onclick = () => kFixAsk(b.dataset.fix2));
@@ -268,19 +268,29 @@ ${d.sets && d.sets % 5 === 0 ? `<p class="knote">今日は${d.sets}セット。�
 // 段位の証：画像として保存できる
 function kCert(ri) {
   const rk = RANKS[ri], date = (V4.cert && V4.cert[ri]) || today(), tot = starTotal();
-  bnModal(`<canvas id="kCv" width="800" height="560" style="width:100%;height:auto;border-radius:8px"></canvas>
+  bnModal(`<canvas id="kCv" width="1600" height="1120" style="width:100%;height:auto;border-radius:8px"></canvas>
 <div class="row" style="margin-top:10px"><a class="kdl" id="kDl" download="sansu-dan-${ri}.png">画像として保存</a><button class="s" id="kCx" style="flex:1">とじる</button></div>`);
-  const cv = $("kCv"), c = cv.getContext("2d"), acc = getComputedStyle(document.documentElement).getPropertyValue("--acc").trim() || "#2f6f5e";
-  c.fillStyle = "#fbf7ec"; c.fillRect(0, 0, 800, 560);
-  c.strokeStyle = acc; c.lineWidth = 10; c.strokeRect(24, 24, 752, 512); c.lineWidth = 2; c.strokeRect(44, 44, 712, 472);
-  c.fillStyle = "#23262b"; c.textAlign = "center";
-  const F = (s, w) => (w || "") + " " + s + "px 'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif";
-  c.font = F(40, "bold"); c.fillText("段 位 認 定 証", 400, 130);
-  c.fillStyle = acc; c.font = F(110, "bold"); c.fillText(rk[1], 400, 290);
-  c.fillStyle = "#23262b"; c.font = F(26); c.fillText("あなたは計算の稽古を積み重ね", 400, 360); c.fillText(`★${Math.max(tot, rk[0])}を集め、上記の段位に達したことを認めます`, 400, 400);
-  c.font = F(22); c.fillText(date.replace(/-/g, " . ") + "　　考える算数 稽古場", 400, 470);
-  $("kDl").href = cv.toDataURL("image/png");
   $("kCx").onclick = bnClose;
+  const cv = $("kCv"), c = cv.getContext("2d"), acc = getComputedStyle(document.documentElement).getPropertyValue("--acc").trim() || "#2f6f5e";
+  const load = src => new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src });
+  Promise.all([load("assets/cert-frame.jpg"), load(rankImg(ri))]).then(([frame, badge]) => {
+    if (!$("kCv")) return;
+    c.save(); c.scale(2, 2);
+    if (frame) c.drawImage(frame, 0, 0, 800, 560);
+    else { c.fillStyle = "#fbf7ec"; c.fillRect(0, 0, 800, 560); c.strokeStyle = acc; c.lineWidth = 10; c.strokeRect(24, 24, 752, 512); c.lineWidth = 2; c.strokeRect(44, 44, 712, 472) }
+    c.fillStyle = "#23262b"; c.textAlign = "center";
+    const F = (s, w) => (w || "") + " " + s + "px 'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif";
+    c.font = F(40, "bold"); c.fillText("段 位 認 定 証", 400, 118);
+    // 段位章と段位名をひとまとまりにして中央へ
+    c.fillStyle = acc; c.font = F(104, "bold");
+    const tw = c.measureText(rk[1]).width, gw = badge ? 120 + 24 + tw : tw, x0 = 400 - gw / 2;
+    if (badge) c.drawImage(badge, x0, 172, 120, 120);
+    c.textAlign = "left"; c.fillText(rk[1], badge ? x0 + 144 : x0, 270); c.textAlign = "center";
+    c.fillStyle = "#23262b"; c.font = F(26); c.fillText("あなたは計算の稽古を積み重ね", 400, 360); c.fillText(`★${Math.max(tot, rk[0])}を集め、上記の段位に達したことを認めます`, 400, 400);
+    c.font = F(22); c.fillText(date.replace(/-/g, " . ") + "　　考える算数 稽古場", 400, 466);
+    c.restore();
+    try { $("kDl").href = cv.toDataURL("image/png") } catch (e) { $("kDl").remove() }
+  });
 }
 
 document.addEventListener("keydown", e => {
