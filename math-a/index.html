@@ -5832,6 +5832,34 @@ $("next-step").addEventListener("click", () => {
   keepTextInView();
 });
 window.addEventListener("hashchange", () => syncLocation());
+// PC向け：矢印キーで進む／戻る（入力欄・目次が開いているときは何もしない）
+document.addEventListener("keydown", event => {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+  const target = event.target;
+  if (target && target.closest && target.closest("input, textarea, select, summary, [contenteditable]")) return;
+  if (document.body.classList.contains("menu-open")) return;
+  const pick = ids => ids.map(id => $(id)).find(node => node && node.offsetParent !== null && !node.disabled);
+  const next = {
+    intro: ["begin-explanation"],
+    walk: activityMode ? [] : ["next-step"],
+    solve: ["advance-solution"],
+    check: ["finish-check"],
+    wrap: []
+  }[phase] || [];
+  const back = {
+    intro: ["previous-intro"],
+    walk: ["previous-step"],
+    solve: ["back-to-explanation"],
+    check: [],
+    wrap: []
+  }[phase] || [];
+  const button = pick(event.key === "ArrowRight" ? next : back);
+  if (!button) return;
+  event.preventDefault();
+  button.click();
+});
+
 syncLocation(true);
 if (!location.hash && active !== ordered[0]) toast("前回の続きから始めます（" + active.title + "）");
 </script>
