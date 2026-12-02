@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>shotcheck デモ（エラーあり）</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+  canvas { display: block; }
+  #intro {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: #1d1d1d; color: #eee; font-size: 28px; cursor: pointer; user-select: none;
+    font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "YuGothic", "Meiryo", "Noto Sans CJK JP", "Noto Sans JP", sans-serif;
+  }
+</style>
+</head>
+<body>
+<div id="intro">クリックで開始</div>
+<!-- three.js r128（npm の three@0.128.0。CDN は使わない） -->
+<script src="../../node_modules/three/build/three.min.js"></script>
+<script src="../../hook/shot-hook.js"></script>
+<script>
+(function () {
+  'use strict';
+  var intro = document.getElementById('intro');
+
+  // ---------------------------------------------------------------- 描画の準備
+  var renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.body.appendChild(renderer.domElement);
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x9fb8d0);
+
+  var camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 200);
+  camera.position.set(0, 4, 12);
+  camera.lookAt(0, 1, 0);
+
+  // 床（市松模様。カメラが動くと差がはっきり出る）
+  var c = document.createElement('canvas');
+  c.width = c.height = 128;
+  var g = c.getContext('2d');
+  g.fillStyle = '#d9d4c7'; g.fillRect(0, 0, 128, 128);
+  g.fillStyle = '#8f897b'; g.fillRect(0, 0, 64, 64); g.fillRect(64, 64, 64, 64);
+  var floorTex = new THREE.CanvasTexture(c);
+  floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
+  floorTex.repeat.set(12, 12);
+  var floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(40, 40),
+    new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.95 })
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  function addMesh(geo, color, x, y, z) {
+    var m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: color, roughness: 0.6 }));
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    scene.add(m);
+    return m;
+  }
+
+  // 色の違う箱を3つと球を1つ
+  addMesh(new THREE.BoxGeometry(1.5, 1.5, 1.5), 0xd84b3c, -3, 0.75, 0);
+  addMesh(new THREE.BoxGeometry(2, 2, 2), 0x4caf50, 0, 1, -2);
+  addMesh(new THREE.BoxGeometry(1, 1, 1), 0x3f6fd8, 3, 0.5, 1);
+  addMesh(new THREE.SphereGeometry(1, 32, 16), 0xf2c14e, 1.5, 1, 2.5);
+
+  // ゲームループで回る箱（freeze() の確認用）
+  var spinner = addMesh(new THREE.BoxGeometry(1.8, 1.8, 1.8), 0x9c4dcc, -1.6, 3.0, 1.2);
+
+  // Math.random() で置く物（種つき乱数の確認用）
+  var cone = addMesh(new THREE.ConeGeometry(0.6, 1.6, 24), 0xff7f50, 0, 0.8, 0);
+  cone.position.x = Math.random() * 8 - 4;
+  cone.position.z = Math.random() * 3 + 0.5;
+
+  // 光：環境光と、影を落とす平行光
+  scene.add(new THREE.AmbientLight(0xffffff, 0.45));
+  var sun = new THREE.DirectionalLight(0xffffff, 0.9);
+  sun.position.set(6, 10, 5);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.left = -12;
+  sun.shadow.camera.right = 12;
+  sun.shadow.camera.top = 12;
+  sun.shadow.camera.bottom = -12;
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 40;
+  scene.add(sun);
+
+  // ---------------------------------------------------------------- ゲームループ
+  var SHOT_TIME = 0.8; // 撮影時に止める時刻（毎回同じ見た目にする）
+  var time = 0;
+  var last = 0;
+  var rafId = 0;
+  var running = false;
+
+  function pose(t) {
+    spinner.rotation.set(t * 1.1, t * 1.9, 0);
+  }
+
+  function frame(now) {
+    rafId = requestAnimationFrame(frame);
+    var dt = last ? (now - last) / 1000 : 0;
+    last = now;
+    time += dt;
+    pose(time);
+    renderer.render(scene, camera);
+  }
+
+  function start() {
+    if (intro.parentNode) intro.parentNode.removeChild(intro);
+    if (running) return;
+    running = true;
+    last = 0;
+    rafId = requestAnimationFrame(frame);
+  }
+
+  function stopLoop() {
+    running = false;
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+    pose(SHOT_TIME);
+  }
+
+  intro.addEventListener('click', start);
+  window.addEventListener('resize', function () {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // ---------------------------------------------------------------- 撮影フック
+  ShotHook.attachThree({
+    renderer: renderer,
+    scene: scene,
+    camera: camera,
+    ready: function () { return Promise.resolve(); },
+    stopLoop: stopLoop,
+    skipIntro: start
+  });
+
+  // 読み込みのあとで、わざとコンソールエラーを出す（failOnConsoleError の確認用）
+  window.addEventListener('load', function () {
+    console.error('demo error');
+  });
+})();
+</script>
+</body>
+</html>
