@@ -85,6 +85,18 @@
   .msg { min-height: 20px; margin-top: 4px; }
   .msg.err { color: #ef5350; }
   #copyBtn { width: 100%; margin-top: 6px; padding: 6px 0; }
+
+  /* タイトル画面 */
+  #title { position: fixed; inset: 0; z-index: 10; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #title[hidden] { display: none; }
+  #title .card { width: 560px; max-width: 100%; background: var(--panel); border: 1px solid var(--line); padding: 32px 36px; }
+  #title h1 { margin: 0 0 12px; font-size: 32px; letter-spacing: 0.02em; }
+  #title p { margin: 0 0 12px; line-height: 1.7; font-size: 14px; }
+  #title .lead { font-size: 16px; font-weight: bold; }
+  #title ul { margin: 0 0 14px; padding-left: 20px; line-height: 1.8; font-size: 14px; }
+  #title .warn { color: #ffb74d; }
+  #title .keys { color: var(--muted); font-size: 12px; }
+  #titleStart { margin-top: 8px; padding: 8px 32px; font-size: 15px; background: #e6e6e6; color: #222; border-color: #e6e6e6; }
 </style>
 </head>
 <body>
@@ -148,6 +160,21 @@
       <div class="msg" id="copyMsg"></div>
     </section>
   </aside>
+</div>
+<div id="title" role="dialog" aria-labelledby="titleH">
+  <div class="card">
+    <h1 id="titleH">shotcheck</h1>
+    <p class="lead">ゲーム画面の「見た目」を、毎回同じ条件で撮って見比べるツールです。</p>
+    <p>three.js で作ったゲームを決まった視点から撮影し、目標の参照画像や前回の撮影と並べて確認できます。</p>
+    <ul>
+      <li>6つの見比べ方：並べる／重ねる／スライド／差分／点滅／一覧</li>
+      <li>平均輝度・平均絶対差などの数値と、輝度ヒストグラムを表示</li>
+      <li>視点ごとに 合格・保留・不合格 とメモを残し、テキストでコピーできる</li>
+    </ul>
+    <p class="warn">数値は目安です。合否は目で判断してください。</p>
+    <p class="keys">キー：← → 視点の移動　1〜6 表示方法　Space 点滅の一時停止</p>
+    <button id="titleStart" type="button">はじめる</button>
+  </div>
 </div>
 <script src="../lib/imagemath.js"></script>
 <script>
@@ -822,7 +849,15 @@
   cv.addEventListener('pointermove', function (ev) { if (S.dragging && S.mode === 3) dividerFromEvent(ev); });
   cv.addEventListener('pointerup', function (ev) { S.dragging = false; try { cv.releasePointerCapture(ev.pointerId); } catch (e) {} });
 
+  function closeTitle() { $('title').hidden = true; }
+  $('titleStart').addEventListener('click', closeTitle);
+  $('titleStart').focus();
+
   document.addEventListener('keydown', function (ev) {
+    if (!$('title').hidden) {
+      if (ev.key === 'Escape') closeTitle();
+      return;
+    }
     var t = ev.target;
     var tn = t && t.tagName;
     if (tn === 'TEXTAREA' || tn === 'INPUT' || tn === 'SELECT' || (t && t.isContentEditable)) return;
