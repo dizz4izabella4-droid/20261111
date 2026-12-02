@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>白色申告者の消費税申告 早わかり(職員用)</title>
+<style>
+  @page { size: A4 portrait; margin: 11mm 11mm 12mm 11mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "BIZ UDPGothic","Yu Gothic","Meiryo",sans-serif; font-size: 9.5pt; line-height: 1.45;
+         color:#222; margin:0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { width: 188mm; margin: 0 auto; }
+  .pb { break-before: page; page-break-before: always; }
+  @media screen { body{background:#ddd;} .page{background:#fff;padding:10mm;margin:10px auto;box-shadow:0 0 6px #999;} }
+
+  h1 { font-size: 16pt; margin:0; color:#fff; background:#1f4e79; padding:5px 10px; border-radius:4px; }
+  .sub { display:flex; justify-content:space-between; font-size:8.5pt; color:#555; margin:3px 2px 6px; }
+  h2 { font-size: 11.5pt; color:#1f4e79; border-bottom:2px solid #1f4e79; margin:9px 0 5px; padding-bottom:1px; }
+  h2 .no { display:inline-block; background:#1f4e79; color:#fff; border-radius:50%; width:1.5em; height:1.5em;
+           text-align:center; line-height:1.5em; font-size:9.5pt; margin-right:4px; }
+
+  /* 結論バナー */
+  .banner { display:flex; gap:6px; margin:4px 0; }
+  .banner div { flex:1; border-radius:5px; padding:6px; text-align:center; font-weight:bold; }
+  .b1 { background:#fde9e9; border:2px solid #c00000; color:#c00000; }
+  .b2 { background:#eaf3e3; border:2px solid #548235; color:#385723; }
+  .banner small { display:block; font-weight:normal; color:#333; font-size:8.5pt; }
+
+  /* 判定フロー */
+  .flow { display:grid; grid-template-columns: 1fr 34mm; gap:0 6px; align-items:center; }
+  .q { border:1.5px solid #2e75b6; border-radius:5px; padding:4px 8px; background:#f3f8fd; }
+  .q b.n { color:#fff; background:#2e75b6; border-radius:3px; padding:0 5px; margin-right:4px; }
+  .y { background:#c00000; color:#fff; font-weight:bold; text-align:center; border-radius:5px; padding:5px 0; }
+  .dn { color:#2e75b6; font-weight:bold; padding-left:12mm; font-size:9pt; }
+  .end { grid-column: 1 / 3; background:#548235; color:#fff; text-align:center; font-weight:bold; border-radius:5px; padding:5px; }
+
+  /* 3方式カード */
+  .cards { display:flex; gap:6px; }
+  .card { flex:1; border:2px solid #2e75b6; border-radius:6px; overflow:hidden; }
+  .card .h { background:#2e75b6; color:#fff; text-align:center; font-weight:bold; padding:3px; }
+  .card .f { text-align:center; font-weight:bold; font-size:10.5pt; padding:5px 3px; background:#f3f8fd; border-bottom:1px dashed #9bb; }
+  .card ul { margin:4px 0 5px; padding-left:1.3em; font-size:8.8pt; }
+  .card.hl { border-color:#c55a11; } .card.hl .h { background:#c55a11; } .card.hl .f{ background:#fdf3ec; }
+
+  /* タイムライン */
+  .tl { display:flex; margin-top:4px; }
+  .tl div { flex:1; text-align:center; font-size:8.5pt; padding-top:14px; position:relative; border-top:4px solid #9dc3e6; }
+  .tl div::before { content:""; position:absolute; top:-9px; left:50%; margin-left:-7px; width:14px; height:14px;
+                    border-radius:50%; background:#2e75b6; }
+  .tl b { display:block; font-size:9.5pt; color:#1f4e79; }
+  .tl .hl::before { background:#c00000; } .tl .hl b { color:#c00000; font-size:10.5pt; }
+
+  /* 表 */
+  table { width:100%; border-collapse:collapse; font-size:8.8pt; }
+  th, td { border:1px solid #8a9bb0; padding:2.5px 5px; }
+  th { background:#dbe7f3; }
+  td.c { text-align:center; }
+  .bar { height:9px; background:#2e75b6; border-radius:2px; }
+
+  /* よくある誤り */
+  .ng { display:grid; grid-template-columns: 1fr 1fr; gap:4px 6px; }
+  .ng div { border:1px solid #bbb; border-radius:4px; padding:3px 6px; font-size:8.8pt; }
+  .ng .x { color:#c00000; font-weight:bold; }
+  .ng .o { color:#385723; font-weight:bold; }
+
+  /* 窓口フロー */
+  .hflow { display:flex; align-items:stretch; gap:0; }
+  .hflow .s { flex:1; border:1.5px solid #2e75b6; border-radius:5px; padding:4px; text-align:center; font-size:8.8pt; background:#f3f8fd; }
+  .hflow .a { width:7mm; display:flex; align-items:center; justify-content:center; color:#2e75b6; font-weight:bold; font-size:12pt; }
+  .hflow .s b { display:block; color:#1f4e79; }
+
+  .two { display:flex; gap:8px; }
+  .two > div { flex:1; }
+  .chk { columns:2; column-gap:8px; margin:0; padding:0; list-style:none; font-size:8.8pt; }
+  .chk li { break-inside:avoid; padding:1px 0; }
+  .chk li::before { content:"□ "; font-size:10pt; }
+  .note { font-size:7.8pt; color:#555; border-top:1px solid #aaa; margin-top:6px; padding-top:3px; }
+  .tag { font-size:7.5pt; color:#888; }
+  .warn { border:1.5px solid #c55a11; background:#fdf3ec; border-radius:4px; padding:3px 7px; font-size:8.8pt; margin-top:5px; }
+</style>
+</head>
+<body>
+
+<!-- ================= 1枚目 ================= -->
+<div class="page">
+<h1>白色申告者の消費税申告 早わかり</h1>
+<div class="sub"><span>相談・受付担当職員用(シンプル版)</span><span>基準日:令和8年11月</span></div>
+
+<div class="banner">
+  <div class="b1">白色・青色は所得税の区分<small>消費税を申告するかどうかとは関係なし</small></div>
+  <div class="b2">判定は「前々年の売上」と「インボイス登録」<small>所得(もうけ)ではなく課税売上高で判定</small></div>
+</div>
+
+<h2><span class="no">1</span>消費税の申告が必要か</h2>
+<div class="flow">
+  <div class="q"><b class="n">Q1</b>インボイス発行事業者として登録している</div><div class="y">はい → 申告が必要</div>
+  <div class="dn">↓ いいえ</div><div></div>
+  <div class="q"><b class="n">Q2</b>前々年の課税売上高が<b>1,000万円を超える</b><br><span style="font-size:8.3pt">(ちょうど1,000万円は「いいえ」。免税だった年の売上げは税抜きにしない)</span></div><div class="y">はい → 申告が必要</div>
+  <div class="dn">↓ いいえ</div><div></div>
+  <div class="q"><b class="n">Q3</b>前年1月〜6月の売上<b>と</b>給与の支払額が<b>どちらも</b>1,000万円を超える</div><div class="y">はい → 申告が必要</div>
+  <div class="dn">↓ いいえ</div><div></div>
+  <div class="q"><b class="n">Q4</b>課税事業者選択届出書を出している</div><div class="y">はい → 申告が必要</div>
+  <div class="dn">↓ いいえ</div><div></div>
+  <div class="end">免税事業者 → 原則として消費税の申告は不要</div>
+</div>
+
+<h2><span class="no">2</span>計算方法は3つ</h2>
+<div class="cards">
+  <div class="card"><div class="h">一般課税</div>
+    <div class="f">売上の税 − 仕入の税</div>
+    <ul><li>帳簿とインボイスの保存が必要</li><li><b>還付を受けられる</b>のはこれだけ</li><li>10%・8%を分けて集計</li></ul></div>
+  <div class="card"><div class="h">簡易課税</div>
+    <div class="f">売上の税 ×(1 − みなし仕入率)</div>
+    <ul><li>前年末までに届出が必要</li><li>前々年の売上5,000万円以下</li><li>原則2年間続ける</li></ul></div>
+  <div class="card hl"><div class="h">2割特例(令和8年分まで)</div>
+    <div class="f">売上の税 × 20%</div>
+    <ul><li>届出不要、申告書に記載</li><li>インボイス登録で課税になった小規模事業者が対象</li><li>令和9年分・10年分は3割特例<span class="tag">[要確認]</span></li></ul></div>
+</div>
+
+<h2><span class="no">3</span>令和8年分のスケジュール</h2>
+<div class="tl">
+  <div><b>8月31日</b>中間申告<br>(該当者のみ)</div>
+  <div><b>12月31日</b>課税期間の終わり</div>
+  <div><b>翌3月15日</b>所得税の期限</div>
+  <div class="hl"><b>翌3月31日</b>消費税の<br>申告・納付期限</div>
+  <div><b>翌4月30日</b>振替納税の<br>引落日</div>
+</div>
+<div class="warn">⚠ 「所得税を出したので全部終わった」は誤り。<b>収支内訳書とは別に消費税の申告書(第一表・第二表・付表)</b>を出します。振替納税は消費税の分も登録されているか確認してください。</div>
+</div>
+
+<!-- ================= 2枚目 ================= -->
+<div class="page pb">
+
+<div class="two">
+<div>
+<h2><span class="no">4</span>簡易課税の事業区分</h2>
+<table>
+  <tr><th>区分</th><th>主な事業</th><th style="width:30mm">みなし仕入率</th></tr>
+  <tr><td class="c">第1種</td><td>卸売業</td><td><div class="bar" style="width:90%"></div>90%</td></tr>
+  <tr><td class="c">第2種</td><td>小売業など</td><td><div class="bar" style="width:80%"></div>80%</td></tr>
+  <tr><td class="c">第3種</td><td>製造・建設・農林漁業など</td><td><div class="bar" style="width:70%"></div>70%</td></tr>
+  <tr><td class="c">第4種</td><td>飲食店など</td><td><div class="bar" style="width:60%"></div>60%</td></tr>
+  <tr><td class="c">第5種</td><td>サービス業など</td><td><div class="bar" style="width:50%"></div>50%</td></tr>
+  <tr><td class="c">第6種</td><td>不動産業</td><td><div class="bar" style="width:40%"></div>40%</td></tr>
+</table>
+<div style="font-size:8pt;color:#555">飲食料品の農業は第2種。出典:国税庁 タックスアンサーNo.6505</div>
+</div>
+<div>
+<h2><span class="no">5</span>売上の区分</h2>
+<table>
+  <tr><th style="width:18mm">区分</th><th>例</th></tr>
+  <tr><td class="c" style="background:#fde9e9"><b>課税</b></td><td>販売・サービス料・<b>事業用車両などの売却代金の全額</b></td></tr>
+  <tr><td class="c">非課税</td><td>土地、住宅家賃、預金利子、保険診療</td></tr>
+  <tr><td class="c">不課税</td><td>補助金、保険金、給付金</td></tr>
+</table>
+<h2><span class="no">6</span>免税事業者からの仕入れ</h2>
+<table>
+  <tr><th>仕入れた時期</th><th>控除できる割合</th></tr>
+  <tr><td>〜令和8年9月</td><td class="c">80%</td></tr>
+  <tr><td>令和8年10月〜<span class="tag">[要確認]</span></td><td class="c"><b>70%</b></td></tr>
+</table>
+<div style="font-size:8pt;color:#555">一般課税だけに関係。令和8年分は9月以前と10月以後に分けて集計。</div>
+</div>
+</div>
+
+<h2><span class="no">7</span>よくある誤り</h2>
+<div class="ng">
+  <div><span class="x">✕</span> 白色だから消費税は関係ない<br><span class="o">○</span> 売上と登録の状況で判定</div>
+  <div><span class="x">✕</span> 売上1,000万円「以上」で課税<br><span class="o">○</span> 1,000万円を「超える」と課税</div>
+  <div><span class="x">✕</span> 車の売却は売却益だけ入れる<br><span class="o">○</span> 売却代金の全額が課税売上げ</div>
+  <div><span class="x">✕</span> 補助金も課税売上げに入れる<br><span class="o">○</span> 原則不課税</div>
+  <div><span class="x">✕</span> 2割特例は自動で適用される<br><span class="o">○</span> 申告書に記載して選ぶ</div>
+  <div><span class="x">✕</span> 中間納付額を差し引き忘れる<br><span class="o">○</span> 確定税額から差し引く</div>
+  <div><span class="x">✕</span> 飲食店を第2種にする<br><span class="o">○</span> 店内飲食は通常第4種</div>
+  <div><span class="x">✕</span> 第一表だけ出す<br><span class="o">○</span> 第二表と付表もセットで出す</div>
+</div>
+
+<h2><span class="no">8</span>窓口での対応</h2>
+<div class="hflow">
+  <div class="s"><b>① 確認</b>今年度、当会場で消費税を受け付けるか</div><div class="a">→</div>
+  <div class="s"><b>② 対象外</b>申告書を預からず<br>税務署・e-Taxへ案内</div><div class="a">→</div>
+  <div class="s"><b>③ 対象</b>税務署職員・税理士の<br>相談日を案内</div><div class="a">→</div>
+  <div class="s"><b>④ 難しい事例</b>税務署の<br>個人課税部門へ</div>
+</div>
+<div style="font-size:8pt;color:#555;margin-top:2px">難しい事例:年の途中での登録・取消、相続・廃業、高額な資産の取得、輸出・国外取引など</div>
+
+<h2><span class="no">9</span>受付チェック</h2>
+<ul class="chk">
+  <li>前々年の課税売上高・登録状況で判定した</li>
+  <li>事業用資産の売却代金を確認した</li>
+  <li>計算方法(一般・簡易・2割)を確認した</li>
+  <li>簡易課税の事業区分を確認した</li>
+  <li>10%と8%、課税・非課税・不課税を分けた</li>
+  <li>中間納付額を差し引いた</li>
+  <li>第一表・第二表・付表がそろっている</li>
+  <li>期限が3月31日だと伝えた</li>
+  <li>マイナンバー・口座・振替納税を確認した</li>
+  <li>受付できない場合は税務署へ案内した</li>
+</ul>
+
+<p class="note">職員の内部参考資料です。個別の判断は所轄の税務署か国税庁の最新資料で確認してください。<span class="tag">[要確認]</span>は令和8年度改正の内容で、配布前に国税庁の最新資料で確認が必要な箇所です。主な出典:国税庁ウェブサイト(https://www.nta.go.jp/)</p>
+</div>
+
+</body>
+</html>
