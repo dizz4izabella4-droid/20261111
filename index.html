@@ -110,8 +110,8 @@
 
   // 台帳の group が同じ作品は、一覧では1枚のカードにまとめ、そのページへリンクする
   var GROUPS = { 'puzzles-existing': { title: '既存パズル', summary: '無料１サイクルでどこまで作れるかチャレンジ作品。低品質', path: 'puzzles-existing/' }, 'lab-3d': { title: '３D制作', summary: '', path: 'lab-3d/' }, 'lab-investigation': { title: '捜査', summary: '', path: 'lab-investigation/' }, 'lab-experimental': { title: '実験的作品', summary: '', path: 'lab-experimental/' }, 'lab-fight': { title: '格闘ゲーム制作', summary: '', path: 'lab-fight/' } };
-  // 枠の中の枠（親子）を作るときはここに書く。いまは無し（格闘ゲーム制作は実験の直下）
-  var PARENT = {};
+  // 枠の中の枠（親子）を作るときはここに書く。既存パズルは実験的作品の中（格闘ゲーム制作は実験の直下）
+  var PARENT = { 'puzzles-existing': 'lab-experimental' };
   function top(gid) { return PARENT[gid] || gid; }
   function groupCard(id, g, members) {
     var rep = members.slice().sort(function (a, b) { return (b.first || '') < (a.first || '') ? -1 : 1; })[0];
@@ -158,7 +158,7 @@
     }
     var dates = '<span class="dt">' + (lab ? '実験開始' : '公開') + ' ' + IZ.dateLabel(w, 'first') + '</span> <span class="dt">' + (lab ? '最終更新' : '更新') + ' <b>' + IZ.dateLabel(w, 'last') + '</b></span>';
     var liked = IZ.favs.has(w.id), half = w.category === 'lab';   // 実験中の作品は半分の大きさ・説明なし
-    return '<li class="wrap' + (half ? ' half' : '') + '">' + (w.sticker ? '<span class="sticker">' + IZ.esc(w.sticker) + '</span>' : '') + '<a class="card ' + cat.cls + (w.status === 'merged' ? ' merged' : '') + '" href="' + IZ.esc(w.url) + '">' +
+    return '<li class="wrap' + (half ? ' half' : '') + '">' + (w.sticker ? '<span class="sticker">' + IZ.esc(w.sticker) + '</span>' : '') + '<a class="card ' + cat.cls + (w.status === 'merged' || w.gray ? ' merged' : '') + '" href="' + IZ.esc(w.url) + '">' +
       '<span class="ico">' + IZ.icon(w.icon) + '</span>' +
       '<span class="cbody">' +
         (!lab && !tool && w.titleEn && w.titleEn !== w.title ? '<span class="en" lang="en">' + hl(w.titleEn) + '</span>' : '') +
