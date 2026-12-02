@@ -57,13 +57,15 @@ with sync_playwright() as pw:
   open_scene(id)
   check(id+': 予想と初期の図',panel().locator('.q-prediction input').count()>=3 and panel().locator('.q-conversation').get_attribute('data-view-id') is not None)
   action('confirm').click()
-  observed=[]
+  observed=[];views=[];rises=[]
   for _ in range(12):
-   observed.append(panel().locator('.q-conversation').get_attribute('data-line-id'))
+   observed.append(panel().locator('.q-conversation').get_attribute('data-line-id'));views.append(panel().locator('.q-conversation').get_attribute('data-view-id'))
+   if id=='coefficient':rises.append(panel().locator('.q-rise').count())
    if panel().locator('.q-question-list').count():break
    action('next').click()
   check(id+': 会話・図と操作を最後まで表示',len(observed)>=3 and not panel().locator('.q-controls').is_disabled())
   if id=='coefficient':
+   check('増加量1・3・5の補助線を順に表示',rises[:3]==[1,2,3])
    panel().locator('[data-key="a"][data-val="2"]').click()
    check('係数の比較は同縮尺、0を除く',panel().locator('.q-baseline').count()==1 and panel().locator('[data-key="a"][data-val="0"]').count()==0)
    panel().locator('[data-key="a"][data-val="-1"]').click();check('負の係数の向き','上に凸' in panel().locator('.q-visual').inner_text())
@@ -81,12 +83,14 @@ with sync_playwright() as pw:
    panel().locator('[data-key="domain"][data-val="0,4"]').click();check('両端の最大値とxを表示','x＝0, 4' in panel().locator('.q-extrema').inner_text())
    panel().locator('[data-key="domain"][data-val="3,5"]').click();sec=panel().locator('[data-question="P08"]');sec.locator('select[name="y"]').select_option('0');sec.locator('select[name="x"]').select_option('2');sec.get_by_role('button',name='回答を確かめる',exact=True).click();check('表にないxとyの組でも範囲を先に確認','範囲' in sec.locator('.q-feedback').inner_text())
   if id=='roots':
+   check('共有点2個から1個を経て0個へ進む',views.index('roots-two')<views.index('roots-touch')<views.index('roots-none'))
    panel().locator('[data-key="c"][data-val="4"]').click();check('D=0の根を一重描画',panel().locator('.q-visual .q-point').count()==2 and '共有点：(2,0)' in panel().locator('.q-visual').inner_text())
    # The second dot is the independent moving point at x=3, not a repeated root.
    panel().locator('[data-key="c"][data-val="5"]').click();check('D<0の実数解なし','共有点：なし' in panel().locator('.q-visual').inner_text())
   if id=='forms':
    panel().locator('[data-key="form"][data-val="2"]').click();check('同じグラフで因数分解形の交点強調','(1,0),(3,0)' in panel().locator('.q-visual').inner_text())
   if id=='inequality':
+   check('上向きの等号を確認してから下向きと比較',views.index('inclusive')<views.index('reverse'))
    for example,expect in [('positive','解なし'),('tangent','解なし')]:
     panel().locator('[data-key="example"][data-val="'+example+'"]').click();panel().locator('[data-key="op"][data-val="<"]').click();check('不等式別例 '+example,panel().locator('.q-answer-range').inner_text()==expect)
    panel().locator('[data-key="op"][data-val="≥"]').click();check('x²≥0は全実数',panel().locator('.q-answer-range').inner_text()=='すべての実数')

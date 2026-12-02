@@ -401,6 +401,12 @@ const SCENES = [
         "view": "roots-two"
       },
       {
+        "id": "roots-touch",
+        "speaker": "先生",
+        "text": "c＝4では、D＝0。グラフがx軸に接して、共有点は(2,0)の1個になるよ。",
+        "view": "roots-touch"
+      },
+      {
         "id": "roots-5",
         "speaker": "ミミ",
         "text": "グラフが上へ動くと、交点がなくなった！",
@@ -497,18 +503,6 @@ const SCENES = [
         "view": "strict"
       },
       {
-        "id": "inequality-5",
-        "speaker": "ミミ",
-        "text": "じゃあ、＜0ならいつでも間？",
-        "view": "reverse-question"
-      },
-      {
-        "id": "inequality-6",
-        "speaker": "先生",
-        "text": "開く向きが逆なら、下にあるのは外側になる。『間』と決める前に、グラフの上下を見よう。",
-        "view": "reverse"
-      },
-      {
         "id": "inequality-7",
         "speaker": "ミミ",
         "text": "≦に変えると、何が増えるの？",
@@ -519,6 +513,18 @@ const SCENES = [
         "speaker": "先生",
         "text": "高さ0の点も含まれる。だから、境目の1と3も答えに入るんだ。",
         "view": "inclusive"
+      },
+      {
+        "id": "inequality-5",
+        "speaker": "ミミ",
+        "text": "じゃあ、＜0ならいつでも間？",
+        "view": "reverse-question"
+      },
+      {
+        "id": "inequality-6",
+        "speaker": "先生",
+        "text": "開く向きが逆なら、下にあるのは外側になる。『間』と決める前に、グラフの上下を見よう。",
+        "view": "reverse"
       }
     ],
     "prediction": "「＜0」の答えは、y＝0になる2点だけ？",
@@ -651,9 +657,9 @@ function viewState(){
  case 'square-vertex':v.row=state.line;break;
  case 'square-factor':v.row=state.line;break;
  case 'domain':v.domain=['all-real','screen-top','no-maximum'].includes(view)?'all':'3,5';break;
- case 'roots':v.c=['roots-none','no-real-roots'].includes(view)?5:3;v.rootX=state.line<2?1:3;break;
+ case 'roots':v.c=view==='roots-touch'?4:['roots-none','no-real-roots'].includes(view)?5:3;v.rootX=state.line<2?1:3;break;
  case 'forms':v.form=['vertex-form'].includes(view)?1:['factored'].includes(view)?2:0;v.compare=view==='compare-a';break;
- case 'inequality':v.op=['roots-only'].includes(view)?'=':view==='inclusive'?'≤':'<';v.sign=['reverse','equal-question','inclusive'].includes(view)?-1:1;break;
+ case 'inequality':v.op=['roots-only'].includes(view)?'=':view==='inclusive'?'≤':'<';v.sign=view==='reverse'?-1:1;break;
  }
  return {...v,view};
 }
@@ -702,7 +708,7 @@ function visual(){
  const stages=['x2-formula','x2-substitute','x2-table','x2-point','negative-point','smooth'],i=state.phase==='explore'?5:stages.indexOf(v.view),x=v.x,y=x*x;
  return `<p class="q-formula">y＝x²　${i>=1?`(${number(x)})²＝${number(y)}`:''}</p><div class="q-table-wrap"><table><caption>xとyの対応（選んだ列を枠で表示）</caption><tbody><tr><th scope="row">x</th>${[-3,-2,-1,0,1,2,3].map(k=>`<td class="${k===x?'q-current':''}">${number(k)}</td>`).join('')}</tr><tr><th scope="row">y</th>${[-3,-2,-1,0,1,2,3].map(k=>`<td class="${k===x?'q-current':''}">${k*k}</td>`).join('')}</tr></tbody></table></div>${graph({fn:i>=5?k=>k*k:null,points:i>=3?[...new Set([2,x])].map(k=>({x:k,y:k*k,label:`(${number(k)},${k*k})`})) :[],caption:`y＝x²、x＝${x} の高さは${y}`})}<p>${i>=5?'整数以外のxにも点がある。点を直線で結ぶ折れ線ではなく、滑らかな曲線になる。':'代入式、表、点は同じ関係を表す。'}</p>`;
  }
- if(id==='coefficient')return `<p class="q-formula">y＝${v.a===1?'':number(v.a)}x²</p>${graph({fn:x=>v.a*x*x,base:v.a===1?null:x=>x*x,xmin:-3,xmax:3,ymin:-10,ymax:20,points:[1,2].map(x=>({x,y:v.a*x*x,label:`(${x},${number(v.a*x*x)})`})),extra:(px,py)=>[0,1,2].map(x=>`<line class="q-rise" x1="${px(x+1)}" x2="${px(x+1)}" y1="${py(x*x)}" y2="${py((x+1)**2)}"/>`+t(px(x+1)-15,(py(x*x)+py((x+1)**2))/2,`＋${2*x+1}`)).join(''),caption:`y＝x²の高さ0、1、4、9。増加1、3、5。比較はa＝${v.a}。`})}<p>y＝x²：x＝0,1,2,3 で y＝0,1,4,9。<strong>増加は1、3、5</strong>。aは一定の傾きではない。</p><p>実線：選んだa。破線：y＝x²（比較中は同じ縮尺）。${v.a<0?'aが負なので下に開く「上に凸」。':'aが正なので上に開く「下に凸」。'}</p>`;
+ if(id==='coefficient')return `<p class="q-formula">y＝${v.a===1?'':number(v.a)}x²</p><div class="q-table-wrap"><table><caption>y＝x²：選んだxまで、増加を順に確かめる</caption><tbody><tr><th>x</th>${[0,1,2,3].map(x=>`<td class="${x===v.x?'q-current':''}">${x}</td>`).join('')}</tr><tr><th>y</th>${[0,1,2,3].map(x=>`<td class="${x===v.x?'q-current':''}">${x*x}</td>`).join('')}</tr></tbody></table></div>${graph({fn:x=>v.a*x*x,base:v.a===1?null:x=>x*x,xmin:-3,xmax:3,ymin:-10,ymax:20,points:(v.a===1&&state.phase!=='explore'?[v.x]:[1,2]).map(x=>({x,y:v.a*x*x,label:`(${x},${number(v.a*x*x)})`})),extra:(px,py)=>[0,1,2].filter(x=>state.phase==='explore'||x<v.x).map(x=>`<line class="q-rise" x1="${px(x+1)}" x2="${px(x+1)}" y1="${py(x*x)}" y2="${py((x+1)**2)}"/>`+t(px(x+1)-15,(py(x*x)+py((x+1)**2))/2,`＋${2*x+1}`)).join(''),caption:`y＝x²の高さ0、1、4、9。増加1、3、5。比較はa＝${v.a}。`})}<p>y＝x²：x＝0,1,2,3 で y＝0,1,4,9。<strong>増加は1、3、5</strong>。aは一定の傾きではない。</p><p>実線：選んだa。破線：y＝x²（比較中は同じ縮尺）。${v.a<0?'aが負なので下に開く「上に凸」。':'aが正なので上に開く「下に凸」。'}</p>`;
  if(id==='shift')return `<p class="q-formula">${vertexFormula(1,v.p,v.q)}</p>${graph({fn:x=>(x-v.p)**2+v.q,base:x=>x*x,xmin:-5,xmax:6,ymin:-4,ymax:10,points:[{id:'vertex',x:v.p,y:v.q,label:`(${number(v.p)},${number(v.q)})`,below:true}],extra:(px,py)=>`<path class="q-move" d="M${px(0)},${py(0)} L${px(v.p)},${py(0)} L${px(v.p)},${py(v.q)}"/>`,caption:`頂点(${v.p},${v.q})。元のy＝x²は破線。`})}<p>括弧が0：x${signed(-v.p)}＝0 → x＝${number(v.p)}。<strong>頂点 (${number(v.p)}, ${number(v.q)})</strong></p><p>破線は y＝x²。pで左右、qで上下を別々に変える。</p>`;
  if(id==='square-vertex')return `<ol class="q-equations">${SQUARE_ROWS.map((r,i)=>i<=v.row?`<li class="${i===v.row?'q-current':''}">${r}</li>`:'').join('')}</ol>${graph({fn:f,base:x=>x*x-4*x+3,points:[{x:2,y:-1,label:'(2,−1)',below:true}],caption:'同じ関数の式を書き換えても、原式と変形後のグラフは同じ場所に重なる。'})}<p>原式（破線）と変形後（実線）は同じ場所に重なる。<strong>平方完成は式の書き換え。</strong>${v.row===4?' 2乗部分≧0、x＝2で0。最小値−1。':''}</p>`;
  if(id==='square-factor')return `<ol class="q-equations">${FACTOR_ROWS.map((r,i)=>i<=v.row?`<li class="${i===v.row?'q-current':''}">${r}</li>`:'').join('')}</ol><div class="q-distribute"><strong>外の2</strong><span>↙ 2×(x−2)²</span><span>↘ 2×(−4)＝−8</span></div>${v.row>=3?'<p class="q-formula">−8＋5＝−3</p>':''}${curve(x=>2*(x-2)**2-3)}<p>括弧の中の両項に2を掛ける。2x²−8x＋5と同じグラフ。</p>`;
