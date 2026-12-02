@@ -260,16 +260,158 @@ p{margin-bottom:15px}p:last-child{margin-bottom:0}
   font-size:14.5px;font-weight:700;animation:tin .3s;white-space:nowrap;
   box-shadow:0 4px 18px rgba(0,0,0,.25)}
 @keyframes tin{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
+
+/* ===== 動き（文字が順々に出る／要素が順に現れる／正誤の反応） ===== */
+.ch{animation:chIn .3s backwards}
+@keyframes chIn{from{opacity:0}}
+.rv{animation:rv .55s cubic-bezier(.2,.7,.2,1) backwards}
+@keyframes rv{from{opacity:0;transform:translateY(14px)}}
+.fl-ar.rv{animation:rv .55s cubic-bezier(.2,.7,.2,1) backwards,bob 1.8s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(5px)}}
+.scr .mk{background-repeat:no-repeat;background-size:100% 100%;animation:mk .7s ease-out backwards}
+@keyframes mk{from{background-size:0 100%}}
+.prog-i,.cc-bar-i{animation:grow .9s .25s cubic-bezier(.2,.7,.2,1) backwards}
+@keyframes grow{from{width:0}}
+.bar-in{animation:bar .5s cubic-bezier(.2,.7,.2,1) backwards}
+@keyframes bar{from{width:var(--from,0%)}}
+.fb{animation:rv .4s cubic-bezier(.2,.7,.2,1) backwards}
+.opt.sel-ok{animation:pop .45s ease-out}
+@keyframes pop{0%{transform:scale(.97)}40%{transform:scale(1.03)}100%{transform:none}}
+.opt.sel-ng{animation:shake .4s}
+@keyframes shake{20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}100%{transform:none}}
+.done-i{animation:bounce 1s .2s backwards}
+@keyframes bounce{0%{transform:scale(0)}50%{transform:scale(1.25)}70%{transform:scale(.92)}100%{transform:none}}
+.btn-p:not(:disabled){animation:glow 2.6s ease-in-out 1.4s infinite}
+@keyframes glow{50%{box-shadow:0 3px 22px rgba(0,0,0,.26)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ===== PC表示（幅900px以上）：スマホ枠をやめて、左ナビ＋読みやすい本文幅の画面にする ===== */
+#side{display:none}
+.hd-cnt{width:34px;visibility:hidden}
+.cc-grid,.lc-grid{display:block}
+@media (min-width:900px){
+  body{background:#EEF1F0;display:block;padding:0;font-size:18px}
+  #stage{display:flex;gap:0;align-items:flex-start;min-height:100vh}
+  #guide{display:none!important}
+  #side{display:flex;flex-direction:column;width:320px;flex-shrink:0;position:sticky;top:0;height:100vh;
+    overflow-y:auto;background:#fff;border-right:1px solid var(--line);padding:28px 18px 22px}
+  #device{flex:1;min-width:0;width:auto;max-width:none;height:auto;min-height:100vh;border:none;
+    border-radius:0;box-shadow:none;margin:0;overflow:visible;background:transparent}
+  #device::before{display:none}
+  #scrollArea{height:auto;min-height:100vh;overflow:visible}
+  #app{display:flex;flex-direction:column;max-width:940px;min-height:100vh;margin:0 auto;background:#fff;
+    box-shadow:0 0 0 1px var(--line)}
+  #app>.body,#app>.home{flex:1}
+  .hd{padding:16px 64px 12px}
+  .hd-row{margin-bottom:11px}
+  .hd-btn{width:40px;height:40px;font-size:18px}
+  .hd-ttl{font-size:15px}
+  .hd-cnt{visibility:visible;width:auto;min-width:40px;text-align:right;font-size:13px;font-weight:700;color:var(--sub)}
+  .bar{height:6px}
+  .body{padding:44px 64px 52px}
+  .eyebrow{font-size:13px}
+  h1{font-size:36px;margin-bottom:22px}
+  h2{font-size:27px;margin-bottom:20px}
+  p{margin-bottom:18px}
+  .lead{font-size:21px}
+  .note{font-size:15px}
+  .flow{max-width:520px;margin:26px auto}
+  .fl-box{font-size:18px;padding:18px}
+  .cond{max-width:700px}
+  .cond-t{font-size:18px}
+  .cmp{gap:18px}
+  .cmp-c{padding:20px 20px}
+  .cmp-h{font-size:16.5px}
+  .cmp-l{font-size:15.5px}
+  .cmp-r{font-size:15.5px}
+  .tbl{font-size:16px}
+  .tbl th{font-size:14.5px;padding:13px 14px}
+  .tbl td{padding:13px 14px}
+  .term{padding:28px 30px}
+  .term-w{font-size:32px}
+  .term-d{font-size:18px}
+  .term-ls li{font-size:17px}
+  .q-h{font-size:21px}
+  .opt{font-size:17.5px;padding:18px 20px}
+  .fb{font-size:16.5px;padding:18px 20px}
+  .law{padding:26px 28px}
+  .law-n{font-size:18px}
+  .law-q{font-size:16px;padding:18px 20px}
+  .law-map-r{font-size:16px}
+  .warn,.muni{font-size:16.5px;padding:18px 20px}
+  .sum{padding:28px 30px}
+  .sum-t{font-size:19px}
+  .sum-l li{font-size:17px}
+  .done-t{font-size:24px}
+  .ft{position:sticky!important;max-width:none!important;bottom:0;left:auto;right:auto;margin:0;
+    padding:30px 64px 24px;justify-content:space-between}
+  .btn{font-size:17px;padding:16px 22px}
+  .btn-s{flex:0 0 120px}
+  .btn-p{flex:0 1 340px;margin-left:auto}
+  .home{padding:60px 64px 52px}
+  .home-t{font-size:38px}
+  .home-d{font-size:17px;max-width:680px}
+  .prog{padding:22px 26px}
+  .cc-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:6px}
+  .cc-grid .cc{margin-bottom:0;padding:20px}
+  .cc-t{font-size:18px}
+  .lc-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .lc-grid .lc{margin-bottom:0;padding:18px}
+  .lc-t{font-size:16.5px}
+  .lc-s{font-size:12.5px}
+  .idx-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .idx-grid .idx-i{margin-bottom:0}
+  .idx-law-n{width:120px}
+  .sub-btns{max-width:460px}
+  .foot-n{font-size:13px}
+  .toast{position:fixed;left:calc(50% + 160px);bottom:44px}
+  /* 左ナビ */
+  .sd-brand{cursor:pointer;margin-bottom:18px}
+  .sd-k{font-size:11.5px;font-weight:800;color:var(--primary);letter-spacing:.1em}
+  .sd-t{font-size:23px;font-weight:800;line-height:1.35;margin-top:3px}
+  .sd-prog{background:var(--primary-l);border-radius:12px;padding:12px 14px;margin-bottom:18px}
+  .sd-prog-r{display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;color:var(--primary-d);margin-bottom:7px}
+  .sd-prog-b{height:7px;background:#fff;border-radius:4px;overflow:hidden}
+  .sd-prog-i{height:100%;background:var(--primary);border-radius:4px}
+  .sd-c{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:none;
+    border-radius:10px;padding:9px 10px;cursor:pointer;font-family:inherit;color:var(--text);
+    font-size:14.5px;font-weight:700;line-height:1.4;line-height:1.4}
+  .sd-c:hover{background:var(--gray-bg)}
+  .sd-c.on{background:var(--gray-bg)}
+  .sd-cn{width:26px;height:26px;border-radius:8px;color:#fff;display:flex;align-items:center;
+    justify-content:center;font-size:13px;font-weight:800;flex-shrink:0}
+  .sd-cb{flex:1;min-width:0}
+  .sd-cs{font-size:11px;color:var(--sub);font-weight:600}
+  .sd-ls{margin:2px 0 8px 18px;padding-left:12px;border-left:2px solid var(--line)}
+  .sd-l{display:flex;gap:8px;width:100%;text-align:left;background:none;border:none;border-radius:8px;
+    padding:6px 8px;cursor:pointer;font-family:inherit;color:var(--text);font-size:13px;line-height:1.45}
+  .sd-l:hover{background:var(--gray-bg)}
+  .sd-l.on{background:var(--primary-l);font-weight:800;color:var(--primary-d)}
+  .sd-l.fin .sd-ln{color:var(--primary);font-weight:800}
+  .sd-ln{flex-shrink:0;width:30px;color:var(--sub);font-size:12px;font-weight:700}
+  .sd-idx{margin-top:6px;border:1.5px solid var(--line);border-radius:10px;padding:10px;background:#fff;
+    font-size:13.5px;font-weight:700;color:var(--sub);cursor:pointer;font-family:inherit;width:100%}
+  .sd-idx:hover{border-color:var(--sub);color:var(--text)}
+  .sd-key{margin-top:auto;padding-top:18px;font-size:11.5px;color:var(--sub);line-height:1.9}
+  .sd-key b{color:var(--text);display:block;margin-bottom:3px;font-size:12px}
+  .sd-key .k{display:inline-block;background:var(--gray-bg);border:1px solid var(--line);border-radius:5px;
+    padding:0 6px;font-size:11px;font-family:ui-monospace,monospace;color:var(--text);margin-right:2px}
+}
+@media (min-width:1500px){
+  #side{width:344px}
+  #app{max-width:980px}
+}
 @media print{
   body{background:#fff;display:block;padding:0}
   #device{width:100%;max-width:100%;height:auto;min-height:0;border:none;box-shadow:none;border-radius:0}
-  #device::before,#guide,.ft,.hd{display:none}
+  #device::before,#guide,#side,.ft,.hd{display:none}
   #scrollArea{height:auto;overflow:visible}.body{padding:0}
 }
 </style>
 </head>
 <body>
 <div id="stage">
+  <aside id="side"></aside>
   <div id="device"><div id="scrollArea"><div id="app"></div></div></div>
   <aside id="guide">
     <h3>消費税を学ぶ</h3>
@@ -279,9 +421,9 @@ p{margin-bottom:15px}p:last-child{margin-bottom:0}
       <li><span class="k">←</span> 戻る</li>
       <li><span class="k">1</span><span class="k">2</span><span class="k">3</span> 選択肢</li>
       <li><span class="k">Esc</span> 戻る</li></ul></div>
-    <div class="box"><b>全6コース・46レッスン</b>
+    <div class="box"><b>全6コース・47レッスン</b>
       <ul><li>1 消費税のしくみ（8）</li><li>2 だれが納めるのか（8）</li>
-      <li>3 税額計算の骨組み（8）</li><li>4 インボイス制度（8）</li>
+      <li>3 税額計算の骨組み（8）</li><li>4 インボイス制度（9）</li>
       <li>5 申告と納付（7）</li><li>6 国・地方公共団体の特例（7）</li></ul></div>
     <div class="box"><b>全国共通の内容です</b>特定の自治体に固有の記載は含みません。法令に定められた一般的な規定のみを扱います。</div>
     <div class="fine">条文は要旨を載せています。原文はe-Gov法令検索で確認してください<br>消費税法／同施行令／国税通則法／地方税法</div>
@@ -292,7 +434,7 @@ p{margin-bottom:15px}p:last-child{margin-bottom:0}
 "use strict";
 /* ====================================================================
    消費税を学ぶ｜自治体職員向け入門講義アプリ 完全版 v2.1
-   全6コース・46レッスン／全国共通（特定自治体の固有記載なし）
+   全6コース・47レッスン／全国共通（特定自治体の固有記載なし）
 
    条文はすべて e-Gov法令検索で取得した原文を使用
 ==================================================================== */
@@ -998,7 +1140,7 @@ const COURSES=[
    コース4　インボイス制度
 ============================================================ */
 {id:"C4",no:4,color:"var(--c4)",title:"インボイス制度",
- desc:"仕入税額控除に必要な適格請求書。登録手続から記載事項、保存義務までを8レッスンで理解します。",
+ desc:"仕入税額控除に必要な適格請求書。登録手続から記載事項、保存義務、経過措置の現在地までを9レッスンで理解します。",
  lessons:[
  {id:"C4L1",no:"4-1",title:"なぜインボイスが必要か",goal:"適格請求書が控除の要件だと説明できる",screens:[
   {t:"cover",eb:"レッスン 4-1",h:"なぜインボイスが<br>必要か",
@@ -1238,7 +1380,66 @@ const COURSES=[
   {t:"quiz",qh:"媒介者交付特例を使うための条件は？",opts:[
    {k:"A",txt:"委託者が登録事業者であればよい",ok:false,fb:"媒介者等も登録事業者であることが条件です。"},
    {k:"B",txt:"委託者と媒介者の双方が登録事業者",ok:true,fb:"そのとおりです。加えて譲渡等の時までの通知も必要です。"}]},
-  {t:"sum",items:["媒介者交付特例は双方が登録事業者であることが条件","媒介者等は写しを保存し委託者に交付する","相続では4月を限度にみなし登録期間がある"],next:null,finalC:true}]}
+  {t:"sum",items:["媒介者交付特例は双方が登録事業者であることが条件","媒介者等は写しを保存し委託者に交付する","相続では4月を限度にみなし登録期間がある"],next:"4-9 経過措置の現在地"}]},
+
+{id:"C4L9",no:"4-9",title:"経過措置の現在地",goal:"令和8年度改正後の経過措置を説明できる",screens:[
+  {t:"cover",eb:"レッスン 4-9",h:"経過措置の<br>現在地",
+   body:`<p class="lead">インボイス制度には、始まった頃の負担を和らげる特例があります。</p>
+   <p class="lead">令和8年度の改正で、その期限と中身が見直されました。</p>
+   <div class="hr"></div><p class="note">この課では、2026年12月時点の整理を扱います。経過措置は改正されやすい分野です。</p>`},
+  {t:"text",h:"経過措置は3つの立場で考える",
+   body:`<p>誰の立場かで、使う特例が変わります。</p>
+   <div class="cond">
+   <div class="cond-i"><div class="cond-n">1</div><div class="cond-t">売る側<small>免税事業者から登録した小規模事業者：2割特例・3割特例</small></div></div>
+   <div class="cond-i"><div class="cond-n">2</div><div class="cond-t">買う側<small>免税事業者等からの仕入れ：段階的に下がる控除</small></div></div>
+   <div class="cond-i"><div class="cond-n">3</div><div class="cond-t">事務の負担<small>税込1万円未満の仕入れ：少額特例</small></div></div></div>`},
+  {t:"term",lb:"この章の用語",w:"経過措置",rd:"けいかそち",
+   d:"制度の開始に伴う負担を和らげるために、<b>期限つき</b>で設けられた特例のこと。",
+   ls:["期限が来ると原則のルールに戻る","令和8年度改正で一部が見直された"]},
+  {t:"text",h:"2割特例は令和8年で終わる",
+   body:`<p>免税事業者が登録して課税事業者になった場合、納める税額を<span class="mk">売上税額の2割</span>にできる特例が2割特例です。</p>
+   <div class="tbl-w"><table class="tbl"><tr><th></th><th>2割特例</th><th>3割特例</th></tr>
+   <tr><td>対象</td><td>法人・個人</td><td>個人事業者のみ</td></tr>
+   <tr><td>期間</td><td>令和8年9月30日が属する課税期間まで（個人は令和8年分）</td><td>令和9年分・令和10年分</td></tr>
+   <tr><td>納付税額</td><td><b>売上税額の2割</b></td><td><b>売上税額の3割</b></td></tr></table></div>
+   <p class="note">どちらも、基準期間の課税売上高が1,000万円以下であることなどの要件があります。法人は3割特例を使えません。</p>`},
+  {t:"quiz",qh:"3割特例を使えるのは、どちらですか？",opts:[
+   {k:"A",txt:"個人事業者だけ",ok:true,fb:"そのとおりです。令和9年分・令和10年分の申告で、個人事業者に限られます。"},
+   {k:"B",txt:"法人も個人事業者も",ok:false,fb:"法人は3割特例の対象外です。2割特例は令和8年9月30日が属する課税期間で終わります。"}]},
+  {t:"text",h:"免税事業者等からの仕入れ",
+   body:`<p>インボイスを出せない相手からの仕入れは、原則として仕入税額控除ができません。経過措置として、<b>一定割合だけ控除</b>できます。</p>
+   <div class="tbl-w"><table class="tbl"><tr><th>仕入れの時期</th><th>控除できる割合</th></tr>
+   <tr><td>令和5年10月〜令和8年9月</td><td class="r">80%</td></tr>
+   <tr><td>令和8年10月〜令和10年9月</td><td class="r">70%</td></tr>
+   <tr><td>令和10年10月〜令和12年9月</td><td class="r">50%</td></tr>
+   <tr><td>令和12年10月〜令和13年9月</td><td class="r">30%</td></tr>
+   <tr><td>令和13年10月〜</td><td class="r">控除できない</td></tr></table></div>
+   <p class="note">改正前は、令和8年10月から50%（3年間）で、その後は控除できない予定でした。改正で期間が延び、割合が細かく下がる形になりました。</p>`},
+  {t:"quiz",qh:"令和9年1月に免税事業者から仕入れた場合、控除できる割合は？",opts:[
+   {k:"A",txt:"80%",ok:false,fb:"80%は令和8年9月30日までの仕入れです。"},
+   {k:"B",txt:"70%",ok:true,fb:"そのとおりです。令和8年10月から令和10年9月までは70%です。"}]},
+  {t:"text",h:"適用の上限も下がった",
+   body:`<div class="warn"><div class="warn-t">上限が10億円から1億円に</div>1つの免税事業者等からの仕入れが、その年（事業年度）で税込1億円を超える場合、超えた部分には経過措置を使えません。令和8年10月以後に始まる課税期間からの扱いです（それ以前は10億円）。</div>
+   <div class="muni"><div class="muni-t">自治体の場合</div>一般会計は申告しないため、この控除の計算は関係しません（6-2）。関係するのは、申告が必要な特別会計です。</div>`},
+  {t:"text",h:"少額特例は令和11年9月まで",
+   body:`<p>税込<span class="mk">1万円未満</span>の課税仕入れは、インボイスがなくても、帳簿の保存だけで仕入税額控除ができます。</p>
+   <div class="flow"><div class="fl-box wh">税込1万円未満の仕入れ<span class="fl-sub">1回の取引の税込金額で判定</span></div>
+   <div class="fl-ar">↓<small>帳簿の保存のみ</small></div>
+   <div class="fl-box">仕入税額控除ができる<span class="fl-sub">令和11年9月30日までの仕入れ</span></div></div>
+   <p class="note">対象は、基準期間の課税売上高が1億円以下、または特定期間の課税売上高が5,000万円以下の事業者です。1商品ごとではなく、1回の取引の金額で判定します。</p>`},
+  {t:"quiz",qh:"少額特例が使える仕入れは、1回の取引で税込いくら未満ですか？",opts:[
+   {k:"A",txt:"1万円未満",ok:true,fb:"そのとおりです。令和11年9月30日までの仕入れが対象です。"},
+   {k:"B",txt:"3万円未満",ok:false,fb:"3万円未満は、公共交通機関の運賃でインボイスの交付義務が免除される基準です（4-5）。"}]},
+  {t:"text",h:"簡易課税への移行がしやすくなった",
+   body:`<p>2割特例・3割特例が終わったあと、簡易課税に移りたい事業者がいます。</p>
+   <p>特例を使った<b>翌課税期間</b>から簡易課税にする場合、その申告期限までに簡易課税制度選択届出書を出せば足ります。</p>
+   <p class="note">例：令和8年分で2割特例を使った個人事業者は、令和9年分の申告期限（令和10年3月31日）までに届出書を出せば、令和9年分から簡易課税を使えます。</p>`},
+  {t:"text",h:"最新の内容の確認先",
+   body:`<p>経過措置は改正されやすいため、実際の判断では必ず最新の案内を確認してください。</p>
+   <p><a class="law-lk" href="https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/invoice-review/index.htm" target="_blank" rel="noopener">国税庁 インボイス制度開始後の見直し ↗</a></p>
+   <p><a class="law-lk" href="https://www.nta.go.jp/publication/pamph/shohi/kaisei/pdf/r08kaisei.pdf" target="_blank" rel="noopener">国税庁 消費税法改正のお知らせ（令和8年4月） ↗</a></p>
+   <p class="note">この課は要点の整理です。附則の条文番号や適用の細かな要件は収録していません。特定金属くず特例の新設など、ここで扱わない改正もあります。</p>`},
+  {t:"sum",items:["2割特例は令和8年で終わり、令和9年・10年は個人事業者のみ3割特例","免税事業者等からの仕入れの控除は80→70→50→30%と下がり、令和13年10月から不可","1つの免税事業者等からの仕入れの上限は、令和8年10月以後に10億円から1億円へ","少額特例（税込1万円未満）は令和11年9月30日まで"],next:null,finalC:true}]}
 ]},
 
 /* ============================================================
@@ -1703,6 +1904,10 @@ const TERMS=[
  {w:"適格請求書",rd:"てきかくせいきゅうしょ",d:"登録番号等の定められた事項が記載された請求書等。",src:"4-1"},
  {w:"適格請求書発行事業者",rd:"てきかくせいきゅうしょはっこうじぎょうしゃ",d:"税務署長の登録を受けた事業者。",src:"4-2"},
  {w:"媒介者交付特例",rd:"ばいかいしゃこうふとくれい",d:"媒介者が自分の名称・登録番号でインボイスを交付できる特例。",src:"4-8"},
+ {w:"経過措置",rd:"けいかそち",d:"制度の開始に伴う負担を和らげるために、期限つきで設けられた特例。",src:"4-9"},
+ {w:"2割特例・3割特例",rd:"にわりとくれい・さんわりとくれい",d:"免税事業者から登録した小規模事業者が、納付税額を売上税額の2割（個人は令和9・10年分に限り3割）にできる特例。",src:"4-9"},
+ {w:"7・5・3割控除",rd:"ななごさんわりこうじょ",d:"免税事業者等からの仕入れについて、令和8年10月から70%、50%、30%と段階的に下がる控除。令和13年10月から不可。",src:"4-9"},
+ {w:"少額特例",rd:"しょうがくとくれい",d:"税込1万円未満の課税仕入れを、インボイスなしで帳簿の保存のみで控除できる特例。令和11年9月30日まで。",src:"4-9"},
  {w:"課税期間",rd:"かぜいきかん",d:"申告のために区切られた期間。個人は暦年、法人は事業年度。",src:"5-1"},
  {w:"会計単位の特例",rd:"かいけいたんいのとくれい",d:"国・地方公共団体の会計ごとに別の法人とみなすこと。",src:"6-1"},
  {w:"特定収入",rd:"とくていしゅうにゅう",d:"資産の譲渡等の対価以外の収入。補助金・交付金など。",src:"6-5"},
@@ -1773,14 +1978,85 @@ function ans(){return S.answers[skey()]}
 function totalLessons(){return COURSES.reduce((a,c)=>a+c.lessons.length,0)}
 function courseDone(c){return c.lessons.filter(l=>S.done.includes(l.id)).length}
 
+
+/* ---- 動きの付与：見出し・本文は1文字ずつ、図やカードは順番に現れる ---- */
+const REDUCE=window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches;
+function typeify(el,start,step,cap){
+  const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),nodes=[];
+  while(w.nextNode())nodes.push(w.currentNode);
+  let n=0;nodes.forEach(x=>n+=x.nodeValue.replace(/\s+/g,"").length);
+  if(!n)return start;
+  const st=Math.min(step,cap/n);let i=0;
+  nodes.forEach(node=>{
+    const f=document.createDocumentFragment();
+    for(const c of node.nodeValue){
+      if(/\s/.test(c)){f.appendChild(document.createTextNode(c));continue}
+      const sp=document.createElement("span");sp.className="ch";sp.textContent=c;
+      sp.style.animationDelay=Math.round(start+i*st)+"ms";i++;f.appendChild(sp)}
+    node.parentNode.replaceChild(f,node)});
+  return start+n*st;
+}
+function fx(){
+  if(REDUCE)return;
+  const root=app.querySelector(".scr")||app.querySelector(".home")||app.querySelector(".body");
+  if(!root)return;
+  const TYPED="h1,h2,.home-t,.term-w,.q-h,.done-t,.scr > p";
+  const FAST=".cc,.lc,.idx-i,.idx-law,.sbtn,.sum-l li,.term-ls li,.law-map-r,.tbl tr,.opt";
+  const SLOW=".eyebrow,.home-k,.home-d,.prog,.foot-n,.flow > *,.cond > *,.cmp-c,.tbl-w,.term,.law,.warn,.muni,.sum,.done-i,.done-s,.hr,.sec-t,.tabs";
+  const typed=new Set(root.querySelectorAll(TYPED));
+  const fast=new Set(root.querySelectorAll(FAST));
+  const all=root.querySelectorAll(TYPED+","+FAST+","+SLOW);
+  let t=0;const CAP=4200;
+  all.forEach(el=>{
+    if(typed.has(el)){
+      const big=el.matches("h1,.home-t,.term-w");
+      const end=typeify(el,Math.min(t,CAP),big?46:el.matches("h2,.q-h")?34:20,big?1000:el.matches("h2,.q-h")?800:1300);
+      el.querySelectorAll(".mk").forEach(m=>m.style.animationDelay=Math.round(end+80)+"ms");
+      t=end+(big?160:110);
+    }else{
+      const d=Math.round(Math.min(t,CAP));
+      el.classList.add("rv");
+      el.style.animationDelay=el.matches(".fl-ar")?d+"ms,"+(d+600)+"ms":d+"ms";
+      t+=fast.has(el)?75:150;
+    }
+  });
+}
+
 function render(){
   try{
     if(view==="home")app.innerHTML=homeHTML();
     else if(view==="course")app.innerHTML=courseHTML();
     else if(view==="index")app.innerHTML=indexHTML();
     else{app.innerHTML=lessonHTML();restoreQuiz();}
+    fx();
     if(sa)sa.scrollTop=0;window.scrollTo(0,0);
+    renderSide();
   }catch(e){console.error(e)}
+}
+
+/* PC表示の左ナビ（幅900px未満では非表示。中身は常に最新に保つ） */
+function renderSide(){
+  const sd=document.getElementById("side");if(!sd)return;
+  const keep=sd.scrollTop;
+  const t=totalLessons(),f=S.done.length,p=t?Math.round(f/t*100):0;
+  const open=(view==="course"||view==="lesson");
+  sd.innerHTML=`<div class="sd-brand" onclick="goHome()"><div class="sd-k">自治体職員向け</div>
+    <div class="sd-t">消費税を学ぶ</div></div>
+    <div class="sd-prog"><div class="sd-prog-r"><span>学習の進み</span><span>${f} / ${t}</span></div>
+      <div class="sd-prog-b"><div class="sd-prog-i" style="width:${p}%"></div></div></div>
+    ${COURSES.map((c,i)=>{
+      const d=courseDone(c),n=c.lessons.length,on=open&&i===ci;
+      return `<button class="sd-c ${on?'on':''}" onclick="openCourse(${i})">
+        <span class="sd-cn" style="background:${c.color}">${d===n?'✓':c.no}</span>
+        <span class="sd-cb">${c.title}<div class="sd-cs">${d} / ${n} 完了</div></span></button>
+      ${on?`<div class="sd-ls">${c.lessons.map((l,j)=>`<button class="sd-l ${S.done.includes(l.id)?'fin':''} ${view==='lesson'&&j===li?'on':''}"
+        onclick="openLesson(${j})"><span class="sd-ln">${S.done.includes(l.id)?'✓':l.no}</span><span>${l.title}</span></button>`).join("")}</div>`:""}`
+    }).join("")}
+    <button class="sd-idx" onclick="openIndex()">用語・条文の索引</button>
+    <div class="sd-key"><b>キーボード操作</b>
+      <span class="k">→</span><span class="k">Space</span> 次へ　<span class="k">←</span> 戻る<br>
+      <span class="k">1</span><span class="k">2</span><span class="k">3</span> 選択肢　<span class="k">Esc</span> 一覧へ</div>`;
+  sd.scrollTop=keep;
 }
 
 function homeHTML(){
@@ -1788,12 +2064,12 @@ function homeHTML(){
   return `<div class="home">
   <div class="home-k">自治体職員向け</div>
   <div class="home-t">消費税を学ぶ</div>
-  <div class="home-d">税務経験がなくても、順番に読み進めれば消費税の仕組みが分かります。全6コース・46レッスン。</div>
+  <div class="home-d">税務経験がなくても、順番に読み進めれば消費税の仕組みが分かります。全6コース・47レッスン。</div>
   <div class="prog"><div class="prog-r"><span class="prog-l">学習の進み</span>
     <span class="prog-v">${f} / ${t}</span></div>
     <div class="prog-b"><div class="prog-i" style="width:${p}%"></div></div></div>
   <div class="sec-t">コース</div>
-  ${COURSES.map((c,i)=>{
+  <div class="cc-grid">${COURSES.map((c,i)=>{
     const d=courseDone(c),n=c.lessons.length,pp=Math.round(d/n*100),fin=d===n;
     return `<button class="cc ${fin?'fin':''}" onclick="openCourse(${i})">
       <div class="cc-top"><div class="cc-n" style="background:${c.color}">${fin?'✓':c.no}</div>
@@ -1801,7 +2077,7 @@ function homeHTML(){
           <div class="cc-s">${n}レッスン　${d}/${n} 完了</div></div>
         <div class="cc-a">›</div></div>
       <div class="cc-bar"><div class="cc-bar-i" style="width:${pp}%;background:${c.color}"></div></div>
-    </button>`}).join("")}
+    </button>`}).join("")}</div>
   <div class="sub-btns">
     <button class="sbtn" onclick="openIndex()">用語・条文の索引</button>
     ${f>0?`<button class="sbtn" onclick="resetAll()">進捗をリセット</button>`:""}
@@ -1815,7 +2091,7 @@ function homeHTML(){
     <b>全国共通の内容です</b><br>
     特定の自治体に固有の記載は含みません。法令に定められた一般的な規定のみを扱います。<br><br>
     <b>収録していない事項</b><br>
-    非課税の具体的範囲（別表第二）、軽減税率の対象品目、特定収入の計算基準、高額特定資産の金額基準、インボイス制度の経過措置（2割特例・8割控除・少額特例）は収録していません。該当判断は原文をご確認ください。</div>
+    非課税の具体的範囲（別表第二）、軽減税率の対象品目、特定収入の計算基準、高額特定資産の金額基準は収録していません。インボイス制度の経過措置は4-9で要点のみ収録しています（2026年12月時点・令和8年度改正反映）。該当判断は原文をご確認ください。</div>
   </div>`;
 }
 
@@ -1833,13 +2109,13 @@ function courseHTML(){
     <span class="prog-v" style="color:${c.color}">${d} / ${n}</span></div>
     <div class="prog-b"><div class="prog-i" style="width:${p}%;background:${c.color}"></div></div></div>
   <div class="sec-t">レッスン</div>
-  ${c.lessons.map((l,i)=>{
+  <div class="lc-grid">${c.lessons.map((l,i)=>{
     const fin=S.done.includes(l.id);
     return `<button class="lc ${fin?'fin':''}" onclick="openLesson(${i})">
       <div class="lc-n" ${fin?`style="background:${c.color}"`:''}>${fin?'✓':l.no}</div>
       <div class="lc-b"><div class="lc-t">${l.title}</div>
         <div class="lc-s">${l.screens.length}画面｜${l.goal}</div></div>
-      <div class="lc-a">›</div></button>`}).join("")}
+      <div class="lc-a">›</div></button>`}).join("")}</div>
   </div>`;
 }
 
@@ -1853,7 +2129,7 @@ function indexHTML(){
     <button class="tab ${idxTab===0?'on':''}" onclick="setTab(0)">用語 ${TERMS.length}</button>
     <button class="tab ${idxTab===1?'on':''}" onclick="setTab(1)">条文 ${LAWS.length}</button>
   </div>
-  ${idxTab===0?`<div class="idx-sec">
+  ${idxTab===0?`<div class="idx-sec idx-grid">
     ${TERMS.map(t=>`<div class="idx-i"><div class="idx-w">${t.w}</div>
       <div class="idx-rd">${t.rd}</div><div class="idx-d">${t.d}</div>
       <div class="idx-src">レッスン ${t.src}</div></div>`).join("")}
@@ -1875,8 +2151,8 @@ function lessonHTML(){
   const blocked=s.t==="quiz"&&ans()===undefined;
   return `<div class="hd"><div class="hd-row">
     <button class="hd-btn" onclick="goCourse()">✕</button>
-    <div class="hd-ttl">${L.no}　${L.title}</div><div style="width:34px"></div></div>
-    <div class="bar"><div class="bar-in" style="width:${p}%;background:${c.color}"></div></div></div>
+    <div class="hd-ttl">${L.no}　${L.title}</div><div class="hd-cnt">${si+1} / ${L.screens.length}</div></div>
+    <div class="bar"><div class="bar-in" style="width:${p}%;--from:${dir==='b'?(si+2)/L.screens.length*100:si/L.screens.length*100}%;background:${c.color}"></div></div></div>
   <div class="body"><div class="scr ${dir==='b'?'back':''}">${screenHTML(s,c)}</div></div>
   <div class="ft">${si>0?`<button class="btn btn-s" onclick="prev()">戻る</button>`:""}
     <button class="btn btn-p" id="nextBtn" style="background:${blocked?'':c.color}"
