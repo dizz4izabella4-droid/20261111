@@ -451,8 +451,18 @@ function backTarget() {
 }
 $('backBtn').onclick = () => { audio(); const f = backTarget(); if (f) f(); };
 let backN = 0; function backTick() { if (++backN % 6) return; $('backBtn').classList.toggle('on', !!backTarget()); }
+/* BGM（対戦中だけ。アーケードの見本演技・トレーニング・タイトルでは止める。タイトルへ戻ったら頭から） */
+const BGM = new Audio('assets/bgm/crown-of-cinders.mp3'); BGM.loop = true; BGM.volume = .45; BGM.preload = 'auto';
+let bgmOn = false, bgmUnlocked = false;
+// iPhone は「触った瞬間」にしか再生を始められないので、最初に触ったときに一度だけ鳴らして止めておく
+addEventListener('pointerdown', () => { if (bgmUnlocked) return; bgmUnlocked = true; if (!bgmOn) BGM.play().then(() => { if (!bgmOn) BGM.pause(); }).catch(() => { bgmUnlocked = false; }); }, true);
+function bgmTick() {
+  const b = document.body, want = !!(P1 && P1.update && b.classList.contains('scr-play') && !b.classList.contains('training') && !game.demo && !document.hidden);
+  if (want === bgmOn) return; bgmOn = want;
+  if (want) BGM.play().catch(() => { bgmOn = false; }); else { BGM.pause(); if (!b.classList.contains('scr-play')) BGM.currentTime = 0; }
+}
 function frame(now) {
-  requestAnimationFrame(frame); faceTick(); backTick(); const rawDt = (now - last) / 1000, dt = Math.min(.1, rawDt); last = now;
+  requestAnimationFrame(frame); faceTick(); backTick(); bgmTick(); const rawDt = (now - last) / 1000, dt = Math.min(.1, rawDt); last = now;
   const playing = P1 && P1.update && ['intro', 'fight', 'ko', 'training'].includes(game.mode);
   if (playing && !window.CF_FREEZE) { acc += dt * ((game.mode === 'ko' && slowT > 0) || slowMoT > 0 ? .3 : 1); while (acc >= DT) { acc -= DT; if (hitstop > 0) { hitstop--; holdStep(); continue; } if (slowT > 0) slowT--; step(); } }
   else if (P1 && P1.update) { acc += dt; while (acc >= DT) { acc -= DT; P1.sf++; if (P2.update) P2.sf++; } }
@@ -475,7 +485,7 @@ requestAnimationFrame(frame);
   if (game.mode === 'title') drawTitle();
 })();
 // 確認用（テストスクリプトから状態を読む）
-window.CF_DEBUG = { BODY, PERF, PIX, SFM, STAGE: [STAGE_L, STAGE_R], press, get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, IN, INS, step: () => { if (hitstop > 0) { hitstop--; holdStep(); } else step(); }, setDummy: m => dummyMode = m };
+window.CF_DEBUG = { BODY, PERF, PIX, SFM, BGM, STAGE: [STAGE_L, STAGE_R], press, get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, IN, INS, step: () => { if (hitstop > 0) { hitstop--; holdStep(); } else step(); }, setDummy: m => dummyMode = m };
 
 /* ===== 最初の案内：横画面・ホーム画面に追加（全画面）===== */
 (function () {

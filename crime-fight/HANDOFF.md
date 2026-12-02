@@ -98,6 +98,11 @@
 - キー：J/Z 弱P、I 強P、K/X 弱K、O/C 強K（2人対戦は 1P F/V/G/B・2P J/M/K/,）。パッド：□弱P △強P ×弱K ○強K、L1 投げ、R1 RC。投げはパンチとキックを4F以内（`press`）か投げボタン。
 - スマホ：右に4ボタン（上＝弱P・強P、下＝弱K・強K）、上の列はシステム（投げ・パリィ・インパクト／RC）を広く離して置く。
 
+## BGM（2026-12-02）
+
+- `assets/bgm/crown-of-cinders.mp3`（利用者が用意した曲「Crown Of Cinders」、約3分・192kbps・4.3MB、ループ）。対戦中だけ流す（`screens.js` の `bgmTick`）：トレーニング・アーケードの見本演技・タイトルでは止め、タイトルへ戻ったら頭から。音量 0.45。
+- iPhone は触った瞬間にしか再生を始められないので、最初のタッチで一度鳴らして止めておく（`bgmUnlocked`）。
+
 ## 戻るボタン（2026-12-02）
 
 - 左上に固定の「‹ 戻る」（`#backBtn`、z-index 30）。`screens.js` の `backTarget` が、開いている画面のうち一番上のものに合わせて、既存のボタン（技表を閉じる・再開・トレーニングを出る・やめる・タイトルへ など）と同じ動きをする。タイトル・対戦中（ポーズから）・アーケードの演出中は出さない。PCの対戦画面では体力の帯の下（top 96px）。
@@ -313,6 +318,7 @@
 | `_src/tools/gen_moves.js` | 見本の技を作る（`node _src/tools/gen_moves.js <three のパス>`） |
 | `_src/tests/` | ヘッドレスChromeでの確認（下記） |
 | `assets/spare-body-sample.glb` | 見本のスペアボディ（首なし、2.4MB） |
+| `assets/bgm/crown-of-cinders.mp3` | 対戦のBGM（利用者提供、4.3MB） |
 | `assets/male-body-sample.glb` | 見本の男性素体（スペアボディ「男性」を約4,200三角形まで減らしたもの、214KB。四角い頭に顔写真） |
 | `assets/moves/*.json` | 見本の技 |
 | `tex/*.jpg` | 舞台のテクスチャ（crime-scene の画像を512pxに縮小） |
