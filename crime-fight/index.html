@@ -608,7 +608,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
  <div id="st"></div>
  <button class="big" id="arcade" style="margin-top:10px">アーケード（CPUと勝ち抜き）</button>
  <div class="two"><button class="big" id="start">フリー対戦</button><button id="train" style="flex:.6">トレーニング</button></div>
- <div class="two"><button id="tMoves">技表</button><button id="tRank">ランキング</button><button id="crtBtn">ブラウン管</button><button id="cabBtn">筐体</button><button id="boxBtn">判定</button></div>
+ <div class="two"><button id="tMoves">技表</button><button id="tRank">ランキング</button><button id="crtBtn">ブラウン管</button><button id="cabBtn">筐体</button><button id="boxBtn">判定</button><button id="bgmBtn">BGM</button></div>
  <p class="how">アーケード：6人（取り込んだ相手がいれば7人）と勝ち抜き戦。だんだん強くなります。途中で<b>2キー</b>（または2台目のゲームパッドのSTART）を押すと、2Pが<b>乱入</b>できます（乱入中のキーは2人対戦と同じ）。</p>
  <p class="how" id="howT"><b>T</b>：←→移動（下がるとガード）／↓しゃがみ／↑ジャンプ／<b>J</b>左P <b>I</b>右P <b>K</b>左K <b>O</b>右K（スマホは右の4つ）／<b>左P＋左K</b>か<b>右P＋右K</b>の同時押し（または<b>U</b>）で投げ／→→ダッシュ中にP・Kでダッシュ攻撃。しゃがむと上段をかわせる。当たる直前に←で<b>ジャストガード</b>。体力25%以下で<b>レイジ</b>。いまは<b>基本攻撃だけ</b>。</p>
  <p class="how" id="howG"><b>G</b>：<b>J</b>P <b>K</b>K <b>I</b>S <b>O</b>HS <b>L</b>D（スマホは右の5つ）。P→K→S→HS→D の順につながる（ガトリング）。5D は中段で浮かせる、2D は足払い、2HS は対空。<b>前か後ろ＋D</b>で投げ。<b>P＋K＋S 同時</b>（またはSpace）でロマンキャンセル（テンション50%）。→→ダッシュ、←←バックステップ、空中で↑二段ジャンプ・→→空中ダッシュ。食らい中・ガード中は青いゲージが満タンならバースト。いまは<b>基本攻撃だけ</b>。</p>
@@ -2623,7 +2623,30 @@ const safeName = s => (s || 'fighter').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0,
 
 /* ---------- 画面の切り替え ---------- */
 const SCREENS = {};
-function screen(name) { document.body.className = document.body.className.replace(/\bscr-\w+/g, '').trim() + ' scr-' + name; document.querySelectorAll('.ov').forEach(o => o.classList.toggle('on', o.id === 'ov-' + name)); }
+function screen(name) { document.body.className = document.body.className.replace(/\bscr-\w+/g, '').trim() + ' scr-' + name; document.querySelectorAll('.ov').forEach(o => o.classList.toggle('on', o.id === 'ov-' + name));  bgmUpdate(name); }
+/* ---------- BGM（メニュー画面だけで流す。2026-12-02） ----------
+   タイトル・入場・計量・ランキングでループ。試合・VS・コンティニューなどでは0.6秒で小さくして止める。
+   ブラウザは触るまで音を出せないので、最初のタップ・キーで鳴らし始める。ON/OFF は localStorage crimeFight.bgm。
+   音量は効果音と同じ AudioContext の gain で変える（iPhone の audio.volume は効かないため）。 */
+const BGM_SRC = 'assets/bgm/menu_concrete_ground.mp3', BGM_VOL = .35, BGM_MENU = ['title', 'entry', 'weigh', 'rank'];
+const BGM = { el: null, gain: null, on: true, scr: 'title' };
+try { BGM.on = localStorage.getItem('crimeFight.bgm') !== '0'; } catch (e) { }
+function bgmWant() { return BGM.on && BGM_MENU.includes(BGM.scr) && !document.hidden; }
+function bgmUpdate(name) {
+  if (name) BGM.scr = name;
+  const a = AC; if (!a || a.state !== 'running') return; // 触る前は何もしない（下の bgmKick で始める）
+  if (!BGM.el) { try { const el = new Audio(BGM_SRC); el.loop = true; el.preload = 'auto'; const g = a.createGain(); g.gain.value = 0; a.createMediaElementSource(el).connect(g); g.connect(a.destination); BGM.el = el; BGM.gain = g; } catch (e) { return; } }
+  const g = BGM.gain.gain, t = a.currentTime, want = bgmWant();
+  g.cancelScheduledValues(t); g.setValueAtTime(g.value, t);
+  if (want) { g.linearRampToValueAtTime(BGM_VOL, t + 1.2); if (BGM.el.paused) BGM.el.play().catch(() => { }); clearTimeout(BGM.stop); }
+  else { g.linearRampToValueAtTime(0, t + .6); clearTimeout(BGM.stop); BGM.stop = setTimeout(() => { if (!bgmWant() && BGM.el) BGM.el.pause(); }, 700); }
+}
+function bgmKick() { if (!bgmWant() || (BGM.el && !BGM.el.paused)) return; audio(); if (AC && AC.state !== 'running') AC.resume().then(() => bgmUpdate()).catch(() => { }); else bgmUpdate(); }
+['pointerdown', 'keydown', 'touchend'].forEach(ev => addEventListener(ev, bgmKick, true));
+document.addEventListener('visibilitychange', () => bgmUpdate());
+function drawBgm() { const b = $('bgmBtn'); if (b) { b.textContent = 'BGM：' + (BGM.on ? 'ON' : 'OFF'); b.classList.toggle('sel', BGM.on); } }
+$('bgmBtn').onclick = () => { BGM.on = !BGM.on; try { localStorage.setItem('crimeFight.bgm', BGM.on ? '1' : '0'); } catch (e) { } drawBgm(); if (BGM.on) bgmKick(); else bgmUpdate(); };
+drawBgm();
 let viewObj = null; // 計量・入場で表示する GLB
 function showView(scene) { if (viewObj) S.remove(viewObj); viewObj = scene; if (scene) { scene.position.set(0, .12, LANE_Z); scene.rotation.y = 0; scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); S.add(scene); } }
 const platform = new THREE.Group(); {
