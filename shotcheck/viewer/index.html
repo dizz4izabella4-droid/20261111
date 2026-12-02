@@ -875,7 +875,17 @@
   else window.addEventListener('resize', render);
 
   updateTabs();
+  // ビューアを動かすサーバー（npm run view）が無いとき：案内を出す
+  function showOffline() {
+    var p = document.createElement('p');
+    p.className = 'warn';
+    p.innerHTML = 'このページは単体では動きません。shotcheck フォルダで <code>npm run view</code> を実行し、表示された <code>http://127.0.0.1:…</code> の URL を開いてください（使い方は README.md）。';
+    $('titleStart').parentNode.insertBefore(p, $('titleStart'));
+    $('titleStart').textContent = '閉じる';
+    $('title').hidden = false;
+  }
   init().catch(function (e) {
+    showOffline();
     $('views').innerHTML = '<div class="empty">読み込みに失敗しました（' + String(e.message || e).replace(/[<>&]/g, '') + '）</div>';
   });
 })();
