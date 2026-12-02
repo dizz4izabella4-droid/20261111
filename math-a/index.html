@@ -484,6 +484,15 @@ main[data-phase="wrap"] > .stamp:not([hidden]) { display: flex; }
 @keyframes chip-shake { 25% { transform: translateX(-6px); } 50% { transform: translateX(6px); } 75% { transform: translateX(-3px); } }
 @keyframes stamp-down { from { transform: rotate(-8deg) scale(2.2); opacity: 0; } to { transform: rotate(-8deg) scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .check-slot.is-filled, .check-chip.is-wrong, .stamp.pop .stamp-badge { animation: none; } .toast { transition: none; } }
+
+.check-q { display: grid; gap: 8px; margin: 0 0 14px; padding: 14px; border-radius: 12px; background: #f3f9f5; border: 1px solid #d6e6db; }
+.check-ctx { font-size: 14px; font-weight: 700; color: #49695a; line-height: 1.5; }
+.check-eq { font-size: 24px; font-weight: 800; line-height: 1.5; color: #1d503d; text-align: center; overflow-wrap: anywhere; }
+.check-eq.is-solved { color: #b58a22; animation: chip-pop .32s ease-out; }
+.check-pool.is-numbers { grid-template-columns: repeat(3, 1fr); }
+.check-chip.is-number { text-align: center; font-size: 22px; font-weight: 800; }
+.check-chip.is-right { background: #e4f2ea; border-color: #7fb398; }
+.check-chip:disabled:not(.is-right) { opacity: .4; box-shadow: none; }
 </style>
   <title>数学A 図解教室</title>
 </head>
@@ -648,6 +657,7 @@ main[data-phase="wrap"] > .stamp:not([hidden]) { display: flex; }
       <section class="check" id="check" aria-labelledby="check-title">
   <p class="check-kicker">ちょっと確認</p>
   <h2 id="check-title" tabindex="-1">学んだ順に、タップして並べよう</h2>
+  <div class="check-q" id="check-q" hidden></div>
   <ol class="check-slots" id="check-slots"></ol>
   <div class="check-pool" id="check-pool"></div>
   <p class="check-msg" id="check-msg"></p>
@@ -5513,8 +5523,8 @@ const cheers = {
   half: ["もう半分まで来たね", "いい調子。次のステップへ進もう"],
   last: ["最後のステップ。ここまでの流れを思い出しながら", "あと一歩で答えが見えてくるよ"],
   solve: ["さあ、はじめの事例に当てはめてみよう", "学んだ考え方で、あの困りごとを解決しよう"],
-  check: ["手順をおぼえているかな？", "ひと息ついて、順番を思い出してみよう"],
-  perfect: ["ぴったり！ 手順が身についているね", "完璧。考え方が自分のものになったね"]
+  check: ["さあ、ちょっと確認してみよう", "ひと息ついて、思い出してみよう"],
+  perfect: ["ぴったり！ しっかり身についているね", "完璧。考え方が自分のものになったね"]
 };
 function teacherShort() {
   const node = document.querySelector(".teacher strong");
@@ -5532,6 +5542,71 @@ function cheer(key) {
 let checkNext = 0;
 let checkMistakes = 0;
 let checkPerfect = false;
+
+// 要点式の「計算結果」を伏せる穴埋め。式の左側が計算だけで、結果が右の数と一致するものだけを使う。
+function blankQuestion() {
+  const calc = expression => {
+    const code = expression.replace(/×/g, "*").replace(/÷/g, "/").replace(/−/g, "-").replace(/\s+/g, "");
+    if (!/^[0-9+\-*/().]+$/.test(code)) return null;
+    try {
+      const value = Function('"use strict"; return (' + code + ")")();
+      return Number.isInteger(value) ? value : null;
+    } catch {
+      return null;
+    }
+  };
+  for (let index = active.steps.length - 1; index >= 0; index--) {
+    const text = String(active.steps[index][2]).replace(/[\uFF01-\uFF5E]/g, char => String.fromCharCode(char.charCodeAt(0) - 0xFEE0));
+    const at = text.lastIndexOf("=");
+    if (at < 1) continue;
+    const right = text.slice(at + 1).match(/^\s*([0-9]+)(?![0-9!])/);
+    const left = text.slice(0, at).match(/([0-9(][0-9\s×÷+\-−*/().]*)$/);
+    if (!right || !left || !/[×÷+\-−]/.test(left[1])) continue;
+    const answer = Number(right[1]);
+    if (calc(left[1]) !== answer) continue;
+    const swapped = calc(left[1].includes("×") ? left[1].replace(/×/g, "+") : left[1].replace(/\+/g, "×"));
+    const near = [swapped, answer + 1, answer - 1, answer * 2, answer + 2, answer - 2]
+      .filter((value, position, list) => Number.isInteger(value) && value >= 0 && value !== answer && list.indexOf(value) === position)
+      .slice(0, 2);
+    if (near.length < 2) continue;
+    const head = text.slice(0, at + 1);
+    const tail = text.slice(at + 1).replace(/^\s*[0-9]+/, "");
+    return {
+      title: active.steps[index][0],
+      display: head + " □" + tail,
+      answer,
+      options: [answer, ...near].sort(() => Math.random() - 0.5)
+    };
+  }
+  return null;
+}
+function renderBlank(question) {
+  const context = element("span", "check-ctx", question.title);
+  const line = element("span", "check-eq", question.display);
+  $("check-q").replaceChildren(context, line);
+  const chips = question.options.map(value => {
+    const chip = element("button", "check-chip", String(value));
+    chip.classList.add("is-number");
+    chip.type = "button";
+    chip.addEventListener("click", () => {
+      if (value === question.answer) {
+        lessonSound.play("drop");
+        line.textContent = question.display.replace("□", String(question.answer));
+        line.classList.add("is-solved");
+        $("check-pool").querySelectorAll(".check-chip").forEach(other => { other.disabled = true; });
+        chip.classList.add("is-right");
+        finishCheck();
+        return;
+      }
+      lessonSound.play("back");
+      checkMistakes += 1;
+      chip.disabled = true;
+      $("check-msg").textContent = "おしい！ 式をもう一度たどってみよう";
+    });
+    return chip;
+  });
+  $("check-pool").replaceChildren(...chips);
+}
 function renderCheck() {
   const titles = active.steps.map(step => step[0]);
   checkNext = 0;
@@ -5540,6 +5615,15 @@ function renderCheck() {
   $("check-msg").textContent = "";
   $("finish-check").hidden = true;
   $("skip-check").hidden = false;
+  const question = Math.random() < 0.5 ? blankQuestion() : null;
+  $("check-q").hidden = !question;
+  $("check-slots").hidden = Boolean(question);
+  $("check-pool").classList.toggle("is-numbers", Boolean(question));
+  $("check-title").textContent = question ? "式の □ に入る数は？" : "学んだ順に、タップして並べよう";
+  if (question) {
+    renderBlank(question);
+    return;
+  }
   const slots = titles.map((_, index) => {
     const slot = element("li", "check-slot");
     slot.append(element("span", "check-num", String(index + 1)));
@@ -5582,7 +5666,7 @@ function pickCheck(index, chip, slots, titles) {
 function finishCheck() {
   checkPerfect = checkMistakes === 0;
   lessonSound.play("notes");
-  $("check-msg").textContent = checkPerfect ? "ぴったり！ 手順が身についているね" : "できた！ 流れがつながったね";
+  $("check-msg").textContent = checkPerfect ? "ぴったり！ しっかり身についているね" : "できた！ 流れがつながったね";
   $("skip-check").hidden = true;
   $("finish-check").hidden = false;
   if (checkPerfect) cheer("perfect");
