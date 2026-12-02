@@ -1195,10 +1195,15 @@ const VehicleMesh = (() => {
         const AC = window.AudioContext || window.webkitAudioContext;
         const c = this.ctx = new AC(); this.master = c.createGain(); this.master.gain.value = 1;
         const comp = c.createDynamicsCompressor(); this.master.connect(comp); comp.connect(c.destination);
+        // 残響：短いノイズの減衰を畳み込み。銃声・ガラス・チャイムに「空間」を足す
+        const rl = Math.floor(c.sampleRate * 1.0), ib = c.createBuffer(2, rl, c.sampleRate);
+        for (let ch = 0; ch < 2; ch++) { const dd = ib.getChannelData(ch); for (let i = 0; i < rl; i++) dd[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / rl, 2.6); }
+        const cv = c.createConvolver(); cv.buffer = ib; const rg = c.createGain(); rg.gain.value = 0.45; cv.connect(rg); rg.connect(this.master); this.rev = cv;
         const nb = c.createBuffer(1, c.sampleRate * 1, c.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.nbuf = nb;
         // エンジン：のこぎり波＋ローパス
         const eo = c.createOscillator(), ef = c.createBiquadFilter(), eg = c.createGain(); eo.type = 'sawtooth'; eo.frequency.value = 60; ef.type = 'lowpass'; ef.frequency.value = 420; eg.gain.value = 0;
-        eo.connect(ef); ef.connect(eg); eg.connect(this.master); eo.start(); this.eng = { o: eo, g: eg, f: ef };
+        const e2 = c.createOscillator(); e2.type = 'triangle'; e2.frequency.value = 30; e2.connect(ef);   // 重低音を足して厚みを出す
+        eo.connect(ef); ef.connect(eg); eg.connect(this.master); eo.start(); e2.start(); this.eng = { o: eo, o2: e2, g: eg, f: ef };
         // サイレン：矩形波＋ローパス
         const so = c.createOscillator(), sf = c.createBiquadFilter(), sg = c.createGain(); so.type = 'square'; so.frequency.value = 700; sf.type = 'lowpass'; sf.frequency.value = 2200; sg.gain.value = 0;
         so.connect(sf); sf.connect(sg); sg.connect(this.master); so.start(); this.sir = { o: so, g: sg };
@@ -1213,19 +1218,24 @@ const VehicleMesh = (() => {
       } catch (e) { this.ctx = null; }
     },
     on() { return this.ctx && !AUTO && this.ctx.state === 'running'; },
-    beep(f, d, type, v, f2) {
+    j(x, p) { return x * (1 + (Math.random() * 2 - 1) * (p === undefined ? 0.04 : p)); },   // 毎回ほんの少し音程をゆらして単調さを消す
+    beep(f, d, type, v, f2, delay, wet) {
       if (!this.on()) return;
-      const c = this.ctx, o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
+      const c = this.ctx, o = c.createOscillator(), g = c.createGain(), t = c.currentTime + (delay || 0), pk = v || 0.12;
       o.type = type || 'square'; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
-      g.gain.setValueAtTime(v || 0.12, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-      o.connect(g); g.connect(this.master); o.start(t); o.stop(t + d + 0.02);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(pk, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + d);   // 4msの立ち上がり＝プツ音を防ぐ
+      o.connect(g); g.connect(this.master);
+      if (wet && this.rev) { const w = c.createGain(); w.gain.value = wet; g.connect(w); w.connect(this.rev); }
+      o.start(t); o.stop(t + d + 0.02);
     },
-    noise(d, f0, f1, type, v, delay) {
+    noise(d, f0, f1, type, v, delay, q, wet) {
       if (!this.on()) return;
       const c = this.ctx, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + (delay || 0);
-      s.buffer = this.nbuf; fl.type = type || 'bandpass'; fl.frequency.setValueAtTime(f0, t); if (f1) fl.frequency.exponentialRampToValueAtTime(f1, t + d); fl.Q.value = 0.9;
-      g.gain.setValueAtTime(v || 0.2, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-      s.connect(fl); fl.connect(g); g.connect(this.master); s.start(t); s.stop(t + d + 0.05);
+      s.buffer = this.nbuf; s.loop = d > 0.9; fl.type = type || 'bandpass'; fl.frequency.setValueAtTime(f0, t); if (f1) fl.frequency.exponentialRampToValueAtTime(f1, t + d); fl.Q.value = q || 0.9;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v || 0.2, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      s.connect(fl); fl.connect(g); g.connect(this.master);
+      if (wet && this.rev) { const w = c.createGain(); w.gain.value = wet; g.connect(w); w.connect(this.rev); }
+      s.start(t, Math.random() * 0.5); s.stop(t + d + 0.05);
     },
     duck(sec) {
       if (!this.ctx) return;
@@ -1259,6 +1269,7 @@ const VehicleMesh = (() => {
       this.bgmUpdate(S);
       const c = this.ctx, now = c.currentTime, moving = S.speed > 1 && (S.phase === 'CHASE' || S.phase === 'PULLOVER');
       this.eng.o.frequency.setTargetAtTime(48 + Math.min(S.speed, 70) * 1.5, now, 0.15);
+      this.eng.o2.frequency.setTargetAtTime((48 + Math.min(S.speed, 70) * 1.5) * 0.5, now, 0.15);
       this.eng.f.frequency.setTargetAtTime(300 + Math.min(S.speed, 70) * 9, now, 0.2);
       this.eng.g.gain.setTargetAtTime(moving ? 0.07 : 0, now, 0.25);
       const m = S.siren, live = m !== 'OFF' && (S.phase === 'CHASE' || S.phase === 'PULLOVER');
@@ -1279,41 +1290,65 @@ const VehicleMesh = (() => {
     sfx(name, a) {
       if (a && typeof a === 'object') a = a.stage || a.i;
       if (!this.on()) return;
+      const J = (x, p) => this.j(x, p), R = Math.random;
       switch (name) {
-        case 'crash': this.noise(0.7, 3800, 180, 'lowpass', 0.3); this.beep(70, 0.5, 'sawtooth', 0.18, 30); this.noise(0.3, 6000, 1200, 'highpass', 0.12); break;
-        case 'turn': this.beep(880, 0.16, 'triangle', 0.13); setTimeout(() => this.beep(1320, 0.34, 'triangle', 0.13), 130); break;
-        case 'boost': this.noise(0.9, 500, 3400, 'bandpass', 0.13); this.beep(95, 0.8, 'sawtooth', 0.07, 420); this.noise(0.35, 2400, 600, 'highpass', 0.05, 0.1); break;
-        case 'pass': this.noise(1.5, 220, 520, 'lowpass', 0.07); this.beep(62, 1.4, 'sawtooth', 0.03, 90); break;
-        case 'horn': this.beep(430, 0.4, 'sawtooth', 0.07); this.beep(340, 0.4, 'sawtooth', 0.06); break;
-        case 'skid': this.noise(0.5, 3200, 900, 'highpass', 0.1); break;
-        case 'window': this.beep(740, 0.07, 'square', 0.08); this.beep(1100, 0.09, 'square', 0.08); break;
+        case 'crash':
+          this.noise(0.9, 4200, 150, 'lowpass', 0.34, 0, 0.7, 0.5); this.beep(65, 0.7, 'sawtooth', 0.2, 26); this.noise(0.4, 7000, 1500, 'highpass', 0.14, 0.02);
+          for (let i = 0; i < 5; i++) this.beep(J(900 + R() * 2500, 0.1), 0.16, 'square', 0.035, 0, 0.05 + R() * 0.3, 0.2);   // 金属片が跳ねる音
+          break;
+        case 'turn':
+          this.beep(880, 0.18, 'triangle', 0.12, 0, 0, 0.3); this.beep(1320, 0.45, 'triangle', 0.12, 0, 0.12, 0.4); this.beep(1760, 0.32, 'sine', 0.04, 0, 0.12, 0.4); break;
+        case 'boost':
+          this.noise(0.9, 400, 4200, 'bandpass', 0.14, 0, 1.2); this.beep(90, 0.8, 'sawtooth', 0.08, 480); this.beep(300, 0.7, 'sine', 0.03, 1300); this.noise(0.35, 2400, 600, 'highpass', 0.05, 0.1); break;
+        case 'pass':
+          this.noise(0.7, 200, 700, 'lowpass', 0.08); this.noise(0.8, 700, 180, 'lowpass', 0.08, 0.7);
+          this.beep(95, 0.7, 'sawtooth', 0.035, 140); this.beep(140, 0.8, 'sawtooth', 0.03, 70, 0.7); break;    // すれ違うドップラー感
+        case 'horn':
+          this.beep(430, 0.45, 'sawtooth', 0.06); this.beep(J(436, 0.01), 0.45, 'sawtooth', 0.04); this.beep(340, 0.45, 'sawtooth', 0.055); this.beep(430, 0.45, 'square', 0.015); break;
+        case 'skid':
+          this.noise(0.6, 2800, 1100, 'bandpass', 0.11, 0, 4); this.beep(1900, 0.5, 'sawtooth', 0.012, 1500); break;
+        case 'window':
+          this.beep(740, 0.1, 'triangle', 0.09, 0, 0, 0.25); this.beep(1100, 0.18, 'triangle', 0.09, 0, 0.07, 0.25); break;
         case 'hit': {
           const st = (a | 0) || 1;
-          this.beep(150 - st * 12, 0.35, 'sine', 0.35, 40); this.noise(0.22 + st * 0.05, 1800, 300, 'bandpass', 0.28 + st * 0.04);
-          this.beep(2200, 0.12, 'triangle', 0.05, 900);
-          if (st >= 3) { this.noise(0.6, 900, 120, 'lowpass', 0.25, 0.08); this.beep(70, 0.5, 'sine', 0.3, 30); }
+          this.beep(J(150 - st * 12), 0.35, 'sine', 0.35, 40); this.noise(0.22 + st * 0.05, 1800, 300, 'bandpass', 0.28 + st * 0.04, 0, 1.2, 0.2);
+          this.beep(J(2200, 0.08), 0.14, 'triangle', 0.05, 900, 0, 0.3);
+          if (st >= 3) { this.noise(0.6, 900, 120, 'lowpass', 0.25, 0.08, 0.7, 0.3); this.beep(70, 0.5, 'sine', 0.3, 30); }
           break;
         }
-        case 'miss': this.beep(260, 0.2, 'triangle', 0.12, 120); break;
-        case 'whiff': this.noise(0.14, 800, 3200, 'highpass', 0.07); break;
-        case 'radio': this.noise(0.05, 2400, 0, 'bandpass', 0.07); this.beep(1000, 0.05, 'square', 0.04); this.noise(0.05, 2200, 0, 'bandpass', 0.05, 0.12); break;
-        case 'ramArm': this.beep(90, 0.4, 'sawtooth', 0.18, 160); break;
-        case 'stopped': this.noise(0.9, 3200, 700, 'bandpass', 0.18); this.beep(100, 0.5, 'sine', 0.2, 50); break;
-        case 'spot': this.beep(1300, 0.15, 'sine', 0.1); break;
-        case 'door': this.noise(0.08, 500, 0, 'lowpass', 0.3); this.beep(110, 0.18, 'sine', 0.3, 60); this.noise(0.05, 1500, 0, 'bandpass', 0.1, 0.12); break;
-        case 'engineOff': this.beep(70, 0.7, 'sawtooth', 0.12, 25); break;
-        case 'cuffs': this.noise(0.03, 4200, 0, 'highpass', 0.14); this.noise(0.03, 4800, 0, 'highpass', 0.14, 0.11); this.beep(2600, 0.04, 'square', 0.04); break;
+        case 'miss': this.beep(300, 0.3, 'sawtooth', 0.07, 110); this.beep(150, 0.3, 'square', 0.04, 70); break;
+        case 'whiff': this.noise(0.16, 700, 3600, 'bandpass', 0.08, 0, 1.5); break;
+        case 'radio': this.noise(0.06, 2600, 900, 'bandpass', 0.08, 0, 2); this.beep(1000, 0.05, 'square', 0.035); this.noise(0.05, 2200, 0, 'bandpass', 0.05, 0.12, 2); break;
+        case 'ramArm': this.beep(90, 0.45, 'sawtooth', 0.16, 170); this.noise(0.4, 300, 90, 'lowpass', 0.1); break;
+        case 'stopped': this.noise(1.0, 3200, 600, 'bandpass', 0.16, 0, 2); this.beep(100, 0.6, 'sine', 0.2, 45); this.beep(55, 0.5, 'sine', 0.1, 40, 0.5); break;
+        case 'spot': this.beep(1300, 0.18, 'sine', 0.1, 0, 0, 0.3); this.beep(1950, 0.14, 'sine', 0.04, 0, 0.05, 0.3); break;
+        case 'door':
+          this.noise(0.09, 600, 150, 'lowpass', 0.32); this.beep(120, 0.2, 'sine', 0.32, 55); this.noise(0.04, 2200, 0, 'bandpass', 0.1, 0.13, 3); break;    // ドスッ＋ラッチのカチ
+        case 'engineOff': this.beep(70, 0.8, 'sawtooth', 0.12, 22); this.noise(0.6, 400, 80, 'lowpass', 0.1); break;
+        case 'cuffs':
+          for (let i = 0; i < 4; i++) this.noise(0.025, 4000 + i * 300, 0, 'highpass', 0.12, i * 0.045, 2);     // ラチェットのカチカチ
+          this.beep(2600, 0.05, 'square', 0.04, 0, 0.2); this.noise(0.05, 1200, 0, 'bandpass', 0.15, 0.2, 2); break;
         case 'react': this.beep(520, 0.08, 'triangle', 0.06); break;
-        case 'arrest': [440, 554, 659].forEach((f, i) => { const t0 = i * 0.11; setTimeout(() => this.beep(f, 0.6, 'triangle', 0.14), t0 * 1000); }); break;
-        case 'ui': this.beep(880, 0.05, 'square', 0.06); break;
-        case 'tick': this.beep(1200, 0.04, 'square', 0.04); break;
-        case 'more': this.beep(520, 0.12, 'square', 0.08, 380); setTimeout(() => this.beep(520, 0.14, 'square', 0.08, 360), 150); break;
-        case 'praise': { const n = Math.min(5, 3 + ((a | 0) >= 2 ? 1 : 0) + ((a | 0) >= 3 ? 1 : 0)), N = [523, 659, 784, 1047, 1319]; for (let i = 0; i < n; i++) setTimeout(() => { this.beep(N[i], 0.22, 'triangle', 0.13); this.beep(N[i] * 2, 0.12, 'sine', 0.05); }, i * 85);
-          this.noise(0.5, 7000, 3000, 'highpass', 0.08, 0.1); break; }
-        case 'draw': this.noise(0.05, 3200, 0, 'highpass', 0.22); this.beep(300, 0.05, 'square', 0.1); setTimeout(() => { this.noise(0.05, 2600, 0, 'highpass', 0.22); this.beep(220, 0.06, 'square', 0.1); }, 140); break;
-        case 'gunshot': this.noise(0.4, 4500, 300, 'bandpass', 0.7); this.beep(90, 0.45, 'sine', 0.55, 32); this.noise(0.15, 7000, 0, 'highpass', 0.35); break;
-        case 'dead': this.beep(220, 1.8, 'sawtooth', 0.12, 38); this.beep(110, 2.2, 'sine', 0.18, 30); break;
-        case 'glass': { const st = (a | 0) || 1; this.noise(0.3, 6500, 2500, 'highpass', 0.2 + 0.05 * st); for (let i = 0; i < 6 + st * 4; i++) setTimeout(() => this.beep(2200 + Math.random() * 3800, 0.04, 'triangle', 0.045), i * 35 + Math.random() * 70); break; }
+        case 'arrest': [440, 554, 659].forEach((f, i) => { this.beep(f, 0.7, 'triangle', 0.14, 0, i * 0.11, 0.4); this.beep(f * 2, 0.4, 'sine', 0.04, 0, i * 0.11, 0.4); }); break;
+        case 'ui': this.beep(1000, 0.05, 'triangle', 0.07, 700); break;
+        case 'tick': this.beep(1500, 0.03, 'square', 0.035, 1100); break;
+        case 'more': this.beep(520, 0.12, 'square', 0.08, 380); this.beep(520, 0.14, 'square', 0.08, 360, 0.15); break;
+        case 'praise': {
+          const n = Math.min(5, 3 + ((a | 0) >= 2 ? 1 : 0) + ((a | 0) >= 3 ? 1 : 0)), N = [523, 659, 784, 1047, 1319];
+          for (let i = 0; i < n; i++) { this.beep(N[i], 0.26, 'triangle', 0.13, 0, i * 0.085, 0.35); this.beep(N[i] * 2, 0.14, 'sine', 0.05, 0, i * 0.085, 0.35); }
+          this.noise(0.5, 7000, 3000, 'highpass', 0.08, 0.1); break;
+        }
+        case 'draw':
+          this.noise(0.05, 3200, 0, 'highpass', 0.22, 0, 2); this.beep(300, 0.05, 'square', 0.1); this.noise(0.05, 2600, 0, 'highpass', 0.22, 0.14, 2); this.beep(220, 0.06, 'square', 0.1, 0, 0.14); break;
+        case 'gunshot':
+          this.noise(0.5, 5200, 260, 'bandpass', 0.75, 0, 0.7, 0.7); this.beep(95, 0.5, 'sine', 0.6, 30); this.noise(0.2, 8000, 0, 'highpass', 0.4);
+          this.noise(0.6, 1800, 200, 'lowpass', 0.12, 0.12, 0.7, 0.8); break;                                  // 発砲＋跳ね返りのこだま
+        case 'dead': this.beep(220, 1.8, 'sawtooth', 0.12, 38, 0, 0.3); this.beep(110, 2.2, 'sine', 0.18, 30, 0, 0.3); break;
+        case 'glass': {
+          const st = (a | 0) || 1; this.noise(0.3, 6500, 2500, 'highpass', 0.2 + 0.05 * st, 0, 1, 0.3);
+          for (let i = 0; i < 6 + st * 4; i++) this.beep(2200 + R() * 3800, 0.05 + R() * 0.05, i % 3 ? 'triangle' : 'sine', 0.04, 0, i * 0.035 + R() * 0.07, 0.4);   // 破片がチリンと散る
+          break;
+        }
       }
     }
   };
