@@ -32,7 +32,7 @@
 | 　コウモリ | https://dizz4izabella4-droid.github.io/20261111/tori-to-kemono/ | |
 | 　ワイヤダ | https://dizz4izabella4-droid.github.io/20261111/kumiwake-bou/ | 旧名：クワイヤダ、組み分け帽 |
 | 　　ルール説明 | https://dizz4izabella4-droid.github.io/20261111/kumiwake-bou/rules.html | 本体の「あそびかた」から開く。「ゲームへ」で本体へ戻る |
-| 　GLASS BREAKER | https://dizz4izabella4-droid.github.io/20261111/glass-breaker/ | |
+| 　GLASS BREAKER | https://dizz4izabella4-droid.github.io/20261111/glass/ | |
 | 　電卓ドリル | https://dizz4izabella4-droid.github.io/20261111/dentaku-drill/ | |
 | 　伸びるヒゲ | https://dizz4izabella4-droid.github.io/20261111/nobiru-hige/ | |
 | 　イカロス | https://dizz4izabella4-droid.github.io/20261111/icarus/ | |
@@ -71,7 +71,7 @@ kumiwake-bou/tools/gen.js          ワイヤダの問題を作る道具（Node.j
 kumiwake-bou/tools/verify.js       ワイヤダの収録問題を検査する道具（Node.js）
 dentaku-drill/index.html            電卓ドリル自動生成ツールの本体（HTML/CSS/JS すべて1ファイル、外部読み込みなし）
 nobiru-hige/index.html              伸びるヒゲ の本体（HTML/CSS/JS すべて1ファイル、外部読み込みなし）
-glass-breaker/index.html            GLASS BREAKER の本体（HTML/CSS/JS すべて1ファイル、外部読み込みなし。アーティファクトの写し）
+glass/index.html            GLASS BREAKER の本体（HTML/CSS/JS すべて1ファイル、外部読み込みなし。アーティファクトの写し）
 icarus/index.html                   イカロス の本体（HTML/CSS/JS と three.js r160 をすべて1ファイルに埋め込み、外部読み込みなし）
 icarus/_src/                        イカロス のソース（src/*.js と build.py。README.md を参照）
 noche-sin-luna/index.html           Noche sin Luna の本体（曲2つ・譜面・画像・打音をすべて1ファイルに埋め込み、約10.3MB。外部読み込みなし）

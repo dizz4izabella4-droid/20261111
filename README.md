@@ -13,7 +13,7 @@
 | CMD Typing Mobile（タイピング スマホ版） | `typing-mobile/` | スマホ（フリック入力） |
 | 鳥と獣の戦い | `tori-to-kemono/` | スマホ（2人対戦） |
 | ワイヤダ（数字で輪を作るパズル。ルール説明つき） | `kumiwake-bou/` | スマホ・PC |
-| ガラス割り（GLASS BREAKER） | `glass-breaker/` | スマホ |
+| ガラス割り（GLASS BREAKER） | `glass/` | スマホ |
 | 電卓ドリル（電卓ドリルの自動生成） | `dentaku-drill/` | スマホ・PC |
 | 確定申告 聞き流し（音声講座。画面を閉じても流れるプレイヤーつき。実用の部屋） | `kakutei-kikinagashi/` | スマホ・PC |
 | 消費税を学ぶ（実用の部屋。自治体職員向け入門講義・6コース46レッスン） | `shohizei-nyumon/` | スマホ・PC |

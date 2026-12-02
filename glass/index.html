@@ -771,6 +771,7 @@ function initAudio() {
     noiseBuf = AC.createBuffer(1, nlen, AC.sampleRate);
     var nd = noiseBuf.getChannelData(0);
     for (var j = 0; j < nlen; j++) nd[j] = Math.random() * 2 - 1;
+    makePings();
     AC.resume();
     loadSamples();
   } catch (e) { AC = null; }
@@ -902,10 +903,60 @@ function tn(t, f, dur, o) {
   s.start(t); s.stop(t + dur + 0.03);
   voices++; s.onended = function () { voices--; };
 }
-function ping(t, f, dur, g) { tn(t, f, dur, { g: g }); if (Math.random() < 0.5) tn(t, f * 2.76, dur * 0.5, { g: g * 0.35 }); }
-function sTinkle(t0, n, span, lo, hi, g) {
-  for (var i = 0; i < n; i++) ping(t0 + Math.pow(Math.random(), 1.3) * span, rnd(lo, hi), rnd(0.05, 0.12), g * rnd(0.5, 1));
+/* ---- ガラスの「チリン」: 非整数倍の部分音(モーダル合成)を事前レンダリングして1発=1ボイスで鳴らす ---- */
+var pingBufs = null;
+function makePings() {
+  if (!AC || pingBufs) return; pingBufs = [];
+  var sr = AC.sampleRate, R = [1, 2.32, 4.25, 6.63, 9.38], A = [1, 0.55, 0.32, 0.18, 0.09], len = Math.floor(sr * 0.45);
+  for (var b = 0; b < 6; b++) {
+    var f0 = 1500 + b * 520 + Math.random() * 200, buf = AC.createBuffer(1, len, sr), d = buf.getChannelData(0), ph = [], k, i;
+    for (k = 0; k < R.length; k++) ph.push(Math.random() * 6.2832);
+    for (i = 0; i < len; i++) {
+      var tt = i / sr, v = 0;
+      for (k = 0; k < R.length; k++) {
+        var fk = f0 * R[k]; if (fk > sr * 0.45) continue;
+        v += A[k] * Math.sin(6.2832 * fk * tt + ph[k]) * Math.exp(-tt * (9 + k * 7));
+      }
+      d[i] = v * Math.min(1, tt / 0.0008) * 0.35;
+    }
+    pingBufs.push({ buf: buf, f0: f0 });
+  }
 }
+function ping(t, f, dur, g) {
+  if (!AC || voices > 46) return;
+  if (!pingBufs) { tn(t, f, dur, { g: g }); return; }
+  var pb = pingBufs[Math.floor(Math.random() * pingBufs.length)];
+  var s = AC.createBufferSource(); s.buffer = pb.buf; s.playbackRate.value = clamp(f / pb.f0, 0.6, 3);
+  var e = AC.createGain(); e.gain.setValueAtTime(g * 1.4, t); e.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.06);
+  var node = e; s.connect(e);
+  if (AC.createStereoPanner) { var p = AC.createStereoPanner(); p.pan.value = rnd(-0.6, 0.6); e.connect(p); node = p; }
+  node.connect(master); s.start(t); s.stop(t + dur + 0.08);
+  voices++; s.onended = function () { voices--; };
+}
+/* 破片の雨: 最初に密で、だんだん間引かれて小さくなる */
+function sTinkle(t0, n, span, lo, hi, g) {
+  for (var i = 0; i < n; i++) {
+    var u = Math.pow(Math.random(), 1.9);
+    ping(t0 + u * span, rnd(lo, hi) * (1 - 0.18 * u), rnd(0.06, 0.14), g * rnd(0.5, 1) * (1 - 0.55 * u));
+  }
+}
+/* 床で跳ねる破片: 間隔が縮みながら音量と高さが落ちる */
+function shardBounce(t0, g, pan) {
+  var gap = rnd(0.11, 0.16), t = t0, f = rnd(4200, 6200), gg = g;
+  for (var i = 0; i < 6; i++) {
+    ping(t, f, 0.1, gg);
+    t += gap; gap *= 0.62; gg *= 0.62; f *= rnd(0.9, 0.97);
+  }
+}
+/* 割れる瞬間の「パキッ」: 高域の鋭いクラック + 胴鳴り + 低い衝撃。size=0.5(小)〜1.5(大) */
+function glassSnap(t, pan, size) {
+  size = size || 1;
+  nz(t, 0.035, { type: 'highpass', f: 5200, f2: 9500, g: 0.34 * size, a: 0.001 });
+  nz(t + 0.004, 0.11, { type: 'bandpass', f: 3600, f2: 1300, q: 0.7, g: 0.2 * size, a: 0.002 });
+  tn(t, 220 * (1.2 - 0.2 * size), 0.1, { f2: 70, g: 0.22 * size, a: 0.001 });
+  for (var i = 0; i < 3; i++) nz(t + 0.012 + i * rnd(0.012, 0.03), 0.014, { type: 'highpass', f: rnd(6000, 9000), g: 0.2 * size, a: 0.0008 });
+}
+
 function clinks(t0, n, span, lo, hi, g, pan) {
   for (var i = 0; i < n; i++) smp('gl', { t: t0 + Math.pow(Math.random(), 1.2) * span, rate: rnd(lo, hi), g: g * rnd(0.5, 1), jit: 0.12, pan: pan, hp: 1200, dur: 0.12 });
 }
@@ -952,6 +1003,10 @@ function sCrack(mat, lvl) {
 }
 function sShatter(o, x) {
   if (!AC) return; var t = AC.currentTime + 0.012, i, pan = panOf(x);
+  var SNAP = { window: 1.1, wall: 1.1, light: 0.7, lamp: 0.7, mirror: 1.2, pane: 1.2, table: 1.2, gate: 1.5, showcase: 1.4, cabinet: 1.4, monitor: 0.9, jug: 1.0, aquarium: 1.0, plate: 0.6, cup: 0.6, bottle: 0.7, wine: 0.7, vase: 0.7 };
+  var BOUNCE = { window: 1, wall: 1, mirror: 1, pane: 1, table: 1, gate: 1, showcase: 1, cabinet: 1, jug: 1, aquarium: 1 };
+  if (SNAP[o.t]) glassSnap(t, pan, SNAP[o.t]);
+  if (BOUNCE[o.t]) shardBounce(t + rnd(0.25, 0.4), 0.05, pan);
   if (o.t === 'crystal') {
     sCrystalBreak(pan);
   } else if (o.t === 'window' || o.t === 'wall') {
@@ -3600,6 +3655,7 @@ function sCrystallize() {
 }
 function sCrystalBreak(pan) {
   var t = AC.currentTime + 0.012, i, N = [3136, 2637, 2349, 2093, 1760, 1568, 1319, 1175, 1047, 880];
+  glassSnap(t, pan, 1.5); shardBounce(t + 0.5, 0.06, pan);
   smp('sh', { rate: 0.7, g: 1, pan: pan, rev: 0.55, jit: 0.02 });
   smp('sh', { t: t + 0.06, rate: 1.15, g: 0.8, pan: -pan, rev: 0.45 });
   smp('sh', { t: t + 0.14, rate: 1.6, g: 0.5, hp: 1500, rev: 0.5 });
