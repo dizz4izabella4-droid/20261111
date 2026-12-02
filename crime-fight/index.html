@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover,maximum-scale=1,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -87,6 +87,12 @@ body.crt #crt{display:block;background:repeating-linear-gradient(rgba(0,0,0,.16)
 body.modeG #score{top:calc(env(safe-area-inset-top,0px) + 100px)}
 #demo{display:none;position:fixed;left:0;right:0;bottom:16%;text-align:center;font-size:clamp(22px,5vw,40px);font-weight:900;letter-spacing:.2em;color:var(--gold);text-shadow:0 3px 0 #000;pointer-events:none}
 body.demo #demo{display:block}body.demo #quit,body.demo #touch{display:none!important}
+/* 起動直後のデモ（アトラクト）：タイトルを隠し、ロゴと「PRESS START」を出す。押したらタイトルへ（2026-12-02） */
+#attract{display:none;position:fixed;left:0;right:0;top:14%;text-align:center;pointer-events:none;z-index:20}
+#attract img{width:min(78vw,560px);filter:drop-shadow(0 4px 0 #000)}
+#attract .ps{position:fixed;left:0;right:0;bottom:12%}#attract .ps div{font-size:clamp(20px,4.6vw,36px);font-weight:900;letter-spacing:.2em;color:var(--gold);text-shadow:0 3px 0 #000}
+#attract small{display:block;margin-top:4px;font-size:clamp(12px,2.6vw,16px);letter-spacing:.1em;color:#f5ecd8}
+body.attract #attract{display:block}body.vlay #attract{top:calc(var(--my) + var(--mh) + 100px)}body.attract #ov-title,body.attract #demo,body.attract #backBtn{display:none!important}
 #pop.fa{color:#7dff7a;font-size:30px}
 #tally{display:none;position:fixed;left:50%;top:60%;transform:translateX(-50%);min-width:280px;background:rgba(10,8,6,.85);border:2px solid var(--gold);padding:10px 18px;font-family:"Courier New",monospace;font-weight:700}
 #tally.on{display:block;animation:pop .4s ease-out}#tally h3{margin:0 0 6px;text-align:center;color:var(--gold);font-size:26px;font-style:italic}
@@ -544,7 +550,7 @@ body.face #fps{left:calc(var(--mx) + 2px)!important;bottom:auto!important;top:ca
 </script>
 <!--IZ-GAME-BASE:END-->
 </head>
-<body class="scr-title">
+<body class="scr-title attract">
 <style>
 html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-text-size-adjust:100%}
 body{-webkit-user-select:none;user-select:none}
@@ -567,7 +573,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
  <div id="mid"><div id="timer">60</div><button id="quit">ポーズ</button></div>
  <div class="side p2"><div class="nm"><span class="tag">2P</span><span id="n2"></span></div><div class="bar"><i class="dmg" id="d2"></i><i class="rec" id="r2"></i><i class="cur" id="h2"></i></div><div class="tbar"><i id="t2"></i></div><div class="bbar"><i id="b2"></i></div><div class="dbar" id="v2"><i></i></div><div class="wins" id="w2"></div></div>
 </div>
-<div class="sabar" id="s1"><i></i><b></b></div><div class="sabar" id="s2"><i></i><b></b></div><div id="inLog"></div><div class="bns" id="bn1"></div><div class="bns" id="bn2"></div><div id="cutin"></div><div id="flash"></div><div id="score"></div><div id="tally"></div><div id="demo"><span class="blink">DEMO PLAY ・ PRESS START</span></div>
+<div class="sabar" id="s1"><i></i><b></b></div><div class="sabar" id="s2"><i></i><b></b></div><div id="inLog"></div><div class="bns" id="bn1"></div><div class="bns" id="bn2"></div><div id="cutin"></div><div id="flash"></div><div id="score"></div><div id="tally"></div><div id="attract"><img src="assets/ui/title_logo.png" alt="CRIME SCENE FIGHT 事件現場ファイト"><div class="ps"><div class="blink">PRESS START</div><small>画面をタップ／どれかのキーを押す</small></div></div><div id="demo"><span class="blink">DEMO PLAY ・ PRESS START</span></div>
 <div id="dev"><canvas id="devFm" width="400" height="22"></canvas><div id="devTx"></div></div>
 <div id="msg"></div><div id="sub"></div><div id="pop"></div>
 <div id="fmid"><div class="fp p2" id="fp2"><i class="hp"><u></u><b></b></i><i class="g"><b></b></i><i class="g"><b></b></i></div><div id="ftime"><b></b></div><div class="fp p1" id="fp1"><i class="hp"><u></u><b></b></i><i class="g"><b></b></i><i class="g"><b></b></i></div><button id="fpause" aria-label="ポーズ"></button></div>
@@ -3157,7 +3163,7 @@ const ARC = {
     setTimeout(() => { if (ARCADE === A) $('tally').className = 'on'; }, 1200); setTimeout(() => $('tally').className = '', 3300);
   },
   matchEnd(w) { // true を返すと通常の結果画面を出さない
-    if (game.demo) { SCREENS.title(); return true; }
+    if (game.demo) { SCREENS.title(); if (ATTRACT) startDemo(); return true; } // アトラクト中は次のデモへ
     const A = ARCADE; if (!A) return false;
     if (A.challenge) {
       A.challenge = null; VS2 = false;
@@ -3209,14 +3215,20 @@ function challenge() {
 
 /* ---------- デモ（タイトルで25秒なにもしないと CPU 同士の対戦） ---------- */
 let lastInput = performance.now(), demoLoading = false;
+/* 起動直後はデモを流し続ける（アトラクト）。ボタンを押したらタイトルへ。音（BGM）はこの1押しから（2026-12-02） */
+let ATTRACT = document.body.classList.contains('attract'), attractEndT = 0;
+const helloOpen = () => { const h = $('hello'); return !!(h && h.classList.contains('on')); };
+function endAttract() { ATTRACT = false; attractEndT = performance.now(); document.body.classList.remove('attract'); SCREENS.title(); bgmKick(); }
+addEventListener('click', e => { if (performance.now() - attractEndT < 450) { e.preventDefault(); e.stopPropagation(); } }, true); // 押した指の下のボタンを誤って押さない
 async function startDemo() {
   if (!ENT.p1 || !ENT.p2 || demoLoading) return; demoLoading = true; const tok = lastInput = performance.now();
   const [e1, e2] = await Promise.all([freshEntry(ENT.p1), stageEntry(LADDER[(Math.random() * 5) | 0])]).finally(() => demoLoading = false);
-  if (game.mode !== 'title' || lastInput !== tok) return; // 読み込み中に触られたら中止
+  if (game.mode !== 'title' || (!ATTRACT && lastInput !== tok)) return; // 読み込み中に触られたら中止
   screen('play'); startMatch(e1, e2); game.demo = true; game.ai1 = { t: 20, hold: {}, q: [] }; document.body.classList.add('demo');
 }
 function anyInput(e) {
   lastInput = performance.now();
+  if (ATTRACT) { if (helloOpen()) return; e.preventDefault(); e.stopPropagation(); endAttract(); return; }
   if (game.demo) { e.preventDefault(); e.stopPropagation(); SCREENS.title(); return; }
   if (e.type === 'keydown') {
     if (game.mode === 'cont' && !e.repeat) { e.preventDefault(); doContinue(); }
@@ -3227,10 +3239,10 @@ addEventListener('keydown', anyInput, true); addEventListener('pointerdown', any
 addEventListener('pointermove', () => lastInput = performance.now(), { passive: true });
 let padStart = false, padStart0 = false;
 setInterval(() => {
-  if (game.mode === 'title' && !document.querySelector('.ov.on:not(#ov-title)') && performance.now() - lastInput > 25000) startDemo();
+  if (ATTRACT ? game.mode === 'title' : game.mode === 'title' && !document.querySelector('.ov.on:not(#ov-title)') && performance.now() - lastInput > 25000) startDemo();
   let pads = []; try { pads = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean); } catch (e) { }
   const st = pads[1] && pads[1].buttons[9] && pads[1].buttons[9].pressed, any = pads.some(p => p.buttons.some(b => b.pressed));
-  if (any) { lastInput = performance.now(); if (game.demo) SCREENS.title(); else if (game.mode === 'cont') doContinue(); }
+  if (any) { lastInput = performance.now(); if (ATTRACT) { if (!helloOpen()) endAttract(); } else if (game.demo) SCREENS.title(); else if (game.mode === 'cont') doContinue(); }
   if (st && !padStart) challenge(); padStart = st;
   const st0 = pads[0] && pads[0].buttons[9] && pads[0].buttons[9].pressed; if (st0 && !padStart0) { if (pauseOpen()) closePause(); else openPause(); } padStart0 = st0; // 1台目の START でポーズ
   $('score').innerHTML = ARCADE && !ARCADE.challenge ? '<span>1P</span> ' + pad7(ARCADE.score) + '　<span>HI</span> ' + pad7(Math.max(hiScore(), ARCADE.score)) + '<small>CREDIT ' + (ARCADE.cont + 1) + '</small>' : ARCADE ? '<span>CHALLENGER</span>' : '';

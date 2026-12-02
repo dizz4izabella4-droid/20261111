@@ -75,7 +75,7 @@ const ARC = {
     setTimeout(() => { if (ARCADE === A) $('tally').className = 'on'; }, 1200); setTimeout(() => $('tally').className = '', 3300);
   },
   matchEnd(w) { // true を返すと通常の結果画面を出さない
-    if (game.demo) { SCREENS.title(); return true; }
+    if (game.demo) { SCREENS.title(); if (ATTRACT) startDemo(); return true; } // アトラクト中は次のデモへ
     const A = ARCADE; if (!A) return false;
     if (A.challenge) {
       A.challenge = null; VS2 = false;
@@ -127,14 +127,20 @@ function challenge() {
 
 /* ---------- デモ（タイトルで25秒なにもしないと CPU 同士の対戦） ---------- */
 let lastInput = performance.now(), demoLoading = false;
+/* 起動直後はデモを流し続ける（アトラクト）。ボタンを押したらタイトルへ。音（BGM）はこの1押しから（2026-12-02） */
+let ATTRACT = document.body.classList.contains('attract'), attractEndT = 0;
+const helloOpen = () => { const h = $('hello'); return !!(h && h.classList.contains('on')); };
+function endAttract() { ATTRACT = false; attractEndT = performance.now(); document.body.classList.remove('attract'); SCREENS.title(); bgmKick(); }
+addEventListener('click', e => { if (performance.now() - attractEndT < 450) { e.preventDefault(); e.stopPropagation(); } }, true); // 押した指の下のボタンを誤って押さない
 async function startDemo() {
   if (!ENT.p1 || !ENT.p2 || demoLoading) return; demoLoading = true; const tok = lastInput = performance.now();
   const [e1, e2] = await Promise.all([freshEntry(ENT.p1), stageEntry(LADDER[(Math.random() * 5) | 0])]).finally(() => demoLoading = false);
-  if (game.mode !== 'title' || lastInput !== tok) return; // 読み込み中に触られたら中止
+  if (game.mode !== 'title' || (!ATTRACT && lastInput !== tok)) return; // 読み込み中に触られたら中止
   screen('play'); startMatch(e1, e2); game.demo = true; game.ai1 = { t: 20, hold: {}, q: [] }; document.body.classList.add('demo');
 }
 function anyInput(e) {
   lastInput = performance.now();
+  if (ATTRACT) { if (helloOpen()) return; e.preventDefault(); e.stopPropagation(); endAttract(); return; }
   if (game.demo) { e.preventDefault(); e.stopPropagation(); SCREENS.title(); return; }
   if (e.type === 'keydown') {
     if (game.mode === 'cont' && !e.repeat) { e.preventDefault(); doContinue(); }
@@ -145,10 +151,10 @@ addEventListener('keydown', anyInput, true); addEventListener('pointerdown', any
 addEventListener('pointermove', () => lastInput = performance.now(), { passive: true });
 let padStart = false, padStart0 = false;
 setInterval(() => {
-  if (game.mode === 'title' && !document.querySelector('.ov.on:not(#ov-title)') && performance.now() - lastInput > 25000) startDemo();
+  if (ATTRACT ? game.mode === 'title' : game.mode === 'title' && !document.querySelector('.ov.on:not(#ov-title)') && performance.now() - lastInput > 25000) startDemo();
   let pads = []; try { pads = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean); } catch (e) { }
   const st = pads[1] && pads[1].buttons[9] && pads[1].buttons[9].pressed, any = pads.some(p => p.buttons.some(b => b.pressed));
-  if (any) { lastInput = performance.now(); if (game.demo) SCREENS.title(); else if (game.mode === 'cont') doContinue(); }
+  if (any) { lastInput = performance.now(); if (ATTRACT) { if (!helloOpen()) endAttract(); } else if (game.demo) SCREENS.title(); else if (game.mode === 'cont') doContinue(); }
   if (st && !padStart) challenge(); padStart = st;
   const st0 = pads[0] && pads[0].buttons[9] && pads[0].buttons[9].pressed; if (st0 && !padStart0) { if (pauseOpen()) closePause(); else openPause(); } padStart0 = st0; // 1台目の START でポーズ
   $('score').innerHTML = ARCADE && !ARCADE.challenge ? '<span>1P</span> ' + pad7(ARCADE.score) + '　<span>HI</span> ' + pad7(Math.max(hiScore(), ARCADE.score)) + '<small>CREDIT ' + (ARCADE.cont + 1) + '</small>' : ARCADE ? '<span>CHALLENGER</span>' : '';

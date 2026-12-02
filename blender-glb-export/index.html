@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GLB書き出しツール</title>
+<style>
+  :root{--bg:#141518;--panel:#1c1e22;--line:#2c2f35;--fg:#d8dade;--dim:#8a8f98;--acc:#7aa7ff;--ok:#6fcf8a;--warn:#ff6b5b;--note:#e8b85a}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.75 -apple-system,"Hiragino Sans",sans-serif}
+  main{max-width:760px;margin:0 auto;padding:28px 16px 64px}
+  a{color:var(--acc)}
+  .back{font-size:13px;color:var(--dim);text-decoration:none}
+  h1{font-size:24px;margin:12px 0 4px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .mac{font-size:13px;font-weight:700;background:#2f4a7a;color:#fff;border-radius:999px;padding:2px 12px}
+  .lead{color:var(--dim);margin:0 0 20px}
+  h2{font-size:16px;margin:32px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+  .dl{display:block;text-align:center;background:#2f6a45;color:#fff;text-decoration:none;font-weight:700;font-size:17px;border-radius:8px;padding:14px;margin:18px 0 6px}
+  .dl:hover{background:#38804f}
+  .sub{font-size:13px;color:var(--dim);text-align:center;margin:0}
+  ol,ul{padding-left:1.4em}
+  li{margin:4px 0}
+  .box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:12px 0}
+  .tut{border-color:#4d70b0}
+  code,kbd{font:13px ui-monospace,Menlo,monospace;background:#262930;border-radius:4px;padding:1px 5px}
+  pre{background:#0c0d0f;border:1px solid var(--line);border-radius:6px;padding:10px 12px;overflow-x:auto;font:13px/1.5 ui-monospace,Menlo,monospace}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+  th{color:var(--dim);font-weight:600;white-space:nowrap}
+  .e{color:var(--warn)} .w{color:var(--note)} .i{color:var(--acc)}
+  .small{font-size:13px;color:var(--dim)}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="../">← 一覧へ</a>
+<h1>GLB書き出しツール <span class="mac">Mac用</span></h1>
+<p class="lead">Blender のアドオン。ボタン1つで、名前の確認・大きさと向きの統一・GLB書き出し・確認用の回転サムネイルまでを毎回同じ決まりで行います。</p>
+
+<a class="dl" href="glb_export_tool.py" download>glb_export_tool.py をダウンロード</a>
+<p class="sub">Mac の Blender 4.2 以上（5.3 で確認）　・　1ファイル（約80KB）</p>
+
+<div class="box tut">
+  <b>はじめての人へ</b>：入れたあと、サイドバーの「GLB書き出し」タブのいちばん上にある<b>「チュートリアルモード」</b>にチェックを入れてください。8つの手順を1つずつ案内し、各設定とことばの意味を説明します。練習用のモデルも置けます。
+</div>
+
+<h2>入れ方（最初に1回だけ）</h2>
+<ol>
+  <li>上のボタンで <code>glb_export_tool.py</code> をダウンロードする（「ダウンロード」フォルダに入ります）。</li>
+  <li>Blender を開き、上のメニューの <b>編集 → プリファレンス → アドオン</b>。</li>
+  <li>右上の <b>∨</b> → <b>ディスクからインストール…</b> → ダウンロードしたファイルを選ぶ。</li>
+  <li>一覧の「GLB書き出しツール」にチェックが入っていれば完了。</li>
+  <li>3Dビューで <kbd>N</kbd> キーを押すと、右のサイドバーに<b>「GLB書き出し」</b>タブが出ます。</li>
+</ol>
+
+<h2>毎回の使い方</h2>
+<ol>
+  <li>.blend を保存する（書き出したファイルは .blend の隣の <code>export</code> フォルダに入ります）。</li>
+  <li>「規格」を選ぶ：服・小物などは「一般」、スペアボディ・傀儡で動かす体は「スペアボディの体」。</li>
+  <li>「書き出すもの」を選ぶ（迷ったら「見えているもの全部」）。</li>
+  <li><b>「チェックして書き出す」</b>を押す。</li>
+  <li>下の「結果」を見る：<span class="e">エラー</span>は書き出しません（直し方が出ます）／<span class="w">注意</span>は書き出すが直すとよい所／<span class="i">情報</span>はツールが自動で直したこと。</li>
+</ol>
+<p class="small">元の .blend の中身は変えません（複製で作業して、終わったら消します）。</p>
+
+<h2>できること</h2>
+<table>
+  <tr><th>名前の確認</th><td>骨・オブジェクト・材質・シェイプキー・ファイル名。<code>.001</code> の番号の残り、<code>Cube</code> など作ったときの名前、three.js で名前が変わる記号、左右の付け方（<code>_l</code> / <code>_r</code>）。</td></tr>
+  <tr><th>大きさと向き</th><td>単位をメートルに。正面を −Y（three.js では +Z）にそろえる（名前の左右から自動判定）。回転・拡大を形に入れ、足元を原点に。</td></tr>
+  <tr><th>書き出し</th><td>GLB の設定は毎回同じ。立ち姿・シェイプキー 0 で書き出し、モディファイアは適用。</td></tr>
+  <tr><th>回転サムネイル</th><td>書き出した GLB を読み直して、8方向から撮った一覧画像と正面の画像（希望すれば回転動画も）。読み直した大きさが同じかも確かめる。</td></tr>
+  <tr><th>レポート</th><td>高さ・頂点数・骨の数・チェック結果を <code>名前_report.txt</code> に。</td></tr>
+  <tr><th>体の規格</th><td>「スペアボディの体」では、骨59本の名前と親子・身長・寝ていないか・左右も確かめる。</td></tr>
+</table>
+
+<h2>まとめて書き出す（ターミナル）</h2>
+<p>画面を開かずに、たくさんの .blend を一度に書き出せます。</p>
+<pre>/Applications/Blender.app/Contents/MacOS/Blender -b モデル.blend --python glb_export_tool.py -- --out export</pre>
+<p class="small">主なオプション：<code>--preset spare_body</code>、<code>--height 1.6</code>、<code>--no-thumbs</code>、<code>--video</code>、<code>--check-only</code>。<code>--help</code> で一覧。エラーがあると終了コード 1。</p>
+
+<h2>気をつけること</h2>
+<ul>
+  <li>Mac 用です。Windows でも Blender の中では動くはずですが、確かめていません。</li>
+  <li>空のオブジェクト（Empty）は位置だけ残し、回転・拡大は捨てます。</li>
+  <li>文字・メタボールはメッシュに変換してから書き出してください。</li>
+  <li>シェイプキーがあるメッシュのモディファイアは適用できません（シェイプキーを作る前に適用）。</li>
+</ul>
+
+<p class="small">詳しい説明：<a href="README.md">README.md</a>　／　自動テスト：<a href="test_tool.py">test_tool.py</a></p>
+</main>
+</body>
+</html>
