@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>考える算数</title>
+<link rel="stylesheet" href="learning.css">
 <style>
 :root{--bg:#faf8f3;--card:#fff;--ink:#23262b;--sub:#6a6f78;--line:#e4e0d6;--acc:#2f6f5e;--accbg:#e3f1ec;--ok:#2f7d4f;--ng:#b3412f;--ngbg:#fbebe7;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -133,6 +134,7 @@ body.kplaying #side,body.kplaying #head,body.kplaying #hab,body.kplaying #cheer,
 </aside>
 <section id="work">
 <div class="cheer" id="cheer" aria-live="polite" style="display:none"></div>
+<details class="card" id="learningRecommendations"><summary>次に確かめること</summary></details>
 <details class="card" id="hab" style="padding:12px 16px"></details>
 <div class="card" id="qcard">
   <div class="meta"><span id="mname"></span><span><select id="lvs" aria-label="レベル"><option value="1">Lv1 中1</option><option value="2">Lv2 中2</option><option value="3">Lv3 中3</option></select> <span id="mstat"></span></span></div>
@@ -157,9 +159,11 @@ body.kplaying #side,body.kplaying #head,body.kplaying #hab,body.kplaying #cheer,
 <p class="lead" id="imMsg" style="font-size:12px;margin-top:6px">記録はこの端末のブラウザにだけ保存されます。端末を変えるときは「書き出す」でできたファイルを、新しい端末で「読み込む」してください。</p>
 </footer>
 </main>
+<script src="learning-data.js"></script>
 <script src="gen.js"></script>
 <script src="lesson.js"></script>
 <script src="engine.js"></script>
+<script src="learning.js"></script>
 <script>
 let S={};try{S=JSON.parse(localStorage.getItem("sansu3")||"{}")}catch(e){}
 MODS.forEach(m=>{S[m[0]]=S[m[0]]||{L:1,st:0,n:0}});
@@ -176,7 +180,7 @@ function rec(p,k,L,ok,hinted){const key=pkey(k,L,p.q),e=W[key]||(W[key]={k,L,ex:
 const weakList=t=>Object.entries(W).filter(([k,e])=>isWeak(e)&&MODS.find(m=>m[0]===e.k)[4]===t).map(([k,e])=>({...e,key:k})).sort((a,b)=>b.s-a.s);
 function wkBadge(){const b=document.getElementById("mW");if(b)b.textContent="苦手克服"+(weakList(TIER).length?"("+weakList(TIER).length+")":"")}
 const LVN={小:["(小1〜3の内容)","(小4の内容)","(小5〜6の内容)"],中:["(中1の内容)","(中2の内容)","(中3の内容)"]};
-let TIER=(()=>{try{return localStorage.getItem("sansu_tier")==="小"?"小":"中"}catch(e){return"中"}})(),cur=MODS.find(m=>m[4]===TIER)[0],P=null,done=false;
+let TIER=(()=>{try{return localStorage.getItem("sansu_tier")==="小"?"小":"中"}catch(e){return"中"}})(),cur=MODS.find(m=>m[4]===TIER)[0],P=null,done=false,LPLevel=1,LAnswerStatus="unanswered",LLessonSeen=false;
 const $=i=>document.getElementById(i);
 function save(){try{localStorage.setItem("sansu3",JSON.stringify(S))}catch(e){}}
 function drawMods(){$("tS").className=TIER==="小"?"p":"s";$("tM").className=TIER==="中"?"p":"s";$("mods").innerHTML=MODS.filter(m=>m[4]===TIER).map(m=>`<button class="mod ${m[0]===cur?"on":""}" data-k="${m[0]}"><b>${m[1]}</b><span>${m[2]}</span><br><span class="lv">Lv${S[m[0]].L} ${starStr(starOf(skId(m[0],S[m[0]].L)))} ・ 正解 ${S[m[0]].n}/${S[m[0]].t||0}問</span></button>`).join("");
@@ -184,15 +188,15 @@ function drawMods(){$("tS").className=TIER==="小"?"p":"s";$("tM").className=TIE
 function stat(){wkBadge();const s=S[cur];const um=MODS.find(m=>m[0]===cur);$("use").innerHTML="<h3>📌 これが活きる場面</h3><ul>"+um[3].map(x=>"<li>"+x+"</li>").join("")+"</ul>";$("mname").textContent=(RM?"【復習】":"")+um[4]+"学生 ・ "+um[1];[...$("lvs").options].forEach((o,i)=>o.textContent="Lv"+(i+1)+" "+LVN[um[4]][i]);$("rv").textContent="まちがえた問題を復習("+REV.length+")";$("rv").disabled=!REV.length&&!RM;$("lvs").value=s.L;$("mstat").textContent=`${starStr(starOf(skId(cur,s.L)))} ・ 連続正解 ${s.st}/3`;$("bar").style.width=(s.st/3*100)+"%"}
 let REV=[],RM=false;try{REV=JSON.parse(localStorage.getItem("sansu_rev3")||"[]")}catch(e){}
 function saveRev(){try{localStorage.setItem("sansu_rev3",JSON.stringify(REV))}catch(e){}}
-function addRev(){if(!REV.some(r=>r.q===P.q))REV.push({q:P.q,a:P.a,s:P.s,h:P.h,e:P.e,p:P.p,k:cur});REV=REV.slice(-10)}
-let LQ='';function next(){if(RM&&!REV.length)RM=false;if(RM){P=REV[0];if(P.k!==cur){cur=P.k;TIER=MODS.find(m=>m[0]===cur)[4];drawMods();loadLesson()}}else{P=G[cur](S[cur].L);for(let t=0;t<6&&P.q===LQ;t++)P=G[cur](S[cur].L);LQ=P.q}done=false;HU=false;$("q").textContent=P.q;$("in").value="";$("in").disabled=false;$("fb").className="fb";$("qt").style.display="none";$("hint").style.display="none";$("nx").style.display="none";$("go").style.display="";$("dk").style.display="";resetLes();$("lk").style.display=P.p&&BLD[P.p.t]?"":"none";stat();if(matchMedia("(pointer:fine)").matches)$("in").focus()}
+function addRev(){if(!REV.some(r=>r.q===P.q))REV.push({...P,k:cur,L:LPLevel});REV=REV.slice(-10)}
+let LQ='';function next(){if(RM&&!REV.length)RM=false;if(RM){P=REV[0];if(P.k!==cur){cur=P.k;TIER=MODS.find(m=>m[0]===cur)[4];drawMods();loadLesson()}}else{P=G[cur](S[cur].L);for(let t=0;t<6&&P.q===LQ;t++)P=G[cur](S[cur].L);LQ=P.q}done=false;HU=false;LLessonSeen=false;LPLevel=P.L||S[cur].L;LAnswerStatus="unanswered";$("q").textContent=P.q;$("in").value="";$("in").disabled=false;$("fb").className="fb";$("qt").style.display="none";$("hint").style.display="none";$("nx").style.display="none";$("go").style.display="";$("dk").style.display="";resetLes();$("lk").style.display=P.p&&BLD[P.p.t]?"":"none";stat();learningSingle();if(matchMedia("(pointer:fine)").matches)$("in").focus()}
 function check(){if(done)return;const v=$("in").value.trim().replace(/[０-９．／－−]/g,c=>({"．":".","／":"/","－":"-","−":"-"})[c]||String.fromCharCode(c.charCodeAt(0)-65248));if(v==="")return;
  const pv=s=>{const m=s.match(/^(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)$/);if(m)return m[1]/m[2];return/^-?(\d+\.?\d*|\.\d+)$/.test(s)?Number(s):NaN};
-if(isNaN(pv(v))){$("fb").className="fb ng";$("fb").textContent="数字(分数は 3/4 の形)で入力してね。";return}const s=S[cur],ok=Math.abs(pv(v)-P.a)<1e-6;done=true;rec(P,cur,s.L,ok,HU);if(!HU&&!RM)recordAnswer(skId(cur,s.L),ok,null,typeKeyOf(skId(cur,s.L),P.q));s.t=(s.t||0)+1;if(ok){if(RM)REV.shift()}else{if(RM)REV.push(REV.shift());else addRev()}saveRev();touchDay();
+if(isNaN(pv(v))){$("fb").className="fb ng";$("fb").textContent="数字(分数は 3/4 の形)で入力してね。";return}const s=S[cur],ok=Math.abs(pv(v)-P.a)<1e-6;done=true;LAnswerStatus="answered";rec(P,cur,s.L,ok,HU);if(!HU&&!RM)recordAnswer(skId(cur,s.L),ok,null,typeKeyOf(skId(cur,s.L),P.q));s.t=(s.t||0)+1;if(ok){if(RM)REV.shift()}else{if(RM)REV.push(REV.shift());else addRev()}saveRev();touchDay();
  if(ok){s.n++;s.st++;let msg="正解! 🎉\n考え方: "+P.e+"\n\n"+cm(1)+encl("ok");const sid=skId(cur,s.L);if(s.st>=3&&s.L<3&&starOf(sid)>=2){s.L++;s.st=0;msg+="\n\nレベルアップ! レベル"+s.L+"に進むよ。"}else if(s.st>=3&&s.L<3){s.st=0;msg+="\n\n3問連続正解! このレベルの★が2つになると、次のレベルに進めます(いま"+starStr(starOf(sid))+"・"+kNeed(sid)+")。"}else if(s.st>=3){s.st=0;msg+="\n\n最高レベルを3問連続クリア。すごい!"}
   $("fb").className="fb ok";$("fb").textContent=msg;{const lu=msg.includes("レベルアップ");sfx(lu?"level":"ok");fx(lu?44:14,$("fb"));pulse($("fb"));if(lu)toast("🎉 レベルアップ!")}if(s.n%4===0||msg.includes("レベルアップ"))showQuote()}
  else{s.st=0;sfx("soft");useProb();$("fb").className="fb ng";$("fb").textContent=`おしい。答えは ${P.s||P.a}。\n考え方: ${P.e}\n\nどこで考えがずれたか、見くらべてみよう。下の「先生のミニ授業」で、しくみを動きで確認できますよ。\n\n${cm(0)}${encl("ng")}`}
- save();stat();drawMods();$("in").disabled=true;$("go").style.display="none";$("nx").style.display=""}
+ save();stat();drawMods();$("in").disabled=true;$("go").style.display="none";$("nx").style.display="";learningSingle(true)}
 $("go").onclick=check;$("nx").onclick=next;
 function dstr(o){return new Date(Date.now()-o*864e5).toLocaleDateString("sv-SE")}
 let DY={last:"",days:0,today:0};try{DY=JSON.parse(localStorage.getItem("sansu_day")||"")||DY}catch(e){}
@@ -215,16 +219,16 @@ function touchDay(){const t=dstr(0),q=[];
  try{localStorage.setItem("sansu_day",JSON.stringify(DY))}catch(e){}saveHB();showDay();
  if(typeof renderHab==="function"){renderHab();renderCheer()}q.forEach(m=>{toast(m);if(m[0]==="🎯"){sfx("level");fx(36,$("hab"))}else if(m[0]==="🏅")sfx("jingle")})}
 $("lvs").onchange=e=>{S[cur].L=+e.target.value;S[cur].st=0;save();drawMods();next()};
-$("lk").onclick=()=>useProb();
+$("lk").onclick=()=>{LLessonSeen=true;useProb();learningSingle(true)};
 function setTier(t){TIER=t;RM=false;cur=MODS.find(m=>m[4]===t)[0];try{localStorage.setItem("sansu_tier",t)}catch(e){}drawMods();if(DK){MODE==="E"?kPick():kHome();return}if(DM){drillSetup();return}next();loadLesson()}
 $("tS").onclick=()=>setTier("小");$("tM").onclick=()=>setTier("中");
 $("rv").onclick=()=>{if(REV.length){if(DM)setMode("L");RM=true;next()}};
-document.onkeydown=e=>{if(DM)return;if(e.key==="Enter"&&e.target.tagName!=="BUTTON"){done?next():check()}};
-$("dk").onclick=()=>{if(done)return;done=true;rec(P,cur,S[cur].L,false,false);if(!RM)recordAnswer(skId(cur,S[cur].L),false,null,typeKeyOf(skId(cur,S[cur].L),P.q));sfx("soft");if(RM)REV.push(REV.shift());else addRev();saveRev();touchDay();useProb();$("fb").className="fb ok";$("fb").textContent=`答えは ${P.s||P.a}。\n考え方: ${P.e}\n\nわからなくても大丈夫。しくみが見えたら、つぎで試そう。${encl("ng")}`;$("in").disabled=true;$("go").style.display="none";$("dk").style.display="none";$("nx").style.display=""};
-$("hb").onclick=()=>{HU=true;$("hint").textContent="ヒント: "+P.h;$("hint").style.display="block"};
+document.onkeydown=e=>{if(DM||e.target.closest("dialog"))return;if(e.key==="Enter"&&e.target.tagName!=="BUTTON"){done?next():check()}};
+$("dk").onclick=()=>{if(done)return;done=true;LAnswerStatus="passed";rec(P,cur,S[cur].L,false,false);if(!RM)recordAnswer(skId(cur,S[cur].L),false,null,typeKeyOf(skId(cur,S[cur].L),P.q));sfx("soft");if(RM)REV.push(REV.shift());else addRev();saveRev();touchDay();useProb();$("fb").className="fb ok";$("fb").textContent=`答えは ${P.s||P.a}。\n考え方: ${P.e}\n\nわからなくても大丈夫。しくみが見えたら、つぎで試そう。${encl("ng")}`;$("in").disabled=true;$("go").style.display="none";$("dk").style.display="none";$("nx").style.display="";learningSingle(true)};
+$("hb").onclick=()=>{HU=true;$("hint").textContent="ヒント: "+P.h;$("hint").style.display="block";learningSingle(true)};
 const DEF={...LES};
 function cm(g){const T=TC[cur],a=g?['その調子ですよ。','よく考えましたね。','筋道が通っています。','いい考え方です。']:['大丈夫、まちがいは発見の入口です。','惜しい。しくみを一緒に見てみましょう。','考えの道筋を、もう一度たどってみましょう。'];return T.n+'先生: 「'+a[Math.floor(Math.random()*a.length)]+'」'}
-let RC=0;$('rs').onclick=()=>{if(!RC){RC=1;$('rs').textContent='もう一度押すと、記録がすべて消えます';setTimeout(()=>{RC=0;$('rs').textContent='学習記録をリセット'},4000);return}RC=0;S={};MODS.forEach(m=>{S[m[0]]={L:1,st:0,n:0}});REV=[];RM=false;W={};saveW();CK={};try{localStorage.setItem('sansu.check','{}')}catch(e){}AP={done:{}};apSave();DB={};try{localStorage.setItem('sansu.drillBest','{}')}catch(e){}DY={last:'',days:0,today:0};HB={goal:HB.goal,best:0,fr:0,log:{},gd:{},daily:{},ttl:-1};saveHB();save();saveRev();try{localStorage.setItem('sansu_day',JSON.stringify(DY))}catch(e){}$('rs').textContent='学習記録をリセット';drawMods();next();loadLesson();showDay();V4={...v4blank(),opt:V4.opt};if(typeof bnInit==="function"){bnInit();bnApply()}v4save();renderHab();CH.key="";renderCheer();if(DK)kHome();else if(DM)drillSetup()};
+let RC=0;$('rs').onclick=()=>{if(!RC){RC=1;$('rs').textContent='もう一度押すと、記録がすべて消えます';setTimeout(()=>{RC=0;$('rs').textContent='学習記録をリセット'},4000);return}RC=0;LearningUI.close();LearningStore.reset();S={};MODS.forEach(m=>{S[m[0]]={L:1,st:0,n:0}});REV=[];RM=false;W={};saveW();CK={};try{localStorage.setItem('sansu.check','{}')}catch(e){}AP={done:{}};apSave();DB={};try{localStorage.setItem('sansu.drillBest','{}')}catch(e){}DY={last:'',days:0,today:0};HB={goal:HB.goal,best:0,fr:0,log:{},gd:{},daily:{},ttl:-1};saveHB();save();saveRev();try{localStorage.setItem('sansu_day',JSON.stringify(DY))}catch(e){}$('rs').textContent='学習記録をリセット';drawMods();next();loadLesson();showDay();V4={...v4blank(),opt:V4.opt};if(typeof bnInit==="function"){bnInit();bnApply()}v4save();renderHab();CH.key="";renderCheer();if(DK)kHome();else if(DM)drillSetup()};
 function useProb(){const p=P&&P.p;if(!p||!BLD[p.t])return;LES[cur]=BLD[p.t](p);loadLesson()}
 function resetLes(){if(LES[cur]!==DEF[cur]){LES[cur]=DEF[cur];loadLesson()}}
 let LI=0,E={};
@@ -243,8 +247,8 @@ const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 const dKey=()=>[TIER,DSC,DSC==="one"?cur:"",DLV,DCNT].join("|");
 const fmt=sec=>Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0");
 function dParse(v){v=v.trim().replace(/[０-９．／－−]/g,c=>({"．":".","／":"/","－":"-","−":"-"})[c]||String.fromCharCode(c.charCodeAt(0)-65248));const m=v.match(/^(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)$/);if(m)return m[1]/m[2];return/^-?(\d+\.?\d*|\.\d+)$/.test(v)?Number(v):NaN}
-function dStop(){if(DR&&DR.timer){clearInterval(DR.timer);DR.timer=null}apStop()}
-function setMode(m){dStop();if(typeof kStop==="function")kStop();MODE=m;const J="LCAWD".includes(m);$("mK").className=m==="K"?"p":"s";$("mE").className=m==="E"?"p":"s";$("mJ").className=J?"p":"s";$("jmodes").style.display=J?"":"none";const d=m!=="L";DM=d;DK=m==="K"||m==="E";DW=m==="W";DC=m==="C";DA=m==="A";$("mC").className=m==="C"?"p":"s";$("mA").className=m==="A"?"p":"s";$("mL").className=m==="L"?"p":"s";$("mD").className=m==="D"?"p":"s";$("mW").className=m==="W"?"p":"s";$("qcard").style.display=$("les").style.display=$("use").style.display=d?"none":"";$("drill").style.display=d&&!DK?"":"none";$("keiko").style.display=DK?"":"none";document.body.classList.toggle("kmode",DK);if(DK){m==="E"?kPick():kHome();return}if(d)drillSetup();else{RM=false;next();loadLesson()}}
+function dStop(){document.body.classList.remove("learning-timed");if(DR&&DR.timer){clearInterval(DR.timer);DR.timer=null}apStop()}
+function setMode(m){LearningUI.close();dStop();if(typeof kStop==="function")kStop();MODE=m;const J="LCAWD".includes(m);$("mK").className=m==="K"?"p":"s";$("mE").className=m==="E"?"p":"s";$("mJ").className=J?"p":"s";$("jmodes").style.display=J?"":"none";const d=m!=="L";DM=d;DK=m==="K"||m==="E";DW=m==="W";DC=m==="C";DA=m==="A";$("mC").className=m==="C"?"p":"s";$("mA").className=m==="A"?"p":"s";$("mL").className=m==="L"?"p":"s";$("mD").className=m==="D"?"p":"s";$("mW").className=m==="W"?"p":"s";$("qcard").style.display=$("les").style.display=$("use").style.display=d?"none":"";$("drill").style.display=d&&!DK?"":"none";$("keiko").style.display=DK?"":"none";document.body.classList.toggle("kmode",DK);if(DK){m==="E"?kPick():kHome();return}if(d)drillSetup();else{RM=false;next();loadLesson()}}
 function drillSetup(){dStop();DR=null;DLV=S[cur].L;DA?drawApp():DC?drawCheck():DW?drawWeak():drawSetup()}
 function drawSetup(){const um=MODS.find(m=>m[0]===cur),lv=LVN[um[4]],b=DB[dKey()];
  $("drill").innerHTML=`<div class="meta"><span>ドリルモード</span><span>${um[4]}学生</span></div><div class="lt">まとめて解いて、最後に採点</div>
@@ -270,7 +274,7 @@ function weakStart(){dStop();const ws=weakList(TIER);if(!ws.length)return;const 
 function drillStart(){dStop();const mods=DSC==="one"?[cur]:MODS.filter(m=>m[4]===TIER).map(m=>m[0]),list=[],seen=new Set();
  for(let g=0;list.length<DCNT&&g<DCNT*30;g++){const k=mods[DSC==="one"?0:R(0,mods.length-1)],p=G[k](DLV);if(seen.has(p.q))continue;seen.add(p.q);list.push({...p,k,L:DLV})}
  DR={list,i:0,ok:0,res:[],t0:Date.now(),timer:null,short:list.length<DCNT};drawQ();DR.timer=setInterval(()=>{const e=$("dT");if(e)e.textContent="⏱ "+fmt(Math.round((Date.now()-DR.t0)/1000))},1000)}
-function drawQ(){const p=DR.list[DR.i],n=DR.list.length,um=MODS.find(m=>m[0]===p.k);
+function drawQ(){document.body.classList.add("learning-timed");const p=DR.list[DR.i],n=DR.list.length,um=MODS.find(m=>m[0]===p.k);
  $("drill").innerHTML=`<div class="meta"><span>${esc(um[1])}</span><span><span id="dT">⏱ ${fmt(Math.round((Date.now()-DR.t0)/1000))}</span> ・ ${DR.i+1} / ${n}</span></div><div class="bar"><i style="width:${DR.i/n*100}%"></i></div>
 <div class="q">${esc(p.q)}</div><div class="row"><input id="dIn" type="text" autocomplete="off" placeholder="答え(分数は 3/4 の形)"><button class="p" id="dAns">答える</button></div>
 <div class="row" style="margin-top:8px">${DR.weak?'<button class="s" id="dHb">ヒント</button>':""}<button class="s" id="dPass">パス</button><button class="s" id="dQuit" style="margin-left:auto">やめる</button></div><div class="hint" id="dHint"></div><div class="fb ng" id="dFb" aria-live="polite"></div>`;
@@ -286,13 +290,14 @@ function wkSummary(){const cured=DR.wk0.filter(k=>W[k]&&!isWeak(W[k])),still=wea
  return (cured.length?`<div class="dw cu"><b style="color:var(--ok)">🎉 克服した型 ${cured.length}個</b>\n${cured.map(k=>esc(W[k].ex)).join("\n")}</div>`:"")+(still.length?`<p style="font-size:14px;color:var(--sub);margin:10px 0 0">まだ苦手な型: ${still.length}個。続けて練習しましょう。</p>`:`<p style="font-size:14px;color:var(--ok);margin:10px 0 0">${TIER}学生の苦手な型は、いまのところありません!</p>`)}
 function drillEnd(){dStop();const n=DR.list.length,sec=Math.round((Date.now()-DR.t0)/1000),key=dKey(),old=DB[key];
  let isBest=false;if(!DR.weak&&(!old||DR.ok>old.ok||(DR.ok===old.ok&&sec<old.sec))){DB[key]={ok:DR.ok,n,sec};isBest=true;try{localStorage.setItem("sansu.drillBest",JSON.stringify(DB))}catch(e){}}
- const wr=DR.res.filter(r=>!r.ok);wr.forEach(r=>{const p=r.p;if(!REV.some(x=>x.q===p.q))REV.push({q:p.q,a:p.a,s:p.s,h:p.h,e:p.e,p:p.p,k:p.k})});REV=REV.slice(-10);saveRev();stat();drawMods();
+ const wr=DR.res.filter(r=>!r.ok);wr.forEach(r=>{const p=r.p;if(!REV.some(x=>x.q===p.q))REV.push({...p})});REV=REV.slice(-10);saveRev();stat();drawMods();
  const pct=Math.round(DR.ok/n*100),msg=encR(pct);
  $("drill").innerHTML=`<div class="meta"><span>結果</span><span>${n}問</span></div><div class="dres"><div class="big">${DR.ok} / ${n}</div>正答率 ${pct}% ・ タイム ${fmt(sec)}${isBest?" ・ 🏆 自己ベスト更新":""}<br>${msg}${DR.short?`<br><small style="color:var(--sub)">※この設定は出題の種類が少ないため、${n}問でした。</small>`:""}</div>
 ${wr.length?`<div class="lt">まちがえた問題(${wr.length})</div>`+wr.map(r=>`<div class="dw"><b>${esc(r.p.q)}</b>\nあなたの答え: ${r.pass?"パス":esc(r.v)} ／ 答え: ${esc(r.p.s||r.p.a)}\n考え方: ${esc(r.p.e)}</div>`).join(""):""}
 ${DR.weak?wkSummary():""}
 <div class="row" style="margin-top:14px"><button class="p" id="dAg" style="flex:1">${DR.weak?"もう一度(苦手を再抽出)":"もう一度"}</button><button class="s" id="dBk" style="flex:1">設定にもどる</button></div>
 ${wr.length?`<div class="row" style="margin-top:8px"><button class="s" id="dRv" style="flex:1">学習モードで復習する</button></div>`:""}`;
+ LearningUI.rows("drill",DR.res.map(r=>({p:r.p,k:r.p.k,L:r.p.L,answer:r.v,status:r.pass?"passed":"answered",revealed:true,hints:r.p.hu?[r.p.h]:[]})));
  $("dAg").onclick=DR.weak?weakStart:drillStart;$("dBk").onclick=DR.weak?drawWeak:drawSetup;
  {const cu=DR.weak?DR.wk0.filter(k=>W[k]&&!isWeak(W[k])).length:0;if(cu||pct===100){sfx("fan");fx(48,$("drill"));toast(cu?"🌟 苦手を克服!":"💯 全問正解!")}else sfx(pct>=50?"jingle":"soft")}if($("dRv"))$("dRv").onclick=()=>{setMode("L");if(REV.length){RM=true;next()}}}
 
@@ -309,7 +314,7 @@ function drawCheck(){const um=MODS.find(m=>m[0]===cur),mods=MODS.filter(m=>m[4]=
 function checkStart(){let list;const sh=a=>a.sort(()=>Math.random()-.5);
  if(CSC==="one")list=sh(CQ[cur].map(q=>({k:cur,q})));else list=sh(MODS.filter(m=>m[4]===TIER).map(m=>m[0])).slice(0,5).map(k=>({k,q:CQ[k][R(0,CQ[k].length-1)]}));
  CS={list,i:0,sc:[],bad:0,shown:false,ch:[]};drawCQ()}
-function drawCQ(){const it=CS.list[CS.i],q=it.q,um=MODS.find(m=>m[0]===it.k),n=CS.list.length;CS.bad=0;CS.shown=false;
+function drawCQ(){const it=CS.list[CS.i],q=it.q,um=MODS.find(m=>m[0]===it.k),n=CS.list.length;CS.bad=0;CS.shown=false;it.answers=[];it.passed=false;
  CS.ch=[{t:q[1],ok:true},{t:q[2],ok:false},{t:q[3],ok:false}];CS.ch.sort(()=>Math.random()-.5);
  $("drill").innerHTML=`<div class="meta"><span>${esc(um[1])}</span><span>${CS.i+1} / ${n}</span></div><div class="bar"><i style="width:${CS.i/n*100}%"></i></div>
 <div class="q" style="min-height:0;font-size:20px">${esc(q[0])}</div>
@@ -318,14 +323,14 @@ function drawCQ(){const it=CS.list[CS.i],q=it.q,um=MODS.find(m=>m[0]===it.k),n=C
 <div class="fb" id="cFb" aria-live="polite"></div><button class="p" id="cNx" style="display:none;margin-top:10px;width:100%">${CS.i+1>=n?"結果を見る":"つぎへ"}</button>`;
  document.querySelectorAll(".cc").forEach(b=>b.onclick=()=>cPick(+b.dataset.j,b));
  $("cDk").onclick=()=>{if(!CS.shown)cReveal(0,false)};$("cQuit").onclick=()=>{if(confirm("チェックをやめますか?"))drillSetup()};
- $("cNx").onclick=()=>{CS.i++;CS.i>=n?checkEnd():drawCQ()}}
-function cPick(j,b){if(CS.shown)return;const c=CS.ch[j];
+ $("cNx").onclick=()=>{CS.i++;CS.i>=n?checkEnd():drawCQ()};learningCheck()}
+function cPick(j,b){if(CS.shown)return;const c=CS.ch[j];CS.list[CS.i].answers.push(c.t);
  if(c.ok)cReveal(CS.bad===0?2:1,true);
- else{CS.bad++;sfx("soft");b.disabled=true;b.style.opacity=".45";$("cFb").style.display="block";$("cFb").style.background="var(--accbg)";$("cFb").style.color="var(--ink)";$("cFb").textContent="おしい!その考え方も、よく出てくるものです。ほかの選択肢も見てみよう。迷ったら「自信がない・答えを見る」でも大丈夫です。"}}
-function cReveal(sc,ok){CS.shown=true;CS.sc.push(sc);sfx(ok?"ok":"soft");if(ok)fx(sc===2?16:8,$("cFb"));const it=CS.list[CS.i];
+ else{CS.bad++;sfx("soft");b.disabled=true;b.style.opacity=".45";$("cFb").style.display="block";$("cFb").style.background="var(--accbg)";$("cFb").style.color="var(--ink)";$("cFb").textContent="おしい!その考え方も、よく出てくるものです。ほかの選択肢も見てみよう。迷ったら「自信がない・答えを見る」でも大丈夫です。";learningCheck()}}
+function cReveal(sc,ok){if(!ok)CS.list[CS.i].passed=true;CS.shown=true;CS.sc.push(sc);sfx(ok?"ok":"soft");if(ok)fx(sc===2?16:8,$("cFb"));const it=CS.list[CS.i];
  document.querySelectorAll(".cc").forEach((b,j)=>{b.disabled=true;if(CS.ch[j].ok){b.style.opacity="1";b.style.background="var(--accbg)";b.style.borderColor="var(--acc)"}});
  const f=$("cFb");f.className="fb ok";f.style.cssText="";f.textContent=(ok?(sc===2?"そのとおり!":"たどりつけましたね!"):"大丈夫、ここからいっしょに確認しよう。")+"\n考え方: "+it.q[4];
- $("cDk").style.display="none";$("cNx").style.display=""}
+ $("cDk").style.display="none";$("cNx").style.display="";learningCheck(true)}
 function checkEnd(){const by={};CS.list.forEach((it,i)=>{(by[it.k]=by[it.k]||[]).push(CS.sc[i])});
  let low=null,lowv=9;for(const k in by){const v=by[k].reduce((a,b)=>a+b,0)/by[k].length;CK[k]={r:MKR(v),at:Date.now()};if(v<lowv){lowv=v;low=k}}
  try{localStorage.setItem("sansu.check",JSON.stringify(CK))}catch(e){}touchDay();
@@ -335,6 +340,7 @@ function checkEnd(){const by={};CS.list.forEach((it,i)=>{(by[it.k]=by[it.k]||[])
 ${CS.list.map((it,i)=>`<div class="wk"><b>${MKQ(CS.sc[i])} ${esc(MODS.find(m=>m[0]===it.k)[1])}</b><span>${esc(it.q[0])}</span></div>`).join("")}
 <div class="row" style="margin-top:14px"><button class="p" id="cAg" style="flex:1">もう一度</button><button class="s" id="cBk" style="flex:1">設定にもどる</button></div>
 ${lowv<1.5?`<div class="row" style="margin-top:8px"><button class="s" id="cLs" style="flex:1">学習モードで「${esc(um[1])}」を確かめる</button></div>`:""}`;
+ LearningUI.rows("drill",CS.list.map(it=>learningCheckContext(it,true)));
  sfx(tot>=1.5?"fan":"jingle");if(tot>=1.5){fx(40,$("drill"));toast("◎ よく理解できています")}
  $("cAg").onclick=checkStart;$("cBk").onclick=drawCheck;if($("cLs"))$("cLs").onclick=()=>{cur=low;setMode("L");drawMods();loadLesson()}}
 
@@ -376,13 +382,15 @@ function drawDaily(pre){dStop();const p=dailyProb(),um=MODS.find(m=>m[0]===p.k),
  (dn&&dn.done?`<div class="fb ok" style="display:block">${pre?esc(pre)+"\n\n":""}今日の一問はクリア済み ⭐\n答え: ${esc(p.s||p.a)}\n考え方: ${esc(p.e)}\n\n明日もあたらしい一問がとどきます。</div>`
  :`<div class="row"><input id="dyIn" type="text" autocomplete="off" placeholder="答え(分数は 3/4 の形)"><button class="p" id="dyGo">答える</button></div><div class="row" style="margin-top:8px"><button class="s" id="dyHb">ヒント</button><button class="s" id="dyDk">わからない</button></div><div class="hint" id="dyHint"></div><div class="fb ng" id="dyFb"></div>`)+
  `<div class="row" style="margin-top:12px"><button class="s" id="dyBk">もどる</button></div>`;
+ const dailyContext=()=>({p,k:p.k,L:p.L,answer:dn?.answer??$("dyIn")?.value??"",status:dn?.passed?"passed":dn?.done?"answered":"unanswered",revealed:!!dn?.done,hints:p.hu?[p.h]:[]});
+ LearningUI.mount("drill",dailyContext,{observe:!!dn?.done});
  $("dyBk").onclick=drillSetup;if(dn&&dn.done)return;
- $("dyGo").onclick=()=>dyAns(p,false);$("dyDk").onclick=()=>dyAns(p,true);$("dyHb").onclick=()=>{p.hu=true;$("dyHint").textContent="ヒント: "+p.h;$("dyHint").style.display="block"};
+ $("dyGo").onclick=()=>dyAns(p,false);$("dyDk").onclick=()=>dyAns(p,true);$("dyHb").onclick=()=>{p.hu=true;$("dyHint").textContent="ヒント: "+p.h;$("dyHint").style.display="block";LearningUI.mount("drill",dailyContext,{observe:true})};
  $("dyIn").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();dyAns(p,false)}};if(matchMedia("(pointer:fine)").matches)$("dyIn").focus()}
 function dyAns(p,give){let ok=false;if(!give){const v=$("dyIn").value.trim();if(v==="")return;const x=dParse(v);if(isNaN(x)){$("dyFb").textContent="数字(分数は 3/4 の形)で入力してね。";return}ok=Math.abs(x-p.a)<1e-6}
  rec(p,p.k,p.L,ok,!!p.hu);const st=S[p.k];st.t=(st.t||0)+1;if(ok)st.n++;save();
- if(!ok&&!REV.some(x=>x.q===p.q)){REV.push({q:p.q,a:p.a,s:p.s,h:p.h,e:p.e,p:p.p,k:p.k});REV=REV.slice(-10);saveRev();stat()}
- HB.daily[dstr(0)]={done:true,ok};saveHB();touchDay();drawMods();
+ if(!ok&&!REV.some(x=>x.q===p.q)){REV.push({...p});REV=REV.slice(-10);saveRev();stat()}
+ HB.daily[dstr(0)]={done:true,ok,answer:$("dyIn").value,passed:give};saveHB();touchDay();drawMods();
  sfx(ok?"fan":"jingle");fx(ok?36:16,$("drill"));toast(ok?"⭐ 今日の一問 正解!":"⭐ 今日の一問 クリア!");
  drawDaily(ok?"正解!すばらしい。":give?"わからなくても大丈夫。しくみが見えたら、つぎで試そう。":"おしい!考え方を見くらべてみよう。")}
 $("hab").open=innerWidth>=960;renderHab();
@@ -420,7 +428,7 @@ renderCheer();
 let AS=null,AP_T=null,AP={done:{}},ASP=1,ACNT=5;try{AP=JSON.parse(localStorage.getItem("sansu.app")||'{"done":{}}')}catch(e){}
 const AHT=[[20,40,60],[30,60,90],[60,120,180]],AHN=["早め","ふつう","ゆっくり"],AHL=["① 着眼点","② 式の立て方","③ 計算のとちゅう"];
 const apSave=()=>{try{localStorage.setItem("sansu.app",JSON.stringify(AP))}catch(e){}};
-function apStop(){if(AP_T){clearInterval(AP_T);AP_T=null}}
+function apStop(){document.body.classList.remove("learning-timed");if(AP_T){clearInterval(AP_T);AP_T=null}}
 const apGens=()=>APS[TIER==="小"?"S":"M"];
 function drawApp(){apStop();const list=apGens().map(g=>g());
  $("drill").innerHTML=`<div class="meta"><span>実生活の応用</span><span>${TIER}学生</span></div><div class="lt">生活で出会う場面の問題</div>
@@ -434,7 +442,7 @@ function drawApp(){apStop();const list=apGens().map(g=>g());
 function apStart(){apStop();const pool=[...apGens()].sort(()=>Math.random()-.5),list=[],seen=new Set();
  for(let i=0;list.length<ACNT&&i<ACNT*20;i++){const p=pool[i%pool.length]();if(!seen.has(p.q)){seen.add(p.q);list.push(p)}}
  AS={list,i:0,res:[],thr:AHT[ASP]};apQ()}
-function apQ(){apStop();const p=AS.list[AS.i],n=AS.list.length;AS.t0=Date.now();AS.hn=0;AS.tries=0;AS.fin=false;
+function apQ(){apStop();document.body.classList.add("learning-timed");const p=AS.list[AS.i],n=AS.list.length;AS.t0=Date.now();AS.hn=0;AS.tries=0;AS.fin=false;
  $("drill").innerHTML=`<div class="meta"><span>${p.emo} ${esc(p.title)}</span><span><span id="apT">⏱ 0:00</span> ・ ${AS.i+1} / ${n}</span></div><div class="bar"><i style="width:${AS.i/n*100}%"></i></div>
 <div class="q" style="min-height:0;font-size:19px;line-height:1.7">${esc(p.q)}</div>
 <div class="row" id="apRow"><input id="apIn" type="text" inputmode="decimal" autocomplete="off" placeholder="答え${p.unit?"("+esc(p.unit)+")":""}"><button class="p" id="apGo">答える</button></div>
@@ -456,22 +464,28 @@ function apAns(){if(AS.fin)return;const p=AS.list[AS.i],f=$("apFb");let v=$("apI
  if(Math.abs(x-p.a)<1e-6*Math.max(1,Math.abs(p.a)))apFin("ok");
  else{sfx("soft");soft(pick(["おしい!もう一度どうぞ。ヒントも時間で出てきます。","惜しいです。式を見直してみよう。単位や0の数も確認!","もう少し!「いますぐヒント」を使ってもOKです。"])+(AS.tries>=3?"\n「答えを見る」で解説に進むこともできます。":""))}}
 function apFin(kind){AS.fin=true;apStop();const p=AS.list[AS.i],sec=Math.round((Date.now()-AS.t0)/1000),ok=kind==="ok",ans=p.s||(p.a.toLocaleString("ja-JP")+p.unit);
- AS.res.push({p,kind,hn:AS.hn,sec});
+ AS.res.push({p,kind,hn:AS.hn,sec,v:$("apIn").value});
  if(ok){const d=AP.done[p.sid]||(AP.done[p.sid]={n:0,nh:0});d.n++;if(AS.hn===0)d.nh++;apSave();touchDay();sfx(AS.hn===0?"fan":"ok");fx(AS.hn===0?36:16,$("apFb"))}else sfx("soft");
  const f=$("apFb");f.className="fb ok";f.style.cssText="";
  f.textContent=(ok?(AS.hn===0?"正解!ヒントなしで解けました。すばらしい!":`正解!ヒントを${AS.hn}個使いましたが、立派です。`):"答えを見るのも大事な一歩。いっしょに確認しよう。")+`\n答え: ${ans}\n考え方: ${p.e}\n\n🌍 現実での使いどころ: ${p.u}`;
  $("apIn").disabled=true;$("apGo").style.display="none";$("apHb").style.display="none";$("apPk").style.display="none";$("apNx").textContent="";
- const nx=$("apNext");nx.textContent=AS.i+1>=AS.list.length?"結果を見る":"つぎへ";nx.style.display=""}
+ const nx=$("apNext");nx.textContent=AS.i+1>=AS.list.length?"結果を見る":"つぎへ";nx.style.display="";LearningUI.mount("drill",()=>learningAppliedContext(AS.res[AS.res.length-1]))}
 function apEnd(){apStop();const r=AS.res,ok=r.filter(x=>x.kind==="ok").length,nh=r.filter(x=>x.kind==="ok"&&x.hn===0).length,n=r.length,
  msg=nh===n?pick(["ヒントなしで全問クリア!現実の場面でも、考え方が使えています。","全部自力で解けました。お見事です!"]):ok===n?pick(["全問クリア!ヒントを上手に使えているのも、大事な力です。","よくできました。ヒントを活用して、最後まで解けています。"]):pick(["最後までよく取り組みました。解説の「使いどころ」も、ぜひ生活で試してみてください。","答えを見た問題も、1度読んだだけで力になっています。もう一度挑戦すると、きっと解けます。"]);
  if(nh===n){sfx("fan");fx(40,$("drill"));toast("🌟 ヒントなしで全問!")}else sfx(ok?"jingle":"soft");
  $("drill").innerHTML=`<div class="meta"><span>おつかれさま!</span><span>${n}問</span></div><div class="dres"><div class="big">${ok} / ${n}</div>ヒントなしで解けた: ${nh}問<br>${msg}</div>
 ${r.map(x=>`<div class="wk"><b>${x.kind==="ok"?(x.hn===0?"◎":"○"):"△"} ${x.p.emo} ${esc(x.p.title)}</b><span>${esc(x.p.q)}</span><small>${x.kind==="ok"?(x.hn===0?"ヒントなし":`ヒント${x.hn}個`):"答えを見た"} ・ ${fmt(x.sec)}</small></div>`).join("")}
 <div class="row" style="margin-top:14px"><button class="p" id="aAg" style="flex:1">もう一度</button><button class="s" id="aBk" style="flex:1">設定にもどる</button></div>`;
+ LearningUI.rows("drill",r.map(learningAppliedContext));
  $("aAg").onclick=apStart;$("aBk").onclick=drawApp}
+function learningSingle(note=false){LearningUI.mount("qcard",()=>({p:P,k:cur,L:LPLevel,answer:$("in").value,status:LAnswerStatus,revealed:done,hints:[HU?P.h:null,LLessonSeen?$("lt").textContent+"\n"+$("say").textContent:null].filter(Boolean)}),{observe:note})}
+function learningCheckContext(it,revealed){return {p:it.aiProblem||(it.aiProblem={q:it.q[0],a:it.q[1],e:it.q[4],learning:it.q.learning}),k:it.k,label:MODS.find(m=>m[0]===it.k)[1]+" ・ 理解度チェック",answer:(it.answers||[]).join(" → "),status:it.passed?"passed":it.answers?.length?"answered":"unanswered",revealed,hints:[]}}
+function learningCheck(note=false){LearningUI.mount("drill",()=>learningCheckContext(CS.list[CS.i],CS.shown),{observe:note})}
+function learningAppliedContext(r){return {p:r.p,label:"応用問題 ・ "+r.p.title,answer:r.v,status:r.kind==="peek"?"passed":"answered",revealed:true,hints:r.p.h.slice(0,r.hn)}}
 ["K","E","L","D","A","W","C"].forEach(m=>$("m"+m).onclick=()=>{if(MODE!==m)setMode(m)});$("mJ").onclick=()=>{if(!"LCAWD".includes(MODE))setMode("L")};
 </script>
 <script src="bonus.js"></script>
 <script src="keiko.js"></script>
+<script>LearningUI.init();</script>
 </body>
 </html>

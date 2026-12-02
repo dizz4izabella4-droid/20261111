@@ -1,0 +1,20 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
+const root=path.join(__dirname,'..');
+function boot(raw){const map=new Map([['sansu3','{"preserved":true}'],['other.app','keep']]);if(raw!==undefined)map.set('sansu.learning',raw);
+ const localStorage={getItem:k=>map.get(k)||null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+ const document={getElementById:()=>null};const ctx=vm.createContext({localStorage,document,Date,Math});
+ vm.runInContext(fs.readFileSync(path.join(root,'learning-data.js'),'utf8')+'\n'+fs.readFileSync(path.join(root,'learning.js'),'utf8')+'\nthis.api={LearningMath,LearningStore};',ctx);return {...ctx.api,map};}
+for(const raw of ['broken','null','[]','{"schemaVersion":2}',JSON.stringify({schemaVersion:1,templates:{constructor:{params:{}},unknown:{params:{}},'frac.add.unlike':{params:{d1:0}}},recent:[null,{},4]})])assert.equal(Object.keys(boot(raw).LearningStore.snapshot().templates).length,0);
+const {LearningMath:M,LearningStore:S,map}=boot();
+const contexts=[{p:M.fraction({n1:1,d1:2,n2:1,d2:4}),k:'frac',L:3},{p:M.signed({a:-3,d:5}),k:'calc',L:1},{p:M.equation({a:3,b:4,x:5}),k:'alg',L:1}];
+S.record(contexts[0],{kind:'confirm',outcome:'independent_correct',firstTryCorrect:true});assert.equal(S.candidates().length,0);assert.equal(S.snapshot().templates['frac.add.unlike'].reviewDue,S.date(1));
+S.record(contexts[1],{kind:'probe',outcome:'incorrect',checkedConceptId:'signed.direction'});
+S.record(contexts[2],{kind:'explanation',outcome:'needs_check'});
+assert.equal(S.candidates()[0].id,'signed.add');assert.equal(S.candidates()[0].priority,0);assert(S.candidates()[0].reason.includes('符号と移動方向'));
+S.record(contexts[1],{kind:'basic',outcome:'independent_correct',checkedConceptId:'signed.direction'});assert.equal(S.snapshot().templates['signed.add'].unresolved.length,0);
+for(let i=0;i<205;i++)S.record(contexts[i%3],{kind:'confirm',outcome:'skipped'});
+assert.equal(S.snapshot().recent.length,200);assert.equal(S.candidates().length,3);assert.equal(new Set(S.candidates().map(c=>c.id)).size,3);
+assert.equal(map.get('sansu3'),'{"preserved":true}');assert.equal(map.get('other.app'),'keep');
+assert.equal(boot(map.get('sansu.learning')).LearningStore.snapshot().recent.length,200);
+S.reset();assert(!map.has('sansu.learning'));assert.equal(map.get('other.app'),'keep');
+console.log('PASS: 破損JSON・未知型・200件上限・保存再読込・翌日期限・候補の優先順位/重複/理由・既存キー不変・リセット');

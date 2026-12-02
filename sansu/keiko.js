@@ -254,6 +254,7 @@ ${miss.length ? `<div class="meta" style="margin-top:12px"><span>まちがえた
 ${r.sk.gen ? `<button class="s" data-fix2="${r.sk.id}" style="margin-top:8px;font-size:13px">この技能だけ練習する</button>` : `<button class="s" data-k="${r.sk.k}" data-l="${r.sk.L}" style="margin-top:8px;font-size:13px">じっくり学ぶ（ミニ授業）</button>`}</details>`).join("")}` : n ? `<p class="knote" style="margin-top:12px">まちがいなし。お見事です。</p>` : ""}
 ${d.sets && d.sets % 5 === 0 ? `<p class="knote">今日は${d.sets}セット。ここで一息いれても大丈夫ですよ。</p>` : d.sets === V4.opt.goal ? `<p class="knote">🎯 今日のノルマ達成! この先はおまけです。</p>` : ""}
 <div class="row" style="margin-top:14px"><button class="p" id="kAg" style="flex:2">もう1セット</button><button class="s" id="kFin" style="flex:1">終える</button></div>${V4.chest > 0 ? `<button class="s" id="kChest" style="width:100%;margin-top:8px">${ico("chest")} 宝箱を開ける（${V4.chest}）</button>` : ""}</div>`;
+  LearningUI.rows($("keiko").querySelector(".kres"), s.res.map(r => ({p:r.p,k:r.sk.k,L:r.sk.L,label:kLabel(r.sk),answer:r.v,status:"answered",revealed:true,hints:[]})));
   $("kAg").onclick = () => kStart(KLAST); $("kFin").onclick = () => s.fix ? kPick() : kHome();
   if ($("kChest")) $("kChest").onclick = () => bnOpenChest(() => { if ($("kChest")) { if (V4.chest > 0) $("kChest").innerHTML = `${ico("chest")} 宝箱を開ける（${V4.chest}）`; else $("kChest").remove() } });
   if ($("kCertR")) $("kCertR").onclick = () => kCert(rk.i);
@@ -307,7 +308,7 @@ setMode("K"); scrollTo(0, 0);
 
 // ===== 記録の書き出し・読み込み（端末を変えても続けられるように） =====
 // さんすうが使う保存名だけを1つの JSON ファイルにまとめる（ほかの作品の記録は入れない）
-const SANSU_KEYS = ["sansu.v4", "sansu3", "sansu.weak", "sansu_rev3", "sansu_tier", "sansu_day", "sansu.habit", "sansu.check", "sansu.app", "sansu.drillBest", "sansu.sound"];
+const SANSU_KEYS = ["sansu.v4", "sansu3", "sansu.weak", "sansu_rev3", "sansu_tier", "sansu_day", "sansu.habit", "sansu.check", "sansu.app", "sansu.drillBest", "sansu.sound", "sansu.learning"];
 $("exB").onclick = () => {
   const data = { app: "sansu", ver: 4, date: new Date().toISOString(), keys: {} };
   SANSU_KEYS.forEach(k => { try { const v = localStorage.getItem(k); if (v != null) data.keys[k] = v } catch (e) { } });
