@@ -28,15 +28,21 @@ BELT.makeMoves = function (C) {
     // 投げる（↓＋攻撃、または投げる物を持って攻撃）
     t_throw: M('投げる', 'cross', 7, 1, 14, { reach: 0, dmg: 0 }, { throwItem: true, hits: [] }),
 
-    // 敵の技（G の通常技を土台に）
-    e_jab: Object.assign({}, G.P, { name: 'パンチ', hits: [Object.assign({}, G.P.hits[0], { dmg: 4 })] }),
-    e_hook: Object.assign({}, G.S, { name: 'フック', hits: [Object.assign({}, G.S.hits[0], { dmg: 7 })] }),
-    e_heavy: Object.assign({}, G.H, { name: '力持ちの張り手', hits: [Object.assign({}, G.H.hits[0], { dmg: 12, blow: 2.6, down: true })] }),
+    // 敵の技：大振り。長く振りかぶってから1発（連打しない）。振りかぶりの間に殴れば止められる
+    // windup＝振りかぶりの姿勢、strike＝振り抜きの姿勢（BELT.POSES。見た目だけで、当たりは reach で決まる）
+    e_swing: M('大振りフック', 'cross', 30, 4, 30, { reach: .85, dmg: 11, hs: 24, bs: 16, push: .6 }, { windup: 'hook', lunge: .5 }),
+    e_heavy: M('力持ちの叩きつけ', 'cross', 38, 5, 34, { reach: 1.0, dmg: 15, hs: 20, bs: 14, push: .4, blow: 2.6, down: true }, { windup: 'over', strike: 'smash', lunge: .3 }),
     e_bottle: M('ビンを投げる', 'cross', 13, 1, 22, { reach: 0, dmg: 0 }, { hits: [], proj: { at: 13, item: 'bottle' } }),
     b_rush: M('ボスの突進', 'cross', 16, 10, 26, { reach: .9, dmg: 16, blow: 3.8, down: true, allLanes: true, prop: 4 }, { lunge: 5.2, slide: true }),
-    b_slam: M('ボスの叩きつけ', 'upper', 18, 5, 24, { reach: 1.1, dmg: 18, launch: true, allLanes: true, prop: 4 }),
+    b_slam: M('ボスの叩きつけ', 'upper', 36, 5, 34, { reach: 1.1, dmg: 18, launch: true, allLanes: true, prop: 4 }, { windup: 'over', strike: 'smash' }),
     b_hurl: M('ボスが物を投げる', 'upper', 20, 1, 26, { reach: 0, dmg: 0 }, { hits: [], proj: { at: 20, item: 'drum' } }),
   };
+};
+// 敵の大振りの姿勢（構え stance からの差分。欄の意味は格闘の rig.js の PK）
+BELT.POSES = {
+  hook: { sp: -.2, tw: -1.25, rS: -.9, rSo: 1.0, rE: .5, lS: 1.5, lE: 1.2 },
+  over: { sp: -.45, tw: 0, hd: -.2, lS: 2.9, lSo: .3, lE: .7, rS: 2.9, rSo: .3, rE: .7 },
+  smash: { sp: .7, tw: .1, hd: -.3, lS: 1.0, lSo: .1, lE: .15, rS: 1.0, rSo: .1, rE: .15, lK: .8, rK: .7 },
 };
 // 投げた物・弾・飛んできた敵の当たり（技データの形）
 BELT.PROJ_HITS = {

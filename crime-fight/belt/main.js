@@ -6,13 +6,33 @@
   const menu = document.createElement('div'); menu.id = 'beltMenu'; document.body.appendChild(menu);
   const coarse = () => !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
 
+  /* ---------- 敵の大振りの見た目：振りかぶる→ためる→振り抜く→しばらく隙。windup のある技だけ差し替える（状態は変えない） ---------- */
+  const PK = ['sp', 'tw', 'hd', 'lS', 'lSo', 'lE', 'rS', 'rSo', 'rE', 'lH', 'lHo', 'lK', 'rH', 'rHo', 'rK', 'lA', 'rA', 'pit']; // rig.js と同じ並び
+  const poseOf = name => { const o = BELT.POSES[name]; if (!o) return C.POSES[name]; const a = C.POSES.stance.slice(); for (const k in o) a[PK.indexOf(k)] = o[k]; return a; };
+  const smooth = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+  function bigSwing(f) {
+    const base = f.targetPose;
+    f.targetPose = function () {
+      const a = this.atk, d = a && a.def;
+      if (this.state !== 'attack' || !d || !d.windup) return base.call(this);
+      const h = d.hits[0], st = h.st, end = st + h.act, rest = C.POSES.stance, wind = poseOf(d.windup), strike = poseOf(d.strike || d.pose);
+      let from = wind, to = wind, k = 1;
+      if (a.f < st * .45) { from = rest; k = smooth(a.f / (st * .45)); }                       // 振りかぶる
+      else if (a.f >= st - 4 && a.f < st) { to = strike; k = smooth((a.f - st + 4) / 4); }      // 振り抜く
+      else if (a.f >= st) { from = strike; to = rest; k = smooth((a.f - end - (d.total - end) * .4) / ((d.total - end) * .6)); } // 振り切ったまま→戻る
+      const T = this.tmp; for (let i = 0; i < T.length; i++) T[i] = from[i] + (to[i] - from[i]) * k;
+      return T;
+    };
+    return f;
+  }
+
   /* ---------- 登場人物（プレイヤー＋敵の入れ物）。最初の1回だけ作り、やり直しでは使い回す ---------- */
   async function makeCast(n) {
     const pl = [new C.Fighter(await C.freshEntry(C.ENT.p1), 0)];
     if (n === 2) pl.push(new C.Fighter(await C.freshEntry(C.ENT.p2), 1));
     const pool = [];
-    for (let i = 0; i < T().enemyMax; i++) pool.push({ f: new C.Fighter(C.tint(await C.sampleEntry('敵' + (i + 1)), 0xf2f2f2), 1) });
-    pool.push({ f: new C.Fighter(C.tint(await C.sampleEntry('ボス'), BELT.ENEMIES.boss.color), 1), boss: true });
+    for (let i = 0; i < T().enemyMax; i++) pool.push({ f: bigSwing(new C.Fighter(C.tint(await C.sampleEntry('敵' + (i + 1)), 0xf2f2f2), 1)) });
+    pool.push({ f: bigSwing(new C.Fighter(C.tint(await C.sampleEntry('ボス'), BELT.ENEMIES.boss.color), 1)), boss: true });
     for (const s of pl.concat(pool.map(p => p.f))) s.R.root.visible = false;
     return { pl, pool, np: n };
   }
