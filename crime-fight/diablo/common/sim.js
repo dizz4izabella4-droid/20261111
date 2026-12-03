@@ -54,7 +54,7 @@ DIA.sim = (function () {
     let o = null, fw = 0, vx0 = 0;
     if (opp) { o = opp.f; fw = M().rel(e, opp)[0]; o.x = fw; vx0 = o.vx; }
     fn();
-    const dx = f.x * (mul || 1); f.x = 0;
+    const dx = f.x * (mul == null ? 1 : mul); f.x = 0;
     M().moveTo(W, e, e.px + ax * dx, e.pz + az * dx);
     if (f.facing < 0) { e.ang = wrap(e.ang + Math.PI); f.facing = 1; f.vx = -f.vx; } // 芯が振り向かせた（相手が後ろ）
     if (o) {
@@ -136,9 +136,15 @@ DIA.sim = (function () {
       if (free) turn(p, angTo(p, tg), .5);
       if (st) { const a = wrap(Math.atan2(st[1], st[0]) - angTo(p, tg)), dead = t.sideDeadDeg * Math.PI / 180;
         if (Math.abs(a) < Math.PI / 2 - dead) fwd = 1; else if (Math.abs(a) > Math.PI / 2 + dead) back = 1; else side = a > 0 ? 1 : -1; }
-    } else if (st) { if (free || f.state === 'dash') turn(p, Math.atan2(st[1], st[0]), t.turnRate); fwd = 1; }
-    const running = !tg && st && (b & DIA.BIT.RUN);
-    const h = DIA.inRead(p.I, b, fwd, back);
+    } else if (st && !(b & (DIA.BIT.GRD | DIA.BIT.CR))) { if (free || f.state === 'dash') turn(p, Math.atan2(st[1], st[0]), t.turnRate); fwd = 1; }
+    const running = !tg && st && (b & DIA.BIT.RUN) && !(b & (DIA.BIT.GRD | DIA.BIT.CR));
+    let h = DIA.inRead(p.I, b, fwd, back);
+    // ガードボタン：押している間は立ち止まって防ぐ（下ガードはしゃがむ）。攻撃・ジャンプを押したら攻撃を優先（しゃがみ攻撃は出ない）
+    const act = h.P || h.HP || h.LK || h.K || h.Q || h.RC || h.T || h.u || h.all;
+    const guard = !act && (b & (DIA.BIT.GRD | DIA.BIT.CR)), low = guard && (b & DIA.BIT.CR) ? 1 : 0;
+    h.d = low; if (guard) { h.l = 1; h.r = 0; h.dashF = h.dashB = 0; side = 0; if (f.state === 'block') f.crouchBlock = !!low; }
+    // 左K → 左K：前蹴りから足払い
+    if (h.LK && f.state === 'attack' && f.atk && f.atk.def.name === '前蹴り') { const a = f.atk, q = a.def.hits[0]; if (a.contact || a.f >= q.st + q.act) { local(p, null, () => f.startAtk(MV.p_sweep)); h.LK = 0; p.I.buf.LK = 0; } }
     // 全方位技：体力を払う。立っている・食らっている・ガードしているときに出せる
     if (h.all && f.hp > t.allRangeCost + t.allRangeMinHp && (free || ['hit', 'block', 'attack', 'land', 'walk', 'walkB', 'crouch', 'dash'].includes(f.state))) {
       f.hp -= t.allRangeCost; f.atk = null; f.state = 'idle'; f.stun = 0; f.vx = 0; f.combo = 0; f.startAtk(MV.allRange); f.inv = MV.allRange.invuln; h.allUsed = 1;
@@ -146,7 +152,7 @@ DIA.sim = (function () {
     }
     const thrown = f.thr && f.thr.tgt ? entOf(f.thr.tgt) : null, opp = thrown || tg;
     const mul = !tg && f.state === 'walk' ? (running ? t.freeRun : t.freeWalk) / (1.55 * f.ST.spd) : !tg && f.state === 'dash' ? t.freeRun / 3.3 : 1;
-    local(p, opp, () => f.update(h, opp ? opp.f : null, true), mul);
+    local(p, opp, () => f.update(h, opp ? opp.f : null, true), guard && (f.free() || f.state === 'dash') ? 0 : mul); // ガードボタンでは後ずさりしない
     // ロック中の横歩き（サイドステップ）：芯は立ち止まっているので、横へだけ動かす
     if (side && tg && f.free() && f.grounded && f.state !== 'crouch') {
       const a = angTo(p, tg) + side * Math.PI / 2, s = t.sideSpd * C().DT;

@@ -60,9 +60,9 @@ DIA.hud = (function () {
     if (boxes || dev) frameMeter(g, W, H, u, p);
     if (dev) devText(H);
   }
-  function devText(H) { const p = w.pl[0]; font(6); g.textAlign = 'left'; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, H - 34 * u, 140 * u, 20 * u);
-    g.fillStyle = '#9f9'; g.fillText(fps.toFixed(0) + 'fps  敵 ' + w.en.filter(e => e.alive).length + '  破片 ' + BELT.shards.count + '  音 ' + BELT.sound.voices, 3 * u, H - 33 * u);
-    g.fillText('F' + w.frame + '  部屋 ' + w.st.room + '  ' + p.f.state + '  hash ' + (w.hashes[w.hashes.length - 1] || '-'), 3 * u, H - 25 * u); }
+  function devText(H) { const p = w.pl[0]; font(6); g.textAlign = 'left'; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, H * .2, 140 * u, 20 * u);
+    g.fillStyle = '#9f9'; g.fillText(fps.toFixed(0) + 'fps  敵 ' + w.en.filter(e => e.alive).length + '  破片 ' + BELT.shards.count + '  音 ' + BELT.sound.voices, 3 * u, H * .2 + u);
+    g.fillText('F' + w.frame + '  部屋 ' + w.st.room + '  ' + p.f.state + '  hash ' + (w.hashes[w.hashes.length - 1] || '-'), 3 * u, H * .2 + 9 * u); }
   /* ---------- 2人：1P の持ち場（下半分）の座標で描き、2P は画面ごと180度回して同じ座標に描く ---------- */
   function paintSplit(dt) {
     const L = split, v = L.view, sd = L.side;
@@ -118,7 +118,7 @@ DIA.hud = (function () {
   }
   function frameMeter(g, W, H, u, p) {
     const a = p && p.f.atk; if (!a) return; const d = a.def, n = Math.min(60, d.total || 0); if (!n) return;
-    const cw = Math.min(4 * u, (W * .7) / n), x0 = (W - cw * n) / 2, y = H - 8 * u;
+    const cw = Math.min(4 * u, (W * .7) / n), x0 = (W - cw * n) / 2, y = H - 40 * u;
     for (let i = 0; i < n; i++) { const fr = i + 1; let col = '#2f6dd8'; for (const h of d.hits) { if (fr <= h.st) { col = '#2fbf5a'; break; } if (fr <= h.st + h.act) { col = '#e83434'; break; } }
       g.fillStyle = col; g.fillRect(x0 + i * cw, y, cw - Math.max(1, u * .3), 4 * u); if (fr === a.f) { g.fillStyle = '#fff'; g.fillRect(x0 + i * cw, y - 2 * u, cw, 1.5 * u); } }
     const h0 = d.hits[0]; g.font = Math.round(5 * u) + 'px monospace'; g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(d.name + (h0 ? ' ' + (h0.st + 1) + 'F/' + h0.act + '/' + (d.total - h0.st - h0.act) : ''), x0, y - 8 * u);
