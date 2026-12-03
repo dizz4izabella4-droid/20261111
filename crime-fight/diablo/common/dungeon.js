@@ -25,7 +25,7 @@ DIA.dungeon = (function () {
       if (!cand.length) break; const [c, i] = cand[RI(w, cand.length)]; used.add(c.join()); cells.push({ c, kind: null, from: i, side: true });
     }
     const pool = DIA.ROOM_POOL, sp = DIA.SPECIAL_POOL;
-    for (const r of cells) if (!r.kind) r.kind = r.side && R(w) < t.specialRate ? sp[RI(w, sp.length)] : R(w) < t.pathSpecial ? ['challenge', 'arena'][RI(w, 2)] : pool[RI(w, pool.length)];
+    for (const r of cells) if (!r.kind) r.kind = r.side && R(w) < t.specialRate ? sp[RI(w, sp.length)] : depth > 1 && R(w) < t.pathSpecial ? ['challenge', 'arena'][RI(w, 2)] : pool[RI(w, pool.length)];
     // 升目にマスを敷く
     const tiles = new Uint8Array(W * H).fill(1), roomAt = new Int16Array(W * H).fill(-1);
     const rooms = [], spawns = [], props = [], items = []; let stairs = null;

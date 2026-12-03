@@ -85,6 +85,18 @@ DIA.TUNING = {
   fxRate: [.25, .45, .6, 1], // 段ごとの、特殊効果つきで出る割合
   bleedF: 120, bleedDps: 3.6, shockStun: 8, heavyPush: 1.6, drainHp: 1.5,
 
+  // ハクスラ（装備・レベル・倉庫）
+  bagMax: 12, stashMax: 40,         // 持ち物（1回の挑戦の中）・倉庫（持ち越す）
+  affScale: .12,                    // 能力の値が1階ごとに伸びる割合
+  rarMagic: .32, rarRare: .09, rarLegend: .012, // レア度の出やすさ（掘り出し% で増える）
+  lvMax: 60, lvHp: 4, lvDmg: .02,   // レベル1つで体力+4・与えるダメージ+2%
+  xpBase: 60, xpPow: 1.6, xpDepth: .25, xpElite: 3, // 次のレベルまで xpBase×Lv^xpPow。経験値は敵の得点÷10×（1＋深さ×xpDepth）
+  checkEvery: 5,                    // 5階ごとに、次からそこから始められる（1・6・11…）
+  packAdd: 1,                       // 部屋の敵を1体増やす
+  critMul: 1.6,
+  boomDmg: 14, boomR: 1.8, thornsDmg: 4,
+  eliteMod: { fastSpd: 1.35, toughHp: 1.4, strongDmg: 1.3, vampHeal: .5 },
+
   // 全方位技（囲まれたとき）
   allRangeCost: 8, allRangeMinHp: 1,
 

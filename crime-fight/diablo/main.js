@@ -15,10 +15,66 @@
     for (const s of pl.concat(pool.map(p => p.f))) s.R.root.visible = false;
     return { pl, pool };
   }
-  const newWorld = (sd, quiet) => DIA.world.create({ seed: sd, players: cast.pl, pool: cast.pool, method: DIA.METHODS.top, quiet });
-  function begin(sd) {
-    seed = sd >>> 0; DIA.view.stop(); w = newWorld(seed, false); acc = 0; paused = false; ending = false; menu.classList.remove('on');
-    DIA.sim.enter(w); DIA.view.start(w, C); DIA.hud.start(w); DIA.hud.floorIntro(1);
+  const newWorld = (sd, quiet, init) => { const x = DIA.world.create({ seed: sd, players: cast.pl, pool: cast.pool, method: DIA.METHODS.top, quiet, heroes: init.heroes, depth: init.depth }); x.init = init; return x; };
+  function begin(sd, depth) {
+    seed = sd >>> 0; DIA.view.stop(); const init = { heroes: JSON.parse(JSON.stringify(save.hero.slice(0, np))), depth: depth || 1 };
+    w = newWorld(seed, false, init); acc = 0; paused = false; ending = false; runDone = false; lastDepth = w.depth; menu.classList.remove('on');
+    DIA.sim.enter(w); DIA.view.start(w, C); DIA.hud.start(w); DIA.hud.floorIntro(w.depth);
+  }
+
+  /* ---------- ハクスラの持ち越し：レベル・装備・倉庫・行けた一番深い階。この端末のブラウザに保存（crimeFight.diabloSave） ---------- */
+  const SAVE_KEY = 'crimeFight.diabloSave', hero0 = () => ({ lv: 1, xp: 0, gear: {} });
+  function loadSave() { let s = null; try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { } if (!s || s.v !== 1) s = { v: 1, hero: [], stash: [], best: 1 }; while (s.hero.length < 2) s.hero.push(hero0()); return s; }
+  let save = loadSave(), runDone = false, lastDepth = 1;
+  const writeSave = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { } };
+  // 今の挑戦を保存。final（倒れた・やめた）なら持ち物を倉庫へ（入りきらない分は消える）
+  function syncSave(final) {
+    if (!w || w.verified) return; for (const p of w.pl) save.hero[p.pi] = { lv: p.lv, xp: p.xp, gear: JSON.parse(JSON.stringify(p.gear)) };
+    save.best = Math.max(save.best, w.depth);
+    let lost = 0; if (final && !runDone) { runDone = true; for (const p of w.pl) for (const it of p.bag) { if (save.stash.length < T().stashMax) save.stash.push(it); else lost++; } }
+    writeSave(); return lost;
+  }
+  const checkpoints = () => { const L = []; for (let d = 1; d <= save.best; d += T().checkEvery) L.push(d); return L.slice(-3); };
+  const RC = it => DIA.RARITY[it.rar].col, esc = s => String(s).replace(/[<&>]/g, c => ({ '<': '&lt;', '&': '&amp;', '>': '&gt;' })[c]);
+  const itemTag = it => it ? '<span style="color:' + RC(it) + '">' + esc(DIA.gearName(it)) + '</span>' : '<span style="color:#666">なし</span>';
+  // 出発の前：どの階から始めるか・倉庫
+  function preRun() {
+    ending = true; paused = true; const cps = checkpoints();
+    const heroes = save.hero.slice(0, np).map((h, i) => '<div>' + (np > 1 ? (i + 1) + 'P ' : '') + 'Lv' + h.lv + '　' + DIA.SLOTS.map(s => itemTag(h.gear[s])).join('・') + '</div>').join('');
+    const acts = { st: () => stashMenu(0), ti: quit }; cps.forEach(d => acts['d' + d] = () => begin(Date.now() & 0x7fffffff, d));
+    showMenu('<h3>出発</h3><div class="det">' + heroes + '<div>倉庫 ' + save.stash.length + ' / ' + T().stashMax + '</div></div><div class="row">' + cps.map(d => '<button data-a="d' + d + '">地下' + d + '階から</button>').join('') + '<button data-a="st">倉庫・装備</button><button data-a="ti">タイトルへ</button></div>' + (cps.length < 2 ? '<small>地下' + (1 + T().checkEvery) + '階まで行くと、次からそこから始められます</small>' : ''), acts);
+  }
+  /* ---------- 装備の画面（挑戦中＝持ち物、出発の前＝倉庫）。行をタップ → 下に詳しく・比べ・ボタン ---------- */
+  function gearMenu(o) {
+    const { title, gear, list, listName, cap, lv, xp, onEq, onUn, onDel, back, tabs, sel } = o;
+    const it = sel && (sel.slot ? gear[sel.slot] : list.find(x => x.id === sel.id)), acts = { bk: back };
+    let h = '<h3>' + title + '</h3>' + (tabs || '') + '<div class="det">Lv' + lv + (xp != null ? '　経験値 ' + xp + ' / ' + DIA.world.xpNeed(lv) : '') + '</div>';
+    if (it) { h += '<div class="det sel"><b style="color:' + RC(it) + '">' + esc(DIA.gearName(it)) + '</b>（' + DIA.RARITY[it.rar].name + '・' + DIA.SLOT_NAMES[it.slot] + '・地下' + it.ilvl + '階）<br>' + DIA.gearLines(it).map(esc).join('<br>');
+      const cur = !sel.slot && gear[it.slot]; if (cur) h += '<br><span style="color:#888">今：' + esc(DIA.gearName(cur)) + '　' + DIA.gearLines(cur).map(esc).join('・') + '</span>'; h += '</div><div class="row">';
+      if (sel.slot) { if (onUn) { h += '<button data-a="un">外す</button>'; acts.un = () => { onUn(sel.slot); gearMenu(Object.assign({}, o, { sel: null })); }; } }
+      else { h += '<button data-a="eq">装備する</button><button data-a="del">捨てる</button>'; acts.eq = () => { onEq(it.id); gearMenu(Object.assign({}, o, { sel: null })); }; acts.del = () => { onDel(it.id); gearMenu(Object.assign({}, o, { sel: null })); }; }
+      h += '</div>'; }
+    h += '<div class="inv">';
+    DIA.SLOTS.forEach(s => { acts['g' + s] = () => gearMenu(Object.assign({}, o, { sel: { slot: s } })); h += '<button class="it' + (sel && sel.slot === s ? ' sel' : '') + '" data-a="g' + s + '"><b>' + DIA.SLOT_NAMES[s] + '</b>　' + itemTag(gear[s]) + '</button>'; });
+    h += '<div class="det">' + listName + ' ' + list.length + ' / ' + cap + '</div>';
+    list.forEach(x => { const d = Math.round(DIA.gearScore(x) - DIA.gearScore(gear[x.slot])); acts['b' + x.id] = () => gearMenu(Object.assign({}, o, { sel: { id: x.id } }));
+      h += '<button class="it' + (sel && sel.id === x.id ? ' sel' : '') + '" data-a="b' + x.id + '">' + itemTag(x) + ' <small style="display:inline;color:' + (d > 0 ? '#7f7' : '#888') + '">' + DIA.SLOT_NAMES[x.slot] + (d > 0 ? ' ▲' + d : d < 0 ? ' ▼' + -d : '') + '</small></button>'; });
+    h += '</div>';
+    h += '<div class="row"><button data-a="bk">戻る</button></div>';
+    showMenu(h, Object.assign(acts, o.tabActs || {}));
+  }
+  const tabsHtml = (cur, n) => n > 1 ? '<div class="row">' + [0, 1].map(i => '<button data-a="tab' + i + '"' + (i === cur ? ' style="border-color:#ffd400"' : '') + '>' + (i + 1) + 'P</button>').join('') + '</div>' : '';
+  function invMenu(pi) { // 挑戦中：持ち物（操作は sim の act。再生できるように記録される）
+    const p = w.pl[pi], A = c => { DIA.sim.act(w, Object.assign({ pi }, c)); };
+    gearMenu({ title: '持ち物', gear: p.gear, list: p.bag, listName: '持ち物', cap: T().bagMax, lv: p.lv, xp: p.xp, tabs: tabsHtml(pi, w.np), tabActs: { tab0: () => invMenu(0), tab1: () => invMenu(1) },
+      onEq: id => A({ c: 'eq', id }), onUn: s => A({ c: 'un', slot: s }), onDel: id => A({ c: 'del', id }), back: () => { paused = false; pause(); } });
+  }
+  function stashMenu(pi) { // 出発の前：倉庫と装備を入れ替える
+    const h = save.hero[pi], S = save.stash, mx = T().stashMax;
+    gearMenu({ title: '倉庫・装備', gear: h.gear, list: S, listName: '倉庫', cap: mx, lv: h.lv, xp: h.xp, tabs: tabsHtml(pi, np), tabActs: { tab0: () => stashMenu(0), tab1: () => stashMenu(1) },
+      onEq: id => { const i = S.findIndex(x => x.id === id); const it = S.splice(i, 1)[0], old = h.gear[it.slot]; h.gear[it.slot] = it; if (old) S.push(old); writeSave(); },
+      onUn: s => { if (S.length >= mx) return; S.push(h.gear[s]); delete h.gear[s]; writeSave(); },
+      onDel: id => { const i = S.findIndex(x => x.id === id); if (i >= 0) S.splice(i, 1); writeSave(); }, back: preRun });
   }
   async function start(o) {
     if (loading) return; loading = true; np = o && o.players === 2 ? 2 : 1;
@@ -28,7 +84,7 @@
       if (!cast) cast = await makeCast();
       const q = /[?&]seed=(\d+)/.exec(location.search);
       CF_DIABLO.active = true; document.body.classList.remove('demo'); DIA.hud.init(); DIA.controls.start(np); resize();
-      begin(q ? +q[1] : (Date.now() & 0x7fffffff));
+      if (q) begin(+q[1]); else preRun(); // URL で種を決めたとき（確かめ用）はすぐ始める
     } finally { loading = false; }
   }
   function stop() {
@@ -38,13 +94,14 @@
     menu.classList.remove('on'); document.body.classList.remove('diablo'); C.setMode(prevMode);
     CF_DIABLO.active = false; w = null; split = null; C.setGame('title'); C.PIX.setLevel(C.PIX.lvl); C.resizeMain();
   }
-  function quit() { stop(); C.title(); }
+  function quit() { syncSave(true); stop(); C.title(); }
   // 戻るボタン：まずポーズ（誤タップで抜けないように）。抜けるのはポーズの「タイトルへ」
   function back() { if (w && !ending) pause(); else if (!w) quit(); }
 
   /* ---------- 毎フレーム ---------- */
   function frame(dt) {
     if (!w) { if (!split) C.PIX.render(); return; }
+    if (w.depth !== lastDepth) { lastDepth = w.depth; syncSave(false); } // 階を下りたら保存
     if (!paused) {
       acc += dt; let n = 0;
       while (acc >= C.DT && n < 5) { acc -= C.DT; n++; DIA.sim.step(w, DIA.controls.sample(w)); }
@@ -88,10 +145,10 @@
     if (!w || ending) return;
     if (paused) { paused = false; menu.classList.remove('on'); return; }
     paused = true;
-    showMenu('<h3>ポーズ</h3><div class="row"><button data-a="go">続ける</button><button data-a="re">最初から</button><button data-a="box">判定 ' + (DIA.hud.boxes ? 'ON' : 'OFF') + '</button><button data-a="dev">開発表示 ' + (DIA.hud.dev ? 'ON' : 'OFF') + '</button><button data-a="ti">タイトルへ</button></div>' +
-      '<small>近くの敵の方を自動で向きます（黄色い輪）。レバー：前＝近づく・後ろ＝下がる（ガード）・横＝回り込む。敵がいなければ自由に歩く。レバーを円の外まで押し切る（または→→）と走る。2人のときは、倒れた相方のそばにいると起こせる。浮いた敵を相方が拾うとトス、回復は近くの相方にも届く、相方をつかんだ敵を叩くと救出、近くにいると背中合わせで強くなる。合体ゲージ満タンでそばにいて2人が全方位＝合体技。要らないメリケンサックは「渡す」（Y）。<br>吹き飛んだ敵は壁に叩きつけたり、ほかの敵を巻き込んだりできる（とどめ・上段回し蹴りで吹き飛ぶ）。階段を下りるたびに強化を1つ選ぶ（左P・右P・左K）。各階のガラスケースに証拠が1つ：ボスの前に拾うとボスが弱る。5階の黒幕を倒すと事件解決。<br>' +
+    showMenu('<h3>ポーズ</h3><div class="row"><button data-a="go">続ける</button><button data-a="inv">持ち物</button><button data-a="re">最初から</button><button data-a="box">判定 ' + (DIA.hud.boxes ? 'ON' : 'OFF') + '</button><button data-a="dev">開発表示 ' + (DIA.hud.dev ? 'ON' : 'OFF') + '</button><button data-a="ti">タイトルへ</button></div>' +
+      '<small>近くの敵の方を自動で向きます（黄色い輪）。レバー：前＝近づく・後ろ＝下がる（ガード）・横＝回り込む。敵がいなければ自由に歩く。レバーを円の外まで押し切る（または→→）と走る。2人のときは、倒れた相方のそばにいると起こせる。浮いた敵を相方が拾うとトス、回復は近くの相方にも届く、相方をつかんだ敵を叩くと救出、近くにいると背中合わせで強くなる。合体ゲージ満タンでそばにいて2人が全方位＝合体技。要らないメリケンサックは「渡す」（Y）。<br>装備は靴・上着・お守りとメリケンサック。良い物は拾うと自動で装備し、ほかは持ち物へ（ポーズの「持ち物」で入れ替え）。倒れたら持ち物は倉庫へ。レベルと装備は次の挑戦に持ち越し、5階ごとにそこから始められる。<br>吹き飛んだ敵は壁に叩きつけたり、ほかの敵を巻き込んだりできる（とどめ・上段回し蹴りで吹き飛ぶ）。階段を下りるたびに強化を1つ選ぶ（左P・右P・左K）。各階のガラスケースに証拠が1つ：ボスの前に拾うとボスが弱る。5階の黒幕を倒すと事件解決。<br>' +
       'ガード：上ガードは上段・中段、下ガードは下段を防ぎ上段をかわす。左K→左Kで足払い。必殺・全方位は画面の左下・右下、起死回生は使えるとき画面の下をタップ。<br>キー：移動 矢印/WASD　左P＝U 右P＝I 左K＝J 右K＝K　上ガード＝G 下ガード＝L ジャンプ＝Space 必殺＝O 起死回生＝P 全方位＝H　投げ＝左P＋左K（右P＋右K）　（F3 開発表示・F4 判定）</small>',
-      { go: pause, re: () => begin(Date.now() & 0x7fffffff), ti: quit, box: () => { DIA.hud.toggleBoxes(); paused = false; pause(); }, dev: () => { DIA.hud.toggleDev(); paused = false; pause(); } });
+      { go: pause, inv: () => invMenu(0), re: () => { syncSave(true); preRun(); }, ti: quit, box: () => { DIA.hud.toggleBoxes(); paused = false; pause(); }, dev: () => { DIA.hud.toggleDev(); paused = false; pause(); } });
   }
   // 自己ベスト（得点・階）。この端末のブラウザに保存
   function best() {
@@ -100,16 +157,16 @@
     return '<tr><td>自己ベスト</td><td>' + (nw ? '新記録！' : b.pts + '（地下' + b.depth + '階）') + '</td></tr>';
   }
   function result(note) {
-    const s = w.score;
+    const s = w.score, lost = syncSave(true);
     showMenu('<h3>ゲームオーバー</h3><table><tr><td>たどり着いた階</td><td>地下 ' + w.depth + ' 階</td></tr><tr><td>倒した敵</td><td>' + s.kills + '</td></tr><tr><td>最大コンボ</td><td>' + s.maxCombo + '</td></tr>' +
       '<tr><td>証拠</td><td>' + s.clues + ' / ' + w.depth + (w.st.solved ? '（事件解決）' : '') + '</td></tr>' + best() +
-      w.pl.map((p, i) => '<tr><td>装備' + (w.np > 1 ? ' ' + (i + 1) + 'P' : '') + '</td><td>' + (p.equip ? DIA.KNUCKLES[p.equip.tier].name + ' +' + p.equip.atk + '%' : '素手') + '</td></tr>').join('') + '<tr><td>時間</td><td>' + fmtT(s.frames) + '</td></tr><tr><td>得点</td><td>' + s.pts + '</td></tr></table>' + (note ? '<small>' + note + '</small>' : '') +
-      '<div class="row"><button data-a="re">もう一度</button><button data-a="vf">同じ入力で再生して確かめる</button><button data-a="ti">タイトルへ</button></div>',
-      { re: () => begin(Date.now() & 0x7fffffff), ti: quit, vf: () => { const r = verify(); result(r.ok ? '再生の結果が一致しました（' + r.n + ' 回の比べ合わせ）' : '一致しませんでした：' + r.at + ' 回目（' + r.frame + 'F）'); } });
+      w.pl.map((p, i) => '<tr><td>レベル' + (w.np > 1 ? ' ' + (i + 1) + 'P' : '') + '</td><td>Lv' + p.lv + '</td></tr>').join('') + '<tr><td>持ち物は倉庫へ</td><td>' + save.stash.length + ' / ' + T().stashMax + (lost ? '（' + lost + '個入りきらず）' : '') + '</td></tr>' + '<tr><td>時間</td><td>' + fmtT(s.frames) + '</td></tr><tr><td>得点</td><td>' + s.pts + '</td></tr></table>' + (note ? '<small>' + note + '</small>' : '') +
+      '<div class="row"><button data-a="re">もう一度</button><button data-a="st">倉庫・装備</button><button data-a="vf">同じ入力で再生して確かめる</button><button data-a="ti">タイトルへ</button></div>',
+      { re: preRun, st: () => stashMenu(0), ti: quit, vf: () => { const r = verify(); result(r.ok ? '再生の結果が一致しました（' + r.n + ' 回の比べ合わせ）' : '一致しませんでした：' + r.at + ' 回目（' + r.frame + 'F）'); } });
   }
   /* ---------- 同じ種・同じ入力で最初から進め直し、途中の状態のハッシュが全部同じか確かめる ---------- */
   function verify() {
-    const log = w.log.slice(), hs = w.hashes.slice(); DIA.view.stop(); const w2 = newWorld(seed, true); w2.verified = true;
+    const log = w.log.slice(), hs = w.hashes.slice(); DIA.view.stop(); const w2 = newWorld(seed, true, w.init); w2.verified = true;
     DIA.sim.enter(w2); for (const b of log) DIA.sim.step(w2, b);
     let at = -1; for (let i = 0; i < hs.length; i++) if (hs[i] !== w2.hashes[i]) { at = i; break; }
     if (hs.length !== w2.hashes.length && at < 0) at = Math.min(hs.length, w2.hashes.length);
@@ -142,7 +199,7 @@
     if (en) goal = [en.px, en.pz];
     else if (w.dg.stairs && w.dg.stairs.open) goal = [w.dg.stairs.px, w.dg.stairs.pz];
     else { const r = w.dg.rooms.find(r => !r.cleared), t = T().tile; if (r) { let bd = 1e9; for (let j = r.y0; j < r.y0 + r.h; j++) for (let i = r.x0; i < r.x0 + r.w; i++) if (!w.dg.tiles[j * w.dg.W + i]) { const d = Math.abs(i - r.cx) + Math.abs(j - r.cy); if (d < bd) { bd = d; goal = [(i + .5) * t, (j + .5) * t]; } } } } // 部屋の真ん中に近い床（真ん中が柱の部屋がある）
-    const it = w.items.find(i => Math.hypot(i.px - p.px, i.pz - p.pz) < 4 && (i.kind === 'heal' ? f.hp < 80 : i.kind === 'clue' || !(p.equip && p.equip.atk >= i.atk)));
+    const it = w.items.find(i => Math.hypot(i.px - p.px, i.pz - p.pz) < 4 && (i.kind === 'heal' ? f.hp < 80 : i.kind === 'clue' || (i.kind === 'gear' && (p.bag.length < T().bagMax || DIA.gearScore(i) > DIA.gearScore(p.gear[i.slot])))));
     if (it && !en) goal = [it.px, it.pz];
     if (!goal) return 0;
     if (pi) { const q = w.pl[0]; if (Math.hypot(q.px - p.px, q.pz - p.pz) > 1.6) goal = [q.px, q.pz]; }
@@ -157,7 +214,7 @@
     active: false, start, stop, back, frame, resize, pause, verify,
     get world() { return w; }, get seed() { return seed; }, get split() { return split; }, get paused() { return paused; },
     bot: on => { DIA.controls.bot = on ? botFn : null; path = null; },
-    restart: sd => begin(sd == null ? Date.now() & 0x7fffffff : sd),
+    restart: (sd, depth) => begin(sd == null ? Date.now() & 0x7fffffff : sd, depth), get save() { return save; }, resetSave: () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } save = loadSave(); },
   };
   DIA.app = window.CF_DIABLO;
 })();
