@@ -1,0 +1,89 @@
+/* 操作：タッチ・キーボード・ゲームパッドを、1人分の入力ビット（DIA.BIT）にまとめる。進行はこのビットだけを見る
+   タッチ：左にレバー（床の上の8方向）、右に T の4ボタン（左P・右P／左K・右K）と、しゃがみ・ジャンプ・必殺・起死回生・全方位
+   短く押して離したボタンも次のフレームで1回は押されたことにする（取りこぼし防止） */
+window.DIA = window.DIA || {};
+DIA.controls = (function () {
+  const B = DIA.BIT, keys = {};
+  let latch = 0, padBits = 0, panel = null, on = false, bot = null;
+  // キー：移動 矢印/WASD、左P＝U 右P＝I 左K＝J 右K＝K、しゃがみ＝L、ジャンプ＝Space、必殺＝O、起死回生＝P、全方位＝H
+  const K1 = { ArrowLeft: 'L', KeyA: 'L', ArrowRight: 'R', KeyD: 'R', ArrowUp: 'U', KeyW: 'U', ArrowDown: 'D', KeyS: 'D',
+    KeyU: 'LP', KeyI: 'RP', KeyJ: 'LK', KeyK: 'RK', KeyL: 'CR', Space: 'JP', KeyO: 'SP', KeyP: 'RC', KeyH: 'ALL' };
+  function onKey(e, down) {
+    if (!on) return; if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (e.code === 'F2') return;
+    e.stopImmediatePropagation();
+    if (down && e.code === 'Escape') { e.preventDefault(); DIA.app.pause(); return; }
+    if (down && e.code === 'F3') { e.preventDefault(); DIA.hud.toggleDev(); return; }
+    if (down && e.code === 'F4') { e.preventDefault(); DIA.hud.toggleBoxes(); return; }
+    const m = K1[e.code]; if (!m) return; e.preventDefault(); window.CF_CORE.audio();
+    keys[e.code] = down ? m : null; if (down) latch |= B[m];
+  }
+  addEventListener('keydown', e => onKey(e, true), true); addEventListener('keyup', e => onKey(e, false), true);
+  addEventListener('blur', () => { for (const k in keys) keys[k] = null; });
+  // ゲームパッド（標準配列）：十字/左スティック、□＝左P △＝右P ×＝左K ○＝右K L1＝しゃがみ R1＝ジャンプ R2＝必殺 L2＝起死回生 SELECT＝全方位
+  const PAD = { 2: 'LP', 3: 'RP', 0: 'LK', 1: 'RK', 4: 'CR', 5: 'JP', 7: 'SP', 6: 'RC', 8: 'ALL' };
+  function readPad() {
+    let l = []; try { l = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean); } catch (e) { }
+    const gp = l[0]; let b = 0;
+    if (gp) { const p = n => gp.buttons[n] && gp.buttons[n].pressed, ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
+      if (p(14) || ax < -.45) b |= B.L; if (p(15) || ax > .45) b |= B.R; if (p(12) || ay < -.45) b |= B.U; if (p(13) || ay > .45) b |= B.D;
+      for (const n in PAD) if (p(+n)) b |= B[PAD[n]]; if (p(9)) DIA.app.pause(); }
+    padBits = b;
+  }
+  /* ---------- タッチの欄 ---------- */
+  const BTNS = [['LP', '左P'], ['RP', '右P'], ['CR', 'しゃがみ'], ['SP', '必殺'], ['RC', '起死回生'], ['LK', '左K'], ['RK', '右K'], ['JP', 'ジャンプ'], ['ALL', '全方位']];
+  function makePanel() {
+    const el = document.createElement('div'); el.className = 'dctl';
+    el.innerHTML = '<div class="dpad"><i></i></div><div class="dbtn">' + BTNS.map(([k, n]) => '<button data-b="' + k + '" class="d' + k + '">' + n + '</button>').join('') + '</div>';
+    document.body.appendChild(el);
+    const st = { el, pad: el.querySelector('.dpad'), knob: el.querySelector('.dpad i'), padId: null, dir: 0, btn: new Map() };
+    const padMove = e => { const r = st.pad.getBoundingClientRect(); const x = e.clientX - (r.left + r.width / 2), y = e.clientY - (r.top + r.height / 2);
+      const d = Math.hypot(x, y), dz = r.width * .12; let b = 0; if (d > dz) { const a = Math.atan2(y, x); if (Math.cos(a) < -.38) b |= B.L; if (Math.cos(a) > .38) b |= B.R; if (Math.sin(a) < -.38) b |= B.U; if (Math.sin(a) > .38) b |= B.D; }
+      st.dir = b; latch |= b; const k = Math.min(1, d / (r.width * .4)), s = k * r.width * .3 / (d || 1); st.knob.style.transform = 'translate(' + (x * s) + 'px,' + (y * s) + 'px)'; };
+    st.pad.addEventListener('pointerdown', e => { e.preventDefault(); window.CF_CORE.audio(); st.padId = e.pointerId; try { st.pad.setPointerCapture(e.pointerId); } catch (x) { } padMove(e); });
+    st.pad.addEventListener('pointermove', e => { if (e.pointerId === st.padId) padMove(e); });
+    const padUp = e => { if (e.pointerId !== st.padId) return; st.padId = null; st.dir = 0; st.knob.style.transform = ''; };
+    st.pad.addEventListener('pointerup', padUp); st.pad.addEventListener('pointercancel', padUp);
+    el.querySelectorAll('button[data-b]').forEach(b => {
+      const bit = B[b.dataset.b];
+      b.addEventListener('pointerdown', e => { e.preventDefault(); window.CF_CORE.audio(); st.btn.set(e.pointerId, bit); latch |= bit; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (x) { } });
+      const up = e => { st.btn.delete(e.pointerId); b.classList.remove('on'); }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+    });
+    return st;
+  }
+  const CSS = `
+.dctl{position:fixed;left:0;right:0;bottom:0;height:var(--dctl);display:none;z-index:5;background:#0b0b0d;border-top:1px solid #333;touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box;padding:6px 8px calc(14px + env(safe-area-inset-bottom,0px))}
+body.diablo .dctl{display:flex;align-items:center;gap:10px}
+body.diablo #fps{bottom:auto!important;top:calc(var(--dTop) + var(--dH) + 4px)!important;left:4px!important;font-size:10px!important}
+.dpad{position:relative;flex:0 0 auto;width:min(38vw,calc(var(--dctl) - 24px));aspect-ratio:1;border-radius:50%;background:radial-gradient(#222,#151518);border:1px solid #333;touch-action:none}
+.dpad i{position:absolute;left:35%;top:35%;width:30%;height:30%;border-radius:50%;background:#555;box-shadow:0 2px 4px #000;pointer-events:none}
+.dbtn{flex:1;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;align-content:center}
+.dbtn button{height:min(calc((var(--dctl) - 44px) / 2),62px);font-size:12px}
+.dctl button{border-radius:12px;border:1px solid #444;background:#1c1c22;color:#ddd;font-weight:bold;touch-action:none;padding:0}
+.dctl button.on{background:#ffd400;color:#000}
+.dctl .dLP,.dctl .dRP{color:#ffe08a}.dctl .dLK,.dctl .dRK{color:#9fd8ff}.dctl .dSP{color:#ff8a8a}.dctl .dRC{color:#ff6ad5;font-size:10px}.dctl .dALL{color:#5ad8ff}.dctl .dCR,.dctl .dJP{color:#bbb;font-size:11px}
+body.diablo #c{left:var(--dx)!important;top:var(--dTop)!important;width:var(--dw)!important;height:var(--dH)!important;border-radius:0!important}
+body.diablo #touch,body.diablo #hud,body.diablo #dev,body.diablo #trPanel,body.diablo #cabDeco,body.diablo #bez,body.diablo #fmid,body.diablo #faceTop,body.diablo #rot,body.diablo #boxCv{display:none!important}
+#diaMenu{position:fixed;inset:0;display:none;z-index:30;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}
+#diaMenu.on{display:flex}
+#diaMenu>div{background:#141418;border:1px solid #444;border-radius:14px;padding:16px 18px;min-width:240px;max-width:90vw;color:#eee;font:14px/1.6 system-ui,sans-serif}
+#diaMenu h3{margin:0 0 8px;font-size:18px}#diaMenu table{border-collapse:collapse;margin:4px 0 10px}#diaMenu td{padding:1px 10px 1px 0}#diaMenu td+td{text-align:right;color:#ffd400}
+#diaMenu .row{display:flex;flex-wrap:wrap;gap:8px}#diaMenu button{padding:8px 12px;border-radius:10px;border:1px solid #555;background:#22222a;color:#eee;font-weight:bold}
+#diaMenu small{color:#aaa;display:block;margin-top:6px}`;
+  let styled = false;
+  function start() {
+    on = true; latch = 0; for (const k in keys) keys[k] = null;
+    if (!styled) { const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); styled = true; }
+    if (panel) panel.el.remove(); panel = makePanel();
+  }
+  function stop() { on = false; if (panel) panel.el.remove(); panel = null; bot = null; }
+  function sample(w) {
+    readPad(); let out = 0;
+    for (const k in keys) if (keys[k]) out |= B[keys[k]];
+    if (panel) { out |= panel.dir; for (const b of panel.btn.values()) out |= b; }
+    out |= padBits | latch; latch = 0;
+    if (bot) out = bot(w);
+    return [out];
+  }
+  return { start, stop, sample, set bot(b) { bot = b; }, get bot() { return bot; } };
+})();

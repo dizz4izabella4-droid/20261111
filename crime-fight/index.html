@@ -694,6 +694,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
   <button class="big" id="arcade">アーケード<small>CPUと勝ち抜き</small></button>
   <div class="go2"><button class="big" id="start">フリー対戦</button><button id="train">トレーニング</button></div>
   <div class="go2"><button class="big" id="belt1">ベルト<small>1人</small></button><button class="big" id="belt2">ベルト<small>2人協力（向かい合う）</small></button></div>
+  <div class="go2"><button class="big" id="diablo1">ダンジョン<small>1人・見下ろし（T）</small></button><span></span></div>
  </div>
 
  <div class="sub">
@@ -3076,8 +3077,10 @@ function resizeFace() {
   const asp = mw / mh; PIX.setLayout(asp, FACE_MID / mh);
   cam.aspect = asp; cam.fov = 2 * Math.atan(Math.tan(20 * Math.PI / 180) * (16 / 9) / asp) * 180 / Math.PI; cam.updateProjectionMatrix(); // 横の見える範囲は 16:9・40° と同じ
 }
+// 後から読み込むモード（ベルト CF_BELT・ダンジョン CF_DIABLO）が動いている間は、frame・resize・戻るボタンをそちらに任せる
+const extMode = () => (window.CF_BELT && CF_BELT.active && CF_BELT) || (window.CF_DIABLO && CF_DIABLO.active && CF_DIABLO) || null;
 function resize() {
-  if (window.CF_BELT && CF_BELT.active) { CF_BELT.resize(); return; } // ベルトスクロール（crime-fight/belt/）は自分で割り付ける
+  const XM = extMode(); if (XM) { XM.resize(); return; } // ベルトスクロール（crime-fight/belt/）・ダンジョン（crime-fight/diablo/）は自分で割り付ける
   if (FACE_ON) { resizeFace(); return; }
   PIX.setLayout(16 / 9, 0);
   const W = innerWidth, H = innerHeight, phone = MOBILE && Math.min(W, H) < 600, v = phone && H >= W, cab = v && CAB, b = document.body, st = safeProbe.offsetHeight || 0;
@@ -3118,7 +3121,7 @@ function faceTick() {
 }
 /* 戻るボタン：開いている画面のうち、いちばん上のものを閉じる・ひとつ前へ戻る */
 function backTarget() {
-  if (window.CF_BELT && CF_BELT.active) return () => CF_BELT.back();
+  const XM = extMode(); if (XM) return () => XM.back();
   const on = id => { const e = $(id); return e && e.classList.contains('on'); }, b = document.body;
   if (on('crop')) return () => $('cropNo').click();
   if (on('ov-moves')) return () => $('mvClose').click();
@@ -3138,7 +3141,7 @@ $('backBtn').onclick = () => { audio(); const f = backTarget(); if (f) f(); };
 let backN = 0; function backTick() { if (++backN % 6) return; $('backBtn').classList.toggle('on', !!backTarget()); }
 function frame(now) {
   requestAnimationFrame(frame);
-  if (window.CF_BELT && CF_BELT.active) { const rawDt = (now - last) / 1000; last = now; backTick(); CF_BELT.frame(Math.min(.1, rawDt)); if (!document.hidden && rawDt < .5) perfTick(rawDt, true); return; } // ベルトスクロールの間は進行・描画を任せる
+  const XM = extMode(); if (XM) { const rawDt = (now - last) / 1000; last = now; backTick(); XM.frame(Math.min(.1, rawDt)); if (!document.hidden && rawDt < .5) perfTick(rawDt, true); return; } // ベルトスクロール・ダンジョンの間は進行・描画を任せる
   faceTick(); backTick(); const rawDt = (now - last) / 1000, dt = Math.min(.1, rawDt); last = now;
   const playing = P1 && P1.update && ['intro', 'fight', 'ko', 'training'].includes(game.mode);
   if (playing && !window.CF_FREEZE) { acc += dt * ((game.mode === 'ko' && slowT > 0) || slowMoT > 0 ? .3 : 1); while (acc >= DT) { acc -= DT; if (hitstop > 0) { hitstop--; holdStep(); continue; } if (slowT > 0) slowT--; step(); } }
@@ -3383,6 +3386,29 @@ async function startBelt(np) {
 $('belt1').onclick = () => startBelt(1); $('belt2').onclick = () => startBelt(2);
 if (/[?&]mode=belt\b/.test(location.search)) { // URL から直接（?mode=belt、2人協力は &p=2）
   const np = /[?&]p=2\b/.test(location.search) ? 2 : 1, t = setInterval(() => { if (!ENT.p1 || !ENT.p2) return; clearInterval(t); CF_CORE.endAttract(); startBelt(np); }, 100);
+}
+
+/* ---------- ダンジョン（crime-fight/diablo/。T モード基準・見下ろし）へのつなぎ ----------
+   ベルトと同じく、選んだときだけ読み込む。ガラスの音・破片・乱数はベルトの部品を共有する（belt/ から読む） */
+let diabloLoading = null;
+function loadDiablo() {
+  if (window.CF_DIABLO) return Promise.resolve();
+  if (diabloLoading) return diabloLoading;
+  const files = ['belt/data/tuning.js', 'belt/common/rng.js', 'belt/view/sound.js', 'belt/view/shards.js',
+    'diablo/data/tuning.js', 'diablo/data/moves.js', 'diablo/data/enemies.js', 'diablo/data/drops.js', 'diablo/data/rooms.js',
+    'diablo/common/input.js', 'diablo/method/top.js', 'diablo/common/dungeon.js', 'diablo/common/world.js', 'diablo/common/ai.js', 'diablo/common/sim.js',
+    'diablo/view/render.js', 'diablo/view/hud.js', 'diablo/view/controls.js', 'diablo/main.js'];
+  diabloLoading = files.reduce((p, f) => p.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = f; s.onload = res; s.onerror = () => rej(new Error(f + ' を読めませんでした')); document.head.appendChild(s); })), Promise.resolve());
+  return diabloLoading;
+}
+async function startDiablo() {
+  audio(); if (!ENT.p1 || !ENT.p2) return;
+  try { await loadDiablo(); } catch (e) { $('st').textContent = e.message; return; }
+  CF_DIABLO.start({ players: 1 });
+}
+$('diablo1').onclick = () => startDiablo();
+if (/[?&]mode=diablo\b/.test(location.search)) { // URL から直接（?mode=diablo、&seed=数字 で種を固定）
+  const t = setInterval(() => { if (!ENT.p1 || !ENT.p2) return; clearInterval(t); CF_CORE.endAttract(); startDiablo(); }, 100);
 }
 
 })();

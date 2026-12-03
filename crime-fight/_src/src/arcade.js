@@ -195,3 +195,26 @@ $('belt1').onclick = () => startBelt(1); $('belt2').onclick = () => startBelt(2)
 if (/[?&]mode=belt\b/.test(location.search)) { // URL から直接（?mode=belt、2人協力は &p=2）
   const np = /[?&]p=2\b/.test(location.search) ? 2 : 1, t = setInterval(() => { if (!ENT.p1 || !ENT.p2) return; clearInterval(t); CF_CORE.endAttract(); startBelt(np); }, 100);
 }
+
+/* ---------- ダンジョン（crime-fight/diablo/。T モード基準・見下ろし）へのつなぎ ----------
+   ベルトと同じく、選んだときだけ読み込む。ガラスの音・破片・乱数はベルトの部品を共有する（belt/ から読む） */
+let diabloLoading = null;
+function loadDiablo() {
+  if (window.CF_DIABLO) return Promise.resolve();
+  if (diabloLoading) return diabloLoading;
+  const files = ['belt/data/tuning.js', 'belt/common/rng.js', 'belt/view/sound.js', 'belt/view/shards.js',
+    'diablo/data/tuning.js', 'diablo/data/moves.js', 'diablo/data/enemies.js', 'diablo/data/drops.js', 'diablo/data/rooms.js',
+    'diablo/common/input.js', 'diablo/method/top.js', 'diablo/common/dungeon.js', 'diablo/common/world.js', 'diablo/common/ai.js', 'diablo/common/sim.js',
+    'diablo/view/render.js', 'diablo/view/hud.js', 'diablo/view/controls.js', 'diablo/main.js'];
+  diabloLoading = files.reduce((p, f) => p.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = f; s.onload = res; s.onerror = () => rej(new Error(f + ' を読めませんでした')); document.head.appendChild(s); })), Promise.resolve());
+  return diabloLoading;
+}
+async function startDiablo() {
+  audio(); if (!ENT.p1 || !ENT.p2) return;
+  try { await loadDiablo(); } catch (e) { $('st').textContent = e.message; return; }
+  CF_DIABLO.start({ players: 1 });
+}
+$('diablo1').onclick = () => startDiablo();
+if (/[?&]mode=diablo\b/.test(location.search)) { // URL から直接（?mode=diablo、&seed=数字 で種を固定）
+  const t = setInterval(() => { if (!ENT.p1 || !ENT.p2) return; clearInterval(t); CF_CORE.endAttract(); startDiablo(); }, 100);
+}

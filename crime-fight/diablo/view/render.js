@@ -1,0 +1,122 @@
+/* 見た目の層：ダンジョンの床と壁、格闘家（床の位置と向き）、拾う物・箱・階段、カメラ、イベント（火花・音・破片）
+   状態（world）は読むだけ。姿勢は格闘の Fighter.render をそのまま使い、位置と向きだけ床の2次元に置き直す */
+window.DIA = window.DIA || {};
+DIA.view = (function () {
+  let C, THREE, S, bg0 = null, w = null, root = null, floorDepth = -1, view = { cx: null }, shake = 0;
+  const itemM = new Map(), propM = new Map(), fistM = new Map();
+  let stairsM = null, lockM = null, wallM = null, wallList = [], cutRow = -1;
+  const T = () => DIA.TUNING;
+  const LMB = c => new THREE.MeshLambertMaterial({ color: c }), BSC = (c, o) => new THREE.MeshBasicMaterial(Object.assign({ color: c }, o || {}));
+  const MAT = {};
+  const mat = (k, make) => MAT[k] || (MAT[k] = make());
+  function tex(n, c, basic) { return mat('t' + n + c + (basic ? 'b' : ''), () => { const t = new THREE.TextureLoader().load('tex/' + n + '.jpg'); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; return new (basic ? THREE.MeshBasicMaterial : THREE.MeshLambertMaterial)({ map: t, color: c }); }); }
+  const LOOK = { office: { floor: 0xa89480, wall: 0x0e0d0b }, storage: { floor: 0x8a8278, wall: 0x0d0b09 }, boss: { floor: 0x9a6a6a, wall: 0x100a0e }, hall: { floor: 0x6a6660, wall: 0x0c0b0a } }; // 床は明かりを使わない（テクスチャ×色）。壁は明かりで上の面が数倍明るくなるので、とても暗い色にする
+
+  function start(world, core) {
+    C = core; THREE = C.THREE; S = C.S; w = world; view = { cx: null }; shake = 0; floorDepth = -1;
+    if (bg0 === null) bg0 = S.background; S.background = new THREE.Color(0x0c0b0a); C.ROOM.visible = false;
+    BELT.shards.init(C);
+    for (const e of w.pl.concat(w.en)) e.f.R.root.visible = false;
+  }
+  function stop() { clearFloor(); BELT.shards.dispose(); for (const [, m] of fistM) m.forEach(o => o.parent && o.parent.remove(o)); fistM.clear(); if (C) { C.ROOM.visible = true; if (bg0 !== null) S.background = bg0; bg0 = null; } w = null; }
+  function clearFloor() { wallM = null; wallList = []; if (root) { S.remove(root); root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } root = null; itemM.clear(); propM.clear(); stairsM = null; lockM = null; }
+
+  /* ---------- 階の床と壁（InstancedMesh：床・壁とも、部屋の見た目の種類ごとに1回の描画） ---------- */
+  function buildFloor() {
+    clearFloor(); root = new THREE.Group(); S.add(root); floorDepth = w.depth;
+    const D = w.dg, t = T().tile, hw = T().wallH, fl = [], wl = [];
+    const near = (i, j) => { for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < D.W && y < D.H && D.tiles[y * D.W + x] === 0) return true; } return false; };
+    for (let j = 0; j < D.H; j++) for (let i = 0; i < D.W; i++) { const k = j * D.W + i; if (D.tiles[k] === 0) fl.push([i, j, D.roomAt[k]]); else if (near(i, j)) wl.push([i, j, D.roomAt[k]]); }
+    const m4 = new THREE.Matrix4();
+    // 見た目（部屋の look）ごとに1つの InstancedMesh（材質の色で塗り分ける。描画は look の数だけ）
+    const lookOf = r => r >= 0 ? D.rooms[r].look : 'hall', groups = (list) => { const g = {}; for (const q of list) (g[lookOf(q[2])] = g[lookOf(q[2])] || []).push(q); return g; };
+    const fg = new THREE.PlaneGeometry(t, t); fg.rotateX(-Math.PI / 2);
+    for (const [lk, list] of Object.entries(groups(fl))) { const fm = new THREE.InstancedMesh(fg, tex('floor', LOOK[lk].floor, true), list.length); list.forEach(([i, j], n) => { m4.makeTranslation((i + .5) * t, 0, (j + .5) * t); fm.setMatrixAt(n, m4); }); root.add(fm); }
+    const wg = new THREE.BoxGeometry(t, hw, t); wallM = []; wallList = [];
+    for (const [lk, list] of Object.entries(groups(wl))) { const wm = new THREE.InstancedMesh(wg, tex('plaster', LOOK[lk].wall), list.length); wm.instanceMatrix.setUsage(THREE.DynamicDrawUsage); root.add(wm); wallM.push(wm); wallList.push(list); }
+    cutRow = -1;
+    // 階段（ボス部屋）
+    if (D.stairs) { stairsM = new THREE.Group(); for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(1.4 - i * .3, .02, 1.4 - i * .3), BSC(i & 1 ? 0x222 : 0x111)); s.position.y = .012 + i * .004; stairsM.add(s); }
+      const glow = new THREE.Mesh(new THREE.RingGeometry(.6, .75, 24), BSC(0x5ad8ff, { transparent: true, opacity: .8, side: THREE.DoubleSide })); glow.rotation.x = -Math.PI / 2; glow.position.y = .03; glow.visible = false; stairsM.userData.glow = glow; stairsM.add(glow);
+      stairsM.position.set(D.stairs.px, 0, D.stairs.pz); root.add(stairsM); }
+    // ロックの目印（足元の輪）
+    lockM = new THREE.Mesh(new THREE.RingGeometry(.38, .46, 20), BSC(0xffd400, { transparent: true, opacity: .7, side: THREE.DoubleSide, depthWrite: false })); lockM.rotation.x = -Math.PI / 2; lockM.position.y = .02; root.add(lockM);
+  }
+  /* ---------- 拾う物・箱 ---------- */
+  function itemMesh(it) {
+    if (it.kind === 'heal') { const H = DIA.HEALS[it.heal]; const o = new THREE.Mesh(it.heal === 'donut' ? new THREE.TorusGeometry(.13, .06, 6, 12) : new THREE.BoxGeometry(.34, .22, .26), LMB(H.color)); if (it.heal === 'donut') o.rotation.x = Math.PI / 2; return o; }
+    const K = DIA.KNUCKLES[it.tier], g = new THREE.Group();
+    for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(.05, .022, 5, 10), LMB(K.color)); r.position.x = (i - 1.5) * .1; g.add(r); }
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(.42, .05, .05), LMB(K.color)); bar.position.y = -.07; g.add(bar);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(.32, .38, 20), BSC(K.rare ? 0xff6ad5 : 0xffd400, { transparent: true, opacity: .6, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = -.2; g.add(ring);
+    return g;
+  }
+  function propMesh() { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(.7, .7, .7), tex('wood', 0xa07848)); b.position.y = .35; g.add(b); return g; }
+  // 両手のメリケンサック（手首の子）
+  function fists(e) {
+    const eq = e.equip, have = fistM.get(e.id);
+    if (!eq) { if (have) { have.forEach(o => o.parent && o.parent.remove(o)); fistM.delete(e.id); } return; }
+    if (have && have.tier === eq.tier) return; if (have) have.forEach(o => o.parent && o.parent.remove(o));
+    const K = DIA.KNUCKLES[eq.tier], list = [0, 1].map(i => { const o = new THREE.Mesh(new THREE.TorusGeometry(.045, .02, 5, 10), LMB(K.color)); o.position.set(0, -.09, .02); o.rotation.y = Math.PI / 2; e.f.R.wr[i].add(o); return o; });
+    list.tier = eq.tier; fistM.set(e.id, list);
+  }
+
+  /* ---------- 1フレームの描画 ---------- */
+  function frame(dt) {
+    if (!w) return; const t = T();
+    if (floorDepth !== w.depth) buildFloor();
+    C.hitstop = w.hitstop;
+    for (const e of w.pl.concat(w.en)) {
+      const f = e.f, vis = e.alive && !e.gone; f.R.root.visible = vis; if (!vis) continue;
+      if (e.team === 1 && f.state === 'ko' && e.koT > t.koRemoveF - 30) f.R.root.visible = (e.koT >> 2) & 1; // 消える前に点滅
+      f.R.root.scale.setScalar(e.scale || 1);
+      const x0 = f.x, fc = f.facing; f.x = e.px; f.zView = e.pz; f.facing = 1;
+      f.render(); f.x = x0; f.facing = fc; // f.x は進行の局所座標なので戻す
+      f.R.root.rotation.y = Math.PI / 2 - e.ang;
+      if (e.team === 0) fists(e);
+    }
+    C.hitstop = 0;
+    // ロックしている敵の足元
+    const lk = w.en.find(e => e.id === w.pl[0].lock && e.alive);
+    if (lockM) { lockM.visible = !!lk; if (lk) { lockM.position.x = lk.px; lockM.position.z = lk.pz; lockM.scale.setScalar(lk.scale || 1); } }
+    // 拾う物
+    const seen = new Set(), now = performance.now() / 1000;
+    for (const it of w.items) { seen.add(it.id); let o = itemM.get(it.id); if (!o) { o = itemMesh(it); root.add(o); itemM.set(it.id, o); }
+      o.position.set(it.px, .22 + Math.abs(Math.sin(now * 2 + it.id)) * .06, it.pz); if (it.kind === 'knuckles') o.rotation.y = now * 1.5; }
+    for (const [id, o] of itemM) if (!seen.has(id)) { root.remove(o); itemM.delete(id); }
+    for (const p of w.props) { let o = propM.get(p.id); if (!o && !p.broken) { o = propMesh(); o.position.set(p.px, 0, p.pz); root.add(o); propM.set(p.id, o); } if (o && p.broken) { root.remove(o); propM.delete(p.id); } }
+    cutaway();
+    if (stairsM) stairsM.userData.glow.visible = !!(w.dg.stairs && w.dg.stairs.open);
+    for (const e of w.ev) onEvent(e); w.ev.length = 0;
+    BELT.shards.update(dt);
+    w.M.camera(C.cam, w, view);
+    if (shake > .002) { C.cam.position.x += (Math.random() - .5) * shake; C.cam.position.y += (Math.random() - .5) * shake; shake *= .85; } else shake = 0;
+  }
+  // 手前の壁を低くする（見下ろしでキャラが隠れないように。ディアブロ風の切り抜き）。プレイヤーの行が変わったときだけ並べ直す
+  const m4c = { m: null };
+  function cutaway() {
+    if (!wallM) return; const t = T().tile, p = w.pl[0], row = Math.floor(p.pz / t), col = Math.floor(p.px / t); if (row * 1000 + col === cutRow) return; cutRow = row * 1000 + col;
+    const m = m4c.m || (m4c.m = new THREE.Matrix4()), hw = T().wallH;
+    wallM.forEach((wm, g) => { wallList[g].forEach(([i, j], n) => { const low = j > row && Math.abs(i - col) <= 7 && j - row <= 6, h = low ? .12 : 1; m.makeScale(1, h, 1); m.setPosition((i + .5) * t, hw * h / 2, (j + .5) * t); wm.setMatrixAt(n, m); }); wm.instanceMatrix.needsUpdate = true; });
+  }
+  const pan = x => Math.max(-1, Math.min(1, (x - (view.cx || x)) / 5)) * .7;
+  function onEvent(e) {
+    switch (e.t) {
+      case 'sfx': C.sfx(e.k); break;
+      case 'spark': BELT.shards.spark(e.x, e.y, e.z, e.big, e.col, e.blocked); break;
+      case 'shake': shake = Math.max(shake, e.v); break;
+      case 'crack': BELT.sound.thud('wood', .6, pan(e.x)); BELT.shards.burst(e.x, .5, e.z, 4, { color: 0xa07848, size: .6 }); break;
+      case 'break': BELT.sound.thud('wood', 1.1, pan(e.x)); BELT.shards.burst(e.x, .4, e.z, 12, { color: 0xa07848, size: 1.3, power: .7 }); break;
+      case 'allRange': BELT.shards.spark(e.x, 1, e.z, true, 0x5ad8ff); C.sfx('rc'); shake = Math.max(shake, .08); break;
+      case 'ko': C.sfx('heavy'); break;
+      case 'pick': case 'equip': C.sfx('land'); break;
+      case 'spawn': { const en = w.en.find(x => x.id === e.id); if (en) recolor(en.f, DIA.ENEMIES[e.kind].color); break; }
+    }
+    DIA.hud.onEvent(e);
+  }
+  // 敵の色（入れ物を使い回すので、出てくるたびに塗り直す。tint と同じ 0.6 倍）
+  function recolor(f, col) { const c = new THREE.Color(col).multiplyScalar(.6); f.entry.scene.traverse(o => { if (!o.isMesh || o.userData.facePlate) return; (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.color && m.color.copy(c)); }); }
+  let v1 = null;
+  function project(x, y, z) { v1 = v1 || new THREE.Vector3(); v1.set(x, y, z).project(C.cam); return [(v1.x + 1) / 2, (1 - v1.y) / 2, v1.z]; }
+  return { start, stop, frame, project, get view() { return view; } };
+})();
