@@ -19,7 +19,7 @@ const hiScore = () => Math.max(50000, ...ranking().map(x => x.s));
 /* ---------- ブラウン管（localStorage：crimeFight.crt） ---------- */
 let CRT = true; try { CRT = localStorage.getItem('crimeFight.crt') !== '0'; } catch (e) { }
 function drawCrt() { PIX.crt = CRT; // 走査線・四隅の暗さは描画（prelude.js の PIX）でかける
-  $('cabBtn').textContent = '筐体：' + (CAB ? 'ON' : 'OFF'); $('cabBtn').classList.toggle('sel', CAB); $('crtBtn').textContent = 'ブラウン管：' + (CRT ? 'ON' : 'OFF'); $('crtBtn').classList.toggle('sel', CRT); }
+  $('cabBtn').innerHTML = optHtml('筐体', CAB); $('cabBtn').classList.toggle('sel', CAB); $('crtBtn').innerHTML = optHtml('ブラウン管', CRT); $('crtBtn').classList.toggle('sel', CRT); }
 $('crtBtn').onclick = () => { CRT = !CRT; try { localStorage.setItem('crimeFight.crt', CRT ? '1' : '0'); } catch (e) { } drawCrt(); };
 $('cabBtn').onclick = () => { CAB = !CAB; try { localStorage.setItem('crimeFight.cab', CAB ? '1' : '0'); } catch (e) { } drawCrt(); resize(); };
 drawCrt();

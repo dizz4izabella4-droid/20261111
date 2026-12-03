@@ -593,7 +593,7 @@ function drawTraining() {
   $('fmInfo').textContent = '1P（上）・相手（下）　発生 ' + (FM.startup ? FM.startup + 'F' : '－') + '　緑＝出だし 赤＝攻撃判定 青＝硬直 黄＝食らい・ガード 水色＝ドライブパリィ 紫＝無敵';
   $('inLog').innerHTML = INLOG.map(e => '<div><b>' + ARROW[e.dir] + '</b>' + (e.btn ? '<i>' + esc(e.btn) + '</i>' : '') + '<small>' + Math.min(99, e.n) + '</small></div>').join('');
 }
-function drawBoxBtn() { for (const id of ['trBox', 'boxBtn']) { $(id).textContent = '判定：' + (SHOW_BOX ? 'ON' : 'OFF'); $(id).classList.toggle('sel', SHOW_BOX); } }
+function drawBoxBtn() { $('trBox').textContent = '判定：' + (SHOW_BOX ? 'ON' : 'OFF'); $('trBox').classList.toggle('sel', SHOW_BOX); $('boxBtn').innerHTML = optHtml('判定', SHOW_BOX); $('boxBtn').classList.toggle('sel', SHOW_BOX); }
 $('boxBtn').onclick = $('trBox').onclick = () => { SHOW_BOX = !SHOW_BOX; try { localStorage.setItem('crimeFight.boxes', SHOW_BOX ? '1' : '0'); } catch (e) { } drawBoxBtn(); };
 drawBoxBtn();
 function drawTrGauge() { $('trGauge').textContent = 'ゲージ：' + (trGaugeMax ? '満タン' : '自然'); $('trGauge').classList.toggle('sel', trGaugeMax); }

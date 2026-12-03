@@ -75,3 +75,6 @@ PIX.hiFaces = (views, W3, H3) => {
   cam.layers.set(0); S.background = bg; R.setScissorTest(false); R.setViewport(0, 0, W3, PIX.face ? H3 * 2 + PIX.gap : H3); R.autoClear = true;
 };
 PIX.setLevel(0);
+
+/* タイトルの設定ボタン：名前の下に ON／OFF を出す（2026-12-02） */
+function optHtml(name, on) { return name + '<b class="st ' + (on ? 'on' : 'off') + '">' + (on ? 'ON' : 'OFF') + '</b>'; }

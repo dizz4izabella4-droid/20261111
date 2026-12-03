@@ -87,7 +87,7 @@ function bgmUpdate(name) {
 function bgmKick() { if (!bgmWant() || (BGM.el && !BGM.el.paused)) return; audio(); if (AC && AC.state !== 'running') AC.resume().then(() => bgmUpdate()).catch(() => { }); else bgmUpdate(); }
 ['pointerdown', 'keydown', 'touchend'].forEach(ev => addEventListener(ev, bgmKick, true));
 document.addEventListener('visibilitychange', () => bgmUpdate());
-function drawBgm() { const b = $('bgmBtn'); if (b) { b.textContent = 'BGM：' + (BGM.on ? 'ON' : 'OFF'); b.classList.toggle('sel', BGM.on); } }
+function drawBgm() { const b = $('bgmBtn'); if (b) { b.innerHTML = optHtml('BGM', BGM.on); b.classList.toggle('sel', BGM.on); } }
 $('bgmBtn').onclick = () => { BGM.on = !BGM.on; try { localStorage.setItem('crimeFight.bgm', BGM.on ? '1' : '0'); } catch (e) { } drawBgm(); if (BGM.on) bgmKick(); else bgmUpdate(); };
 drawBgm();
 let viewObj = null; // 計量・入場で表示する GLB
@@ -110,8 +110,8 @@ function drawTitle() {
   document.querySelectorAll('#vs button').forEach(b => b.classList.toggle('sel', b.dataset.v === (FACE && VS2 ? 'f' : VS2 ? '2' : '1')));
   $('diff').style.visibility = VS2 ? 'hidden' : ''; $('p2lbl').textContent = VS2 ? '2P（人）' : '2P（CPU）'; $('how2').style.display = VS2 ? '' : 'none';
   const card = (e, el) => { if (!e) { el.innerHTML = '<span class="nm">読み込み中…</span>'; return; }
-    el.innerHTML = '<span class="nm">' + esc(e.name) + '</span><span class="wt">' + (e.sample ? '見本' : kg(e.weight) + ' kg') + '　動き：' + STYLES[e.style || 'red'].label + '（' + STYLES[e.style || 'red'].sub + '）' + '</span>' +
-      '<ol class="mvs">' + e.moves.map((m, i) => '<li>' + ['技', '前＋技', '下＋技'][i] + '：' + (m ? esc(m.name) : '<i>空き</i>') + '</li>').join('') + ((e.specials || []).some(Boolean) ? '<li>必殺技：' + (e.specials || []).map((m, i) => m ? SP_SLOT_NAMES[i] + '＝' + esc(m.name) : '').filter(Boolean).join('、') + '</li>' : '') + '</ol>'; };
+    el.innerHTML = '<span class="nm">' + esc(e.name).replace(/（[^）]*）$/, m => '<span class="pn">' + m + '</span>') + '</span><span class="wt">' + (e.sample ? '見本' : kg(e.weight) + ' kg') + '　動き：' + STYLES[e.style || 'red'].label + '（' + STYLES[e.style || 'red'].sub + '）' + '</span>' +
+      '<ol class="mvs">' + e.moves.map((m, i) => '<li><em>' + ['技', '前＋技', '下＋技'][i] + '</em><span>' + (m ? esc(m.name) : '<i>空き</i>') + '</span></li>').join('') + ((e.specials || []).some(Boolean) ? '<li><em>必殺技</em><span>' + (e.specials || []).map((m, i) => m ? SP_SLOT_NAMES[i] + '＝' + esc(m.name) : '').filter(Boolean).join('、') + '</span></li>' : '') + '</ol>'; };
   $('save1').style.display = ENT.p1 && !ENT.p1.sample ? '' : 'none';
   for (const k of ['p1', 'p2']) { const pk = PICK[k], e = ENT[k]; if (e) e.style = pk.style; const kind = e ? (e.sample ? e.kind : 'file') : pk.kind;
     document.querySelectorAll('.pk[data-p="' + k + '"] button[data-k]').forEach(b => b.classList.toggle('sel', b.dataset.k === kind));
