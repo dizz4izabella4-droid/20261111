@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f3fc">
-  <meta name="description" content="iPhoneのSafariでChatGPTの返事に合わせて、手持ちの絵を切り替える方法。設定手順、データ、会話用プロンプトをまとめています。">
-  <title>AIの嫁 | 実験的作品</title>
+  <meta name="description" content="iPhoneのSafariでChatGPTの返事に合わせて、手持ちの絵を切り替える方法。スクリプト、会話用プロンプト、READMEをダウンロードできます。">
+  <title>AI執事 | 実験的作品</title>
   <style>
     :root {
       color-scheme: light;
@@ -24,14 +24,12 @@
 
     *, *::before, *::after { box-sizing: border-box; }
     body { margin: 0; }
-    [hidden] { display: none !important; }
     a { color: var(--accent-hover); text-underline-offset: .2em; }
     :focus-visible { outline: .18rem solid var(--accent); outline-offset: .22rem; }
     p { margin: 0; }
-    h1, h2, h3 { margin: 0; line-height: 1.3; }
-    p, li, code { overflow-wrap: anywhere; }
+    h1 { margin: 0; line-height: 1.3; }
+    p, code { overflow-wrap: anywhere; }
     .wrap { width: min(66rem, calc(100% - 3rem)); margin-inline: auto; }
-    .guide { width: min(50rem, calc(100% - 3rem)); margin-inline: auto; }
     .sitebar { border-bottom: 1px solid var(--line); }
     .sitebar .wrap { min-height: 3.75rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
     .sitebar a { font-size: .9375rem; font-weight: 650; }
@@ -80,72 +78,14 @@
     .bubble code { color: var(--accent-hover); font-weight: 700; }
     .result { padding: .7rem 0 0; color: var(--accent-hover); font-size: .9375rem; font-weight: 700; }
 
-    main > .guide { padding-bottom: 4rem; }
-    main section + section { margin-top: 2.65rem; }
-    h2 { font-size: clamp(1.5rem, 4vw, 2.05rem); margin-bottom: .85rem; letter-spacing: -.025em; }
-    h3 { font-size: 1.03rem; margin-bottom: .26rem; }
-    .steps { margin: 0; padding: 0; list-style: none; counter-reset: guide; display: grid; gap: .55rem; }
-    .steps li {
-      counter-increment: guide;
-      display: grid;
-      grid-template-columns: 2rem minmax(0, 1fr);
-      gap: .82rem;
-      padding: .95rem 1rem;
-      border: 1px solid var(--line);
-      border-radius: .8rem;
-      background: var(--paper);
-    }
-    .steps li::before {
-      content: counter(guide);
-      display: grid;
-      place-items: center;
-      width: 1.95rem;
-      height: 1.95rem;
-      margin-top: .02rem;
-      border-radius: 50%;
-      color: var(--accent-hover);
-      background: var(--wash);
-      font-weight: 750;
-    }
-    .steps p, .guide section > p, details p { color: var(--muted); }
-    .steps a { font-weight: 660; }
-    .prompt {
-      display: block;
-      width: 100%;
-      min-height: 10rem;
-      margin: .75rem 0;
-      padding: .8rem .95rem;
-      resize: vertical;
-      border: 1px solid var(--line);
-      border-radius: .75rem;
-      background: var(--paper);
-      color: var(--text);
-      font: inherit;
-    }
-    #copy-status { color: var(--accent-hover); margin-top: .4rem; }
-    .test-text {
-      margin: .7rem 0;
-      padding: .72rem .95rem;
-      border-left: .25rem solid var(--accent);
-      border-radius: 0 .55rem .55rem 0;
-      background: var(--wash);
-      overflow-wrap: anywhere;
-    }
-    details { border-top: 1px solid var(--line); padding: .7rem 0; }
-    details:last-child { border-bottom: 1px solid var(--line); }
-    summary { cursor: pointer; font-weight: 700; }
-    details p { padding: .45rem .3rem .15rem 1rem; }
-
     @media (max-width: 43rem) {
-      .wrap, .guide { width: min(calc(100% - 2rem), 42rem); }
+      .wrap { width: min(calc(100% - 2rem), 42rem); }
       .hero { grid-template-columns: 1fr; padding-block: 2.4rem; gap: 1.55rem; }
       .actions { margin-top: 1.15rem; }
-      .prompt { min-height: 13rem; }
     }
 
     @media (max-width: 23rem) {
       .sitebar .wrap { gap: .5rem; }
-      .steps li { padding: .78rem; gap: .6rem; }
     }
   </style>
 </head>
@@ -161,13 +101,12 @@
     <div class="hero wrap">
       <div>
         <p class="platform">iPhoneのSafari向け</p>
-        <h1>AIの嫁</h1>
+        <h1>AI執事</h1>
         <p class="intro">ChatGPTと文字で会話しながら、返事の雰囲気に合わせて手持ちの絵を切り替えます。笑顔、照れ、怒りなど、16種類の表情を登録できます。</p>
         <div class="actions">
           <a class="button" href="./ai-no-yome-v1.1.zip" download>データをダウンロード（ZIP）</a>
-          <a href="#setup">設定手順を見る</a>
         </div>
-        <p class="contents">スクリプト、会話用プロンプト、READMEを同梱。ChatGPTのAPIキーは不要です。</p>
+        <p class="contents">使い方はDLしたあとREADMEを読んでね</p>
       </div>
       <figure class="example">
         <figcaption>会話に合わせて絵が変わる例</figcaption>
@@ -179,100 +118,6 @@
       </figure>
     </div>
 
-    <div class="guide">
-      <section id="setup" aria-labelledby="setup-title">
-        <h2 id="setup-title">最初の設定</h2>
-        <ol class="steps">
-          <li><div>
-            <h3>Userscriptsを入れて、保存先を決める</h3>
-            <p>App Storeから <a href="https://apps.apple.com/jp/app/userscripts/id1463298887">Userscripts（無料）</a> を入れて開きます。アプリに表示されたスクリプトの保存先を確認してください。「Set Userscripts Directory」があれば、「ファイル」アプリで使えるフォルダを選びます。</p>
-          </div></li>
-          <li><div>
-            <h3>ZIPを展開し、スクリプトを入れる</h3>
-            <p>上のダウンロードボタンでZIPを取得します。「ファイル」アプリの「ダウンロード」にあるZIPをタップして展開し、中の <code>chatgpt-expression.user.js</code> を手順1のフォルダに直接入れます。</p>
-          </div></li>
-          <li><div>
-            <h3>SafariでUserscriptsを有効にする</h3>
-            <p>iPhoneの「設定 → アプリ → Safari → 機能拡張 → Userscripts」で「機能拡張を許可」をオンにします。iOSによっては「設定 → Safari」から開きます。</p>
-          </div></li>
-          <li><div>
-            <h3>ChatGPTのページを開く</h3>
-            <p><a href="https://chatgpt.com/">SafariでChatGPTを開き</a>、アドレスバー左端のページメニューから「Userscripts」を選びます。必要に応じて <code>chatgpt.com</code> へのアクセスを許可し、「ChatGPT 表情パネル」を有効にしてからページを再読み込みします。</p>
-          </div></li>
-        </ol>
-      </section>
-
-      <section id="use" aria-labelledby="use-title">
-        <h2 id="use-title">絵を登録して会話する</h2>
-        <ol class="steps">
-          <li><div>
-            <h3>「通常」と「笑顔」の絵を登録する</h3>
-            <p>ChatGPT画面の右上にある「画像設定」を開き、まず「通常」と「笑顔」に別々の絵を選びます。使いたい表情はあとから追加できます。対応形式はPNG・JPEG・WebPです。</p>
-          </div></li>
-          <li><div>
-            <h3>会話の最初に指示を送る</h3>
-            <p>下の指示文を全文コピーし、ChatGPTに送ります。パネルの「会話用の指示をコピー」でも同じ文章を取得できます。</p>
-          </div></li>
-        </ol>
-      </section>
-
-      <section id="prompt" aria-labelledby="prompt-title">
-        <h2 id="prompt-title">会話用プロンプト</h2>
-        <textarea id="prompt-text" class="prompt" aria-label="ChatGPTに送る指示文" readonly>これから普通に会話してください。返事の本文のあとに空行を入れ、最後の行に、その返事の雰囲気に合う次のタグを1つだけ書いてください。
-[通常] [笑顔] [大笑い] [照れ] [得意げ] [驚き] [困り顔] [考え中] [疑い] [不安] [悲しみ] [泣き顔] [怒り] [呆れ] [安心] [真剣]
-特に表情が決まらないときは [通常] を使ってください。タグはそのまま書き、装飾や説明を付けないでください。</textarea>
-        <button class="button" type="button" id="copy-prompt" hidden>プロンプトをコピー</button>
-        <p id="copy-status" role="status" hidden></p>
-      </section>
-
-      <section id="test" aria-labelledby="test-title">
-        <h2 id="test-title">切り替えを試す</h2>
-        <p>「通常」と「笑顔」を登録してから、次の一文をChatGPTに送ります。</p>
-        <blockquote class="test-text">「こんにちは」と短く答えて、空行のあと、最後の行に [笑顔] とだけ書いてください。</blockquote>
-        <p>返事の末尾に <code>[笑顔]</code> が付き、絵が笑顔に変われば設定完了です。</p>
-      </section>
-
-      <section id="help" aria-labelledby="help-title">
-        <h2 id="help-title">うまくいかないとき</h2>
-        <details>
-          <summary>「ChatGPT 表情パネル」が一覧にない</summary>
-          <p>Safariの「機能拡張を管理」には「Userscripts」が表示されます。表情パネルは <code>chatgpt.com</code> を開いて「Userscripts」を押した先にあります。そこで表示されない場合は、Userscriptsのフォルダアイコンを開き、スクリプトが指定フォルダに入っているか確認してください。</p>
-        </details>
-        <details>
-          <summary>右上の画像設定が出ない</summary>
-          <p>Safariで <code>chatgpt.com</code> を開き直し、ページメニューのUserscriptsでサイトへのアクセス許可とスクリプトの有効状態を確認してから、再読み込みしてください。</p>
-        </details>
-        <details>
-          <summary>返事が来ても「通常」の絵のまま</summary>
-          <p>返事の最後の行と、登録した絵の表情名を確認してください。タグが付かないときは会話用プロンプトを送り直します。指定された表情に絵が未登録の場合は「通常」の絵が表示されます。</p>
-        </details>
-        <details>
-          <summary>すでに使っていて更新したい</summary>
-          <p>Userscriptsのフォルダにある <code>chatgpt-expression.user.js</code> を同じ名前の新しいファイルで上書きします。登録済みの絵を引き継げます。SafariでUserscriptsを開いてからページを再読み込みし、会話用プロンプトを送り直してください。</p>
-        </details>
-      </section>
-    </div>
   </main>
-
-  <script>
-    const promptField = document.getElementById('prompt-text');
-    const copyButton = document.getElementById('copy-prompt');
-    const copyStatus = document.getElementById('copy-status');
-
-    copyButton.hidden = false;
-    copyButton.addEventListener('click', async () => {
-      let message;
-      try {
-        await navigator.clipboard.writeText(promptField.value);
-        message = 'コピーしました。ChatGPTの入力欄に貼り付けてください。';
-      } catch {
-        promptField.focus();
-        promptField.select();
-        message = '指示文を選択しました。コピーしてChatGPTに貼り付けてください。';
-      }
-      copyStatus.hidden = false;
-      copyStatus.textContent = message;
-    });
-  </script>
 </body>
 </html>
