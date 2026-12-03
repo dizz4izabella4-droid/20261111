@@ -72,16 +72,19 @@ function screen(name) { document.body.className = document.body.className.replac
    ブラウザは触るまで音を出せないので、最初のタップ・キーで鳴らし始める。ON/OFF は localStorage crimeFight.bgm。
    音量は効果音と同じ AudioContext の gain で変える（iPhone の audio.volume は効かないため）。 */
 const BGM_SRC = 'assets/bgm/menu_concrete_ground.mp3', BGM_VOL = .35, BGM_MENU = ['title', 'entry', 'weigh', 'rank'];
+const BGM_DUN = 'assets/bgm/dungeon_titans_wake.mp3', BGM_DUN_VOL = .3; // ダンジョン中の曲（2026-12-04）
+const bgmDun = () => !!game && game.mode === 'diablo';
 const BGM = { el: null, gain: null, on: true, scr: 'title' };
 try { BGM.on = localStorage.getItem('crimeFight.bgm') !== '0'; } catch (e) { }
-function bgmWant() { return BGM.on && BGM_MENU.includes(BGM.scr) && !document.hidden; }
+function bgmWant() { return BGM.on && (bgmDun() || BGM_MENU.includes(BGM.scr)) && !document.hidden; }
 function bgmUpdate(name) {
   if (name) BGM.scr = name;
   const a = AC; if (!a || a.state !== 'running') return; // 触る前は何もしない（下の bgmKick で始める）
   if (!BGM.el) { try { const el = new Audio(BGM_SRC); el.loop = true; el.preload = 'auto'; const g = a.createGain(); g.gain.value = 0; a.createMediaElementSource(el).connect(g); g.connect(a.destination); BGM.el = el; BGM.gain = g; } catch (e) { return; } }
-  const g = BGM.gain.gain, t = a.currentTime, want = bgmWant();
+  const g = BGM.gain.gain, t = a.currentTime, want = bgmWant(), src = bgmDun() ? BGM_DUN : BGM_SRC, vol = bgmDun() ? BGM_DUN_VOL : BGM_VOL;
+  if (want && BGM.el.getAttribute('src') !== src) { BGM.el.src = src; g.cancelScheduledValues(t); g.setValueAtTime(0, t); } // 曲の切り替え（頭から、小さい音から）
   g.cancelScheduledValues(t); g.setValueAtTime(g.value, t);
-  if (want) { g.linearRampToValueAtTime(BGM_VOL, t + 1.2); if (BGM.el.paused) BGM.el.play().catch(() => { }); clearTimeout(BGM.stop); }
+  if (want) { g.linearRampToValueAtTime(vol, t + 1.2); if (BGM.el.paused) BGM.el.play().catch(() => { }); clearTimeout(BGM.stop); }
   else { g.linearRampToValueAtTime(0, t + .6); clearTimeout(BGM.stop); BGM.stop = setTimeout(() => { if (!bgmWant() && BGM.el) BGM.el.pause(); }, 700); }
 }
 function bgmKick() { if (!bgmWant() || (BGM.el && !BGM.el.paused)) return; audio(); if (AC && AC.state !== 'running') AC.resume().then(() => bgmUpdate()).catch(() => { }); else bgmUpdate(); }
