@@ -2,10 +2,11 @@
    状態（world）は読むだけ。姿勢は格闘の Fighter.render をそのまま使い、位置と向きだけ床の2次元に置き直す */
 window.DIA = window.DIA || {};
 DIA.view = (function () {
-  let C, THREE, S, bg0 = null, w = null, root = null, floorDepth = -1, view = { cx: null }, shake = 0;
+  let C, THREE, S, bg0 = null, w = null, root = null, floorDepth = -1, view = { cx: null }, shake = 0, views = [], lockMs = [], feet = [];
   const itemM = new Map(), propM = new Map(), fistM = new Map();
-  let stairsM = null, lockM = null, wallM = null, wallList = [], cutRow = -1;
-  const T = () => DIA.TUNING;
+  let stairsM = null, wallM = null, wallList = [], cutRow = -1;
+  const T = () => DIA.TUNING, PCOL = [0xffd400, 0x5ad8ff];
+  let jx = 0, jy = 0;
   const LMB = c => new THREE.MeshLambertMaterial({ color: c }), BSC = (c, o) => new THREE.MeshBasicMaterial(Object.assign({ color: c }, o || {}));
   const MAT = {};
   const mat = (k, make) => MAT[k] || (MAT[k] = make());
@@ -13,13 +14,13 @@ DIA.view = (function () {
   const LOOK = { office: { floor: 0xa89480, wall: 0x0e0d0b }, storage: { floor: 0x8a8278, wall: 0x0d0b09 }, boss: { floor: 0x9a6a6a, wall: 0x100a0e }, hall: { floor: 0x6a6660, wall: 0x0c0b0a } }; // 床は明かりを使わない（テクスチャ×色）。壁は明かりで上の面が数倍明るくなるので、とても暗い色にする
 
   function start(world, core) {
-    C = core; THREE = C.THREE; S = C.S; w = world; view = { cx: null }; shake = 0; floorDepth = -1;
+    C = core; THREE = C.THREE; S = C.S; w = world; views = w.pl.map(() => ({ cx: null })); view = views[0]; shake = 0; floorDepth = -1;
     if (bg0 === null) bg0 = S.background; S.background = new THREE.Color(0x0c0b0a); C.ROOM.visible = false;
     BELT.shards.init(C);
     for (const e of w.pl.concat(w.en)) e.f.R.root.visible = false;
   }
   function stop() { clearFloor(); BELT.shards.dispose(); for (const [, m] of fistM) m.forEach(o => o.parent && o.parent.remove(o)); fistM.clear(); if (C) { C.ROOM.visible = true; if (bg0 !== null) S.background = bg0; bg0 = null; } w = null; }
-  function clearFloor() { wallM = null; wallList = []; if (root) { S.remove(root); root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } root = null; itemM.clear(); propM.clear(); stairsM = null; lockM = null; }
+  function clearFloor() { wallM = null; wallList = []; if (root) { S.remove(root); root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } root = null; itemM.clear(); propM.clear(); stairsM = null; lockMs = []; feet = []; }
 
   /* ---------- 階の床と壁（InstancedMesh：床・壁とも、部屋の見た目の種類ごとに1回の描画） ---------- */
   function buildFloor() {
@@ -39,8 +40,10 @@ DIA.view = (function () {
     if (D.stairs) { stairsM = new THREE.Group(); for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(1.4 - i * .3, .02, 1.4 - i * .3), BSC(i & 1 ? 0x222 : 0x111)); s.position.y = .012 + i * .004; stairsM.add(s); }
       const glow = new THREE.Mesh(new THREE.RingGeometry(.6, .75, 24), BSC(0x5ad8ff, { transparent: true, opacity: .8, side: THREE.DoubleSide })); glow.rotation.x = -Math.PI / 2; glow.position.y = .03; glow.visible = false; stairsM.userData.glow = glow; stairsM.add(glow);
       stairsM.position.set(D.stairs.px, 0, D.stairs.pz); root.add(stairsM); }
-    // ロックの目印（足元の輪）
-    lockM = new THREE.Mesh(new THREE.RingGeometry(.38, .46, 20), BSC(0xffd400, { transparent: true, opacity: .7, side: THREE.DoubleSide, depthWrite: false })); lockM.rotation.x = -Math.PI / 2; lockM.position.y = .02; root.add(lockM);
+    // ロックの目印（敵の足元の輪）。2人のときは色を分け、自分の足元にも輪を出す（1P 黄・2P 水色）
+    const ring = (a, b, col, o) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 20), BSC(col, { transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .02; root.add(m); return m; };
+    lockMs = w.pl.map((p, i) => ring(.38 + i * .09, .45 + i * .09, PCOL[i], .7));
+    feet = w.np > 1 ? w.pl.map((p, i) => ring(.27, .35, PCOL[i], .95)) : [];
   }
   /* ---------- 拾う物・箱 ---------- */
   function itemMesh(it) {
@@ -76,9 +79,11 @@ DIA.view = (function () {
       if (e.team === 0) fists(e);
     }
     C.hitstop = 0;
-    // ロックしている敵の足元
-    const lk = w.en.find(e => e.id === w.pl[0].lock && e.alive);
-    if (lockM) { lockM.visible = !!lk; if (lk) { lockM.position.x = lk.px; lockM.position.z = lk.pz; lockM.scale.setScalar(lk.scale || 1); } }
+    w.pl.forEach((p, i) => {
+      const lk = w.en.find(e => e.id === p.lock && e.alive), m = lockMs[i];
+      if (m) { m.visible = !!lk && !p.down; if (lk) { m.position.x = lk.px; m.position.z = lk.pz; m.scale.setScalar(lk.scale || 1); } }
+      if (feet[i]) { feet[i].position.x = p.px; feet[i].position.z = p.pz; feet[i].scale.setScalar(p.down ? 1.6 + Math.sin(performance.now() / 150) * .3 : 1); }
+    });
     // 拾う物
     const seen = new Set(), now = performance.now() / 1000;
     for (const it of w.items) { seen.add(it.id); let o = itemM.get(it.id); if (!o) { o = itemMesh(it); root.add(o); itemM.set(it.id, o); }
@@ -89,15 +94,34 @@ DIA.view = (function () {
     if (stairsM) stairsM.userData.glow.visible = !!(w.dg.stairs && w.dg.stairs.open);
     for (const e of w.ev) onEvent(e); w.ev.length = 0;
     BELT.shards.update(dt);
-    w.M.camera(C.cam, w, view);
-    if (shake > .002) { C.cam.position.x += (Math.random() - .5) * shake; C.cam.position.y += (Math.random() - .5) * shake; shake *= .85; } else shake = 0;
+    w.pl.forEach((p, i) => { w.M.camera(C.cam, w, views[i], i); }); // 追う位置を1フレームぶん進める
+    jx = jy = 0; if (shake > .002) { jx = (Math.random() - .5) * shake; jy = (Math.random() - .5) * shake; shake *= .85; } else shake = 0;
+    aim(0);
+  }
+  // カメラをその人の位置に合わせる（進めない。2人のときは描く前に呼ぶ）
+  function aim(i) { const v = views[i], c = { cx: v.cx, cz: v.cz }; w.M.camera(C.cam, w, c, i); const t = T(), pt = t.camPitch * Math.PI / 180;
+    C.cam.position.set(v.cx + jx, .9 + Math.sin(pt) * t.camDist + jy, v.cz + Math.cos(pt) * t.camDist); C.cam.lookAt(v.cx + jx, .9 + jy, v.cz); C.cam.updateMatrixWorld(); }
+  /* ---------- 2人：画面を上下に分ける（対戦台方式）。下＝1P、上＝2P（180度回して写す）
+     1人ぶんずつ低解像度に描いて、画面の決まった枠へ貼る。L＝{ W, H, k, view:{x,y,w,h}（1P の枠。CSS の座標） } ---------- */
+  function renderSplit(L) {
+    if (!w) return; const R = C.R, P = C.PIX, cw = Math.round(L.W * L.k), ch = Math.round(L.H * L.k), v = L.view;
+    if (R.domElement.width !== cw || R.domElement.height !== ch) R.setSize(cw, ch, false);
+    P.mat.uniforms.crt.value = P.crt ? 1 : 0; R.info.reset();
+    R.setRenderTarget(null); R.setViewport(0, 0, cw, ch); R.setScissorTest(false); R.clear();
+    w.pl.forEach((p, i) => {
+      aim(i); R.setRenderTarget(P.rt); R.autoClear = true; R.render(S, C.cam); R.setRenderTarget(null);
+      const x = i ? L.W - v.x - v.w : v.x, y = i ? L.H - v.y - v.h : v.y;
+      R.autoClear = false; R.setViewport(x * L.k, (L.H - y - v.h) * L.k, v.w * L.k, v.h * L.k);
+      P.mat.uniforms.flip.value = i ? 2 : 0; R.render(P.scene, P.cam);
+    });
+    P.mat.uniforms.flip.value = 0; R.autoClear = true; R.setViewport(0, 0, cw, ch); P.calls = R.info.render.calls; P.tris = R.info.render.triangles; aim(0);
   }
   // 手前の壁を低くする（見下ろしでキャラが隠れないように。ディアブロ風の切り抜き）。プレイヤーの行が変わったときだけ並べ直す
   const m4c = { m: null };
   function cutaway() {
-    if (!wallM) return; const t = T().tile, p = w.pl[0], row = Math.floor(p.pz / t), col = Math.floor(p.px / t); if (row * 1000 + col === cutRow) return; cutRow = row * 1000 + col;
+    if (!wallM) return; const t = T().tile, at = w.pl.map(p => [Math.floor(p.px / t), Math.floor(p.pz / t)]), key = at.join(); if (key === cutRow) return; cutRow = key;
     const m = m4c.m || (m4c.m = new THREE.Matrix4()), hw = T().wallH;
-    wallM.forEach((wm, g) => { wallList[g].forEach(([i, j], n) => { const low = j > row && Math.abs(i - col) <= 7 && j - row <= 6, h = low ? .12 : 1; m.makeScale(1, h, 1); m.setPosition((i + .5) * t, hw * h / 2, (j + .5) * t); wm.setMatrixAt(n, m); }); wm.instanceMatrix.needsUpdate = true; });
+    wallM.forEach((wm, g) => { wallList[g].forEach(([i, j], n) => { const low = at.some(([col, row]) => j > row && Math.abs(i - col) <= 7 && j - row <= 6), h = low ? .12 : 1; m.makeScale(1, h, 1); m.setPosition((i + .5) * t, hw * h / 2, (j + .5) * t); wm.setMatrixAt(n, m); }); wm.instanceMatrix.needsUpdate = true; });
   }
   const pan = x => Math.max(-1, Math.min(1, (x - (view.cx || x)) / 5)) * .7;
   function onEvent(e) {
@@ -118,5 +142,5 @@ DIA.view = (function () {
   function recolor(f, col) { const c = new THREE.Color(col).multiplyScalar(.6); f.entry.scene.traverse(o => { if (!o.isMesh || o.userData.facePlate) return; (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.color && m.color.copy(c)); }); }
   let v1 = null;
   function project(x, y, z) { v1 = v1 || new THREE.Vector3(); v1.set(x, y, z).project(C.cam); return [(v1.x + 1) / 2, (1 - v1.y) / 2, v1.z]; }
-  return { start, stop, frame, project, get view() { return view; } };
+  return { start, stop, frame, aim, renderSplit, project, get view() { return view; } };
 })();

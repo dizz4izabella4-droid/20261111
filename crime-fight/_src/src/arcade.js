@@ -209,12 +209,13 @@ function loadDiablo() {
   diabloLoading = files.reduce((p, f) => p.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = f; s.onload = res; s.onerror = () => rej(new Error(f + ' を読めませんでした')); document.head.appendChild(s); })), Promise.resolve());
   return diabloLoading;
 }
-async function startDiablo() {
+async function startDiablo(np) {
   audio(); if (!ENT.p1 || !ENT.p2) return;
   try { await loadDiablo(); } catch (e) { $('st').textContent = e.message; return; }
-  CF_DIABLO.start({ players: 1 });
+  CF_DIABLO.start({ players: np || 1 });
 }
-$('diablo1').onclick = () => startDiablo();
-if (/[?&]mode=diablo\b/.test(location.search)) { // URL から直接（?mode=diablo、&seed=数字 で種を固定）
-  const t = setInterval(() => { if (!ENT.p1 || !ENT.p2) return; clearInterval(t); CF_CORE.endAttract(); startDiablo(); }, 100);
+$('diablo1').onclick = () => startDiablo(1);
+$('diablo2').onclick = () => startDiablo(2);
+if (/[?&]mode=diablo\b/.test(location.search)) { // URL から直接（?mode=diablo、&seed=数字 で種を固定、2人は &p=2）
+  const np = /[?&]p=2\b/.test(location.search) ? 2 : 1, t = setInterval(() => { if (!ENT.p1 || !ENT.p2) return; clearInterval(t); CF_CORE.endAttract(); startDiablo(np); }, 100);
 }

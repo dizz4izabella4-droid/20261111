@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -694,7 +694,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
   <button class="big" id="arcade">アーケード<small>CPUと勝ち抜き</small></button>
   <div class="go2"><button class="big" id="start">フリー対戦</button><button id="train">トレーニング</button></div>
   <div class="go2"><button class="big" id="belt1">ベルト<small>1人</small></button><button class="big" id="belt2">ベルト<small>2人協力（向かい合う）</small></button></div>
-  <div class="go2"><button class="big" id="diablo1">ダンジョン<small>1人・見下ろし（T）</small></button><span></span></div>
+  <div class="go2"><button class="big" id="diablo1">ダンジョン<small>1人・見下ろし（T）</small></button><button class="big" id="diablo2">ダンジョン<small>2人協力（対戦台方式）</small></button></div>
  </div>
 
  <div class="sub">
@@ -3401,14 +3401,15 @@ function loadDiablo() {
   diabloLoading = files.reduce((p, f) => p.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = f; s.onload = res; s.onerror = () => rej(new Error(f + ' を読めませんでした')); document.head.appendChild(s); })), Promise.resolve());
   return diabloLoading;
 }
-async function startDiablo() {
+async function startDiablo(np) {
   audio(); if (!ENT.p1 || !ENT.p2) return;
   try { await loadDiablo(); } catch (e) { $('st').textContent = e.message; return; }
-  CF_DIABLO.start({ players: 1 });
+  CF_DIABLO.start({ players: np || 1 });
 }
-$('diablo1').onclick = () => startDiablo();
-if (/[?&]mode=diablo\b/.test(location.search)) { // URL から直接（?mode=diablo、&seed=数字 で種を固定）
-  const t = setInterval(() => { if (!ENT.p1 || !ENT.p2) return; clearInterval(t); CF_CORE.endAttract(); startDiablo(); }, 100);
+$('diablo1').onclick = () => startDiablo(1);
+$('diablo2').onclick = () => startDiablo(2);
+if (/[?&]mode=diablo\b/.test(location.search)) { // URL から直接（?mode=diablo、&seed=数字 で種を固定、2人は &p=2）
+  const np = /[?&]p=2\b/.test(location.search) ? 2 : 1, t = setInterval(() => { if (!ENT.p1 || !ENT.p2) return; clearInterval(t); CF_CORE.endAttract(); startDiablo(np); }, 100);
 }
 
 })();
