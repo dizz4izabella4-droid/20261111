@@ -149,6 +149,13 @@
 - **つなぎ目（ここを変えるとベルトが壊れる）**：`window.CF_CORE` の中身、`HIT_OUT` の関数名、`FX` の関数名（`throwHit`・`tech`・`fire`・`hasProj`・`rc` ほか）、`Fighter.zView`、`PIX.rot`、`ROOM`、`screens.js` の `CF_BELT.active` の分かれ道。
 - 対戦が変わっていないことの確認：T・G・S の入力列を全フレーム書き出して比べる（直す前と後、ベルトで遊んでから戻った後、どれも同じ）。
 
+## ダンジョン（2026-12-03・`diablo/`、斜め見下ろし・1人）
+
+- 設計と実装の記録：`diablo/DESIGN.md`（6章が実際の形）。タイトルの「ダンジョン」か `?mode=diablo`（`&seed=数字`）で始まる。確認は `node crime-fight/diablo/tests/check.js`。
+- ベルトとダンジョンは別々に直せる。`belt/` と `diablo/` はおたがいのフォルダを書き換えず、数値・敵・技・描画はそれぞれの `data/`・`view/` だけで変えられる。
+- **ただし、ダンジョンはベルトの部品を4つ借りている**：`belt/data/tuning.js`・`belt/common/rng.js`（`BELT.rnd`・`rndInt`・`Hash`）・`belt/view/sound.js`（`BELT.sound`）・`belt/view/shards.js`（`BELT.shards`）。この4つの関数名・引数の形を変えるときは、ダンジョンも一緒に直して `diablo/tests/check.js` を走らせる。
+- 格闘側とのつなぎ目はベルトと同じ（`window.CF_CORE`）。加えて `screens.js` の `extMode`（ベルト／ダンジョンの分かれ道）と `arcade.js` の `loadDiablo`。
+
 ## 画面の流れ
 
 ```
