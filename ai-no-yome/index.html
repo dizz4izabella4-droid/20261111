@@ -78,6 +78,18 @@
     .bubble code { color: var(--accent-hover); font-weight: 700; }
     .result { padding: .7rem 0 0; color: var(--accent-hover); font-size: .9375rem; font-weight: 700; }
 
+    .guide { padding-bottom: clamp(2.5rem, 6vw, 5rem); scroll-margin-top: 1rem; }
+    .guide h2 { margin: 0 0 .9rem; font-size: clamp(1.5rem, 4vw, 2rem); }
+    .guide h3 { margin: 0 0 .2rem; font-size: 1.05rem; }
+    .guide .steps { padding-inline-start: 1.55rem; margin-block: 1.4rem; }
+    .guide .steps li { padding-inline-start: .25rem; margin-bottom: 1rem; }
+    .guide p, .guide details li { color: var(--muted); }
+    .guide details { padding: .75rem 1rem; margin-block: .55rem; border: 1px solid var(--line);
+      border-radius: .75rem; background: var(--paper); }
+    .guide details[open] summary { margin-bottom: .55rem; }
+    .guide details ol { margin: 0; padding-inline-start: 1.35rem; }
+    .guide summary { cursor: pointer; font-weight: 700; }
+
     @media (max-width: 43rem) {
       .wrap { width: min(calc(100% - 2rem), 42rem); }
       .hero { grid-template-columns: 1fr; padding-block: 2.4rem; gap: 1.55rem; }
@@ -105,6 +117,7 @@
         <p class="intro">ChatGPTと文字で会話しながら、返事の雰囲気に合わせて手持ちの絵を切り替えます。表示人数を1〜4人から選べ、キャラクターごとに16種類の表情を登録できます。</p>
         <div class="actions">
           <a class="button" href="./ai-butler-v1.5.zip" download="AI face v1.5.zip">AI face v1.5をダウンロード（ZIP）</a>
+          <a href="#guide">使い方を見る</a>
         </div>
         <p class="contents">使い方はDLしたあとREADMEを読んでね</p>
         <p class="contents">v1.2：画像が切り替わらない問題を修正しました。画像設定の「テスト」で表示を確認し、「自動切替に戻る」を押して使えます。</p>
@@ -120,6 +133,48 @@
       </figure>
     </div>
 
+
+    <section id="guide" class="guide wrap" aria-labelledby="guide-title">
+      <h2 id="guide-title">使い方</h2>
+
+      <details>
+        <summary>初めて使う方の設定</summary>
+        <ol>
+          <li>iPhoneに <a href="https://apps.apple.com/jp/app/userscripts/id1463298887">Userscripts</a> を入れて、スクリプトを保存するフォルダを指定します。</li>
+          <li>ダウンロードしたZIPを「ファイル」アプリで展開し、<code>chatgpt-expression.user.js</code> を指定したフォルダへ移します。</li>
+          <li>iPhoneの「設定」でSafariの機能拡張「Userscripts」を有効にします。Safariで <a href="https://chatgpt.com/">ChatGPT</a> を開き、ページメニューからUserscriptsのアクセスを許可して再読み込みします。</li>
+        </ol>
+      </details>
+
+      <ol class="steps">
+        <li>
+          <h3>表示人数を選ぶ</h3>
+          <p>ChatGPT画面の右上で「画像設定」を開き、「表示人数」で1〜4人を選びます。3人・4人は2列に並びます。人数を減らしても、非表示の枠に登録した画像は残ります。</p>
+        </li>
+        <li>
+          <h3>キャラクターごとに画像を登録する</h3>
+          <p>「登録先」でキャラクターを選び、「通常」に基本の絵を入れます。表情ごとに「選ぶ」から差し替えることもできます。</p>
+        </li>
+        <li>
+          <h3>人数に合った指示をChatGPTに送る</h3>
+          <p>「会話用の指示をコピー」を押して、会話の入力欄に貼り付けて送ります。役を指定したいときは、冒頭に「1人目は千束、2人目はたきな」のように書きます。人数を変えたら、指示もコピーし直して送ります。</p>
+        </li>
+        <li>
+          <h3>返事に合わせて表情が変わる</h3>
+          <p>4人表示では、たとえば返事の末尾が <code>[1:笑顔][2:驚き][3:考え中][4:通常]</code> なら、番号ごとにその表情が表示されます。1人表示では <code>[笑顔]</code> のようなタグを使います。</p>
+        </li>
+      </ol>
+
+      <details>
+        <summary>画像をまとめて登録する</summary>
+        <p>「画像を一括選択」で <code>通常.png</code> や <code>笑顔.png</code> など、表情名を付けた画像を複数選びます。「4×4シートを選ぶ」からは16コマの表情シートを取り込めます。プレビューを確認して「この内容で登録」を押すと、選んだキャラクターの枠に反映されます。</p>
+      </details>
+
+      <details>
+        <summary>まばたき・口パクを設定する</summary>
+        <p>基本の絵と同じ構図で、目を閉じた絵と口を開けた絵を用意します。「個別変更」からそれぞれ登録するか、<code>通常_まばたき.png</code> と <code>通常_口パク.png</code> の名前で一括登録します。複数人表示では、セリフの冒頭が「3人目：」なら3人目が口パクします。</p>
+      </details>
+    </section>
   </main>
 </body>
 </html>
