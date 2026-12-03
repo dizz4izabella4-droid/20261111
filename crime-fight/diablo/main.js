@@ -27,7 +27,7 @@
       C.setGame('diablo'); C.screen('belt'); document.body.classList.add('diablo');
       if (!cast) cast = await makeCast();
       const q = /[?&]seed=(\d+)/.exec(location.search);
-      CF_DIABLO.active = true; DIA.hud.init(); DIA.controls.start(np); resize();
+      CF_DIABLO.active = true; document.body.classList.remove('demo'); DIA.hud.init(); DIA.controls.start(np); resize();
       begin(q ? +q[1] : (Date.now() & 0x7fffffff));
     } finally { loading = false; }
   }
@@ -51,7 +51,7 @@
       if (n >= 5) acc = 0;
       if (w.st.over && w.st.endT > 120 && !ending) { ending = true; result(); }
     }
-    DIA.view.frame(paused ? 0 : dt); if (split) DIA.view.renderSplit(split); else C.PIX.render(); DIA.hud.draw(paused ? 0 : dt);
+    DIA.controls.update(w); DIA.view.frame(paused ? 0 : dt); if (split) DIA.view.renderSplit(split); else C.PIX.render(); DIA.hud.draw(paused ? 0 : dt);
   }
 
   /* ---------- 画面の割り付け（縦画面：上がモニター、下が操作） ---------- */
@@ -67,7 +67,7 @@
     ds.setProperty('--dx', px((W - mw) / 2)); ds.setProperty('--dw', px(mw)); ds.setProperty('--dTop', px(head)); ds.setProperty('--dH', px(mh)); ds.setProperty('--dctl', px(ctl));
     const asp = mw / mh, cam = C.cam; cam.aspect = asp; cam.fov = asp >= 1 ? T().camFov : 2 * Math.atan(Math.tan(T().camFov / 2 * Math.PI / 180) / asp * 1.0) * 180 / Math.PI; cam.updateProjectionMatrix(); // 縦長でも横の見える範囲は正方形のときと同じ
     ds.setProperty('--dback', px(head + mh + 2)); C.PIX.setLevel(C.PIX.lvl);
-    DIA.hud.layout({ x: (W - mw) / 2, y: head, w: mw, h: mh });
+    DIA.hud.layout({ x: (W - mw) / 2, y: head, w: mw, h: mh }); DIA.controls.place([{ x: (W - mw) / 2, y: head, w: mw, h: mh }]);
   }
   /* 2人：上下に分ける。下半分が1P の持ち場で、上半分は同じ割り付けを180度回したもの
      持ち場の中：真ん中寄りに「遊ぶ画面＋右に状態の欄」、手前の端に操作の欄。状態の欄は回すと左右が入れ替わって噛み合う */
@@ -78,7 +78,7 @@
     split = { W, H, k: Math.min(2, window.devicePixelRatio || 1), view: { x: x0, y: half + gap, w: vw, h: vh }, side: { x: x0 + vw, y: half + 14, w: sw, h: vh - 11 } };
     ds.setProperty('--dx', '0px'); ds.setProperty('--dTop', '0px'); ds.setProperty('--dw', px(W)); ds.setProperty('--dH', px(H)); ds.setProperty('--dctl', px(ctl)); ds.setProperty('--dsafe', px(safe)); ds.setProperty('--dback', px(half));
     C.PIX.rot = false; const asp = vw / vh; C.PIX.setLayout(asp, 0); const cam = C.cam; cam.aspect = asp; cam.fov = asp >= 1 ? T().camFov : 2 * Math.atan(Math.tan(T().camFov / 2 * Math.PI / 180) / asp) * 180 / Math.PI; cam.updateProjectionMatrix();
-    DIA.hud.layout({ x: 0, y: 0, w: W, h: H }, split);
+    DIA.hud.layout({ x: 0, y: 0, w: W, h: H }, split); const v = split.view; DIA.controls.place([v, { x: W - v.x - v.w, y: H - v.y - v.h, w: v.w, h: v.h, rot: true }]);
   }
 
   /* ---------- ポーズ・結果 ---------- */
@@ -90,7 +90,7 @@
     paused = true;
     showMenu('<h3>ポーズ</h3><div class="row"><button data-a="go">続ける</button><button data-a="re">最初から</button><button data-a="box">判定 ' + (DIA.hud.boxes ? 'ON' : 'OFF') + '</button><button data-a="dev">開発表示 ' + (DIA.hud.dev ? 'ON' : 'OFF') + '</button><button data-a="ti">タイトルへ</button></div>' +
       '<small>近くの敵の方を自動で向きます（黄色い輪）。レバー：前＝近づく・後ろ＝下がる（ガード）・横＝回り込む。敵がいなければ自由に歩く。レバーを円の外まで押し切る（または→→）と走る。2人のときは、倒れた相方のそばにいると起こせる。<br>' +
-      'キー：移動 矢印/WASD　左P＝U 右P＝I 左K＝J 右K＝K　しゃがみ＝L ジャンプ＝Space 必殺＝O 起死回生＝P 全方位＝H　投げ＝左P＋左K（右P＋右K）　（F3 開発表示・F4 判定）</small>',
+      'ガード：上ガードは上段・中段、下ガードは下段を防ぎ上段をかわす。左K→左Kで足払い。必殺・全方位は画面の左下・右下、起死回生は使えるとき画面の下をタップ。<br>キー：移動 矢印/WASD　左P＝U 右P＝I 左K＝J 右K＝K　上ガード＝G 下ガード＝L ジャンプ＝Space 必殺＝O 起死回生＝P 全方位＝H　投げ＝左P＋左K（右P＋右K）　（F3 開発表示・F4 判定）</small>',
       { go: pause, re: () => begin(Date.now() & 0x7fffffff), ti: quit, box: () => { DIA.hud.toggleBoxes(); paused = false; pause(); }, dev: () => { DIA.hud.toggleDev(); paused = false; pause(); } });
   }
   function result(note) {

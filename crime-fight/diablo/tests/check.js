@@ -37,6 +37,19 @@ const TEST = async () => {
     e.f.startAtk(DIA.MV.e_jab); let r = ''; for (let i = 0; i < 20; i++) { p.ang = 0; DIA.sim.step(W, [B.L]); if (p.f.state === 'hit' || p.f.state === 'block') { r = p.f.state; break; } }
     ok('後ろからはガードできない', r === 'hit', r); e.alive = false; e.gone = true; e.room = -1;
   }
+  // ガードボタンと足払い
+  CF_DIABLO.restart(7); await w(100);
+  { const W = CF_DIABLO.world, p = W.pl[0], B = DIA.BIT; W.quiet = true;
+    const put = d => { DIA.sim.spawn(W, 'thug', p.px + d, p.pz, 99); const e = W.en.find(x => x.alive && x.room === 99); e.ai.seen = true; e.ai.cool = 9999; e.ang = Math.PI; p.ang = 0; p.lock = -1; p.f.state = 'idle'; p.f.atk = null; p.f.stun = 0; p.f.hp = 100; return e; };
+    const kill = e => { e.alive = false; e.gone = true; e.f.atk = null; e.room = -1; for (let i = 0; i < 60; i++) DIA.sim.step(W, [0]); };
+    for (const [bit, mv, want] of [['GRD', 'e_fkick', 'block'], ['CR', 'e_sweep', 'block'], ['GRD', 'e_sweep', 'hit'], ['CR', 'e_jab', 'miss']]) {
+      const e = put(.7), x = p.px; DIA.sim.step(W, [B[bit]]); const still = Math.abs(p.px - x) < .01; e.f.startAtk(DIA.MV[mv]); let r = 'miss';
+      for (let i = 0; i < 30; i++) { DIA.sim.step(W, [B[bit]]); if (r === 'miss' && p.f.state === 'block') r = 'block'; if (r === 'miss' && p.f.hp < 100) r = 'hit'; }
+      ok((bit === 'GRD' ? '上ガード' : '下ガード') + ' 対 ' + DIA.MV[mv].name, r === want && still, r); kill(e); }
+    const e = put(.9), seen = []; for (let i = 0; i < 70; i++) { DIA.sim.step(W, [i === 1 || i === 14 ? B.LK : 0]); const n = p.f.atk && p.f.atk.def.name; if (n && seen[seen.length - 1] !== n) seen.push(n); }
+    ok('左K→左K で足払い', seen.join('>') === '前蹴り>足払い', seen.join('>')); kill(e);
+    const seen2 = []; for (let i = 0; i < 20; i++) { DIA.sim.step(W, [B.CR | (i === 3 ? B.LK : 0)]); const n = p.f.atk && p.f.atk.def.name; if (n && !seen2.includes(n)) seen2.push(n); }
+    ok('下ガード中の攻撃は立ち技', seen2.join() === '前蹴り', seen2.join()); }
   // 3 ボスを倒す → 階段が開く → 踏むと次の階
   CF_DIABLO.restart(7); await w(100);
   { const W = CF_DIABLO.world, p = W.pl[0], t = DIA.TUNING.tile; W.quiet = true; const br = W.dg.rooms.find(r => r.boss); p.px = (br.cx + .5) * t; p.pz = (br.cy + 2.5) * t;
