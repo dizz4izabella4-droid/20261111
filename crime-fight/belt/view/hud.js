@@ -2,14 +2,14 @@
    1枚の画面ぶんを裏の canvas に1回だけ描き、モニターごとに写す（2P 側は180度回して写す＝対戦台方式） */
 window.BELT = window.BELT || {};
 BELT.hud = (function () {
-  let cv = null, cx = null, off = null, ox = null, rects = [], w = null, msgs = [], card = null, dev = false, boxes = false, fps = 60, fpsN = 0, fpsT = 0, dpr = 1;
+  let cv = null, cx = null, off = null, ox = null, rects = [], w = null, msgs = [], pops = [], card = null, dev = false, boxes = false, fps = 60, fpsN = 0, fpsT = 0, dpr = 1;
   const T = () => BELT.TUNING;
   function init() {
     if (!cv) { cv = document.createElement('canvas'); cv.id = 'beltHud'; cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4'; document.body.appendChild(cv); cx = cv.getContext('2d'); off = document.createElement('canvas'); ox = off.getContext('2d'); }
     cv.style.display = 'block'; msgs = [];
     try { dev = localStorage.getItem('crimeFight.beltDev') === '1'; boxes = localStorage.getItem('crimeFight.beltBox') === '1'; } catch (e) { }
   }
-  function start(world) { w = world; msgs = []; card = null; }
+  function start(world) { w = world; msgs = []; pops = []; card = null; }
   // 始めに数秒だけ出す遊び方。lines：[見出し, 説明] の並び。ポーズ中は時間が進まない
   function howto(lines) { card = { lines, t: 0, life: 7 }; }
   function paintCard(g, W, H, u, dt) {
@@ -39,6 +39,10 @@ BELT.hud = (function () {
       case 'syncWait': say((e.pi + 1) + 'P が合体技の構え！ もう1人も必殺', { col: '#ffe06a', y: .3, life: .6, size: .75 }); break;
       case 'team': msgs = []; say('合体技！！', { col: '#ffe06a', y: .3, life: 1.4, size: 1.7 }); break;
       case 'rage': say('ボスが怒った！ 地ならしは跳んでよけろ', { col: '#ff5a4a', y: .24, life: 2.4, size: .85 }); break;
+      case 'dmg': pops.push({ x: e.x, y: e.y, z: e.z, v: e.v, pl: e.pl, t: 0 }); if (pops.length > 24) pops.shift(); break;
+      case 'comboEnd': say(e.n + ' HIT ボーナス +' + e.pts, { col: '#ffd400', y: .5, life: 1.2, size: .8 }); break;
+      case 'secBonus': say('区切りクリア　タイム +' + e.time + (e.nohit ? '　ノーダメージ +' + e.nohit : ''), { col: '#7fffb0', y: .52, life: 2, size: .7 }); break;
+      case 'cont': msgs = []; say('CONTINUE（' + e.n + '回目）', { col: '#ffd400', size: 1.3, life: 1.6 }); break;
       case 'revive': say('復活！', { col: '#7f7', y: .5 }); break;
       case 'down': say('仲間を起こせ：近くでしゃがむ', { col: '#fc6', y: .62, life: 2.4, size: .7 }); break;
       case 'clear': say('STAGE CLEAR', { size: 1.6, col: '#ffd400', life: 99 }); break;
@@ -59,7 +63,7 @@ BELT.hud = (function () {
       const bw = W * .36, x = i === 0 ? 6 * u : W - 6 * u - bw, y = 5 * u, k = Math.max(0, p.f.hp) / 100;
       g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x - u, y - u, bw + 2 * u, 5 * u);
       g.fillStyle = p.down ? '#844' : k < .3 ? '#f44' : i === 0 ? '#ffd400' : '#5ad8ff'; g.fillRect(i === 0 ? x : x + bw * (1 - k), y, bw * k, 3 * u);
-      font(7, true); text((i === 0 ? '1P' : '2P') + (p.hold ? '　' + BELT.ITEMS[p.hold.kind].name + (BELT.ITEMS[p.hold.kind].dur > 1 ? '×' + p.hold.dur : '') + (p.hold.ammo ? ' 弾' + p.hold.ammo : '') : ''), i === 0 ? x : x + bw, y + 5 * u, '#ddd', i === 0 ? 'left' : 'right');
+      font(7, true); text((i === 0 ? '1P' : w.cpu ? 'CPU' : '2P') + (p.hold ? '　' + BELT.ITEMS[p.hold.kind].name + (BELT.ITEMS[p.hold.kind].dur > 1 ? '×' + p.hold.dur : '') + (p.hold.ammo ? ' 弾' + p.hold.ammo : '') : ''), i === 0 ? x : x + bw, y + 5 * u, '#ddd', i === 0 ? 'left' : 'right');
       if (p.down) { const k2 = p.revive / T().reviveF; g.fillStyle = '#333'; g.fillRect(x, y + 15 * u, bw * .5, 2 * u); g.fillStyle = '#7f7'; g.fillRect(x, y + 15 * u, bw * .5 * k2, 2 * u); }
     });
     // 敵の体力（ボス、または最後に殴った敵）
@@ -72,11 +76,17 @@ BELT.hud = (function () {
     w.pl.forEach((p, i) => {
       const e = p.held >= 0 && w.en.find(x => x.id === p.held); if (!e || !e.grab) return;
       const G = T().grab, y = H * (.2 + i * .14), bw = W * .4, alone = !w.pl.some(q => q !== p && q.alive && !q.down);
-      font(11, true); text((i + 1) + 'P 掴まれた！ 連打！', W / 2, y, (w.frame >> 3) & 1 ? '#ff5a5a' : '#fff', 'center');
+      font(11, true); text((i === 1 && w.cpu ? 'CPU' : (i + 1) + 'P') + ' 掴まれた！' + (i === 1 && w.cpu ? '' : ' 連打！'), W / 2, y, (w.frame >> 3) & 1 ? '#ff5a5a' : '#fff', 'center');
       g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect((W - bw) / 2 - u, y + 14 * u, bw + 2 * u, 5 * u);
       g.fillStyle = '#ff8a3a'; g.fillRect((W - bw) / 2, y + 15 * u, bw * Math.max(0, Math.min(1, e.grab.t / G.holdF)), 3 * u);
       font(7, true); text(alone ? '振りほどくまで あと' + Math.max(0, G.escapePresses - e.grab.presses) + '回' : '相方：掴んだ敵を殴れ！', W / 2, y + 21 * u, '#ffd400', 'center');
     });
+    // ダメージの数字（敵は白、味方は赤）
+    for (let i = pops.length - 1; i >= 0; i--) { const q = pops[i]; q.t += dt; if (q.t > .8) { pops.splice(i, 1); continue; }
+      const pp = BELT.view.project(q.x, q.y + q.t * .6, q.z); g.globalAlpha = Math.min(1, (.8 - q.t) / .25); font(q.v >= 15 ? 11 : 8, true); text(String(q.v), pp[0] * W, pp[1] * H, q.pl ? '#ff6a5a' : '#fff', 'center'); g.globalAlpha = 1; }
+    // ピンチ：画面の縁が赤く脈打つ
+    if (w.pl.some(p => p.alive && !p.down && p.f.hp > 0 && p.f.hp <= T().pinch.hp)) { const k = .25 + .2 * Math.sin(w.frame * .2), gr = g.createRadialGradient(W / 2, H / 2, H * .35, W / 2, H / 2, W * .7);
+      gr.addColorStop(0, 'rgba(255,0,0,0)'); gr.addColorStop(1, 'rgba(255,20,20,' + k.toFixed(2) + ')'); g.fillStyle = gr; g.fillRect(0, 0, W, H); font(7, true); text('ピンチ！ 攻撃力アップ', W / 2, 14 * u, '#ff8a7a', 'center'); }
     // 点数
     font(7, true); text(String(w.score.pts).padStart(7, '0'), W / 2, 4 * u, '#fff', 'center');
     // GO→

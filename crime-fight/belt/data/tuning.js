@@ -30,6 +30,10 @@ BELT.TUNING = {
   coopProrationMin: .5,
   launchCap: 8,          // 浮かせがこの回数を超えると、浮かせが弱くなる（G の補正を共有コンボにも）
   relay: { pts: 200, heal: 2, maxN: 8 }, // 2人で交互に浮いた敵を叩く「リレー」：点は pts×回数、2回目から2人の体力が heal 回復（maxN 回まで）
+  // ごほうび：コンボの締め（comboMin ヒット以上で 回数×回数×comboPts 点）、区切りのクリア（parF より早いほど1秒 secPts 点、被弾なしで noHitPts 点）
+  bonus: { comboMin: 10, comboPts: 6, parF: 1800, secPts: 50, noHitPts: 3000 },
+  // ピンチ：体力が hp 以下のあいだ、与えるダメージが mul 倍
+  pinch: { hp: 25, mul: 1.25 },
   // 2人の合体技：2人が windowF フレーム以内に必殺（↓なし）を押すと、画面の敵すべてを吹き飛ばす
   team: { windowF: 30, cost: 12, minHp: 5, cdF: 600, dmg: 30, bossDmg: 28, inv: 50 },
   // ボスの怒り：体力が at 以下で1回。速さ・休みの短さが変わり、地ならし（跳んでよける）を使い、仲間を呼ぶ

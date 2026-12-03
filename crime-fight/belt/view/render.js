@@ -2,7 +2,7 @@
    状態（world）は読むだけ。モーション（姿勢）は格闘の Fighter.render をそのまま使う（判定に影響しない） */
 window.BELT = window.BELT || {};
 BELT.view = (function () {
-  let C, THREE, S, bg0 = null, w = null, root = null, secs = [], itemM = new Map(), projM = new Map(), propM = new Map(), heldM = new Map(), view = { cx: null }, shake = 0, tSec = 0, fin = null;
+  let C, THREE, S, bg0 = null, w = null, root = null, secs = [], itemM = new Map(), projM = new Map(), propM = new Map(), heldM = new Map(), view = { cx: null }, shake = 0, tSec = 0, fin = null, beatT = 0;
   const T = () => BELT.TUNING;
   const LMB = c => new THREE.MeshLambertMaterial({ color: c }), BSC = (c, o) => new THREE.MeshBasicMaterial(Object.assign({ color: c }, o || {}));
   const MAT = {};
@@ -123,6 +123,8 @@ BELT.view = (function () {
     // カメラ（方式の部品）
     M.camera(C.cam, w.st.cx, w, view);
     finishCam(dt);
+    // ピンチの心音
+    if (w.pl.some(p => p.alive && !p.down && p.f.hp > 0 && p.f.hp <= T().pinch.hp) && !w.st.clear && !w.st.over) { beatT -= dt; if (beatT <= 0) { BELT.sound.beat(); beatT = .8; } } else beatT = 0;
     if (shake > .002) { C.cam.position.x += (Math.random() - .5) * shake; C.cam.position.y += (Math.random() - .5) * shake; shake *= .85; } else shake = 0;
   }
   const pan = x => Math.max(-1, Math.min(1, (x - w.st.cx) / T().screenHalf)) * .7;
@@ -154,6 +156,8 @@ BELT.view = (function () {
       case 'finish': {
         fin = { x: e.x, t: 0, life: e.boss ? 2.2 : 1.1, boss: e.boss };
         BELT.sound.glass(e.boss ? 1.5 : 1.1, pan(e.x)); BELT.shards.burst(e.x, e.y + 1, e.z, e.boss ? 60 : 28, { color: 0xcfeeff, w: 1.2, h: 1.2, size: e.boss ? 1.5 : 1, power: e.boss ? 1.5 : 1.1 }); shake = Math.max(shake, .06); break; }
+      case 'cont': C.sfx('rc'); break;
+      case 'comboEnd': C.sfx('land'); break;
       case 'team': {
         BELT.sound.glass(1.5, 0); C.sfx('rc'); shake = Math.max(shake, .14); buzz([40, 30, 80]);
         for (let i = -2; i <= 2; i++) BELT.shards.burst(w.st.cx + i * 1.2, 1.6, T().laneZ[1], 12, { color: i & 1 ? 0xffe06a : 0x9fe6ff, w: 1, h: 1.4, size: 1.1, power: 1.2 });

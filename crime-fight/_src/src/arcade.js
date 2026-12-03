@@ -186,14 +186,14 @@ function loadBelt() {
   beltLoading = files.reduce((p, f) => p.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'belt/' + f; s.onload = res; s.onerror = () => rej(new Error('belt/' + f + ' を読めませんでした')); document.head.appendChild(s); })), Promise.resolve());
   return beltLoading;
 }
-async function startBelt(np) {
+async function startBelt(np, cpu) {
   audio(); if (!ENT.p1 || !ENT.p2) return;
   try { await loadBelt(); } catch (e) { $('st').textContent = e.message; return; }
-  CF_BELT.start({ players: np });
+  CF_BELT.start({ players: np, cpu: !!cpu });
 }
-$('belt1').onclick = () => startBelt(1); $('belt2').onclick = () => startBelt(2);
+$('belt1').onclick = () => startBelt(1); $('belt2').onclick = () => startBelt(2); $('belt3').onclick = () => startBelt(1, true);
 if (/[?&]mode=belt\b/.test(location.search)) { // URL から直接（?mode=belt、2人協力は &p=2）
-  const np = /[?&]p=2\b/.test(location.search) ? 2 : 1, t = setInterval(() => { if (!ENT.p1 || !ENT.p2) return; clearInterval(t); CF_CORE.endAttract(); startBelt(np); }, 100);
+  const np = /[?&]p=2\b/.test(location.search) ? 2 : 1, t = setInterval(() => { if (!ENT.p1 || !ENT.p2) return; clearInterval(t); CF_CORE.endAttract(); startBelt(np, /[?&]cpu=1\b/.test(location.search)); }, 100);
 }
 
 /* ---------- ダンジョン（crime-fight/diablo/。T モード基準・見下ろし）へのつなぎ ----------

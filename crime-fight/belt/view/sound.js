@@ -68,5 +68,7 @@ BELT.sound = (function () {
   // 掴まれた：服をつかむ「ガッ」＋危険を知らせる2回の高い音
   function grab(pan) { init(); if (!slot(3, .4)) return; const t = AC.currentTime + .005; nz(t, .09, { type: 'bandpass', f: 1100, f2: 400, q: .8, g: .5, a: .001 }); tn(t, 110, .16, { f2: 55, g: .35 });
     for (let i = 0; i < 2; i++) tn(t + .09 + i * .13, 880, .09, { type: 'square', f2: 1180, g: .11, a: .004 }); }
-  return { init, glass, crack, thud, gun, grab, get voices() { return active.length; } };
+  // ピンチの心音（ドクン、ドクン）
+  function beat() { init(); if (!slot(1, .4)) return; const t = AC.currentTime + .005; tn(t, 62, .13, { f2: 40, g: .45 }); tn(t + .17, 56, .12, { f2: 36, g: .32 }); }
+  return { init, glass, crack, thud, gun, grab, beat, get voices() { return active.length; } };
 })();

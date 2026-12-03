@@ -2,7 +2,7 @@
    進行は 60 回/秒の固定（DT）。1回ごとに controls のビットを sim.step に渡す。描画は毎フレーム1回 */
 (function () {
   const C = window.CF_CORE, T = () => BELT.TUNING;
-  let w = null, cast = null, np = 1, acc = 0, paused = false, prevMode = 'G', ending = false, seed = 1, loading = false;
+  let w = null, cast = null, np = 1, cpu = false, acc = 0, paused = false, prevMode = 'G', ending = false, seed = 1, loading = false;
   const menu = document.createElement('div'); menu.id = 'beltMenu'; document.body.appendChild(menu);
   const coarse = () => !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
 
@@ -55,7 +55,7 @@
     return { pl, pool, np: n };
   }
   function newWorld(sd, quiet) {
-    return BELT.world.create({ seed: sd, np, players: cast.pl, pool: cast.pool, stage: BELT.STAGE1, method: BELT.METHODS.lane3, quiet });
+    const nw = BELT.world.create({ seed: sd, np, players: cast.pl, pool: cast.pool, stage: BELT.STAGE1, method: BELT.METHODS.lane3, quiet }); nw.cpu = cpu; return nw;
   }
   function begin(sd) {
     seed = sd >>> 0; w = newWorld(seed, false); acc = 0; paused = false; ending = false; record = null; menu.classList.remove('on');
@@ -66,19 +66,19 @@
     return [
       ['浮かせる', (t ? '↓を押しながら HS' : 'S＋I（下＋HS）') + ' → 当たったら ↑ で追いかける'],
       ['掴まれたら', 'ボタンを連打して耐える'],
-      np === 2 ? ['協力', '掴んだ敵は相方が殴る。浮いた敵を交互に叩くと得点と回復'] : ['つなぐ', '当てたら別のボタンへ。浮いた敵は何度も叩ける'],
-      ...(np === 2 ? [['合体技', '2人で同時に必殺（体力を少し使う）']] : []),
+      cpu ? ['相棒', 'CPUが一緒に戦う。掴まれたら助けてくれる'] : np === 2 ? ['協力', '掴んだ敵は相方が殴る。浮いた敵を交互に叩くと得点と回復'] : ['つなぐ', '当てたら別のボタンへ。浮いた敵は何度も叩ける'],
+      ...(np === 2 ? [['合体技', cpu ? '必殺（↓なし）を押すと、CPUが合わせて合体技' : '2人で同時に必殺（体力を少し使う）']] : []),
     ];
   }
   async function start(o) {
     if (loading) return; loading = true;
     try {
-      np = o && o.players === 2 ? 2 : 1;
+      cpu = !!(o && o.cpu); np = cpu || (o && o.players === 2) ? 2 : 1;
       prevMode = C.MODE; C.setMode('G'); BELT.MV = BELT.makeMoves(C);
       C.setGame('belt'); C.screen('belt'); document.body.classList.add('belt');
       if (!cast || cast.np !== np) { disposeCast(); cast = await makeCast(np); }
       const q = /[?&]seed=(\d+)/.exec(location.search);
-      CF_BELT.active = true; BELT.hud.init(); BELT.controls.start(np); resize();
+      CF_BELT.active = true; BELT.hud.init(); BELT.controls.start(cpu ? 1 : np); resize();
       begin(q ? +q[1] : (Date.now() & 0x7fffffff));
     } finally { loading = false; }
   }
@@ -108,19 +108,23 @@
     if (!w) { C.PIX.render(); return; }
     if (!paused) {
       acc += BELT.view.slow ? dt * .3 : dt; let n = 0; // とどめの間はゆっくり（進む回数が減るだけで、状態は同じ）
-      while (acc >= C.DT && n < 5) { acc -= C.DT; n++; BELT.sim.step(w, BELT.controls.sample(w)); }
+      while (acc >= C.DT && n < 5) { acc -= C.DT; n++; BELT.sim.step(w, inputs()); }
       if (n >= 5) acc = 0;
       if ((w.st.clear || w.st.over) && w.st.endT > 120 && !ending) { ending = true; result(); }
     }
     BELT.view.frame(paused ? 0 : dt); C.PIX.render(); BELT.hud.draw(paused ? 0 : dt);
   }
 
+  // 入力：CPU の相棒は 2P の入力を自動で作る（状態だけで決まるので、記録して再生しても同じ）
+  function inputs() { const b = BELT.controls.sample(w); if (cpu) b[1] = cpuFn(w); return b; }
+  function cpuFn(w) { const p = w.pl[0], q = w.pl[1]; if (p.sync > 0 && !(q.sync > 0) && q.f.hp > T().team.cost + 10) return BELT.BIT.SP; return botFn(w, 1); }
+
   /* ---------- 画面の割り付け（縦画面。2人協力は向かい合う：上が 2P で180度回す） ---------- */
   function resize() {
     const W = innerWidth, H = innerHeight, b = document.body, ds = document.documentElement.style, px = v => Math.round(v) + 'px', touch = coarse();
-    b.classList.remove('vlay', 'cab', 'portrait', 'face'); b.classList.toggle('turn', touch && W > H && Math.min(W, H) < 600); b.classList.toggle('belt2', np === 2);
+    b.classList.remove('vlay', 'cab', 'portrait', 'face'); b.classList.toggle('turn', touch && W > H && Math.min(W, H) < 600); b.classList.toggle('belt2', np === 2 && !cpu);
     let mw = W, mh, top, bh, ctl, list;
-    if (np === 1) {
+    if (np === 1 || cpu) {
       const head = 44, ctl0 = touch || H > W ? 170 : 0, avail = H - ctl0 - head; // モニターは上（戻るボタンの下）に寄せ、残りを操作の欄にする
       mh = Math.max(120, Math.min(avail, Math.round(W * 3 / 4))); if (mw / mh > 2.4) mw = Math.round(mh * 2.4);
       top = head; bh = mh; ctl = ctl0 ? Math.min(360, H - head - mh) : 0;
@@ -146,40 +150,61 @@
     if (!w || ending) return;
     if (paused) { paused = false; menu.classList.remove('on'); return; }
     paused = true;
-    showMenu('<h3>ポーズ</h3><div class="row"><button data-a="go">続ける</button><button data-a="re">最初から</button><button data-a="box">判定の箱 ' + (BELT.hud.boxes ? 'ON' : 'OFF') + '</button><button data-a="dev">開発表示 ' + (BELT.hud.dev ? 'ON' : 'OFF') + '</button><button data-a="ti">タイトルへ</button></div>' +
+    const mc = Object.keys(loadMedals()).length; showMenu('<h3>ポーズ</h3><p style="margin:0 0 6px">メダル ' + mc + ' / ' + MEDAL_LIST.length + '</p><div class="row"><button data-a="go">続ける</button><button data-a="re">最初から</button><button data-a="box">判定の箱 ' + (BELT.hud.boxes ? 'ON' : 'OFF') + '</button><button data-a="dev">開発表示 ' + (BELT.hud.dev ? 'ON' : 'OFF') + '</button><button data-a="ti">タイトルへ</button></div>' +
       '<small>2人：同時に必殺で合体技。浮いた敵に当てたら↑でジャンプして追撃。掴まれたらボタン連打（2人なら相方が掴んだ敵を殴る）<br>キー：移動 矢印/WASD　P＝J K＝K S＝L HS＝I D＝O 必殺＝P RC＝Space 奥へ＝Q 手前へ＝E 全方位＝U　（F3 開発表示・F4 判定の箱）</small>',
       { go: pause, re: () => begin(Date.now() & 0x7fffffff), ti: quit, box: () => { BELT.hud.toggleBoxes(); paused = false; pause(); }, dev: () => { BELT.hud.toggleDev(); paused = false; pause(); } });
   }
   /* ---------- ランクと最高記録（1人と2人で別。localStorage crimeFight.beltBest） ----------
      ランク：クリアしたときだけ。時間（3分以内3・4分以内2・5分半以内1）＋最大コンボ（15以上2・8以上1）
-     ＋残り体力の平均（60以上3・30以上2・1以上1）− ダウンした回数。7以上S・5以上A・3以上B・ほかC */
+     ＋残り体力の平均（60以上3・30以上2・1以上1）− ダウンした回数 − コンティニュー×3。7以上S・5以上A・3以上B・ほかC */
   function rankOf(w) {
     if (!w.st.clear) return null;
     const s = w.score, sec = s.frames / 60, hp = w.pl.reduce((a, p) => a + (p.down ? 0 : Math.max(0, p.f.hp)), 0) / w.pl.length;
-    const n = (sec <= 180 ? 3 : sec <= 240 ? 2 : sec <= 330 ? 1 : 0) + (s.maxCombo >= 15 ? 2 : s.maxCombo >= 8 ? 1 : 0) + (hp >= 60 ? 3 : hp >= 30 ? 2 : hp > 0 ? 1 : 0) - s.downs;
+    const n = (sec <= 180 ? 3 : sec <= 240 ? 2 : sec <= 330 ? 1 : 0) + (s.maxCombo >= 15 ? 2 : s.maxCombo >= 8 ? 1 : 0) + (hp >= 60 ? 3 : hp >= 30 ? 2 : hp > 0 ? 1 : 0) - s.downs - 3 * s.cont;
     return n >= 7 ? 'S' : n >= 5 ? 'A' : n >= 3 ? 'B' : 'C';
   }
   const BEST = 'crimeFight.beltBest', ORDER = 'CBAS';
   function loadBest() { try { return JSON.parse(localStorage.getItem(BEST)) || {}; } catch (e) { return {}; } }
   let record = null; // この回の結果（1回だけ記録する。再生して確かめた後の表示では書き直さない）
+  const KEY = () => cpu ? 'cpu' : String(np), MEDALS = 'crimeFight.beltMedals';
+  // メダル（実績）：結果の画面で判定し、端末に残す
+  const MEDAL_LIST = [
+    ['ノーダウン', '一度も倒れずにクリア', (w, s) => w.st.clear && !s.downs],
+    ['ノーコンティニュー', 'コンティニューせずにクリア', (w, s) => w.st.clear && !s.cont],
+    ['スピード', '2分30秒以内にクリア', (w, s) => w.st.clear && s.frames <= 150 * 60],
+    ['30HIT', '30ヒット以上のコンボ', (w, s) => s.maxCombo >= 30],
+    ['ガラス職人', 'ガラスを全部割る', (w, s) => s.glass >= w.props.filter(p => BELT.PROPS[p.kind].glass).length],
+    ['合体技', '2人の合体技を決める', (w, s) => s.teams > 0],
+    ['リレー名人', 'リレーを5回つなぐ', (w, s) => s.relayMax >= 5],
+    ['ハイスコア', '1回で10万点', (w, s) => s.pts >= 100000],
+  ];
+  function loadMedals() { try { return JSON.parse(localStorage.getItem(MEDALS)) || {}; } catch (e) { return {}; } }
   function keepBest() {
-    const all = loadBest(), old = all[np] || { pts: 0, rank: '' }, rank = rankOf(w), s = w.score;
-    record = { rank, isNew: s.pts > old.pts, pts: Math.max(s.pts, old.pts), best: ORDER.indexOf(rank || ' ') > ORDER.indexOf(old.rank || ' ') ? rank : old.rank };
+    const all = loadBest(), old = all[KEY()] || { pts: 0, rank: '' }, rank = rankOf(w), s = w.score;
+    const day = new Date(), top = (old.top || []).concat([{ pts: s.pts, rank: rank || '-', d: (day.getMonth() + 1) + '/' + day.getDate(), cur: 1 }]).sort((a, b) => b.pts - a.pts).slice(0, 5);
+    const have = loadMedals(), got = MEDAL_LIST.filter(x => x[2](w, s)).map(x => x[0]);
+    record = { rank, isNew: s.pts > old.pts, pts: Math.max(s.pts, old.pts), best: ORDER.indexOf(rank || ' ') > ORDER.indexOf(old.rank || ' ') ? rank : old.rank, top, got, fresh: got.filter(n => !have[n]) };
     if (BELT.controls.bot) return; // 自動で遊んだ結果は残さない
-    all[np] = { pts: record.pts, rank: record.best }; try { localStorage.setItem(BEST, JSON.stringify(all)); } catch (e) { }
+    all[KEY()] = { pts: record.pts, rank: record.best, top: top.map(x => ({ pts: x.pts, rank: x.rank, d: x.d })) };
+    for (const n of got) have[n] = 1;
+    try { localStorage.setItem(BEST, JSON.stringify(all)); localStorage.setItem(MEDALS, JSON.stringify(have)); } catch (e) { }
   }
   function result(note) {
     if (!record) keepBest();
     const s = w.score, clear = w.st.clear;
     showMenu('<h3>' + (clear ? 'ステージ1 クリア' : 'ゲームオーバー') + '</h3><table>' +
       (record.rank ? '<tr><td>ランク</td><td style="font-size:1.8em;font-weight:900;color:#ffd400">' + record.rank + '</td></tr>' : '') +
-      '<tr><td>最高得点' + (np === 2 ? '（2人）' : '（1人）') + '</td><td>' + record.pts + (record.isNew ? '　<b style="color:#ff5a4a">更新！</b>' : '') + '</td></tr>' +
+      '<tr><td>最高得点' + '（' + (cpu ? 'CPUと' : np === 2 ? '2人' : '1人') + '）' + '</td><td>' + record.pts + (record.isNew ? '　<b style="color:#ff5a4a">更新！</b>' : '') + '</td></tr>' +
       (record.best ? '<tr><td>最高ランク</td><td>' + record.best + '</td></tr>' : '') +
       '<tr><td>倒した敵</td><td>' + s.kills + '</td></tr><tr><td>最大コンボ</td><td>' + s.maxCombo + '</td></tr><tr><td>割ったガラス</td><td>' + s.glass + '</td></tr>' +
-      '<tr><td>時間</td><td>' + fmtT(s.frames) + '</td></tr><tr><td>得点</td><td>' + s.pts + '</td></tr></table>' + (note ? '<small>' + note + '</small>' : '') +
-      '<div class="row"><button data-a="re">もう一度</button><button data-a="vf">同じ入力で再生して確かめる</button><button data-a="ti">タイトルへ</button></div>',
-      { re: () => begin(Date.now() & 0x7fffffff), ti: quit, vf: () => { const r = verify(); result(r.ok ? '再生の結果が一致しました（' + r.n + ' 回の比べ合わせ）' : '一致しませんでした：' + r.at + ' 回目（' + r.frame + 'F）'); } });
+      '<tr><td>時間</td><td>' + fmtT(s.frames) + '</td></tr>' + (s.cont ? '<tr><td>コンティニュー</td><td>' + s.cont + '回</td></tr>' : '') + '<tr><td>得点</td><td>' + s.pts + '</td></tr></table>' +
+      (record.got.length ? '<p style="margin:6px 0 2px">メダル：' + record.got.map(n => n + (record.fresh.includes(n) ? '<b style="color:#ff5a4a">★</b>' : '')).join('・') + '</p>' : '') +
+      '<details><summary>自己ベスト</summary><ol style="margin:4px 0;padding-left:1.6em">' + record.top.map(x => '<li' + (x.cur ? ' style="color:#ffd400"' : '') + '>' + x.pts + '　' + x.rank + '　' + x.d + '</li>').join('') + '</ol></details>' +
+      (note ? '<small>' + note + '</small>' : '') +
+      '<div class="row">' + (w.st.over ? '<button data-a="co">コンティニュー</button>' : '') + '<button data-a="re">もう一度</button><button data-a="vf">同じ入力で再生して確かめる</button><button data-a="ti">タイトルへ</button></div>',
+      { co: cont, re: () => begin(Date.now() & 0x7fffffff), ti: quit, vf: () => { const r = verify(); result(r.ok ? '再生の結果が一致しました（' + r.n + ' 回の比べ合わせ）' : '一致しませんでした：' + r.at + ' 回目（' + r.frame + 'F）'); } });
   }
+  function cont() { if (!w || !w.st.over) return; BELT.sim.step(w, [-1]); ending = false; record = null; paused = false; menu.classList.remove('on'); }
   /* ---------- 同じ種・同じ入力で最初から進め直し、途中の状態のハッシュが全部同じか確かめる ---------- */
   function verify() {
     const log = w.log.slice(), hs = w.hashes.slice(), w2 = newWorld(seed, true);
@@ -210,7 +235,7 @@
 
   window.CF_BELT = {
     active: false, start, stop, back, frame, resize, pause, verify,
-    get world() { return w; }, get seed() { return seed; }, get paused() { return paused; }, get music() { return MUSIC; }, showResult: () => result(),
+    get world() { return w; }, get seed() { return seed; }, get paused() { return paused; }, get music() { return MUSIC; }, showResult: () => result(), cont: () => cont(), get cpu() { return cpu; }, inputs: () => inputs(),
     bot: on => { BELT.controls.bot = on ? [botFn, botFn] : null; },
     restart: sd => begin(sd == null ? Date.now() & 0x7fffffff : sd),
   };
