@@ -28,7 +28,10 @@ BELT.makeMoves = function (C) {
     // 投げる（↓＋攻撃、または投げる物を持って攻撃）
     t_throw: M('投げる', 'cross', 7, 1, 14, { reach: 0, dmg: 0 }, { throwItem: true, hits: [] }),
 
-    // 敵の技：大振り。長く振りかぶってから1発（連打しない）。振りかぶりの間に殴れば止められる
+    // 敵の技（小技）：たまに混ぜるパンチの連携（出る割合は enemies.js の smallRate）
+    e_jab: Object.assign({}, G.P, { name: 'パンチ', hits: [Object.assign({}, G.P.hits[0], { dmg: 4 })] }),
+    e_hook: Object.assign({}, G.S, { name: 'フック', hits: [Object.assign({}, G.S.hits[0], { dmg: 7 })] }),
+    // 敵の技（主力）：大振り。長く振りかぶってから1発。振りかぶりの間に殴れば止められる
     // windup＝振りかぶりの姿勢、strike＝振り抜きの姿勢（BELT.POSES。見た目だけで、当たりは reach で決まる）
     e_swing: M('大振りフック', 'cross', 30, 4, 30, { reach: .85, dmg: 11, hs: 24, bs: 16, push: .6 }, { windup: 'hook', lunge: .5 }),
     e_heavy: M('力持ちの叩きつけ', 'cross', 38, 5, 34, { reach: 1.0, dmg: 15, hs: 20, bs: 14, push: .4, blow: 2.6, down: true }, { windup: 'over', strike: 'smash', lunge: .3 }),
