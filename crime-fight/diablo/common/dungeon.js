@@ -24,21 +24,22 @@ DIA.dungeon = (function () {
       const cand = []; cells.forEach((r, i) => { if (r.kind === 'boss') return; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = r.c[0] + a, y = r.c[1] + b; if (x >= 0 && y >= 0 && x < GW && y < GH && !used.has(x + ',' + y)) cand.push([[x, y], i]); } });
       if (!cand.length) break; const [c, i] = cand[RI(w, cand.length)]; used.add(c.join()); cells.push({ c, kind: null, from: i, side: true });
     }
-    const pool = DIA.ROOM_POOL;
-    for (const r of cells) if (!r.kind) r.kind = pool[RI(w, pool.length)];
+    const pool = DIA.ROOM_POOL, sp = DIA.SPECIAL_POOL;
+    for (const r of cells) if (!r.kind) r.kind = r.side && R(w) < t.specialRate ? sp[RI(w, sp.length)] : R(w) < t.pathSpecial ? ['challenge', 'arena'][RI(w, 2)] : pool[RI(w, pool.length)];
     // 升目にマスを敷く
     const tiles = new Uint8Array(W * H).fill(1), roomAt = new Int16Array(W * H).fill(-1);
     const rooms = [], spawns = [], props = [], items = []; let stairs = null;
     cells.forEach((r, ri) => {
       const D = DIA.ROOMS[r.kind], m = D.map, rh = m.length, rw = m[0].length;
       const x0 = r.c[0] * CE + Math.floor((CE - rw) / 2), y0 = r.c[1] * CE + Math.floor((CE - rh) / 2);
-      const room = { id: ri, kind: r.kind, look: D.look, boss: !!D.boss, x0, y0, w: rw, h: rh, cx: x0 + (rw >> 1), cy: y0 + (rh >> 1), active: false, cleared: false, from: r.from };
+      const room = { id: ri, kind: r.kind, look: D.look, boss: !!D.boss, special: D.special || null, x0, y0, w: rw, h: rh, cx: x0 + (rw >> 1), cy: y0 + (rh >> 1), active: false, cleared: false, from: r.from };
       rooms.push(room);
       for (let j = 0; j < rh; j++) for (let i = 0; i < rw; i++) {
         const ch = m[j][i], k = (y0 + j) * W + x0 + i; tiles[k] = ch === '#' ? 1 : 0; roomAt[k] = ri;
         const px = (x0 + i + .5) * t.tile, pz = (y0 + j + .5) * t.tile;
         if (ch === 'e') spawns.push({ room: ri, px, pz });
         if (ch === 'c') props.push({ room: ri, kind: 'crate', px, pz });
+        if (ch === 'g') props.push({ room: ri, kind: 'glass', px, pz });
         if (ch === 'h') items.push({ room: ri, kind: 'heal', heal: 'donut', px, pz });
         if (ch === 's') stairs = { room: ri, px, pz, open: false };
       }
@@ -57,6 +58,11 @@ DIA.dungeon = (function () {
       }
     }
     function dig(x, y) { const k = y * W + x; if (roomAt[k] < 0) tiles[k] = 0; }
+    // 証拠：1本道の途中の部屋（スタート・ボス以外）の空いた床に、ガラスケースを1つ
+    const mids = rooms.filter(r => !r.boss && r.id !== 0);
+    if (mids.length) { const r = mids[RI(w, mids.length)], m = DIA.ROOMS[r.kind].map, free = [];
+      for (let j = 0; j < r.h; j++) for (let i = 0; i < r.w; i++) if (m[j][i] === '.' && j !== (r.h >> 1) && i !== (r.w >> 1)) free.push([i, j]);
+      if (free.length) { const [i, j] = free[RI(w, free.length)]; props.push({ room: r.id, kind: 'glass', clue: 1, px: (r.x0 + i + .5) * t.tile, pz: (r.y0 + j + .5) * t.tile }); } }
     const st = rooms[0];
     return { W, H, tiles, roomAt, rooms, spawns, props, items, stairs, depth, start: { px: (st.cx + .5) * t.tile, pz: (st.cy + 1.5) * t.tile } };
   }

@@ -106,8 +106,9 @@ body.diablo #touch,body.diablo #hud,body.diablo #dev,body.diablo #trPanel,body.d
   function place(list) { places = list || []; panels.forEach((p, i) => { const r = places[i]; if (!r) return; Object.assign(p.ov.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px', transform: r.rot ? 'rotate(180deg)' : '' }); }); }
   // 使える・使えないの表示
   function update(w) { const t = DIA.TUNING; panels.forEach((p, i) => { const q = w.pl[i]; if (!q) return; const f = q.f;
-    p.ov.querySelector('.oRC').classList.toggle('ready', !!(f.rage && !f.rageUsed && !q.down)); const u = DIA.sim.uniteReady(w), a = p.ov.querySelector('.oALL'); a.classList.toggle('unite', u); if (a.textContent !== (u ? '合体' : '全方位')) a.textContent = u ? '合体' : '全方位';
-    a.classList.toggle('dim', !u && (q.down || f.hp <= t.allRangeCost + t.allRangeMinHp)); p.ov.querySelector('.oGIVE').classList.toggle('ready', DIA.sim.canGive(w, q)); p.ov.querySelector('.oSP').classList.toggle('dim', q.down); }); }
+    p.ov.querySelector('.oRC').classList.toggle('ready', !!(f.rage && !f.rageUsed && !q.down)); p.ov.style.visibility = w.st.choose ? 'hidden' : ''; // 強化を選んでいる間は隠す
+    const u = DIA.sim.uniteReady(w), a = p.ov.querySelector('.oALL'); a.classList.toggle('unite', u); if (a.textContent !== (u ? '合体' : '全方位')) a.textContent = u ? '合体' : '全方位';
+    a.classList.toggle('dim', !u && (q.down || f.hp <= DIA.sim.allCost(q) + t.allRangeMinHp)); p.ov.querySelector('.oGIVE').classList.toggle('ready', DIA.sim.canGive(w, q)); p.ov.querySelector('.oSP').classList.toggle('dim', q.down); }); }
   function sample(w) {
     readPad(); const out = [];
     for (let i = 0; i < np; i++) {
