@@ -30,6 +30,13 @@ DIA.hud = (function () {
       case 'equip': say('装備：' + kName(e.it), { pi: e.pi, col: '#ffd400', y: .52, size: .65, life: 1.8 }); break;
       case 'weaker': say(kName(e.it) + '（今のほうが強い）', { pi: e.pi, col: '#aaa', y: .56, size: .55, life: 1.4 }); break;
       case 'down': if (w.np > 1) { say('倒れた！ 相方がそばに来ると起きる', { pi: e.pi, col: '#f66', size: .6, life: 3, y: .6 }); say('相方が倒れた！ そばへ', { pi: 1 - e.pi, col: '#f66', size: .7, life: 2.5, y: .6 }); } break;
+      case 'toss': say('TOSS!' + (e.n > 1 ? ' ×' + e.n : ''), { col: '#9f9', y: .45, life: .7, size: .9 }); break;
+      case 'rescue': say('救出！', { pi: e.pi, col: '#9f9', y: .3, life: 1 }); say('助けてもらった', { pi: 1 - e.pi, col: '#9f9', y: .3, life: 1 }); break;
+      case 'share': say('おすそわけ +' + e.heal, { pi: e.pi, col: '#7f7', y: .56, size: .65, life: 1.1 }); break;
+      case 'spare': say('予備に持った：' + kName(e.it), { pi: e.pi, col: '#ccc', y: .56, size: .55, life: 1.4 }); break;
+      case 'give': say('渡した', { pi: e.pi, col: '#ffd400', y: .52, size: .7, life: 1 }); say('受け取った：' + kName(e.it), { pi: 1 - e.pi, col: '#ffd400', y: .52, size: .65, life: 1.6 }); break;
+      case 'uniteReady': say('合体ゲージ満タン：そばで2人とも全方位', { col: '#ffd400', y: .15, size: .55, life: 2.2 }); break;
+      case 'unite': say('合体技！！', { col: '#ffd400', y: .3, size: 1.7, life: 1.2 }); break;
       case 'revive': say('復活！', { pi: e.pi, col: '#9f9', life: 1.2 }); break;
       case 'banner': if (e.cls === 'rc' || /投げ|抜け|カウンター/.test(e.text)) say(e.text, { y: .2, life: .7, size: .7, col: e.cls === 'rc' ? '#ff6ad5' : '#fff' }); break;
       case 'allRange': say('全方位！', { col: '#5ad8ff', y: .25, life: .6, size: .8 }); break;
@@ -80,8 +87,11 @@ DIA.hud = (function () {
       font(11, true); text((i ? '2P' : '1P') + '  ' + Math.max(0, Math.ceil(p.f.hp)), 4, y, i ? '#5ad8ff' : '#ffd400'); y += 15;
       bar(4, y, sw, 8, p.f.hp / T().hpMax, hpCol(p)); y += 15;
       font(10, true); text(p.equip ? DIA.KNUCKLES[p.equip.tier].name.slice(0, 7) : '素手', 4, y, '#ddd'); y += 13; if (p.equip) text('攻撃+' + p.equip.atk + '%', 4, y, '#ffd400'); y += 15;
+      text(p.spare ? '予備+' + p.spare.atk + '%' : '', 4, y - 2, '#999'); if (p.spare) y += 12;
+      text('合体' + (w.team >= 100 ? ' OK!' : ''), 4, y, w.team >= 100 ? '#ffd400' : '#ccc'); bar(4, y + 12, sw, 5, w.team / 100, w.team >= 100 && (w.frame >> 3 & 1) ? '#fff' : '#ff9a3c'); y += 21;
+      if (w.together) { text('背中合わせ', 4, y, '#9f9'); } y += 12;
       text('地下' + w.depth + '階', 4, y, '#ccc'); y += 13; text(String(w.score.pts).padStart(7, '0'), 4, y, '#fff'); y += 17;
-      const s = mapScale(Math.min(sw, sd.h - y - 36)); minimap(g, 4, y, s, i); y += w.dg.H * s + 6;
+      const s = mapScale(Math.max(36, Math.min(sw, sd.h - y - 28))); minimap(g, 4, y, s, i); y += w.dg.H * s + 6;
       const q = w.pl[1 - i]; font(9, true); text(q.down ? '相方ダウン ' + Math.round(q.rv / T().reviveF * 100) + '%' : '相方', 4, y, q.down ? '#f66' : '#999'); bar(4, y + 12, sw, 4, q.f.hp / T().hpMax, i ? '#ffd400' : '#5ad8ff');
       g.restore();
     });

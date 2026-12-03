@@ -89,7 +89,7 @@
     if (paused) { paused = false; menu.classList.remove('on'); return; }
     paused = true;
     showMenu('<h3>ポーズ</h3><div class="row"><button data-a="go">続ける</button><button data-a="re">最初から</button><button data-a="box">判定 ' + (DIA.hud.boxes ? 'ON' : 'OFF') + '</button><button data-a="dev">開発表示 ' + (DIA.hud.dev ? 'ON' : 'OFF') + '</button><button data-a="ti">タイトルへ</button></div>' +
-      '<small>近くの敵の方を自動で向きます（黄色い輪）。レバー：前＝近づく・後ろ＝下がる（ガード）・横＝回り込む。敵がいなければ自由に歩く。レバーを円の外まで押し切る（または→→）と走る。2人のときは、倒れた相方のそばにいると起こせる。<br>' +
+      '<small>近くの敵の方を自動で向きます（黄色い輪）。レバー：前＝近づく・後ろ＝下がる（ガード）・横＝回り込む。敵がいなければ自由に歩く。レバーを円の外まで押し切る（または→→）と走る。2人のときは、倒れた相方のそばにいると起こせる。浮いた敵を相方が拾うとトス、回復は近くの相方にも届く、相方をつかんだ敵を叩くと救出、近くにいると背中合わせで強くなる。合体ゲージ満タンでそばにいて2人が全方位＝合体技。要らないメリケンサックは「渡す」（Y）。<br>' +
       'ガード：上ガードは上段・中段、下ガードは下段を防ぎ上段をかわす。左K→左Kで足払い。必殺・全方位は画面の左下・右下、起死回生は使えるとき画面の下をタップ。<br>キー：移動 矢印/WASD　左P＝U 右P＝I 左K＝J 右K＝K　上ガード＝G 下ガード＝L ジャンプ＝Space 必殺＝O 起死回生＝P 全方位＝H　投げ＝左P＋左K（右P＋右K）　（F3 開発表示・F4 判定）</small>',
       { go: pause, re: () => begin(Date.now() & 0x7fffffff), ti: quit, box: () => { DIA.hud.toggleBoxes(); paused = false; pause(); }, dev: () => { DIA.hud.toggleDev(); paused = false; pause(); } });
   }

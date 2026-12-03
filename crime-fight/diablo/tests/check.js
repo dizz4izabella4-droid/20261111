@@ -50,6 +50,22 @@ const TEST = async () => {
     ok('左K→左K で足払い', seen.join('>') === '前蹴り>足払い', seen.join('>')); kill(e);
     const seen2 = []; for (let i = 0; i < 20; i++) { DIA.sim.step(W, [B.CR | (i === 3 ? B.LK : 0)]); const n = p.f.atk && p.f.atk.def.name; if (n && !seen2.includes(n)) seen2.push(n); }
     ok('下ガード中の攻撃は立ち技', seen2.join() === '前蹴り', seen2.join()); }
+  // 助け合い（2人の状態を作って確かめる）
+  await CF_DIABLO.stop(); await CF_DIABLO.start({ players: 2 }); await w(500);
+  { const fresh = () => { CF_DIABLO.restart(7); const W = CF_DIABLO.world; W.quiet = true; return W; }, B = DIA.BIT;
+    const put = (W, x, z) => { DIA.sim.spawn(W, 'thug', x, z, 99); const e = W.en.find(v => v.alive && v.room === 99 && !v.used); e.used = 1; e.ai.seen = true; e.ai.cool = 9999; DIA.ENEMIES.thug.guard = 0; return e; };
+    const done = W => W.en.forEach(e => { e.used = 0; });
+    let W = fresh(), [a, b] = W.pl; let e = put(W, a.px + .7, a.pz); b.px = a.px - 3; a.ang = 0; e.lastBy = 1; e.f.y = .5; e.f.state = 'hit'; e.f.air = true; e.f.stun = 30;
+    for (let i = 0; i < 30; i++) DIA.sim.step(W, [i === 1 ? B.RP : 0, 0]); ok('トス', e.tossN >= 1 && W.score.pts >= 300, 'toss ' + e.tossN); done(W);
+    W = fresh(); [a, b] = W.pl; a.f.hp = 50; b.f.hp = 50; W.items.push({ id: 9999, kind: 'heal', heal: 'donut', px: a.px, pz: a.pz }); b.px = a.px - 2; DIA.sim.step(W, [0, 0]); ok('回復を分ける', a.f.hp > 50 && b.f.hp > 50, a.f.hp + ' / ' + b.f.hp);
+    W = fresh(); [a, b] = W.pl; e = put(W, a.px + .7, a.pz); b.px = a.px + 1.5; b.pz = a.pz; a.ang = 0; b.hurtBy = e.id; b.f.state = 'hit'; b.f.stun = 60;
+    for (let i = 0; i < 20; i++) DIA.sim.step(W, [i === 1 ? B.LP : 0, 0]); ok('救出', W.score.pts >= 500, '' + W.score.pts); done(W);
+    W = fresh(); [a, b] = W.pl; DIA.sim.step(W, [0, 0]); ok('背中合わせ', W.together === true);
+    W = fresh(); [a, b] = W.pl; e = put(W, a.px + 2.5, a.pz); e.f.hp = 90; W.team = 100; const hp = e.f.hp, ha = a.f.hp; for (let i = 0; i < 5; i++) DIA.sim.step(W, [i === 1 ? B.ALL : 0, i === 3 ? B.ALL : 0]); ok('合体技', W.team === 0 && e.f.hp <= hp - 40 && a.f.hp === ha, hp + '→' + e.f.hp); done(W);
+    W = fresh(); [a, b] = W.pl; W.team = 100; const h0 = a.f.hp; for (let i = 0; i < 40; i++) DIA.sim.step(W, [i === 1 ? B.ALL : 0, 0]); ok('相方がそろわなければ普通の全方位', W.team === 100 && a.f.hp === h0 - 8, '' + a.f.hp);
+    W = fresh(); [a, b] = W.pl; a.equip = { tier: 2, atk: 30 }; a.spare = { tier: 1, atk: 15 }; DIA.sim.step(W, [B.GIVE, 0]); ok('装備を渡す', b.equip && b.equip.atk === 15 && !a.spare && a.equip.atk === 30);
+    CF_DIABLO.restart(5); CF_DIABLO.bot(true); await w(12000); CF_DIABLO.bot(false); const v = CF_DIABLO.verify(); ok('2人：同じ入力で再生して一致', v.ok && v.n >= 3, v.n + '回'); }
+  await CF_DIABLO.stop(); await CF_DIABLO.start({ players: 1 }); await w(500);
   // 3 ボスを倒す → 階段が開く → 踏むと次の階
   CF_DIABLO.restart(7); await w(100);
   { const W = CF_DIABLO.world, p = W.pl[0], t = DIA.TUNING.tile; W.quiet = true; const br = W.dg.rooms.find(r => r.boss); p.px = (br.cx + .5) * t; p.pz = (br.cy + 2.5) * t;

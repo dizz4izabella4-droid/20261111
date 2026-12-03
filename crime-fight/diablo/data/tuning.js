@@ -46,6 +46,15 @@ DIA.TUNING = {
   coopTokens: 3,         // 同時に攻撃してくる敵の数
   reviveR: 1.5, reviveF: 120, reviveHp: 40, // 倒れた相方のそばにいると起こせる（距離・時間・戻る体力）
 
+  // 助け合い（2人協力だけ）
+  tossDmg: 1.3, tossPts: 300, tossVy: 3.2, tossMax: 6,  // トス：浮いた敵を相方が拾う。打ち上げ直すのは tossMax 回まで
+  shareR: 4.5, shareHeal: .5,                           // 回復を分ける：近くの相方も（この割合）
+  rescuePts: 500, rescueHp: 5, rescueInv: 30,           // 救出：相方をつかんでいる・殴り続けている敵を叩く
+  backR: 2.0, backDmg: 1.15, backTaken: .85,            // 背中合わせ：近くにいると与える・受けるダメージが変わる
+  uniteR: 2.5, uniteWindow: 24, uniteArea: 4.5, uniteDmg: 40, // 合体技：ゲージ満タン＋そばで2人が全方位
+  gaugeHit: 3, gaugeToss: 8, gaugeRescue: 20, gaugeRevive: 20,
+  giveR: 1.5,                                           // 装備を渡せる距離
+
   // 全方位技（囲まれたとき）
   allRangeCost: 8, allRangeMinHp: 1,
 

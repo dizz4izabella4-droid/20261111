@@ -7,7 +7,7 @@ DIA.controls = (function () {
   let latch = [0, 0], padBits = [0, 0], panels = [], overs = [], places = [], on = false, bot = null, np = 1;
   // キー：移動 矢印/WASD、左P＝U 右P＝I 左K＝J 右K＝K、下ガード＝L、上ガード＝G、ジャンプ＝Space、必殺＝O、起死回生＝P、全方位＝H
   const K1 = { ArrowLeft: 'L', KeyA: 'L', ArrowRight: 'R', KeyD: 'R', ArrowUp: 'U', KeyW: 'U', ArrowDown: 'D', KeyS: 'D',
-    KeyU: 'LP', KeyI: 'RP', KeyJ: 'LK', KeyK: 'RK', KeyL: 'CR', KeyG: 'GRD', Space: 'JP', KeyO: 'SP', KeyP: 'RC', KeyH: 'ALL' };
+    KeyU: 'LP', KeyI: 'RP', KeyJ: 'LK', KeyK: 'RK', KeyL: 'CR', KeyG: 'GRD', Space: 'JP', KeyO: 'SP', KeyP: 'RC', KeyH: 'ALL', KeyY: 'GIVE' };
   function onKey(e, down) {
     if (!on) return; if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if (e.code === 'F2') return;
@@ -21,7 +21,7 @@ DIA.controls = (function () {
   addEventListener('keydown', e => onKey(e, true), true); addEventListener('keyup', e => onKey(e, false), true);
   addEventListener('blur', () => { for (const k in keys) keys[k] = null; });
   // ゲームパッド（標準配列）：十字/左スティック、□＝左P △＝右P ×＝左K ○＝右K L1＝下ガード R1＝ジャンプ R2＝上ガード 右スティック押し込み＝必殺 L2＝起死回生 SELECT＝全方位
-  const PAD = { 2: 'LP', 3: 'RP', 0: 'LK', 1: 'RK', 4: 'CR', 5: 'JP', 7: 'GRD', 6: 'RC', 8: 'ALL', 11: 'SP' };
+  const PAD = { 2: 'LP', 3: 'RP', 0: 'LK', 1: 'RK', 4: 'CR', 5: 'JP', 7: 'GRD', 6: 'RC', 8: 'ALL', 11: 'SP', 10: 'GIVE' };
   function readPad() {
     let l = []; try { l = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean); } catch (e) { }
     padBits = [0, 1].map(n => {
@@ -35,7 +35,7 @@ DIA.controls = (function () {
   const padStart = [false, false];
   /* ---------- タッチの欄 ---------- */
   const BTNS = [['GRD', '上ガード'], ['LP', '左P'], ['RP', '右P'], ['JP', 'ジャンプ'], ['CR', '下ガード'], ['LK', '左K'], ['RK', '右K']];
-  const OVER = [['SP', '必殺'], ['RC', '起死回生<small>TAP</small>'], ['ALL', '全方位']]; // 遊ぶ画面の中：左下・下中央・右下
+  const OVER = [['SP', '必殺'], ['RC', '起死回生<small>TAP</small>'], ['ALL', '全方位'], ['GIVE', '渡す']]; // 遊ぶ画面の中：左下・下中央・右下
   function makePanel(pi) {
     const el = document.createElement('div'); el.className = 'dctl' + (np > 1 ? ' two p' + (pi + 1) : ''); const flip = pi ? -1 : 1;
     el.innerHTML = '<div class="dpad"><i></i></div><div class="dbtn">' + BTNS.map(([k, n]) => '<button data-b="' + k + '" class="d' + k + '">' + n + '</button>').join('') + '</div>';
@@ -84,6 +84,8 @@ body.diablo #backBtn{display:block!important;left:50%!important;top:var(--dback)
 .dover button{pointer-events:auto;touch-action:none;width:56px;height:56px;border-radius:50%;border:2px solid;background:rgba(10,10,14,.5);font-weight:bold;font-size:13px;padding:0;white-space:nowrap}
 .dover .oSP{color:#ff8a8a}.dover .oALL{color:#5ad8ff}.dover button.dim{opacity:.35}.dover button.on{background:#ffd400;color:#000}
 .dover .oRC{width:104px;height:46px;border-radius:23px;color:#fff;background:rgba(190,30,130,.75);visibility:hidden}.dover .oRC small{display:block;font-size:9px}
+.dover .oALL.unite{background:rgba(255,212,0,.85);color:#000;border-color:#fff;animation:uglow .35s infinite alternate}@keyframes uglow{to{box-shadow:0 0 16px #ffd400}}
+.dover .oGIVE{position:absolute;left:6px;bottom:70px;width:56px;height:34px;border-radius:17px;color:#ffd400;visibility:hidden}.dover .oGIVE.ready{visibility:visible}
 .dover .oRC.ready{visibility:visible;animation:dglow .45s infinite alternate}@keyframes dglow{to{background:rgba(255,106,213,.95);box-shadow:0 0 16px #ff6ad5}}
 body.diablo #c{left:var(--dx)!important;top:var(--dTop)!important;width:var(--dw)!important;height:var(--dH)!important;border-radius:0!important}
 body.diablo #touch,body.diablo #hud,body.diablo #dev,body.diablo #trPanel,body.diablo #cabDeco,body.diablo #bez,body.diablo #fmid,body.diablo #faceTop,body.diablo #rot,body.diablo #boxCv{display:none!important}
@@ -104,7 +106,8 @@ body.diablo #touch,body.diablo #hud,body.diablo #dev,body.diablo #trPanel,body.d
   function place(list) { places = list || []; panels.forEach((p, i) => { const r = places[i]; if (!r) return; Object.assign(p.ov.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px', transform: r.rot ? 'rotate(180deg)' : '' }); }); }
   // 使える・使えないの表示
   function update(w) { const t = DIA.TUNING; panels.forEach((p, i) => { const q = w.pl[i]; if (!q) return; const f = q.f;
-    p.ov.querySelector('.oRC').classList.toggle('ready', !!(f.rage && !f.rageUsed && !q.down)); p.ov.querySelector('.oALL').classList.toggle('dim', q.down || f.hp <= t.allRangeCost + t.allRangeMinHp); p.ov.querySelector('.oSP').classList.toggle('dim', q.down); }); }
+    p.ov.querySelector('.oRC').classList.toggle('ready', !!(f.rage && !f.rageUsed && !q.down)); const u = DIA.sim.uniteReady(w), a = p.ov.querySelector('.oALL'); a.classList.toggle('unite', u); if (a.textContent !== (u ? '合体' : '全方位')) a.textContent = u ? '合体' : '全方位';
+    a.classList.toggle('dim', !u && (q.down || f.hp <= t.allRangeCost + t.allRangeMinHp)); p.ov.querySelector('.oGIVE').classList.toggle('ready', DIA.sim.canGive(w, q)); p.ov.querySelector('.oSP').classList.toggle('dim', q.down); }); }
   function sample(w) {
     readPad(); const out = [];
     for (let i = 0; i < np; i++) {

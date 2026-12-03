@@ -72,6 +72,7 @@ DIA.sim = (function () {
     if (w.st.over || w.st.clear) { w.st.endT++; for (const e of w.pl.concat(w.en)) if (e.alive) local(e, null, () => e.f.update(DIA.ai.blank(), null, false)); return tick(w); }
     w.score.frames++;
     roomStep(w);
+    if (w.np > 1) teamStep(w, bits);
     for (const p of w.pl) playerStep(w, p, bits[p.pi] || 0);
     for (const e of w.en) if (e.alive) enemyStep(w, e);
     resolveHits(w);
@@ -107,13 +108,47 @@ DIA.sim = (function () {
     if (!e) return false;
     DIA.world.resetFighter(e.f);
     const p = w.pl.find(q => !q.down) || w.pl[0];
-    Object.assign(e, { kind, alive: true, gone: false, px, pz, ang: Math.atan2(p.pz - pz, p.px - px), koT: 0, room, scale: D.scale || 1, dropped: false });
+    Object.assign(e, { kind, alive: true, gone: false, px, pz, ang: Math.atan2(p.pz - pz, p.px - px), koT: 0, room, scale: D.scale || 1, dropped: false, lastBy: -1, tossN: 0 });
     e.hpMax = Math.round(D.hp * (1 + T().floorHp * (w.depth - 1)) * (w.np > 1 ? T().coopHp : 1)); e.f.hp = e.hpMax; e.dmgMul = 1 + T().floorDmg * (w.depth - 1);
     e.f.ST = Object.assign({}, C().STYLES[D.style] || C().STYLES.red);
     e.ai = { st: 'idle', t: 0, cool: 20 + BELT.rndInt(w, 40), k: 0, c: 0, guard: false, seen: false };
     if (D.boss) w.st.boss = e;
     ev({ t: 'spawn', id: e.id, kind });
     return true;
+  }
+
+  /* ---------- 助け合い（2人協力）：背中合わせ・合体技・装備を渡す ---------- */
+  const mate = p => w2().pl[1 - p.pi];
+  const w2 = () => W;
+  const gain = (w, v) => { if (w.np < 2) return; const was = w.team; w.team = Math.min(100, w.team + v); if (was < 100 && w.team >= 100) ev({ t: 'uniteReady' }); };
+  const up = p => p.alive && !p.down;
+  const uniteReady = w => w.np > 1 && w.team >= 100 && w.pl.every(up) && dist(w.pl[0], w.pl[1]) < T().uniteR;
+  const giveItem = p => p.spare || p.equip;
+  function canGive(w, p) { if (w.np < 2) return false; const q = w.pl[1 - p.pi], it = giveItem(p); return !!(it && up(p) && up(q) && dist(p, q) < T().giveR && (!q.equip || q.equip.atk < it.atk)); }
+  function teamStep(w, bits) {
+    const t = T(); w.together = w.pl.every(up) && dist(w.pl[0], w.pl[1]) < t.backR;
+    const ready = uniteReady(w);
+    for (const p of w.pl) {
+      if (p.rescueCd > 0) p.rescueCd--;
+      if (p.hurtBy >= 0 && p.f.free()) p.hurtBy = -1;
+      // 合体技：満タンでそばにいるときの全方位は、少し待って相方を見る。そろわなければ普通の全方位
+      if (ready && p.I.all === 6) { p.uw = t.uniteWindow; p.I.all = 0; }
+      else if (p.uw > 0 && --p.uw === 0) p.I.all = 6;
+      // 渡す
+      const g = (bits[p.pi] || 0) & DIA.BIT.GIVE;
+      if (g && !p.giveP && canGive(w, p)) { const q = w.pl[1 - p.pi], it = giveItem(p); if (p.spare) p.spare = null; else p.equip = null; if (q.equip && (!q.spare || q.spare.atk < q.equip.atk)) q.spare = q.equip; q.equip = it; ev({ t: 'give', pi: p.pi, it }); }
+      p.giveP = g ? 1 : 0;
+    }
+    for (const e of w.en) if (e.alive && e.lastBy >= 0 && e.f.free() && e.f.grounded) { e.lastBy = -1; e.tossN = 0; }
+    if (ready && w.pl[0].uw > 0 && w.pl[1].uw > 0) unite(w);
+  }
+  function unite(w) {
+    const t = T(), a = w.pl[0], b = w.pl[1], c = { px: (a.px + b.px) / 2, pz: (a.pz + b.pz) / 2 };
+    w.team = 0;
+    for (const p of w.pl) { p.uw = 0; p.I.all = 0; const f = p.f; f.atk = null; f.state = 'idle'; f.stun = 0; f.vx = 0; local(p, null, () => f.startAtk(MV.allRange)); f.atk.bh = w.en.reduce((l, e) => (l.push(e.id * 8), l), []); f.inv = 60; }
+    for (const e of w.en) { if (!liveEnemy(e) || dist(c, e) > t.uniteArea) continue; const f = e.f;
+      f.hp = Math.max(0, f.hp - t.uniteDmg); e.ang = angTo(e, c); f.atk = null; f.thr = null; f.state = f.hp <= 0 ? 'ko' : 'down'; f.sf = 0; f.stun = 40; f.air = true; f.vx = -4; f.vy = 3.8; f.y = Math.max(f.y, .02); ev({ t: 'spark', x: e.px, y: 1, z: e.pz, big: true, col: 0xffd400 }); }
+    w.hitstop = Math.max(w.hitstop, 24); ev({ t: 'unite', x: c.px, z: c.pz }); ev({ t: 'shake', v: .2 });
   }
 
   /* ---------- プレイヤー ---------- */
@@ -165,11 +200,14 @@ DIA.sim = (function () {
     const t = T();
     for (let i = w.items.length - 1; i >= 0; i--) {
       const it = w.items[i]; if (Math.hypot(it.px - p.px, it.pz - p.pz) > t.pickR) continue;
-      if (it.kind === 'heal') { const H = DIA.HEALS[it.heal]; if (p.f.hp >= t.hpMax) continue; p.f.hp = Math.min(t.hpMax, p.f.hp + H.heal); w.items.splice(i, 1); ev({ t: 'pick', pi: p.pi, heal: H.heal, name: H.name }); }
+      if (it.kind === 'heal') { const H = DIA.HEALS[it.heal], q = w.np > 1 ? w.pl[1 - p.pi] : null, share = q && up(q) && dist(p, q) < t.shareR && q.f.hp < t.hpMax; if (p.f.hp >= t.hpMax && !share) continue; p.f.hp = Math.min(t.hpMax, p.f.hp + H.heal);
+        if (share) { const v = Math.round(H.heal * t.shareHeal); q.f.hp = Math.min(t.hpMax, q.f.hp + v); ev({ t: 'share', pi: q.pi, heal: v }); } w.items.splice(i, 1); ev({ t: 'pick', pi: p.pi, heal: H.heal, name: H.name }); }
       else if (it.kind === 'knuckles') {
-        if (p.equip && p.equip.atk >= it.atk) { if (!it.seen) { it.seen = 1; ev({ t: 'weaker', pi: p.pi, it }); } continue; } // 今のほうが強い：拾わない
+        if (p.equip && p.equip.atk >= it.atk) { if (w.np > 1 && (!p.spare || p.spare.atk < it.atk)) { p.spare = { tier: it.tier, atk: it.atk }; w.items.splice(i, 1); ev({ t: 'spare', pi: p.pi, it }); continue; } // 2人：弱いほうは予備に持つ（相方に渡せる）
+          if (!it.seen) { it.seen = 1; ev({ t: 'weaker', pi: p.pi, it }); } continue; } // 今のほうが強い：拾わない
         const old = p.equip; p.equip = { tier: it.tier, atk: it.atk }; w.items.splice(i, 1); ev({ t: 'equip', pi: p.pi, it });
-        if (old) w.items.push({ id: w.nextId++, kind: 'knuckles', tier: old.tier, atk: old.atk, px: p.px - Math.cos(p.ang) * .9, pz: p.pz - Math.sin(p.ang) * .9, seen: 1 }); // 前のは足元に置く
+        if (old && w.np > 1) { if (!p.spare || p.spare.atk < old.atk) p.spare = old; }
+        else if (old) w.items.push({ id: w.nextId++, kind: 'knuckles', tier: old.tier, atk: old.atk, px: p.px - Math.cos(p.ang) * .9, pz: p.pz - Math.sin(p.ang) * .9, seen: 1 }); // 前のは足元に置く
       }
     }
   }
@@ -219,7 +257,10 @@ DIA.sim = (function () {
     const V = [Math.cos(d.ang) * D.vx, Math.sin(d.ang) * D.vx];
     d.ang = angTo(d, a); const vxD = V[0] * Math.cos(d.ang) + V[1] * Math.sin(d.ang);
     if (!faced) D.back = false;
-    let hh = h; const k = dmgMulOf(a, def); if (k !== 1) hh = Object.assign({}, h, { dmg: h.dmg * k });
+    const co = w.np > 1, mine = co && a.team === 0;
+    const toss = mine && d.lastBy >= 0 && d.lastBy !== a.pi && D.y > .08;
+    let victim = null; if (mine && a.rescueCd <= 0) { const q = w.pl[1 - a.pi]; if (up(q) && ((D.thr && D.thr.tgt === q.f) || (q.hurtBy === d.id && q.f.state === 'hit'))) victim = q; }
+    let hh = h; let k = dmgMulOf(a, def); if (toss) k *= T().tossDmg; if (co && w.together) k *= a.team === 0 ? T().backDmg : T().backTaken; if (k !== 1) hh = Object.assign({}, h, { dmg: h.dmg * k });
     const fw = M().rel(a, d)[0];
     A.x = 0; A.facing = 1; D.x = Math.max(.05, fw); D.facing = -1; D.vx = -vxD;
     FR = { ox: a.px, oz: a.pz, ax: Math.cos(a.ang), az: Math.sin(a.ang) };
@@ -230,7 +271,13 @@ DIA.sim = (function () {
     D.vx = -D.vx; D.x = 0; D.facing = 1; A.x = 0; // 攻撃の線 → 受ける側の線（向かい合っているので符号だけ）
     if (r !== 'miss' && A.atk) { A.atk.contact = true; if (r === 'hit') A.atk.hitConfirm = true; }
     if (r === 'hit' && a.team === 0) { a.lock = d.id; w.combo.ent = d.id; if (D.combo > w.score.maxCombo) w.score.maxCombo = D.combo; }
-    if (r === 'hit' && d.team === 0) ev({ t: 'hurt' });
+    if (r === 'hit' && d.team === 0) { ev({ t: 'hurt' }); d.hurtBy = a.id; }
+    if (r === 'hit' && mine) {
+      gain(w, T().gaugeHit);
+      if (toss) { if (d.tossN < T().tossMax) { D.vy = Math.max(D.vy, T().tossVy); D.y = Math.max(D.y, .09); } d.tossN++; w.score.pts += T().tossPts; gain(w, T().gaugeToss); ev({ t: 'toss', pi: a.pi, n: d.tossN }); }
+      d.lastBy = a.pi;
+      if (victim) { const q = victim; q.hurtBy = -1; a.rescueCd = 90; q.f.inv = Math.max(q.f.inv, T().rescueInv); if (q.f.state === 'thrown') { q.f.state = 'idle'; q.f.thrownBy = null; q.f.y = 0; q.f.vy = 0; D.thr = null; } q.f.hp = Math.min(T().hpMax, q.f.hp + T().rescueHp); w.score.pts += T().rescuePts; gain(w, T().gaugeRescue); ev({ t: 'rescue', pi: a.pi }); }
+    }
     return r;
   }
   function breakProp(w, pr) {
@@ -266,7 +313,7 @@ DIA.sim = (function () {
     for (const p of w.pl) if (p.alive && !p.down && p.f.state === 'ko') { p.down = true; p.rv = 0; ev({ t: 'down', pi: p.pi, id: p.id }); }
     // 倒れた相方のそばにいると起こせる
     for (const p of w.pl) { if (!p.down || w.st.over) continue;
-      if (w.pl.some(q => q !== p && !q.down && dist(p, q) < t.reviveR)) { if (++p.rv >= t.reviveF) { DIA.world.resetFighter(p.f); p.f.hp = t.reviveHp; p.f.inv = 60; p.down = false; p.rv = 0; ev({ t: 'revive', pi: p.pi }); } }
+      if (w.pl.some(q => q !== p && !q.down && dist(p, q) < t.reviveR)) { if (++p.rv >= t.reviveF) { DIA.world.resetFighter(p.f); p.f.hp = t.reviveHp; p.f.inv = 60; p.down = false; p.rv = 0; gain(w, t.gaugeRevive); ev({ t: 'revive', pi: p.pi }); } }
       else if (p.rv > 0) p.rv--; }
     if (!w.st.over && w.pl.every(q => !q.alive || q.down)) { w.st.over = true; ev({ t: 'over' }); }
     if (w.st.boss && w.st.boss.f.state === 'ko' && !w.st.bossKO) {
@@ -282,5 +329,5 @@ DIA.sim = (function () {
     if (w.pl.some(p => p.alive && !p.down && Math.hypot(s.px - p.px, s.pz - p.pz) < .8 && p.f.free())) { w.st.descendT = 40; ev({ t: 'descend' }); }
   }
 
-  return { step, enter, leave, local, angTo, dist, wrap, spawn }; // spawn はテスト用にも出す
+  return { step, enter, leave, local, angTo, dist, wrap, spawn, canGive, uniteReady }; // spawn はテスト用にも出す
 })();
