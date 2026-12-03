@@ -1,0 +1,136 @@
+/* ベルトスクロールの入口（window.CF_BELT）。格闘の frame()・resize()・戻るボタンは、active の間これに任せる
+   進行は 60 回/秒の固定（DT）。1回ごとに controls のビットを sim.step に渡す。描画は毎フレーム1回 */
+(function () {
+  const C = window.CF_CORE, T = () => BELT.TUNING;
+  let w = null, cast = null, np = 1, acc = 0, paused = false, prevMode = 'G', ending = false, seed = 1, loading = false;
+  const menu = document.createElement('div'); menu.id = 'beltMenu'; document.body.appendChild(menu);
+  const coarse = () => !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
+
+  /* ---------- 登場人物（プレイヤー＋敵の入れ物）。最初の1回だけ作り、やり直しでは使い回す ---------- */
+  async function makeCast(n) {
+    const pl = [new C.Fighter(await C.freshEntry(C.ENT.p1), 0)];
+    if (n === 2) pl.push(new C.Fighter(await C.freshEntry(C.ENT.p2), 1));
+    const pool = [];
+    for (let i = 0; i < T().enemyMax; i++) pool.push({ f: new C.Fighter(C.tint(await C.sampleEntry('敵' + (i + 1)), 0xf2f2f2), 1) });
+    pool.push({ f: new C.Fighter(C.tint(await C.sampleEntry('ボス'), BELT.ENEMIES.boss.color), 1), boss: true });
+    for (const s of pl.concat(pool.map(p => p.f))) s.R.root.visible = false;
+    return { pl, pool, np: n };
+  }
+  function newWorld(sd, quiet) {
+    return BELT.world.create({ seed: sd, np, players: cast.pl, pool: cast.pool, stage: BELT.STAGE1, method: BELT.METHODS.lane3, quiet });
+  }
+  function begin(sd) {
+    seed = sd >>> 0; w = newWorld(seed, false); acc = 0; paused = false; ending = false; menu.classList.remove('on');
+    BELT.sim.enter(w); BELT.view.start(w, C); BELT.hud.start(w);
+  }
+  async function start(o) {
+    if (loading) return; loading = true;
+    try {
+      np = o && o.players === 2 ? 2 : 1;
+      prevMode = C.MODE; C.setMode('G'); BELT.MV = BELT.makeMoves(C);
+      C.setGame('belt'); C.screen('belt'); document.body.classList.add('belt');
+      if (!cast || cast.np !== np) { disposeCast(); cast = await makeCast(np); }
+      const q = /[?&]seed=(\d+)/.exec(location.search);
+      CF_BELT.active = true; BELT.hud.init(); BELT.controls.start(np); resize();
+      begin(q ? +q[1] : (Date.now() & 0x7fffffff));
+    } finally { loading = false; }
+  }
+  function disposeCast() { if (!cast) return; for (const f of cast.pl.concat(cast.pool.map(p => p.f))) f.dispose(); cast = null; }
+  function stop() {
+    if (!CF_BELT.active) return;
+    BELT.sim.leave(); BELT.view.stop(); BELT.hud.stop(); BELT.controls.stop(); disposeCast();
+    menu.classList.remove('on'); document.body.classList.remove('belt'); C.setMode(prevMode);
+    C.PIX.rot = false; CF_BELT.active = false; w = null; C.setGame('title'); C.resizeMain();
+  }
+  function back() { stop(); C.title(); }
+
+  /* ---------- 毎フレーム ---------- */
+  function frame(dt) {
+    if (!w) { C.PIX.render(); return; }
+    if (!paused) {
+      acc += dt; let n = 0;
+      while (acc >= C.DT && n < 5) { acc -= C.DT; n++; BELT.sim.step(w, BELT.controls.sample(w)); }
+      if (n >= 5) acc = 0;
+      if ((w.st.clear || w.st.over) && w.st.endT > 120 && !ending) { ending = true; result(); }
+    }
+    BELT.view.frame(paused ? 0 : dt); C.PIX.render(); BELT.hud.draw(paused ? 0 : dt);
+  }
+
+  /* ---------- 画面の割り付け（縦画面。2人協力は向かい合う：上が 2P で180度回す） ---------- */
+  function resize() {
+    const W = innerWidth, H = innerHeight, b = document.body, ds = document.documentElement.style, px = v => Math.round(v) + 'px', touch = coarse();
+    b.classList.remove('vlay', 'cab', 'portrait', 'face'); b.classList.toggle('turn', touch && W > H && Math.min(W, H) < 600);
+    let mw = W, mh, top, bh, ctl, list;
+    if (np === 1) {
+      const head = 44, ctl0 = touch || H > W ? 170 : 0, avail = H - ctl0 - head; // モニターは上（戻るボタンの下）に寄せ、残りを操作の欄にする
+      mh = Math.max(120, Math.min(avail, Math.round(W * 3 / 4))); if (mw / mh > 2.4) mw = Math.round(mh * 2.4);
+      top = head; bh = mh; ctl = ctl0 ? Math.min(360, H - head - mh) : 0;
+      list = [{ x: (W - mw) / 2, y: top, w: mw, h: mh, rot: false }];
+      C.PIX.rot = false; C.PIX.setLayout(mw / mh, 0);
+    } else {
+      const MID = 11; ctl = Math.round(Math.max(150, Math.min(230, H * .24)));
+      const avail = (H - 2 * ctl - MID) / 2;
+      mh = Math.max(90, Math.min(Math.floor(avail), Math.round(W * 3 / 4))); if (mw / mh > 2.4) mw = Math.round(mh * 2.4);
+      bh = mh * 2 + MID; top = Math.round((H - bh) / 2);
+      list = [{ x: (W - mw) / 2, y: top + mh + MID, w: mw, h: mh, rot: false }, { x: (W - mw) / 2, y: top, w: mw, h: mh, rot: true }];
+      C.PIX.rot = true; C.PIX.setLayout(mw / mh, MID / mh);
+    }
+    ds.setProperty('--mx', px((W - mw) / 2)); ds.setProperty('--mw', px(mw)); ds.setProperty('--bTop', px(top)); ds.setProperty('--bH', px(bh)); ds.setProperty('--bctl', px(ctl));
+    const asp = mw / mh, cam = C.cam; cam.aspect = asp; cam.fov = 2 * Math.atan(Math.tan(T().camFov / 2 * Math.PI / 180) * (16 / 9) / asp) * 180 / Math.PI; cam.updateProjectionMatrix(); // 横の見える範囲は 16:9 のときと同じ
+    BELT.hud.layout(list);
+  }
+
+  /* ---------- ポーズ・結果 ---------- */
+  const fmtT = f => { const s = Math.floor(f / 60); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  function showMenu(html, acts) { menu.innerHTML = '<div>' + html + '</div>'; menu.classList.add('on'); menu.querySelectorAll('button[data-a]').forEach(b => b.onclick = () => { C.audio(); acts[b.dataset.a](); }); }
+  function pause() {
+    if (!w || ending) return;
+    if (paused) { paused = false; menu.classList.remove('on'); return; }
+    paused = true;
+    showMenu('<h3>ポーズ</h3><div class="row"><button data-a="go">続ける</button><button data-a="re">最初から</button><button data-a="box">判定の箱 ' + (BELT.hud.boxes ? 'ON' : 'OFF') + '</button><button data-a="dev">開発表示 ' + (BELT.hud.dev ? 'ON' : 'OFF') + '</button><button data-a="ti">タイトルへ</button></div>' +
+      '<small>キー：移動 矢印/WASD　P＝J K＝K S＝L HS＝I D＝O 必殺＝P RC＝Space 奥へ＝Q 手前へ＝E 全方位＝U　（F3 開発表示・F4 判定の箱）</small>',
+      { go: pause, re: () => begin(Date.now() & 0x7fffffff), ti: back, box: () => { BELT.hud.toggleBoxes(); paused = false; pause(); }, dev: () => { BELT.hud.toggleDev(); paused = false; pause(); } });
+  }
+  function result(note) {
+    const s = w.score, clear = w.st.clear;
+    showMenu('<h3>' + (clear ? 'ステージ1 クリア' : 'ゲームオーバー') + '</h3><table>' +
+      '<tr><td>倒した敵</td><td>' + s.kills + '</td></tr><tr><td>最大コンボ</td><td>' + s.maxCombo + '</td></tr><tr><td>割ったガラス</td><td>' + s.glass + '</td></tr>' +
+      '<tr><td>時間</td><td>' + fmtT(s.frames) + '</td></tr><tr><td>得点</td><td>' + s.pts + '</td></tr></table>' + (note ? '<small>' + note + '</small>' : '') +
+      '<div class="row"><button data-a="re">もう一度</button><button data-a="vf">同じ入力で再生して確かめる</button><button data-a="ti">タイトルへ</button></div>',
+      { re: () => begin(Date.now() & 0x7fffffff), ti: back, vf: () => { const r = verify(); result(r.ok ? '再生の結果が一致しました（' + r.n + ' 回の比べ合わせ）' : '一致しませんでした：' + r.at + ' 回目（' + r.frame + 'F）'); } });
+  }
+  /* ---------- 同じ種・同じ入力で最初から進め直し、途中の状態のハッシュが全部同じか確かめる ---------- */
+  function verify() {
+    const log = w.log.slice(), hs = w.hashes.slice(), w2 = newWorld(seed, true);
+    BELT.sim.enter(w2); for (const b of log) BELT.sim.step(w2, b);
+    let at = -1; for (let i = 0; i < hs.length; i++) if (hs[i] !== w2.hashes[i]) { at = i; break; }
+    if (hs.length !== w2.hashes.length && at < 0) at = Math.min(hs.length, w2.hashes.length);
+    w2.quiet = false; w = w2; BELT.view.start(w, C); BELT.hud.start(w); // 人形は同じものを使っているので、進め直した側に切り替える
+    return { ok: at < 0, n: hs.length, at, frame: at < 0 ? 0 : (at + 1) * T().hashEvery };
+  }
+
+  /* ---------- 確かめ用：自動で遊ぶ（テストスクリプトから CF_BELT.bot(true)） ---------- */
+  function botFn(w, i) {
+    const B = BELT.BIT, p = w.pl[i]; if (!p || !p.alive || p.down) return 0; const f = p.f, k = w.frame;
+    const mate = w.pl.find(q => q !== p && q.down);
+    if (mate) { const dx = mate.f.x - f.x; if (mate.lane !== p.lane) return k & 4 ? (mate.lane < p.lane ? B.LB : B.LF) : 0; if (Math.abs(dx) > .6) return dx > 0 ? B.R : B.L; return B.D; }
+    let tg = null, bd = 1e9; for (const e of w.en) { if (!e.alive || e.f.state === 'ko' || !e.entered) continue; const d = Math.abs(e.f.x - f.x) + (e.lane === p.lane ? 0 : 1.5); if (d < bd) { bd = d; tg = e; } }
+    const it = w.items.find(t => t.lane === p.lane && Math.abs(t.x - f.x) < .4);
+    if (it && !p.hold && !(k & 1)) return B.P;
+    if (!tg) { const pr = w.props.find(q => !q.broken && q.lane === p.lane && Math.abs(q.x - f.x) < 1.0); if (pr && (k % 12) < 2) return (pr.x > f.x ? B.R : B.L) | B.P; return B.R; }
+    const dx = tg.f.x - f.x, adx = Math.abs(dx), tw = dx > 0 ? B.R : B.L;
+    if (tg.lane !== p.lane && adx < 3) return (k % 10) < 2 ? (tg.lane < p.lane ? B.LB : B.LF) : 0;
+    if (adx > .75) return tw;
+    if (w.en.filter(e => e.alive && e.entered && Math.abs(e.f.x - f.x) < 1.2).length >= 3 && f.hp > 30 && (k % 90) === 0) return B.ALL;
+    const c = (k >> 1) % 8; if (k & 1) return 0;
+    return c < 3 ? B.P : c < 5 ? B.K : c < 6 ? B.S : c < 7 ? B.HS : (B.D | B.SP);
+  }
+
+  window.CF_BELT = {
+    active: false, start, stop, back, frame, resize, pause, verify,
+    get world() { return w; }, get seed() { return seed; }, get paused() { return paused; },
+    bot: on => { BELT.controls.bot = on ? [botFn, botFn] : null; },
+    restart: sd => begin(sd == null ? Date.now() & 0x7fffffff : sd),
+  };
+  BELT.app = window.CF_BELT;
+})();

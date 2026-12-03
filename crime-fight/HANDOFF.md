@@ -141,6 +141,14 @@
 - タイトルの「BGM：ON/OFF」（`#bgmBtn`）。localStorage `crimeFight.bgm`（'0' で OFF）。
 - 確認：ヘッドレスChromium（タイトルで最初のクリック→再生、OFF→停止、ON→再生、フリー対戦→停止、タイトルへ戻る→再生、ページエラーなし）。実機の音は未確認。
 
+## ベルトスクロール（2026-12-03・ブランチ `belt-scroll`、ステージ1）
+
+- 設計と実装の記録：`belt/DESIGN.md`（12章が実際の形）。タイトルの「ベルト 1人／2人協力」か `?mode=belt`（`&p=2`、`&seed=数字`）で始まる。
+- `belt/` の JS は選んだときだけ読み込む（`arcade.js` の `loadBelt`）。組み立て（build.py）は要らない。数値は `belt/data/` だけで変えられる。
+- 戦闘は格闘の `Fighter.update`・`landHit` を `window.CF_CORE` から呼ぶ（コピーしない）。ベルトの間だけ `HIT_OUT`・`FX`・`STAGE_L/R`・`MODE` を差し替える（`belt/common/sim.js` の `enter`・`leave`）。
+- **つなぎ目（ここを変えるとベルトが壊れる）**：`window.CF_CORE` の中身、`HIT_OUT` の関数名、`FX` の関数名（`throwHit`・`tech`・`fire`・`hasProj`・`rc` ほか）、`Fighter.zView`、`PIX.rot`、`ROOM`、`screens.js` の `CF_BELT.active` の分かれ道。
+- 対戦が変わっていないことの確認：T・G・S の入力列を全フレーム書き出して比べる（直す前と後、ベルトで遊んでから戻った後、どれも同じ）。
+
 ## 画面の流れ
 
 ```
