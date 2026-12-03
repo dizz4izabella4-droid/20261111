@@ -3199,7 +3199,8 @@
     '電卓': { noise: 18, vig: 0.26, tint: null,                    dust: 0,  scan: 0.28, glitchRate: 0.05 }
   };
   const fx = { atmos: ATMOS['中辛'], streak: 0, combo: 0, pops: [], ghosts: [], covers: [], circles: [],
-               glitch: 0, burst: 0, flash: 0, flashCol: '#ff3a3a', hurt: 0, summonSlot: -1, summonSnap: [] };
+               glitch: 0, burst: 0, flash: 0, flashCol: '#ff3a3a', hurt: 0, summonSlot: -1, summonSnap: [],
+               ok: 0, ng: 0, glOn: false };   // ok/ng＝正解・不正解の余韻（1→0）／glOn＝WebGL CRT が動いている間は演出をシェーダー側が担当
   let autoAmber = false;   // 電卓で自動的に琥珀色にした場合だけ、ほかの難易度で緑に戻す（手で切り替えたら尊重）
   let vigCache = { key: '', g: null };
 
@@ -3220,7 +3221,7 @@
   function fxReset() {
     fxStreakSet(0);
     fx.pops = []; fx.ghosts = []; fx.covers = []; fx.circles = [];
-    fx.glitch = fx.burst = fx.flash = fx.hurt = 0; fx.summonSlot = -1;
+    fx.glitch = fx.burst = fx.flash = fx.hurt = fx.ok = fx.ng = 0; fx.summonSlot = -1;
   }
   function fxStreakSet(n) {
     if (n > fx.streak) fx.combo = 1;
@@ -3246,6 +3247,7 @@
   function fxGhost(kind, text) {
     const pd = document.getElementById('problem-display');
     pd.classList.remove('fx-ok', 'fx-ng'); void pd.offsetWidth; pd.classList.add(kind === 'ok' ? 'fx-ok' : 'fx-ng');
+    if (kind === 'ok') fx.ok = 1; else { fx.ng = 1; fx.flash = Math.max(fx.flash, 0.22); fx.flashCol = '#ff3a3a'; }
     const cw = canvas.width, ch = canvas.height, cr = canvas.getBoundingClientRect(), r = pd.getBoundingClientRect();
     let x = cw / 2, y = ch * 0.8;
     if (cr.width && cr.height && r.width) {
@@ -3268,6 +3270,41 @@
     const added = state.party.filter(m => m && !m.isHero && !fx.summonSnap.includes(m.id)).map(m => m.name);
     if (added.length) fx.circles.push({ names: added.slice(0, 6), t: 0, dur: 1800 });
     fx.summonSnap = state.party.filter(m => m && !m.isHero).map(m => m.id);
+  }
+
+  // 正解＝光がにじんで走査線が一筋走る／不正解＝画面が裂けてずれる／連続正解＝ハム帯が速く流れる（Canvas 2D 版。WebGL CRT 有効時はシェーダーが担当）
+  const pulseGrad = { key: '', g: null };
+  function fxPulse2D(w, h, col) {
+    const t = performance.now();
+    if (fx.ok > 0.01) {
+      const k = fx.ok;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.3 * k;
+      const o = 3 * k; ctx.drawImage(canvas, -o, 0); ctx.drawImage(canvas, o, 0);     // 左右ににじませて発光っぽく
+      ctx.restore();
+      fxBand(w, h, col, h * (1 - k), 0.32 * k);                                       // 上から下へ走る走査線
+    }
+    if (fx.ng > 0.01) {
+      const k = fx.ng, n = 4 + Math.round(k * 7);
+      for (let i = 0; i < n; i++) {
+        const sh = 4 + Math.random() * h * 0.12, sy = Math.random() * (h - sh), off = (Math.random() - 0.5) * 90 * k;
+        ctx.drawImage(canvas, 0, sy, w, sh, off, sy, w, sh);
+      }
+    }
+    if (fx.streak >= 3 && (state.mode === 'BATTLE' || state.mode === 'EXPLORE')) {
+      const sp = 0.05 * (1 + Math.min(fx.streak, 15) * 0.25);                         // 連続正解が増えるほど速く流れる
+      fxBand(w, h, col, ((t * sp) % (h + 80)) - 40, 0.05 + 0.012 * Math.min(fx.streak, 10));
+    }
+  }
+  function fxBand(w, h, col, y, alpha) {
+    const key = col + h;
+    if (pulseGrad.key !== key) {
+      const g = ctx.createLinearGradient(0, -20, 0, 20);
+      const c = [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16)).join(',');
+      g.addColorStop(0, 'rgba(' + c + ',0)'); g.addColorStop(0.5, 'rgba(' + c + ',1)'); g.addColorStop(1, 'rgba(' + c + ',0)');
+      pulseGrad.key = key; pulseGrad.g = g;
+    }
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = alpha;
+    ctx.translate(0, y); ctx.fillStyle = pulseGrad.g; ctx.fillRect(0, -20, w, 40); ctx.restore();
   }
 
   function fxDraw(w, h, dt, mainCol) {
@@ -3371,7 +3408,7 @@
     // --- 空気（難易度）と、ノイズ・フラッシュ ---
     const a = fx.atmos, warn = encounterWarn();
     if (a.glitchRate && Math.random() < a.glitchRate * dt / 1000) fx.glitch = Math.max(fx.glitch, 0.35);
-    if (fx.glitch > 0.02 && !REDUCE_MOTION) {
+    if (fx.glitch > 0.02 && !REDUCE_MOTION && !fx.glOn) {
       const n = 3 + Math.round(fx.glitch * 5);
       for (let i = 0; i < n; i++) {
         const sh = 6 + Math.random() * 22, sy = Math.random() * (h - sh), off = (Math.random() - 0.5) * 50 * fx.glitch;
@@ -3379,8 +3416,10 @@
       }
     }
     fx.glitch = Math.max(0, fx.glitch - dt * 0.0028);
+    fx.ok = Math.max(0, fx.ok - dt * 0.0033); fx.ng = Math.max(0, fx.ng - dt * 0.0026);
+    if (!fx.glOn && !REDUCE_MOTION) fxPulse2D(w, h, mainCol);
     ctx.save();
-    if (a.vig > 0) {
+    if (a.vig > 0 && !fx.glOn) {
       const key = w + 'x' + h + ':' + a.vig;
       if (vigCache.key !== key) {
         const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75);
@@ -3389,7 +3428,7 @@
       ctx.fillStyle = vigCache.g; ctx.fillRect(0, 0, w, h);
     }
     if (a.tint) { ctx.fillStyle = a.tint; ctx.fillRect(0, 0, w, h); }
-    if (!REDUCE_MOTION) {
+    if (!REDUCE_MOTION && !fx.glOn) {
       const nn = Math.round(a.noise + warn * 50 + fx.burst * 220);
       if (nn > 0) { ctx.fillStyle = mainCol; ctx.globalAlpha = 0.22; for (let i = 0; i < nn; i++) ctx.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1); }
     }
