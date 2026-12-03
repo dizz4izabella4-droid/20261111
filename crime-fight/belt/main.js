@@ -58,7 +58,7 @@
     return BELT.world.create({ seed: sd, np, players: cast.pl, pool: cast.pool, stage: BELT.STAGE1, method: BELT.METHODS.lane3, quiet });
   }
   function begin(sd) {
-    seed = sd >>> 0; w = newWorld(seed, false); acc = 0; paused = false; ending = false; menu.classList.remove('on');
+    seed = sd >>> 0; w = newWorld(seed, false); acc = 0; paused = false; ending = false; record = null; menu.classList.remove('on');
     BELT.sim.enter(w); BELT.view.start(w, C); BELT.hud.start(w); BELT.hud.howto(howtoLines()); rewind();
   }
   function howtoLines() {
@@ -67,6 +67,7 @@
       ['浮かせる', (t ? '↓を押しながら HS' : 'S＋I（下＋HS）') + ' → 当たったら ↑ で追いかける'],
       ['掴まれたら', 'ボタンを連打して耐える'],
       np === 2 ? ['協力', '掴んだ敵は相方が殴る。浮いた敵を交互に叩くと得点と回復'] : ['つなぐ', '当てたら別のボタンへ。浮いた敵は何度も叩ける'],
+      ...(np === 2 ? [['合体技', '2人で同時に必殺（体力を少し使う）']] : []),
     ];
   }
   async function start(o) {
@@ -106,7 +107,7 @@
     music();
     if (!w) { C.PIX.render(); return; }
     if (!paused) {
-      acc += dt; let n = 0;
+      acc += BELT.view.slow ? dt * .3 : dt; let n = 0; // とどめの間はゆっくり（進む回数が減るだけで、状態は同じ）
       while (acc >= C.DT && n < 5) { acc -= C.DT; n++; BELT.sim.step(w, BELT.controls.sample(w)); }
       if (n >= 5) acc = 0;
       if ((w.st.clear || w.st.over) && w.st.endT > 120 && !ending) { ending = true; result(); }
@@ -146,12 +147,34 @@
     if (paused) { paused = false; menu.classList.remove('on'); return; }
     paused = true;
     showMenu('<h3>ポーズ</h3><div class="row"><button data-a="go">続ける</button><button data-a="re">最初から</button><button data-a="box">判定の箱 ' + (BELT.hud.boxes ? 'ON' : 'OFF') + '</button><button data-a="dev">開発表示 ' + (BELT.hud.dev ? 'ON' : 'OFF') + '</button><button data-a="ti">タイトルへ</button></div>' +
-      '<small>浮いた敵に当てたら↑でジャンプして追撃。掴まれたらボタン連打（2人なら相方が掴んだ敵を殴る）<br>キー：移動 矢印/WASD　P＝J K＝K S＝L HS＝I D＝O 必殺＝P RC＝Space 奥へ＝Q 手前へ＝E 全方位＝U　（F3 開発表示・F4 判定の箱）</small>',
+      '<small>2人：同時に必殺で合体技。浮いた敵に当てたら↑でジャンプして追撃。掴まれたらボタン連打（2人なら相方が掴んだ敵を殴る）<br>キー：移動 矢印/WASD　P＝J K＝K S＝L HS＝I D＝O 必殺＝P RC＝Space 奥へ＝Q 手前へ＝E 全方位＝U　（F3 開発表示・F4 判定の箱）</small>',
       { go: pause, re: () => begin(Date.now() & 0x7fffffff), ti: quit, box: () => { BELT.hud.toggleBoxes(); paused = false; pause(); }, dev: () => { BELT.hud.toggleDev(); paused = false; pause(); } });
   }
+  /* ---------- ランクと最高記録（1人と2人で別。localStorage crimeFight.beltBest） ----------
+     ランク：クリアしたときだけ。時間（3分以内3・4分以内2・5分半以内1）＋最大コンボ（15以上2・8以上1）
+     ＋残り体力の平均（60以上3・30以上2・1以上1）− ダウンした回数。7以上S・5以上A・3以上B・ほかC */
+  function rankOf(w) {
+    if (!w.st.clear) return null;
+    const s = w.score, sec = s.frames / 60, hp = w.pl.reduce((a, p) => a + (p.down ? 0 : Math.max(0, p.f.hp)), 0) / w.pl.length;
+    const n = (sec <= 180 ? 3 : sec <= 240 ? 2 : sec <= 330 ? 1 : 0) + (s.maxCombo >= 15 ? 2 : s.maxCombo >= 8 ? 1 : 0) + (hp >= 60 ? 3 : hp >= 30 ? 2 : hp > 0 ? 1 : 0) - s.downs;
+    return n >= 7 ? 'S' : n >= 5 ? 'A' : n >= 3 ? 'B' : 'C';
+  }
+  const BEST = 'crimeFight.beltBest', ORDER = 'CBAS';
+  function loadBest() { try { return JSON.parse(localStorage.getItem(BEST)) || {}; } catch (e) { return {}; } }
+  let record = null; // この回の結果（1回だけ記録する。再生して確かめた後の表示では書き直さない）
+  function keepBest() {
+    const all = loadBest(), old = all[np] || { pts: 0, rank: '' }, rank = rankOf(w), s = w.score;
+    record = { rank, isNew: s.pts > old.pts, pts: Math.max(s.pts, old.pts), best: ORDER.indexOf(rank || ' ') > ORDER.indexOf(old.rank || ' ') ? rank : old.rank };
+    if (BELT.controls.bot) return; // 自動で遊んだ結果は残さない
+    all[np] = { pts: record.pts, rank: record.best }; try { localStorage.setItem(BEST, JSON.stringify(all)); } catch (e) { }
+  }
   function result(note) {
+    if (!record) keepBest();
     const s = w.score, clear = w.st.clear;
     showMenu('<h3>' + (clear ? 'ステージ1 クリア' : 'ゲームオーバー') + '</h3><table>' +
+      (record.rank ? '<tr><td>ランク</td><td style="font-size:1.8em;font-weight:900;color:#ffd400">' + record.rank + '</td></tr>' : '') +
+      '<tr><td>最高得点' + (np === 2 ? '（2人）' : '（1人）') + '</td><td>' + record.pts + (record.isNew ? '　<b style="color:#ff5a4a">更新！</b>' : '') + '</td></tr>' +
+      (record.best ? '<tr><td>最高ランク</td><td>' + record.best + '</td></tr>' : '') +
       '<tr><td>倒した敵</td><td>' + s.kills + '</td></tr><tr><td>最大コンボ</td><td>' + s.maxCombo + '</td></tr><tr><td>割ったガラス</td><td>' + s.glass + '</td></tr>' +
       '<tr><td>時間</td><td>' + fmtT(s.frames) + '</td></tr><tr><td>得点</td><td>' + s.pts + '</td></tr></table>' + (note ? '<small>' + note + '</small>' : '') +
       '<div class="row"><button data-a="re">もう一度</button><button data-a="vf">同じ入力で再生して確かめる</button><button data-a="ti">タイトルへ</button></div>',
@@ -187,7 +210,7 @@
 
   window.CF_BELT = {
     active: false, start, stop, back, frame, resize, pause, verify,
-    get world() { return w; }, get seed() { return seed; }, get paused() { return paused; }, get music() { return MUSIC; },
+    get world() { return w; }, get seed() { return seed; }, get paused() { return paused; }, get music() { return MUSIC; }, showResult: () => result(),
     bot: on => { BELT.controls.bot = on ? [botFn, botFn] : null; },
     restart: sd => begin(sd == null ? Date.now() & 0x7fffffff : sd),
   };

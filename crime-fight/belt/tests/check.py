@@ -49,7 +49,7 @@ JS3 = r"""() => {
   return out; }"""
 JS4 = r"""() => {
   const out = [], ok = (n, c, i) => out.push((c ? 'PASS ' : 'FAIL ') + n + (i === undefined ? '' : '  ' + JSON.stringify(i)));
-  CF_BELT.restart(1); const w = CF_BELT.world; w.quiet = false; ok('始めに遊び方の案内が出る', !!BELT.hud.card && BELT.hud.card.lines.length === 3);
+  CF_BELT.restart(1); const w = CF_BELT.world; w.quiet = false; ok('始めに遊び方の案内が出る', !!BELT.hud.card && BELT.hud.card.lines.length === 4);
   BELT.sim.spawn(w, 'thug', 1); const e = w.en.find(x => x.alive), [p, q] = w.pl; w.st.trig = 99; e.entered = true; e.f.hp = e.hpMax = 999;
   q.lane = p.lane = e.lane; p.f.hp = q.f.hp = 50;
   const pts0 = w.score.pts; let relays = [];
@@ -87,6 +87,37 @@ MUSIC = r"""async () => {
   localStorage.setItem('crimeFight.bgm', '0'); ok('BGM OFF の設定に従う', await until(() => !playing())); localStorage.removeItem('crimeFight.bgm'); await until(playing);
   CF_BELT.back(); CF_BELT.back(); ok('タイトルへ戻るとBGMが止まる', !CF_BELT.active && !playing());
   return out; }"""
+EXTRA2 = r"""() => {
+  const out = [], ok = (n, c, i) => out.push((c ? 'PASS ' : 'FAIL ') + n + (i === undefined ? '' : '  ' + JSON.stringify(i)));
+  const B = BELT.BIT;
+  function setup() { CF_BELT.restart(1); const w = CF_BELT.world; w.quiet = false; BELT.sim.spawn(w, 'thug', 1); BELT.sim.spawn(w, 'thug', -1); const es = w.en.filter(x => x.alive); w.st.trig = 99;
+    es.forEach((e, i) => { e.entered = true; e.f.x = w.st.cx + (i ? -1.5 : 1.5); e.ai.st = 'retreat'; e.ai.t = -9999; e.f.hp = e.hpMax = 100; }); return { w, es }; }
+  const go = (w, es, a, b) => { es.forEach(e => { e.ai.st = 'retreat'; e.ai.t = -9999; }); BELT.sim.step(w, [a || 0, b || 0]); };
+  { const { w, es } = setup(); const hp = w.pl.map(p => p.f.hp); go(w, es, B.SP, 0); for (let i = 0; i < 10; i++) go(w, es); go(w, es, 0, B.SP); go(w, es);
+    ok('2人で必殺→合体技', es.every(e => e.f.hp === 70) && w.pl.every((p, i) => p.f.hp === hp[i] - 12), { en: es.map(e => e.f.hp), pl: w.pl.map(p => p.f.hp) }); }
+  { const { w, es } = setup(); go(w, es, B.SP, 0); for (let i = 0; i < 50; i++) go(w, es); go(w, es, 0, B.SP); go(w, es); ok('押すのがずれると出ない', es.every(e => e.f.hp === 100)); }
+  return out; }"""
+EXTRA1 = r"""async () => {
+  const out = [], ok = (n, c, i) => out.push((c ? 'PASS ' : 'FAIL ') + n + (i === undefined ? '' : '  ' + JSON.stringify(i)));
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  { CF_BELT.restart(1); const w = CF_BELT.world; w.quiet = false; BELT.sim.spawn(w, 'boss', 1); const e = w.st.boss, p = w.pl[0]; w.st.trig = 99; e.entered = true; e.f.x = p.f.x + 1.6; e.lane = p.lane; const spd = e.f.ST.spd;
+    e.f.hp = e.hpMax * .49; BELT.sim.step(w, [0]); ok('ボス：体力が半分で怒る（速くなり仲間を呼ぶ）', e.rage && e.f.ST.spd > spd && w.st.queue.length === 2, { q: w.st.queue.length });
+    const quake = jump => { w.st.queue.length = 0; p.f.state = 'idle'; p.f.y = 0; p.f.vy = 0; p.f.inv = 0; p.f.hp = 100; p.f.atk = null; w.hitstop = 0; e.f.x = p.f.x + 1.4; e.lane = (p.lane + 1) % 3; e.f.atk = null; e.f.state = 'idle'; e.f.inv = 0; e.f.facing = -1; e.f.startAtk(BELT.MV.b_quake); e.ai.st = 'attack'; e.ai.t = 5;
+      for (let i = 0; i < 70; i++) BELT.sim.step(w, [jump && i >= 34 && i < 38 ? BELT.BIT.U : 0]); return 100 - p.f.hp; };
+    const a = quake(false); const b = quake(true); ok('地ならし：別ラインでも当たる', a > 0, { dmg: a }); ok('地ならし：跳べばよける', b === 0, { dmg: b }); }
+  // 浮いたまま倒れる → とどめの演出（ボスと、区切りの最後の1体）
+  const kill = (kind) => { CF_BELT.restart(1); const w = CF_BELT.world; w.quiet = false; BELT.sim.spawn(w, kind, 1); const e = w.en.find(x => x.alive); w.st.trig = 99; e.entered = true; e.f.x = w.st.cx + .5;
+    w.st.lock = { x: w.st.cx }; w.st.act = { tr: { lock: true, boss: kind === 'boss', waves: [{}] }, wave: 1, started: true };
+    e.f.hp = 0; e.f.state = 'ko'; e.f.air = true; e.f.y = .8; e.f.vy = 2; w.ev.length = 0; BELT.sim.step(w, [0]); const got = w.ev.find(v => v.t === 'finish'); BELT.view.frame(0); return { w, e, got }; };
+  { const r = kill('thug'); ok('区切りの最後の1体でとどめの演出', !!r.got && !r.got.boss && BELT.view.slow); }
+  { const r = kill('boss'); ok('ボスのとどめで寄ってゆっくりになる', !!r.got && r.got.boss && BELT.view.slow); BELT.view.frame(.5); const z = CF_CORE.cam.zoom; BELT.view.frame(3); ok('演出のあと元の画面に戻る', z > 1.2 && !BELT.view.slow && CF_CORE.cam.zoom === 1, { z: +z.toFixed(2) });
+    for (let i = 0; i < 200; i++) BELT.sim.step(r.w, [0]); ok('浮いて倒れたボスも撃破点が入り、床まで落ちる', r.w.st.clear && r.w.score.kills === 1 && r.w.score.pts >= 5000 && r.e.f.y < .01, { kills: r.w.score.kills, pts: r.w.score.pts, y: +r.e.f.y.toFixed(2) }); }
+  { localStorage.removeItem('crimeFight.beltBest'); CF_BELT.restart(1); const w = CF_BELT.world; w.st.clear = true; w.score.pts = 12345; w.score.frames = 60 * 150; w.score.maxCombo = 20; CF_BELT.showResult();
+    const t = document.getElementById('beltMenu').textContent, best = JSON.parse(localStorage.getItem('crimeFight.beltBest'));
+    ok('結果にランクと最高得点が出て残る', /ランクS/.test(t) && /更新/.test(t) && best['1'].pts === 12345 && best['1'].rank === 'S', best);
+    CF_BELT.restart(1); const v = CF_BELT.world; v.st.over = true; v.score.pts = 10; CF_BELT.showResult(); ok('低い結果では上書きしない', JSON.parse(localStorage.getItem('crimeFight.beltBest'))['1'].pts === 12345);
+    localStorage.removeItem('crimeFight.beltBest'); CF_BELT.restart(1); }
+  return out; }"""
 REPLAY = """() => { CF_BELT.restart(2); const w = CF_BELT.world; CF_BELT.bot(true);
   for (let i = 0; i < 3600 && !w.st.clear && !w.st.over; i++) BELT.sim.step(w, BELT.controls.sample(w));
   CF_BELT.bot(false); return [(CF_BELT.verify().ok ? 'PASS ' : 'FAIL ') + '同じ入力で再生して一致']; }"""
@@ -102,7 +133,7 @@ def serve(route):
 results, errors = [], []
 with sync_playwright() as p:
     browser = p.chromium.launch(args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'])
-    for players, scripts in ((1, [JS, JS3, REPLAY, JS5, JS6]), (2, [JS2, JS4, REPLAY, MUSIC])):
+    for players, scripts in ((1, [JS, JS3, EXTRA1, REPLAY, JS5, JS6]), (2, [JS2, JS4, EXTRA2, REPLAY, MUSIC])):
         ctx = browser.new_context(viewport={'width': 390, 'height': 780})
         for pattern in ('**/three.min.js', '**/GLTFLoader.js', 'http://localhost:8765/**'): ctx.route(pattern, serve)
         page = ctx.new_page(); page.on('pageerror', lambda e: errors.append(str(e)))

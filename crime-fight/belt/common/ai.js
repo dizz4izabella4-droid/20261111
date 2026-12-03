@@ -41,6 +41,7 @@ BELT.ai = (function () {
         if (adx > want + .1) inp[fw] = 1; else if (!tok && adx < want - .3) inp[bk] = 1;
         if (D.ai === 'boss' && same && adx > 1.8 && adx < 4.2 && ai.cool <= 0 && tok && R(w) < .03) { ai.st = 'attack'; ai.k = 0; ai.t = 0; ai.plan = 'rush'; break; }
         if (D.ai === 'boss' && e.f.hp < e.hpMax * .5 && ai.cool <= 0 && tok && adx > 2.2 && (ai.hurlT || 0) <= 0) { ai.st = 'attack'; ai.k = 0; ai.t = 0; ai.plan = 'hurl'; break; }
+        if (e.rage && adx < T().rage.quakeRange && ai.cool <= 0 && tok && R(w) < T().rage.quakeP) { ai.st = 'attack'; ai.k = 0; ai.t = 0; ai.plan = 'quake'; break; }
         if (same && adx <= D.range + .05 && ai.cool <= 0 && tok) { ai.st = 'attack'; ai.k = 0; ai.t = 0; ai.plan = null; }
         break;
       }
@@ -51,11 +52,12 @@ BELT.ai = (function () {
           else if (ai.plan === 'jab') inp.move = MV.e_swing;
           else if (D.ai === 'thrower') inp.move = MV[D.moves[0]];
           else if (ai.plan === 'rush') inp.move = MV.b_rush;
+          else if (ai.plan === 'quake') inp.move = MV.b_quake;
           else if (ai.plan === 'hurl') { inp.move = MV[D.hurl]; ai.hurlT = 240; }
           else inp.move = MV[D.moves[D.ai === 'boss' ? BELT.rndInt(w, 2) + 1 : 0]];
         } else if (f.state === 'attack' && f.atk && f.atk.contact && D.ai === 'brawler' && ai.plan === 'small' && ai.k < D.small.length - 1 && f.atk.f >= f.atk.def.hits[0].st + f.atk.def.hits[0].act) {
           ai.k++; inp.move = MV[D.small[ai.k]]; // 当たったら続けて（チンピラの連携）
-        } else if (ai.t > 6 && !busy) { ai.st = 'retreat'; ai.t = 0; ai.cool = D.cool[0] + BELT.rndInt(w, D.cool[1] - D.cool[0]); }
+        } else if (ai.t > 6 && !busy) { ai.st = 'retreat'; ai.t = 0; ai.cool = D.cool[0] + BELT.rndInt(w, D.cool[1] - D.cool[0]); if (e.rage) ai.cool = Math.round(ai.cool * T().rage.cool); }
         break;
       }
       case 'retreat': if (ai.t < 18 + (e.slot % 2) * 10) inp[bk] = 1; else ai.st = 'approach'; break;

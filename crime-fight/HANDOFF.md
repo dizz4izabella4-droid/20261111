@@ -154,7 +154,8 @@
 - `belt/data/tuning.js` はダンジョンも読み込む。変えたら `diablo/tests/check.js` も走らせる。
 - 遊びやすさ（DESIGN 14章）：始めの案内カード、戻るの二度押し（`main.js` の `back`。メニューの「タイトルへ」は `quit`）、2人のリレー（`tuning.js` の `relay`）、掴みの音と振動。
 - BGM（DESIGN 15章）：`assets/bgm/piston_heart.mp3`、ベルトの間だけ（`main.js` の `music`）。ON/OFF はタイトルの BGM ボタンと共通。
-- 確認：`python3 crime-fight/belt/tests/check.py`（掴み・空中コンボ・リレー・案内・戻る・BGM・再生の一致）。
+- 合体技・とどめの演出・ランクと最高記録・ボスの怒り（DESIGN 16章）。数値は `tuning.js` の `team`・`rage`。とどめは `C.cam.zoom` を使うので、止めるとき 1 に戻すこと。
+- 確認：`python3 crime-fight/belt/tests/check.py`（掴み・空中コンボ・リレー・合体技・怒り・とどめ・ランク・案内・戻る・BGM・再生の一致）。
 - 次の候補（利用者の判断で後回し）：ステージ2・新しい敵。
 
 ## ダンジョン（2026-12-03・`diablo/`、斜め見下ろし・1人／2人協力は上下分割。DESIGN 7章）

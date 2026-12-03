@@ -14,6 +14,9 @@ BELT.makeMoves = function (C) {
     // 全方位技：体力を払って周りを吹き飛ばす。全ラインに当たる
     allRange: M('全方位', 'burst', 5, 6, 24, { box: [-1.05, 1.05, -.2, 1.4], dmg: 8, launch: true, blow: 3.4, allLanes: true, hs: 30, bs: 20, prop: 2 }, { invuln: 22, allRange: true }),
 
+    // 2人の合体技の構え（当たりは sim.js の teamStep が直接出す）
+    team: M('合体技', 'upper', 10, 1, 34, { reach: 0, dmg: 0 }, { hits: [] }),
+
     // 武器：殴る（持っている間の攻撃）
     w_pipe: lv(M('鉄パイプ', 'cross', 9, 4, 16, { reach: 1.05, dmg: 11, push: .4, prop: 2 }), 3),
     w_bat: lv(M('バット', 'hkick', 11, 4, 20, { reach: 1.1, dmg: 14, blow: 3.0, down: true, prop: 3 }), 4),
@@ -40,6 +43,8 @@ BELT.makeMoves = function (C) {
     e_bottle: M('ビンを投げる', 'cross', 13, 1, 22, { reach: 0, dmg: 0 }, { hits: [], proj: { at: 13, item: 'bottle' } }),
     b_rush: M('ボスの突進', 'cross', 16, 10, 26, { reach: .9, dmg: 16, blow: 3.8, down: true, allLanes: true, prop: 4 }, { lunge: 5.2, slide: true }),
     b_slam: M('ボスの叩きつけ', 'upper', 36, 5, 34, { reach: 1.1, dmg: 18, launch: true, allLanes: true, prop: 4 }, { windup: 'over', strike: 'smash' }),
+    // 怒ったボスの地ならし：長く振りかぶって、周りの床を全ライン叩く。当たりは低いので跳べばよける
+    b_quake: M('ボスの地ならし', 'upper', 46, 6, 42, { box: [-2.2, 2.2, 0, .3], dmg: 16, blow: 2.4, down: true, h: 'mid', allLanes: true, prop: 2 }, { windup: 'over', strike: 'smash' }),
     b_hurl: M('ボスが物を投げる', 'upper', 20, 1, 26, { reach: 0, dmg: 0 }, { hits: [], proj: { at: 20, item: 'drum' } }),
   };
 };

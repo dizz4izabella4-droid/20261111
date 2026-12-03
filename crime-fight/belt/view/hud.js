@@ -36,6 +36,9 @@ BELT.hud = (function () {
       case 'toss': say(e.cross ? 'ライン越しTOSS！' : 'TOSS！', { col: '#5ad8ff', y: .55, life: .9 }); break;
       case 'grabEnd': say(e.how === 'help' ? '助けた！' : '振りほどいた！', { col: '#7f7', y: .5, life: .9 }); break;
       case 'relay': msgs = msgs.filter(m => !m.relay); say('リレー ×' + e.n + '　+' + e.pts + (e.heal ? '　体力回復' : ''), { col: e.heal ? '#7fffb0' : '#5ad8ff', y: .46, life: 1, size: .8, relay: true }); break;
+      case 'syncWait': say((e.pi + 1) + 'P が合体技の構え！ もう1人も必殺', { col: '#ffe06a', y: .3, life: .6, size: .75 }); break;
+      case 'team': msgs = []; say('合体技！！', { col: '#ffe06a', y: .3, life: 1.4, size: 1.7 }); break;
+      case 'rage': say('ボスが怒った！ 地ならしは跳んでよけろ', { col: '#ff5a4a', y: .24, life: 2.4, size: .85 }); break;
       case 'revive': say('復活！', { col: '#7f7', y: .5 }); break;
       case 'down': say('仲間を起こせ：近くでしゃがむ', { col: '#fc6', y: .62, life: 2.4, size: .7 }); break;
       case 'clear': say('STAGE CLEAR', { size: 1.6, col: '#ffd400', life: 99 }); break;

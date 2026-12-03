@@ -63,16 +63,18 @@ BELT.sim = (function () {
     w.frame++; w.log.push(bits.slice());
     for (const p of w.pl) {
       if (p.held >= 0) { let on = (bits[p.pi] || 0) & ~p.I.pb & MASH(); for (; on; on &= on - 1) p.mash++; } // 掴まれている間の連打（ヒットストップ中も数える）
-      BELT.inEdges(p.I, bits[p.pi] || 0);
+      const bb = bits[p.pi] || 0; if (w.np === 2 && (bb & ~p.I.pb & BELT.BIT.SP) && !(bb & BELT.BIT.D)) syncPress(w, p);
+      BELT.inEdges(p.I, bb);
     }
     if (w.hitstop > 0) { // ヒットストップ：止まる。方向だけ記録（コマンド用。格闘の holdStep と同じ）
       w.hitstop--; for (const p of w.pl) { const b = bits[p.pi] || 0, B = BELT.BIT; p.f.recordDir({ l: b & B.L ? 1 : 0, r: b & B.R ? 1 : 0, u: b & B.U ? 1 : 0, d: b & B.D ? 1 : 0 }); }
       return tick(w);
     }
-    if (w.st.clear || w.st.over) { w.st.endT++; for (const e of w.en) if (e.grab) release(w, e, ''); for (const p of w.pl) if (p.alive) { arenaFor(w, p); p.f.update(BELT.ai.blank(), null, false); } return tick(w); }
+    if (w.st.clear || w.st.over) { w.st.endT++; for (const e of w.en) if (e.grab) release(w, e, ''); for (const p of w.pl) if (p.alive) { arenaFor(w, p); p.f.update(BELT.ai.blank(), null, false); } for (const e of w.en) if (e.alive && e.f.state === 'ko') { arenaFor(w, e); e.f.update(BELT.ai.blank(), null, false); } return tick(w); }
     w.score.frames++;
     stageStep(w);
     for (const p of w.pl) playerStep(w, p, bits[p.pi] || 0);
+    teamStep(w);
     const half = w.rcT > 0 && (w.frame & 1); if (w.rcT > 0) w.rcT--;
     for (const e of w.en) if (e.alive) { if (half && w.rcWho === 0) { e.f.sf++; continue; } preJuggle(e); enemyStep(w, e); postJuggle(e); }
     afterUpdate(w);
@@ -121,18 +123,22 @@ BELT.sim = (function () {
       if (S.queue.length && w.frame % 18 === 0 && alive < t.enemyMax) { const q = S.queue.shift(); if (!spawn(w, q.e, q.from)) S.queue.unshift(q); }
       if (A.wave >= waves.length && !S.queue.length && liveEn(w).length === 0) { // 全滅
         if (A.tr.boss) { S.clear = true; ev({ t: 'clear' }); }
-        else if (S.lock) { S.lock = null; S.goT = 150; ev({ t: 'go' }); }
+        else if (S.lock) {
+          const last = w.en.filter(e => e.alive && e.f.state === 'ko').sort((a, b) => a.koT - b.koT)[0]; if (last) finish(last, false); // とどめの演出（区切りの最後の1体）
+          S.lock = null; S.goT = 150; ev({ t: 'go' });
+        }
         S.act = null;
       }
     }
   }
+  const finish = (e, boss) => ev({ t: 'finish', x: e.f.x, y: e.f.y, z: zOf(e), boss });
   function spawn(w, kind, from) {
     const D = BELT.ENEMIES[kind], e = w.en.find(x => !x.alive && x.gone && (kind === 'boss' ? x.boss : !x.boss));
     if (!e) return false;
     const t = T(), x = w.st.cx + from * (t.screenHalf + 1.0 + R(w) * .8);
     const counts = [0, 1, 2].map(l => w.en.filter(o => o.alive && o.lane === l).length), min = Math.min(...counts), lanes = [0, 1, 2].filter(l => counts[l] === min);
     BELT.world.resetFighter(e.f, x, -from);
-    e.kind = kind; e.alive = true; e.gone = false; e.lane = lanes[BELT.rndInt(w, lanes.length)]; e.lm = null; e.koT = 0; e.stopT = 0; e.fly = null; e.launches = 0; e.relay = 0; e.lastBy = -1; e.entered = false; e.grab = null; e.rec = 0;
+    e.kind = kind; e.alive = true; e.gone = false; e.lane = lanes[BELT.rndInt(w, lanes.length)]; e.lm = null; e.koT = 0; e.stopT = 0; e.fly = null; e.launches = 0; e.relay = 0; e.lastBy = -1; e.entered = false; e.grab = null; e.rec = 0; e.rage = false;
     e.scale = D.scale || 1; e.big = !!D.big; e.hpMax = Math.round(D.hp * (kind === 'boss' ? 1 : t.juggle.hpMul) * (w.np === 2 ? t.coopHp : 1)); e.f.hp = e.hpMax;
     e.f.ST = Object.assign({}, C().STYLES[D.style] || C().STYLES.red); e.f.ST.spd *= D.speed;
     e.ai = { st: 'enter', t: 0, cool: 0, k: 0, laneT: 0, guard: false, hurlT: 0, plan: null, tgt: -1 };
@@ -201,6 +207,44 @@ BELT.sim = (function () {
     if (how === 'help' || how === 'mash') ev({ t: 'grabEnd', how, pi: p.pi });
   }
 
+  /* ---------- 2人の合体技 ---------- */
+  const T2 = () => T().team;
+  const canTeam = (w, p) => p.alive && !p.down && p.held < 0 && !p.lm && p.f.grounded && !['hit', 'block', 'thrown', 'down', 'ko', 'getup'].includes(p.f.state) && p.f.hp > T2().cost + T2().minHp;
+  const teamFoes = w => w.en.filter(e => e.alive && e.entered && e.f.state !== 'ko' && !(e.f.inv > 0));
+  function syncPress(w, p) { // 必殺を押した：しばらく「待ち」になる
+    if (w.superCd > 0 || w.st.clear || w.st.over || !canTeam(w, p) || !teamFoes(w).length) return;
+    const first = !w.pl.some(q => q.sync > 0); p.sync = T2().windowF;
+    if (first) ev({ t: 'syncWait', pi: p.pi });
+  }
+  function teamStep(w) {
+    if (w.superCd > 0) w.superCd--;
+    const both = w.np === 2 && w.pl.every(p => p.sync > 0 && canTeam(w, p));
+    if (!both) { for (const p of w.pl) if (p.sync > 0) p.sync--; return; }
+    const G = T2(), foes = teamFoes(w), mid = w.pl.reduce((s, p) => s + p.f.x, 0) / w.pl.length;
+    for (const p of w.pl) { const f = p.f; p.sync = 0; f.hp -= G.cost; f.atk = null; f.state = 'idle'; f.stun = 0; f.vx = 0; f.startAtk(MV.team); f.inv = G.inv; p.I.buf.Q = 0; }
+    w.superCd = G.cdF;
+    for (const e of foes) {
+      const d = e.f, a = w.pl[0].f, dir = d.x >= mid ? 1 : -1, dmg = e.boss ? G.bossDmg : G.dmg;
+      d.hp = Math.max(0, d.hp - dmg); d.combo = 1; d.comboDmg = dmg; HIT.score(a, dmg); d.atk = null; d.thr = null;
+      d.state = d.hp <= 0 ? 'ko' : 'down'; d.sf = 0; d.stun = 40; d.air = true; d.vx = dir * 3.4; d.vy = 4.2; d.y = Math.max(d.y, .02);
+      if (d.hp <= 0) HIT.ko(a, d);
+      e.fly = { by: w.pl[0].id, t: 40, hit: [] }; e.lastBy = -1;
+      HIT.spark(d.x, d.y + .8, false, true);
+    }
+    w.hitstop = Math.max(w.hitstop, 18);
+    ev({ t: 'team', x: mid, n: foes.length });
+  }
+
+  /* ---------- ボスの怒り ---------- */
+  function rageStep(w, e) {
+    const G = T().rage, f = e.f;
+    if (!e.boss || e.rage || !e.entered || f.hp <= 0 || f.hp > e.hpMax * G.at || !f.grounded || f.state === 'bgrab' || f.state === 'down') return;
+    e.rage = true; f.atk = null; f.state = 'idle'; f.sf = 0; f.stun = 0; f.vx = 0; f.endCombo(); f.inv = G.inv; f.ST.spd *= G.spd;
+    e.ai.st = 'retreat'; e.ai.t = 0; e.ai.cool = G.inv; e.ai.plan = null;
+    G.call.forEach((k, i) => w.st.queue.push({ e: k, from: i & 1 ? -1 : 1 }));
+    ev({ t: 'rage', id: e.id });
+  }
+
   /* ---------- プレイヤー ---------- */
   function nearestEnemy(w, p, maxD) {
     let best = null, bd = maxD;
@@ -264,6 +308,7 @@ BELT.sim = (function () {
     const f = e.f; w.M.stepMove(e);
     if (!e.entered && f.x > screenL(w) - .2 && f.x < screenR(w) + .2) e.entered = true;
     arenaFor(w, e);
+    rageStep(w, e);
     if (f.state === 'ko') { f.update(BELT.ai.blank(), null, false); return; }
     if (f.state === 'bgrab') { // 掴んでいる／投げたあとの隙
       if (!e.grab && --e.rec <= 0) { f.state = 'idle'; f.sf = 0; e.ai.st = 'retreat'; e.ai.t = 0; e.ai.cool = BELT.ENEMIES[e.kind].cool[0]; }
@@ -282,6 +327,7 @@ BELT.sim = (function () {
 
   /* ---------- 技の途中で出すもの（投げる・撃つ） ---------- */
   function afterUpdate(w) {
+    for (const e of w.en) { const a = e.f.atk; if (e.alive && e.f.state === 'attack' && a && a.def === MV.b_quake && a.f === a.def.hits[0].st) ev({ t: 'quake', x: e.f.x }); }
     for (const p of w.pl) {
       const f = p.f, a = f.atk; if (!p.alive || f.state !== 'attack' || !a) continue;
       if (a.def === MV.t_throw && a.f === 7 && p.hold) { const it = p.hold; p.hold = null; throwItem(p, it, false); }
@@ -494,7 +540,7 @@ BELT.sim = (function () {
     }
     for (const p of w.pl) {
       if (!p.alive) continue;
-      if (!p.down && p.f.state === 'ko') { p.down = true; p.revive = 0; p.f.atk = null; if (p.hold) { p.hold = null; } ev({ t: 'down', id: p.id }); }
+      if (!p.down && p.f.state === 'ko') { p.down = true; w.score.downs++; p.revive = 0; p.f.atk = null; if (p.hold) { p.hold = null; } ev({ t: 'down', id: p.id }); }
       if (p.down && p.f.grounded) {
         const mate = w.pl.find(q => q !== p && q.alive && !q.down);
         if (mate && mate.lane === p.lane && Math.abs(mate.f.x - p.f.x) < t.reviveR && mate.f.state === 'crouch') { p.revive++; if (p.revive >= t.reviveF) { p.down = false; p.revive = 0; const f = p.f; f.state = 'getup'; f.stun = 20; f.inv = 80; f.hp = t.reviveHp; f.endCombo(); ev({ t: 'revive', id: p.id }); } }
@@ -502,7 +548,9 @@ BELT.sim = (function () {
       }
     }
     if (!w.st.over && w.pl.every(p => !p.alive || p.down)) { w.st.over = true; ev({ t: 'over' }); }
-    if (w.st.boss && w.st.boss.f.state === 'ko' && !w.st.bossKO) { w.st.bossKO = true; w.hitstop = Math.max(w.hitstop, 30); ev({ t: 'bossKO' }); if (w.st.act) w.st.act.wave = w.st.act.tr.waves.length; w.st.queue.length = 0; for (const e of w.en) if (e.alive && e !== w.st.boss && e.f.state !== 'ko') { e.f.hp = 0; e.f.state = 'ko'; e.f.vy = 3; e.f.vx = Math.sign(e.f.x - w.st.boss.f.x) * 3; e.f.y = .02; } }
+    if (w.st.boss && w.st.boss.f.state === 'ko' && !w.st.bossKO) { w.st.bossKO = true; w.hitstop = Math.max(w.hitstop, 30); ev({ t: 'bossKO' }); finish(w.st.boss, true);
+      const b = w.st.boss; if (!b.koT) { b.koT = 1; w.score.kills++; w.score.pts += BELT.ENEMIES[b.kind].score; } /* 浮いて倒れると着地の前にクリアになるので、ここで数える */
+      if (w.st.act) w.st.act.wave = w.st.act.tr.waves.length; w.st.queue.length = 0; for (const e of w.en) if (e.alive && e !== w.st.boss && e.f.state !== 'ko') { e.f.hp = 0; e.f.state = 'ko'; e.f.vy = 3; e.f.vx = Math.sign(e.f.x - w.st.boss.f.x) * 3; e.f.y = .02; } }
   }
 
   return { step, enter, leave, spawn, nearestEnemy, arena: w => [screenL(w), screenR(w)] };

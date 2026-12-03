@@ -2,7 +2,7 @@
    状態（world）は読むだけ。モーション（姿勢）は格闘の Fighter.render をそのまま使う（判定に影響しない） */
 window.BELT = window.BELT || {};
 BELT.view = (function () {
-  let C, THREE, S, bg0 = null, w = null, root = null, secs = [], itemM = new Map(), projM = new Map(), propM = new Map(), heldM = new Map(), view = { cx: null }, shake = 0, tSec = 0;
+  let C, THREE, S, bg0 = null, w = null, root = null, secs = [], itemM = new Map(), projM = new Map(), propM = new Map(), heldM = new Map(), view = { cx: null }, shake = 0, tSec = 0, fin = null;
   const T = () => BELT.TUNING;
   const LMB = c => new THREE.MeshLambertMaterial({ color: c }), BSC = (c, o) => new THREE.MeshBasicMaterial(Object.assign({ color: c }, o || {}));
   const MAT = {};
@@ -10,14 +10,21 @@ BELT.view = (function () {
   function tex(n, rx, ry, c) { return mat('t' + n + rx + ry + c, () => { const t = new THREE.TextureLoader().load('tex/' + n + '.jpg'); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); return new THREE.MeshLambertMaterial({ map: t, color: c }); }); }
   function box(w_, h, d, m, x, y, z, p) { const o = new THREE.Mesh(new THREE.BoxGeometry(w_, h, d), m); o.position.set(x, y, z); (p || root).add(o); return o; }
   function start(world, core) {
-    C = core; THREE = C.THREE; S = C.S; w = world; view = { cx: null }; shake = 0;
+    C = core; THREE = C.THREE; S = C.S; w = world; view = { cx: null }; shake = 0; endFinish();
     if (root) S.remove(root); root = new THREE.Group(); S.add(root); C.ROOM.visible = false;
     secs = w.stage.sections.map(() => null); itemM.clear(); projM.clear(); propM.clear(); heldM.forEach(m => m.parent && m.parent.remove(m)); heldM.clear();
     BELT.shards.init(C);
     for (const e of w.pl.concat(w.en)) { e.f.R.root.visible = false; }
     if (bg0 === null) bg0 = S.background; S.background = new THREE.Color(0x1d1a17);
   }
-  function stop() { if (root) S.remove(root); root = null; BELT.shards.dispose(); heldM.forEach(m => m.parent && m.parent.remove(m)); heldM.clear(); if (C) { C.ROOM.visible = true; if (bg0 !== null) S.background = bg0; bg0 = null; } }
+  // とどめ：少しの間ゆっくりにして（main.js が slow を見る）、倒れる敵へ寄る
+  function endFinish() { fin = null; if (C && C.cam.zoom !== 1) { C.cam.zoom = 1; C.cam.updateProjectionMatrix(); } }
+  function finishCam(dt) {
+    if (!fin) return; fin.t += dt; if (fin.t >= fin.life) { endFinish(); return; }
+    const k = Math.min(1, fin.t / .15, (fin.life - fin.t) / .35), dx = Math.max(-2, Math.min(2, fin.x - view.cx));
+    C.cam.position.x += dx * .55 * k; C.cam.zoom = 1 + (fin.boss ? .45 : .28) * k; C.cam.updateProjectionMatrix();
+  }
+  function stop() { endFinish(); if (root) S.remove(root); root = null; BELT.shards.dispose(); heldM.forEach(m => m.parent && m.parent.remove(m)); heldM.clear(); if (C) { C.ROOM.visible = true; if (bg0 !== null) S.background = bg0; bg0 = null; } }
 
   /* ---------- 舞台（区画ごとに作り、通り過ぎたら消す） ---------- */
   function buildSection(i) {
@@ -115,6 +122,7 @@ BELT.view = (function () {
     BELT.shards.update(dt);
     // カメラ（方式の部品）
     M.camera(C.cam, w.st.cx, w, view);
+    finishCam(dt);
     if (shake > .002) { C.cam.position.x += (Math.random() - .5) * shake; C.cam.position.y += (Math.random() - .5) * shake; shake *= .85; } else shake = 0;
   }
   const pan = x => Math.max(-1, Math.min(1, (x - w.st.cx) / T().screenHalf)) * .7;
@@ -143,6 +151,15 @@ BELT.view = (function () {
       case 'pick': C.sfx('land'); break;
       case 'grab': { const p = w.pl[e.pi]; BELT.sound.grab(p ? pan(p.f.x) : 0); buzz([70, 40, 110]); break; }
       case 'grabEnd': buzz(30); break;
+      case 'finish': {
+        fin = { x: e.x, t: 0, life: e.boss ? 2.2 : 1.1, boss: e.boss };
+        BELT.sound.glass(e.boss ? 1.5 : 1.1, pan(e.x)); BELT.shards.burst(e.x, e.y + 1, e.z, e.boss ? 60 : 28, { color: 0xcfeeff, w: 1.2, h: 1.2, size: e.boss ? 1.5 : 1, power: e.boss ? 1.5 : 1.1 }); shake = Math.max(shake, .06); break; }
+      case 'team': {
+        BELT.sound.glass(1.5, 0); C.sfx('rc'); shake = Math.max(shake, .14); buzz([40, 30, 80]);
+        for (let i = -2; i <= 2; i++) BELT.shards.burst(w.st.cx + i * 1.2, 1.6, T().laneZ[1], 12, { color: i & 1 ? 0xffe06a : 0x9fe6ff, w: 1, h: 1.4, size: 1.1, power: 1.2 });
+        break; }
+      case 'rage': { const en = w.en.find(x => x.id === e.id); if (en) recolor(en.f, 0xc8261e); C.sfx('rc'); shake = Math.max(shake, .12); break; }
+      case 'quake': C.sfx('heavy'); shake = Math.max(shake, .13); for (let i = -2; i <= 2; i++) BELT.shards.burst(e.x + i * .8, .08, T().laneZ[1], 5, { color: 0x8a7a66, size: .8, power: .5 }); break;
       case 'spawn': { const en = w.en.find(x => x.id === e.id); if (en) recolor(en.f, BELT.ENEMIES[e.kind].color); break; }
     }
     BELT.hud.onEvent(e);
@@ -153,5 +170,5 @@ BELT.view = (function () {
   const V = () => new THREE.Vector3();
   let v1 = null;
   function project(x, y, z) { v1 = v1 || V(); v1.set(x, y, z).project(C.cam); return [(v1.x + 1) / 2, (1 - v1.y) / 2]; }
-  return { start, stop, frame, project, get view() { return view; } };
+  return { start, stop, frame, project, get view() { return view; }, get slow() { return !!fin; } };
 })();

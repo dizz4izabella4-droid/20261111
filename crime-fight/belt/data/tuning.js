@@ -30,6 +30,10 @@ BELT.TUNING = {
   coopProrationMin: .5,
   launchCap: 8,          // 浮かせがこの回数を超えると、浮かせが弱くなる（G の補正を共有コンボにも）
   relay: { pts: 200, heal: 2, maxN: 8 }, // 2人で交互に浮いた敵を叩く「リレー」：点は pts×回数、2回目から2人の体力が heal 回復（maxN 回まで）
+  // 2人の合体技：2人が windowF フレーム以内に必殺（↓なし）を押すと、画面の敵すべてを吹き飛ばす
+  team: { windowF: 30, cost: 12, minHp: 5, cdF: 600, dmg: 30, bossDmg: 28, inv: 50 },
+  // ボスの怒り：体力が at 以下で1回。速さ・休みの短さが変わり、地ならし（跳んでよける）を使い、仲間を呼ぶ
+  rage: { at: .5, spd: 1.25, cool: .6, inv: 45, quakeP: .045, quakeRange: 2.6, call: ['thug', 'thug'] },
   tossVy: 7.2,           // トスの打ち上げ
   tossVxMax: 3.2,
   reviveR: .9, reviveF: 90, reviveHp: 30, // 倒れた相方の近くでしゃがみ続けると復活
