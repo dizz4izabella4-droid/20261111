@@ -108,7 +108,7 @@ const FIT_CACHE = new WeakMap();
 function fitAttackPoses(P) {
   if (FIT_CACHE.has(P)) return FIT_CACHE.get(P);
   const R = buildRig(P), map = new Map(), v = new THREE.Vector3(), defs = [];
-  for (const T of [NORMALS.S || {}, SPECIALS.S || {}]) for (const k in T) { const d = T[k]; if (d && d.hits && d.hits[0] && d.hits[0].box && FIT_LIMB[d.pose] && !defs.includes(d)) defs.push(d); }
+  for (const T of [NORMALS.S || {}, SPECIALS.S || {}, NORMALS.GV || {}]) for (const k in T) { const d = T[k]; if (d && d.hits && d.hits[0] && d.hits[0].box && !d.wpn && FIT_LIMB[d.pose] && !defs.includes(d)) defs.push(d); } // 対戦の G の素手の技も（武器の技は剣で合わせる）
   for (const d of defs) {
     const [s, kind] = FIT_LIMB[d.pose], i = s === 'l' ? 0 : 1, b = d.hits[0].box, M = .15;
     // 箱（前 z・上 y、m）を少し内側に縮めた範囲
@@ -140,7 +140,7 @@ class Fighter {
     this.spMoves = (entry.specials || [null, null, null]).map((m, i) => m ? makeSpDef(m, entry.P, i) : null);
     this.cur = STANCE.slice(); this.tmp = STANCE.slice(); this.burst = 100; this.sa = 0; this.hist = []; this.st = newStats(); this.hab = null; this.reset();
   }
-  dispose() { this.R.root.remove(this.entry.scene); S.remove(this.R.root); }
+  dispose() { this.R.root.remove(this.entry.scene); S.remove(this.R.root); if (this.wpn) { S.remove(this.wpn.sl); this.wpn = null; } }
   reset(x) {
     this.x = x != null ? x : (this.side < 0 ? -1 : 1) * (MODE === 'S' ? SFM.start / 2 : 1.1); this.y = 0; this.vx = 0; this.vy = 0; this.facing = this.side < 0 ? 1 : -1;
     this.hp = 100; this.shownHp = 100; this.state = 'idle'; this.sf = 0; this.atk = null; this.stun = 0; this.inv = 0; this.combo = 0; this.comboDmg = 0;
@@ -403,5 +403,6 @@ class Fighter {
       hips = hips.clone().lerp(m.hips.add(new THREE.Vector3(0, this.y, 0)), w);
     }
     applyTargets(full, this.R, hips);
+    if (typeof ggWeapon !== 'undefined') ggWeapon(this); // 対戦の G：武器（gg.js）
   }
 }

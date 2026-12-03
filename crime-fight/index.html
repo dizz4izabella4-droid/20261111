@@ -1548,7 +1548,7 @@ const FIT_CACHE = new WeakMap();
 function fitAttackPoses(P) {
   if (FIT_CACHE.has(P)) return FIT_CACHE.get(P);
   const R = buildRig(P), map = new Map(), v = new THREE.Vector3(), defs = [];
-  for (const T of [NORMALS.S || {}, SPECIALS.S || {}]) for (const k in T) { const d = T[k]; if (d && d.hits && d.hits[0] && d.hits[0].box && FIT_LIMB[d.pose] && !defs.includes(d)) defs.push(d); }
+  for (const T of [NORMALS.S || {}, SPECIALS.S || {}, NORMALS.GV || {}]) for (const k in T) { const d = T[k]; if (d && d.hits && d.hits[0] && d.hits[0].box && !d.wpn && FIT_LIMB[d.pose] && !defs.includes(d)) defs.push(d); } // 対戦の G の素手の技も（武器の技は剣で合わせる）
   for (const d of defs) {
     const [s, kind] = FIT_LIMB[d.pose], i = s === 'l' ? 0 : 1, b = d.hits[0].box, M = .15;
     // 箱（前 z・上 y、m）を少し内側に縮めた範囲
@@ -1580,7 +1580,7 @@ class Fighter {
     this.spMoves = (entry.specials || [null, null, null]).map((m, i) => m ? makeSpDef(m, entry.P, i) : null);
     this.cur = STANCE.slice(); this.tmp = STANCE.slice(); this.burst = 100; this.sa = 0; this.hist = []; this.st = newStats(); this.hab = null; this.reset();
   }
-  dispose() { this.R.root.remove(this.entry.scene); S.remove(this.R.root); }
+  dispose() { this.R.root.remove(this.entry.scene); S.remove(this.R.root); if (this.wpn) { S.remove(this.wpn.sl); this.wpn = null; } }
   reset(x) {
     this.x = x != null ? x : (this.side < 0 ? -1 : 1) * (MODE === 'S' ? SFM.start / 2 : 1.1); this.y = 0; this.vx = 0; this.vy = 0; this.facing = this.side < 0 ? 1 : -1;
     this.hp = 100; this.shownHp = 100; this.state = 'idle'; this.sf = 0; this.atk = null; this.stun = 0; this.inv = 0; this.combo = 0; this.comboDmg = 0;
@@ -1843,6 +1843,7 @@ class Fighter {
       hips = hips.clone().lerp(m.hips.add(new THREE.Vector3(0, this.y, 0)), w);
     }
     applyTargets(full, this.R, hips);
+    if (typeof ggWeapon !== 'undefined') ggWeapon(this); // 対戦の G：武器（gg.js）
   }
 }
 
@@ -1986,6 +1987,25 @@ NORMALS.GV = (() => {
   };
   for (const k in G) T[k].gat = G[k];
   T.P.selfMax = 2; T.dP.selfMax = 2; T.jP.selfMax = 1; // P は自分に2回まで（連打）
+  /* 当たり判定の箱（2026-12-04。S と同じ形：体格比、[前の端, 先の端, 下, 上]）。元ネタどおり S・HS は武器の攻撃（wpn）：判定が体から離れて届き、武器には食らい判定がない（腕だけ）。
+     P・K・D は素手：手足に食らい判定が伸びる（limb）。大きさは元ネタの傾向に合わせたオリジナル値（元ネタの正確な判定は公開されていない） */
+  const BX = { //    箱                       手足の食らい   武器   ポーズ（武器の技は腕を振る）
+    P:     [[.15, .50, .70, .90],  [.15, .45]],
+    K:     [[.15, .62, .35, .70],  [.15, .58]],
+    D:     [[.15, .60, .55, 1.00], [.15, .55]],
+    dP:    [[.15, .48, .35, .60],  [.15, .45]],
+    dK:    [[.15, .62, .00, .20],  [.15, .58]],
+    dD:    [[.15, .85, .00, .15],  [.15, .80]],
+    jP:    [[.05, .45, -.05, .30], null], jK: [[.05, .55, -.25, .15], null], jD: [[.05, .60, -.30, .10], null],
+    dashP: [[.15, .55, .60, .90],  [.15, .50]], dashK: [[.15, .85, .00, .15], [.15, .80]],
+    cS:    [[.10, .80, .40, 1.45], [.15, .40], 1, 'upper'],   // 近S：縦に振る。跳んできた相手にも当たる
+    fS:    [[.30, 1.15, .55, .95], [.15, .40], 1, 'cross'],   // 遠S：長い突き
+    H:     [[.25, 1.20, .35, 1.25], [.15, .40], 1, 'cross'],  // 5HS：大きく振る
+    dS:    [[.25, 1.05, .05, .40], [.15, .40], 1, 'cpunch'],  // 2S：低く長い
+    dH:    [[.00, .75, .60, 1.80], [.15, .40], 1, 'upper'],   // 2HS：対空
+    jS:    [[.05, .95, -.20, .55], null, 1, 'jpunch'], jH: [[.00, 1.00, -.45, .50], null, 1, 'jpunch'], // 空中の斬り（大きな弧）
+  };
+  for (const k in BX) { const [b, limb, w, pose] = BX[k], d = T[k], h = d.hits[0]; h.box = b; h.reach = b[1] * BODY + .06; d.limb = limb; if (w) { d.wpn = true; d.pose = pose; } } // reach は CPU の目安だけに使う
   return T;
 })();
 const GG = { rcCost: 50, penRC: 240, penY: 480, pbF: 600, pbAtk: 1.1, wallBreak: 20, riscBlock: 5, riscDmg: .8, riscDecay: .04, riscHit: 20, negNeed: 150, negF: 480 };
@@ -2058,6 +2078,38 @@ function ggWall(a, d, dmg, dir, atWall) {
     d.wallStuck = true; d.air = true; d.y = Math.max(d.y, .7); d.vy = 0; d.vx = 0; d.stun = 50; hitstop = Math.max(hitstop, 12); shake = Math.max(shake, .08); HIT_OUT.banner(a, 'WALL STICK', 'ct');
   }
   return false;
+}
+
+/* ---------- 武器（対戦の G だけ）：右手に剣。持続中は剣先が判定の箱の先端に届く向き、判定の箱の範囲に斬撃の光（見た目＝判定） ---------- */
+const GW = { len: .72 * BODY };
+const GW_T = (() => { const k = document.createElement('canvas'); k.width = 128; k.height = 64; const g = k.getContext('2d'); const r = g.createLinearGradient(0, 0, 128, 0); r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(.55, 'rgba(200,230,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,.95)'); g.fillStyle = r; g.beginPath(); g.ellipse(64, 64, 64, 60, 0, Math.PI, 2 * Math.PI); g.ellipse(70, 64, 52, 34, 0, 2 * Math.PI, Math.PI, true); g.fill(); return new THREE.CanvasTexture(k); })();
+const gwV = new THREE.Vector3(), gwH = new THREE.Vector3(), gwQ = new THREE.Quaternion(), gwQ2 = new THREE.Quaternion(), gwP = new THREE.Quaternion(), GW_Y = new THREE.Vector3(0, 1, 0);
+function ggWeapon(f) {
+  const on = GVS() && !!f.R;
+  if (!f.wpn) { if (!on) return;
+    const g = new THREE.Group(), L = m => new THREE.MeshLambertMaterial(m);
+    const bl = new THREE.Group(), blade = new THREE.Mesh(new THREE.BoxGeometry(.085, 1, .02), L({ color: 0xc9d6e8, emissive: 0x2a4060 })); blade.position.y = .5; bl.add(blade);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(.2, .035, .06), L({ color: 0xb08a3a })), grip = new THREE.Mesh(new THREE.BoxGeometry(.035, .2, .035), L({ color: 0x2a1c12 })); grip.position.y = -.1;
+    g.add(bl, guard, grip); g.position.set(0, -.08, 0); f.R.wr[1].add(g);
+    const sl = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: GW_T, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); sl.renderOrder = 18; S.add(sl);
+    f.wpn = { g, bl, sl };
+  }
+  const W = f.wpn; W.g.visible = on; W.sl.visible = on; if (!on) return;
+  const fc = f.facing, a = f.state === 'attack' ? f.atk : null, d = a && a.def, h = d && d.wpn ? d.hits[0] : null;
+  W.g.parent.updateMatrixWorld(true); W.g.parent.getWorldQuaternion(gwP); W.g.getWorldPosition(gwH);
+  const dir = (x, y) => gwV.set(x, y, 0).normalize();
+  gwQ.setFromUnitVectors(GW_Y, dir(fc * .85, -.2)); // 構え：剣先を前へ（腰の高さ）
+  let len = GW.len, op = 0;
+  if (h) {
+    const b = h.box, base = d.boxAbs ? 0 : f.y, tx = f.x + fc * (b[1] - .03) * BODY, ty = base + (b[2] + b[3]) / 2 * BODY, rec = d.total - h.st - h.act;
+    const aim = gwQ2.setFromUnitVectors(GW_Y, dir(tx - gwH.x, ty - gwH.y)), dist = Math.hypot(tx - gwH.x, ty - gwH.y);
+    if (a.f < h.st) { const up = new THREE.Quaternion().setFromUnitVectors(GW_Y, dir(-fc * .35, .94)); gwQ.slerp(up, Math.min(1, a.f / Math.max(1, h.st * .6))); } // 振りかぶる
+    else if (a.f < h.st + h.act) { gwQ.copy(aim); len = Math.max(.85, Math.min(1.2, dist / GW.len)) * GW.len; op = .9; } // 持続：剣先が箱の先端へ
+    else { const k = Math.min(1, (a.f - h.st - h.act) / Math.max(1, rec * .6)); gwQ2.copy(aim); gwQ.copy(gwQ2.slerp(gwQ.clone(), k)); op = Math.max(0, .9 - k * 1.8); }
+    if (op > 0) { W.sl.position.set(f.x + fc * (b[0] + b[1]) / 2 * BODY, base + (b[2] + b[3]) / 2 * BODY, (f.zView != null ? f.zView : LANE_Z) + .05); W.sl.scale.set((b[1] - b[0]) * BODY * fc, (b[3] - b[2]) * BODY, 1); }
+  }
+  W.sl.material.opacity = op; W.sl.visible = op > 0;
+  W.g.quaternion.copy(gwP.invert().multiply(gwQ)); W.bl.scale.y = len;
 }
 
 /* ---- game.js ---- */
@@ -2289,7 +2341,7 @@ function drawBoxes() {
     // 押し合いの幅
     const pw = (S ? SFM.push : .42) / 2; rect(p.x - pw, p.x + pw, p.y, p.y + .08, 'rgba(200,200,200,.8)', null);
     // 食らい判定
-    if (!['down', 'ko', 'getup'].includes(p.state)) { const hb = hurtBoxes(p); hb.forEach((q, i) => rect(q[0], q[1], q[2], q[3], i ? 'rgba(80,220,255,.95)' : 'rgba(60,140,255,.95)', i ? 'rgba(80,220,255,.15)' : 'rgba(60,140,255,.12)', !S)); }
+    if (!['down', 'ko', 'getup'].includes(p.state)) { const hb = hurtBoxes(p); hb.forEach((q, i) => rect(q[0], q[1], q[2], q[3], i ? 'rgba(80,220,255,.95)' : 'rgba(60,140,255,.95)', i ? 'rgba(80,220,255,.15)' : 'rgba(60,140,255,.12)', !S && !GVS())); }
     // 攻撃判定（持続中だけ）
     const a = p.atk; if (p.state === 'attack' && a) a.def.hits.forEach(h => { if (a.f < h.st || a.f >= h.st + h.act) return;
       if (h.box) { const b = h.box, base = a.def.boxAbs ? 0 : p.y; rect(p.x + p.facing * b[0] * BR, p.x + p.facing * b[1] * BR, base + b[2] * BR, base + b[3] * BR, 'rgba(255,60,60,1)', 'rgba(255,60,60,.3)'); }
@@ -3365,7 +3417,7 @@ requestAnimationFrame(frame);
   if (game.mode === 'title') drawTitle();
 })();
 // 確認用（テストスクリプトから状態を読む）
-window.CF_DEBUG = { BODY, PERF, PIX, SFM, STAGE: [STAGE_L, STAGE_R], press, get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, get slowMo() { return slowMoT; }, get hitstop() { return hitstop; }, get projs() { return PROJ; }, get bgm() { return BGM.el ? (BGM.el.paused ? '' : BGM.el.getAttribute('src')) : null; }, IN, INS, step: () => { if (hitstop > 0) { hitstop--; holdStep(); } else step(); }, setDummy: m => dummyMode = m };
+window.CF_DEBUG = { BODY, PERF, PIX, SFM, STAGE: [STAGE_L, STAGE_R], press, get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, get slowMo() { return slowMoT; }, get hitstop() { return hitstop; }, get projs() { return PROJ; }, hurt: p => hurtBoxes(p), get bgm() { return BGM.el ? (BGM.el.paused ? '' : BGM.el.getAttribute('src')) : null; }, IN, INS, step: () => { if (hitstop > 0) { hitstop--; holdStep(); } else step(); }, setDummy: m => dummyMode = m };
 
 /* ===== 最初の案内：横画面・ホーム画面に追加（全画面）===== */
 (function () {

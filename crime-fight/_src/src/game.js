@@ -226,7 +226,7 @@ function drawBoxes() {
     // 押し合いの幅
     const pw = (S ? SFM.push : .42) / 2; rect(p.x - pw, p.x + pw, p.y, p.y + .08, 'rgba(200,200,200,.8)', null);
     // 食らい判定
-    if (!['down', 'ko', 'getup'].includes(p.state)) { const hb = hurtBoxes(p); hb.forEach((q, i) => rect(q[0], q[1], q[2], q[3], i ? 'rgba(80,220,255,.95)' : 'rgba(60,140,255,.95)', i ? 'rgba(80,220,255,.15)' : 'rgba(60,140,255,.12)', !S)); }
+    if (!['down', 'ko', 'getup'].includes(p.state)) { const hb = hurtBoxes(p); hb.forEach((q, i) => rect(q[0], q[1], q[2], q[3], i ? 'rgba(80,220,255,.95)' : 'rgba(60,140,255,.95)', i ? 'rgba(80,220,255,.15)' : 'rgba(60,140,255,.12)', !S && !GVS())); }
     // 攻撃判定（持続中だけ）
     const a = p.atk; if (p.state === 'attack' && a) a.def.hits.forEach(h => { if (a.f < h.st || a.f >= h.st + h.act) return;
       if (h.box) { const b = h.box, base = a.def.boxAbs ? 0 : p.y; rect(p.x + p.facing * b[0] * BR, p.x + p.facing * b[1] * BR, base + b[2] * BR, base + b[3] * BR, 'rgba(255,60,60,1)', 'rgba(255,60,60,.3)'); }
