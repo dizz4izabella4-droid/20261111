@@ -50,6 +50,72 @@ const TEST = async () => {
     ok('左K→左K で足払い', seen.join('>') === '前蹴り>足払い', seen.join('>')); kill(e);
     const seen2 = []; for (let i = 0; i < 20; i++) { DIA.sim.step(W, [B.CR | (i === 3 ? B.LK : 0)]); const n = p.f.atk && p.f.atk.def.name; if (n && !seen2.includes(n)) seen2.push(n); }
     ok('下ガード中の攻撃は立ち技', seen2.join() === '前蹴り', seen2.join()); }
+  // 追加要素：叩きつけ・巻き込み・強化・覚える技・特殊効果・証拠・特殊な部屋・新しい敵・事件解決
+  CF_DIABLO.restart(7); await w(100);
+  { const W = CF_DIABLO.world, p = W.pl[0], B = DIA.BIT, t = DIA.TUNING.tile, D = W.dg; W.quiet = true;
+    const put = (x, z, kind) => { DIA.sim.spawn(W, kind || 'thug', x, z, 99); const e = W.en.find(v => v.alive && v.room === 99 && !v.used); e.used = 1; e.ai.seen = true; e.ai.cool = 9999; e.ai.st = 'idle'; return e; };
+    const clear = () => { W.en.forEach(e => { if (e.room === 99) { e.alive = false; e.gone = true; e.f.atk = null; e.room = -1; } e.used = 0; }); p.f.state = 'idle'; p.f.atk = null; p.f.stun = 0; p.lock = -1; };
+    const fly = (e, ang) => { e.ang = ang; const f = e.f; f.state = 'down'; f.air = true; f.y = .6; f.vy = 2; f.vx = -4; f.stun = 40; };
+    const g0 = DIA.ENEMIES.thug.guard; DIA.ENEMIES.thug.guard = 0;
+    const r0 = D.rooms[0]; let row = -1; for (let j = r0.y0; j < r0.y0 + r0.h; j++) if (D.tiles[j * D.W + r0.x0 - 1] === 1) { row = j; break; }
+    p.px = (r0.x0 + 4.5) * t; p.pz = (r0.y0 + .5) * t;
+    let e = put((r0.x0 + .6) * t, (row + .5) * t), hp0 = e.f.hp; fly(e, 0); for (let i = 0; i < 30; i++) DIA.sim.step(W, [0]);
+    ok('吹き飛んだ敵を壁に叩きつける', e.slam === 1 && e.f.hp < hp0, (hp0 - e.f.hp) + 'ダメージ'); clear();
+    e = put((r0.cx + .5) * t, (r0.cy + .5) * t); const e2 = put((r0.cx + .5) * t - .55, (r0.cy + .5) * t); fly(e, 0); for (let i = 0; i < 6; i++) DIA.sim.step(W, [0]);
+    ok('飛んだ敵がほかの敵を巻き込む', ['down', 'ko'].includes(e2.f.state), e2.f.state); clear(); for (let i = 0; i < 60; i++) DIA.sim.step(W, [0]);
+    // 強化
+    DIA.sim.offerPerks(W); const op = W.st.choose.opts.slice(); DIA.sim.step(W, [0]); DIA.sim.step(W, [B.LP]);
+    ok('階ごとの強化：3つから選ぶ', op.length === 3 && !W.st.choose && (p.pk[op[0]] || op[0] === 'heal'), op.join(',') + ' → ' + JSON.stringify(p.pk));
+    p.pk = {}; p.px = (r0.cx + .5) * t; p.pz = (r0.cy + .5) * t; p.hpMax = 100; p.f.hp = 100;
+    const names = (btns, d) => { const e = put(p.px + d, p.pz); p.ang = 0; const seen = []; for (let i = 0; i < 60; i++) { DIA.sim.step(W, [btns[i] || 0]); const n = p.f.atk && p.f.atk.def.name; if (n && seen[seen.length - 1] !== n) seen.push(n); } clear(); for (let i = 0; i < 40; i++) DIA.sim.step(W, [0]); return seen.join('>'); };
+    ok('強化なしでは右P→右P は出ない', names({ 1: B.RP, 10: B.RP }, .7) === 'ストレート');
+    p.pk.upper = 1; p.pk.tatsu = 1;
+    let s1 = names({ 1: B.RP, 10: B.RP }, .7); ok('アッパー習得：右P→右P', s1 === 'ストレート>アッパー', s1);
+    s1 = names({ 1: B.RK, 15: B.RK }, .9); ok('旋風脚習得：右K→右K', s1 === '上段回し蹴り>旋風二段脚', s1); p.pk = {};
+    // メリケンサックの特殊効果（出血）
+    p.equip = { tier: 1, atk: 10, fx: 'bleed' }; e = put(p.px + .7, p.pz); p.ang = 0; for (let i = 0; i < 14; i++) DIA.sim.step(W, [i === 1 ? B.LP : 0]);
+    const b1 = e.bleed, h1 = e.f.hp; for (let i = 0; i < 40; i++) DIA.sim.step(W, [0]); ok('特殊効果：出血で体力が減り続ける', b1 > 0 && e.f.hp < h1, h1.toFixed(1) + '→' + e.f.hp.toFixed(1)); clear(); p.equip = null;
+    for (let i = 0; i < 40; i++) DIA.sim.step(W, [0]);
+    // 証拠：ガラスケースを割る → 拾う → ボスが弱る
+    const cp = W.props.filter(q => q.clue); ok('証拠のガラスケースが1階に1つ', cp.length === 1);
+    const pr = cp[0]; p.px = pr.px - .7; p.pz = pr.pz; p.ang = 0; p.lock = -1; for (let i = 0; i < 20; i++) { p.ang = 0; p.lock = -1; DIA.sim.step(W, [i === 1 ? B.LP : 0]); }
+    const ci = W.items.find(i => i.kind === 'clue'); if (ci) { p.px = ci.px; p.pz = ci.pz; DIA.sim.step(W, [0]); }
+    ok('証拠を拾う', W.score.clues === 1 && W.st.clue && !W.items.some(i => i.kind === 'clue'), 'clues ' + W.score.clues);
+    const bs = put(p.px + 3, p.pz, 'boss'); ok('証拠があるとボスの体力が減る', bs.hpMax === Math.round(DIA.ENEMIES.boss.hp * DIA.TUNING.clueBoss), '' + bs.hpMax); clear();
+    // 新しい敵とボス（出して少し動かす）
+    for (const k of ['boxer', 'rusher', 'grappler', 'boss2']) { const x = put(p.px + 1.5, p.pz, k); x.ai.cool = 0; }
+    for (let i = 0; i < 120; i++) DIA.sim.step(W, [0]); ok('新しい敵・ボスが動く', W.en.filter(e => e.room === 99 && e.alive).length >= 4); clear(); p.f.hp = 100; p.down = false;
+    const er = DIA.TUNING.eliteRate; DIA.TUNING.eliteRate = 1; W.depth = 2; e = put(p.px + 2, p.pz); DIA.TUNING.eliteRate = er; W.depth = 1;
+    ok('強敵（2階から）', e.elite && e.hpMax > DIA.ENEMIES.thug.hp * 1.5, '' + e.hpMax); clear();
+    DIA.ENEMIES.thug.guard = g0; }
+  // 特殊な部屋：いろいろな種で出てくるか。挑戦部屋のごほうび・闘技場の波
+  { const kinds = new Set(); let chSeed = 0, arSeed = 0; for (let sd = 1; sd < 60; sd++) { const D = DIA.dungeon.generate({ rng: sd }, 1); D.rooms.forEach(r => { kinds.add(r.kind); if (r.special === 'challenge' && !chSeed) chSeed = sd; if (r.special === 'arena' && !arSeed) arSeed = sd; }); }
+    ok('特殊な部屋が出る', ['vault', 'challenge', 'arena', 'rest'].every(k => kinds.has(k)), [...kinds].join(','));
+    CF_DIABLO.restart(7); await w(100); let W = CF_DIABLO.world; W.quiet = true;
+    let r = W.dg.rooms.find(r => r.special === 'challenge') || Object.assign(W.dg.rooms[1], { special: 'challenge' }); r.active = true; r.queue = []; r.timer = 100; const n0 = W.items.length; DIA.sim.step(W, [0]);
+    ok('挑戦部屋：時間内に全滅でごほうび', r.cleared && W.items.length > n0);
+    r = W.dg.rooms.find(q => q !== r && !q.boss && q.id) || W.dg.rooms[2]; Object.assign(r, { special: 'arena', active: true, cleared: false, queue: [], wave: 1 }); DIA.sim.step(W, [0]);
+    ok('闘技場：倒すと次の波', r.wave === 2 && r.queue.length > 0, 'wave ' + r.wave); }
+  // 事件解決：5階の黒幕
+  { const W = CF_DIABLO.world, p = W.pl[0], t = DIA.TUNING.tile; W.quiet = true; DIA.world.newFloor(W, 5); const br = W.dg.rooms.find(r => r.boss); p.px = (br.cx + .5) * t; p.pz = (br.cy + 2.5) * t;
+    for (let i = 0; i < 30; i++) DIA.sim.step(W, [0]); const b = W.st.boss; ok('5階のボスは黒幕', !!b && b.kind === 'boss3', b && b.kind);
+    if (b) { b.f.hp = 0; b.f.state = 'ko'; } for (let i = 0; i < 40; i++) DIA.sim.step(W, [0]); ok('黒幕を倒すと事件解決', W.st.solved && W.dg.stairs.open); }
+  // 助け合い（2人の状態を作って確かめる）
+  await CF_DIABLO.stop(); await CF_DIABLO.start({ players: 2 }); await w(500);
+  { const fresh = () => { CF_DIABLO.restart(7); const W = CF_DIABLO.world; W.quiet = true; return W; }, B = DIA.BIT;
+    const put = (W, x, z) => { DIA.sim.spawn(W, 'thug', x, z, 99); const e = W.en.find(v => v.alive && v.room === 99 && !v.used); e.used = 1; e.ai.seen = true; e.ai.cool = 9999; DIA.ENEMIES.thug.guard = 0; return e; };
+    const done = W => W.en.forEach(e => { e.used = 0; });
+    let W = fresh(), [a, b] = W.pl; let e = put(W, a.px + .7, a.pz); b.px = a.px - 3; a.ang = 0; e.lastBy = 1; e.f.y = .5; e.f.state = 'hit'; e.f.air = true; e.f.stun = 30;
+    for (let i = 0; i < 30; i++) DIA.sim.step(W, [i === 1 ? B.RP : 0, 0]); ok('トス', e.tossN >= 1 && W.score.pts >= 300, 'toss ' + e.tossN); done(W);
+    W = fresh(); [a, b] = W.pl; a.f.hp = 50; b.f.hp = 50; W.items.push({ id: 9999, kind: 'heal', heal: 'donut', px: a.px, pz: a.pz }); b.px = a.px - 2; DIA.sim.step(W, [0, 0]); ok('回復を分ける', a.f.hp > 50 && b.f.hp > 50, a.f.hp + ' / ' + b.f.hp);
+    W = fresh(); [a, b] = W.pl; e = put(W, a.px + .7, a.pz); b.px = a.px + 1.5; b.pz = a.pz; a.ang = 0; b.hurtBy = e.id; b.f.state = 'hit'; b.f.stun = 60;
+    for (let i = 0; i < 20; i++) DIA.sim.step(W, [i === 1 ? B.LP : 0, 0]); ok('救出', W.score.pts >= 500, '' + W.score.pts); done(W);
+    W = fresh(); [a, b] = W.pl; DIA.sim.step(W, [0, 0]); ok('背中合わせ', W.together === true);
+    W = fresh(); [a, b] = W.pl; e = put(W, a.px + 2.5, a.pz); e.f.hp = 90; W.team = 100; const hp = e.f.hp, ha = a.f.hp; for (let i = 0; i < 5; i++) DIA.sim.step(W, [i === 1 ? B.ALL : 0, i === 3 ? B.ALL : 0]); ok('合体技', W.team === 0 && e.f.hp <= hp - 40 && a.f.hp === ha, hp + '→' + e.f.hp); done(W);
+    W = fresh(); [a, b] = W.pl; W.team = 100; const h0 = a.f.hp; for (let i = 0; i < 40; i++) DIA.sim.step(W, [i === 1 ? B.ALL : 0, 0]); ok('相方がそろわなければ普通の全方位', W.team === 100 && a.f.hp === h0 - 8, '' + a.f.hp);
+    W = fresh(); [a, b] = W.pl; a.equip = { tier: 2, atk: 30 }; a.spare = { tier: 1, atk: 15 }; DIA.sim.step(W, [B.GIVE, 0]); ok('装備を渡す', b.equip && b.equip.atk === 15 && !a.spare && a.equip.atk === 30);
+    CF_DIABLO.restart(5); CF_DIABLO.bot(true); await w(12000); CF_DIABLO.bot(false); const v = CF_DIABLO.verify(); ok('2人：同じ入力で再生して一致', v.ok && v.n >= 3, v.n + '回'); }
+  await CF_DIABLO.stop(); await CF_DIABLO.start({ players: 1 }); await w(500);
   // 3 ボスを倒す → 階段が開く → 踏むと次の階
   CF_DIABLO.restart(7); await w(100);
   { const W = CF_DIABLO.world, p = W.pl[0], t = DIA.TUNING.tile; W.quiet = true; const br = W.dg.rooms.find(r => r.boss); p.px = (br.cx + .5) * t; p.pz = (br.cy + 2.5) * t;

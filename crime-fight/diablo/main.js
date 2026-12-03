@@ -18,7 +18,7 @@
   const newWorld = (sd, quiet) => DIA.world.create({ seed: sd, players: cast.pl, pool: cast.pool, method: DIA.METHODS.top, quiet });
   function begin(sd) {
     seed = sd >>> 0; DIA.view.stop(); w = newWorld(seed, false); acc = 0; paused = false; ending = false; menu.classList.remove('on');
-    DIA.sim.enter(w); DIA.view.start(w, C); DIA.hud.start(w); DIA.hud.say('地下 1 階', { size: 1.4, life: 1.8 });
+    DIA.sim.enter(w); DIA.view.start(w, C); DIA.hud.start(w); DIA.hud.floorIntro(1);
   }
   async function start(o) {
     if (loading) return; loading = true; np = o && o.players === 2 ? 2 : 1;
@@ -89,20 +89,27 @@
     if (paused) { paused = false; menu.classList.remove('on'); return; }
     paused = true;
     showMenu('<h3>ポーズ</h3><div class="row"><button data-a="go">続ける</button><button data-a="re">最初から</button><button data-a="box">判定 ' + (DIA.hud.boxes ? 'ON' : 'OFF') + '</button><button data-a="dev">開発表示 ' + (DIA.hud.dev ? 'ON' : 'OFF') + '</button><button data-a="ti">タイトルへ</button></div>' +
-      '<small>近くの敵の方を自動で向きます（黄色い輪）。レバー：前＝近づく・後ろ＝下がる（ガード）・横＝回り込む。敵がいなければ自由に歩く。レバーを円の外まで押し切る（または→→）と走る。2人のときは、倒れた相方のそばにいると起こせる。<br>' +
+      '<small>近くの敵の方を自動で向きます（黄色い輪）。レバー：前＝近づく・後ろ＝下がる（ガード）・横＝回り込む。敵がいなければ自由に歩く。レバーを円の外まで押し切る（または→→）と走る。2人のときは、倒れた相方のそばにいると起こせる。浮いた敵を相方が拾うとトス、回復は近くの相方にも届く、相方をつかんだ敵を叩くと救出、近くにいると背中合わせで強くなる。合体ゲージ満タンでそばにいて2人が全方位＝合体技。要らないメリケンサックは「渡す」（Y）。<br>吹き飛んだ敵は壁に叩きつけたり、ほかの敵を巻き込んだりできる（とどめ・上段回し蹴りで吹き飛ぶ）。階段を下りるたびに強化を1つ選ぶ（左P・右P・左K）。各階のガラスケースに証拠が1つ：ボスの前に拾うとボスが弱る。5階の黒幕を倒すと事件解決。<br>' +
       'ガード：上ガードは上段・中段、下ガードは下段を防ぎ上段をかわす。左K→左Kで足払い。必殺・全方位は画面の左下・右下、起死回生は使えるとき画面の下をタップ。<br>キー：移動 矢印/WASD　左P＝U 右P＝I 左K＝J 右K＝K　上ガード＝G 下ガード＝L ジャンプ＝Space 必殺＝O 起死回生＝P 全方位＝H　投げ＝左P＋左K（右P＋右K）　（F3 開発表示・F4 判定）</small>',
       { go: pause, re: () => begin(Date.now() & 0x7fffffff), ti: quit, box: () => { DIA.hud.toggleBoxes(); paused = false; pause(); }, dev: () => { DIA.hud.toggleDev(); paused = false; pause(); } });
+  }
+  // 自己ベスト（得点・階）。この端末のブラウザに保存
+  function best() {
+    const K = 'crimeFight.diabloBest' + (w.np > 1 ? '2' : ''); let b = null; try { b = JSON.parse(localStorage.getItem(K) || 'null'); } catch (e) { }
+    const s = w.score, nw = !b || s.pts > b.pts; if (nw && !w.verified) try { localStorage.setItem(K, JSON.stringify({ pts: s.pts, depth: w.depth })); } catch (e) { }
+    return '<tr><td>自己ベスト</td><td>' + (nw ? '新記録！' : b.pts + '（地下' + b.depth + '階）') + '</td></tr>';
   }
   function result(note) {
     const s = w.score;
     showMenu('<h3>ゲームオーバー</h3><table><tr><td>たどり着いた階</td><td>地下 ' + w.depth + ' 階</td></tr><tr><td>倒した敵</td><td>' + s.kills + '</td></tr><tr><td>最大コンボ</td><td>' + s.maxCombo + '</td></tr>' +
+      '<tr><td>証拠</td><td>' + s.clues + ' / ' + w.depth + (w.st.solved ? '（事件解決）' : '') + '</td></tr>' + best() +
       w.pl.map((p, i) => '<tr><td>装備' + (w.np > 1 ? ' ' + (i + 1) + 'P' : '') + '</td><td>' + (p.equip ? DIA.KNUCKLES[p.equip.tier].name + ' +' + p.equip.atk + '%' : '素手') + '</td></tr>').join('') + '<tr><td>時間</td><td>' + fmtT(s.frames) + '</td></tr><tr><td>得点</td><td>' + s.pts + '</td></tr></table>' + (note ? '<small>' + note + '</small>' : '') +
       '<div class="row"><button data-a="re">もう一度</button><button data-a="vf">同じ入力で再生して確かめる</button><button data-a="ti">タイトルへ</button></div>',
       { re: () => begin(Date.now() & 0x7fffffff), ti: quit, vf: () => { const r = verify(); result(r.ok ? '再生の結果が一致しました（' + r.n + ' 回の比べ合わせ）' : '一致しませんでした：' + r.at + ' 回目（' + r.frame + 'F）'); } });
   }
   /* ---------- 同じ種・同じ入力で最初から進め直し、途中の状態のハッシュが全部同じか確かめる ---------- */
   function verify() {
-    const log = w.log.slice(), hs = w.hashes.slice(); DIA.view.stop(); const w2 = newWorld(seed, true);
+    const log = w.log.slice(), hs = w.hashes.slice(); DIA.view.stop(); const w2 = newWorld(seed, true); w2.verified = true;
     DIA.sim.enter(w2); for (const b of log) DIA.sim.step(w2, b);
     let at = -1; for (let i = 0; i < hs.length; i++) if (hs[i] !== w2.hashes[i]) { at = i; break; }
     if (hs.length !== w2.hashes.length && at < 0) at = Math.min(hs.length, w2.hashes.length);
@@ -120,7 +127,8 @@
     if (prev[g] < 0) return null; const out = []; for (let k = g; k !== s; k = prev[k]) out.push([(k % W + .5) * t, (((k / W) | 0) + .5) * t]); return out.reverse();
   }
   function botFn(w, pi) {
-    const B = DIA.BIT, p = w.pl[pi || 0]; if (!p.alive || p.down) return 0; const f = p.f, k = w.frame;
+    const B = DIA.BIT, p = w.pl[pi || 0]; if (w.st.choose) return w.st.choose.pick[pi || 0] < 0 && w.frame % 8 === 0 ? [B.LP, B.RP, B.LK][(w.frame >> 3) % 3] : 0; // 強化は順に
+    if (!p.alive || p.down) return 0; const f = p.f, k = w.frame;
     const stick = (dx, dz) => { const a = Math.atan2(dz, dx), c = Math.cos(a), s = Math.sin(a); return (c > .38 ? B.R : 0) | (c < -.38 ? B.L : 0) | (s > .38 ? B.D : 0) | (s < -.38 ? B.U : 0); };
     const tg = w.en.find(e => e.id === p.lock && e.alive && e.f.state !== 'ko');
     if (tg) { const d = Math.hypot(tg.px - p.px, tg.pz - p.pz);
@@ -133,8 +141,8 @@
     let goal = null; const en = w.en.find(e => e.alive && e.f.state !== 'ko' && e.ai && e.ai.seen);
     if (en) goal = [en.px, en.pz];
     else if (w.dg.stairs && w.dg.stairs.open) goal = [w.dg.stairs.px, w.dg.stairs.pz];
-    else { const r = w.dg.rooms.find(r => !r.cleared); if (r) goal = [(r.cx + .5) * T().tile, (r.cy + .5) * T().tile]; }
-    const it = w.items.find(i => Math.hypot(i.px - p.px, i.pz - p.pz) < 4 && (i.kind === 'heal' ? f.hp < 80 : !(p.equip && p.equip.atk >= i.atk)));
+    else { const r = w.dg.rooms.find(r => !r.cleared), t = T().tile; if (r) { let bd = 1e9; for (let j = r.y0; j < r.y0 + r.h; j++) for (let i = r.x0; i < r.x0 + r.w; i++) if (!w.dg.tiles[j * w.dg.W + i]) { const d = Math.abs(i - r.cx) + Math.abs(j - r.cy); if (d < bd) { bd = d; goal = [(i + .5) * t, (j + .5) * t]; } } } } // 部屋の真ん中に近い床（真ん中が柱の部屋がある）
+    const it = w.items.find(i => Math.hypot(i.px - p.px, i.pz - p.pz) < 4 && (i.kind === 'heal' ? f.hp < 80 : i.kind === 'clue' || !(p.equip && p.equip.atk >= i.atk)));
     if (it && !en) goal = [it.px, it.pz];
     if (!goal) return 0;
     if (pi) { const q = w.pl[0]; if (Math.hypot(q.px - p.px, q.pz - p.pz) > 1.6) goal = [q.px, q.pz]; }

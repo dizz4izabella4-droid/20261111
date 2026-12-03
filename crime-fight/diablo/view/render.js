@@ -47,14 +47,23 @@ DIA.view = (function () {
   }
   /* ---------- 拾う物・箱 ---------- */
   function itemMesh(it) {
+    if (it.kind === 'clue') { const g = new THREE.Group(), f = new THREE.Mesh(new THREE.BoxGeometry(.34, .04, .44), LMB(0xf2e6c4)); g.add(f); const s = new THREE.Mesh(new THREE.BoxGeometry(.2, .05, .06), LMB(0xc03040)); s.position.set(0, .01, -.12); g.add(s);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(.34, .42, 20), BSC(0xff6ad5, { transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = -.2; g.add(ring); return g; }
     if (it.kind === 'heal') { const H = DIA.HEALS[it.heal]; const o = new THREE.Mesh(it.heal === 'donut' ? new THREE.TorusGeometry(.13, .06, 6, 12) : new THREE.BoxGeometry(.34, .22, .26), LMB(H.color)); if (it.heal === 'donut') o.rotation.x = Math.PI / 2; return o; }
     const K = DIA.KNUCKLES[it.tier], g = new THREE.Group();
     for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(.05, .022, 5, 10), LMB(K.color)); r.position.x = (i - 1.5) * .1; g.add(r); }
     const bar = new THREE.Mesh(new THREE.BoxGeometry(.42, .05, .05), LMB(K.color)); bar.position.y = -.07; g.add(bar);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(.32, .38, 20), BSC(K.rare ? 0xff6ad5 : 0xffd400, { transparent: true, opacity: .6, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = -.2; g.add(ring);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(.32, .38, 20), BSC(it.fx ? DIA.KNUCKLE_FX[it.fx].color : K.rare ? 0xff6ad5 : 0xffd400, { transparent: true, opacity: .6, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = -.2; g.add(ring);
     return g;
   }
-  function propMesh() { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(.7, .7, .7), tex('wood', 0xa07848)); b.position.y = .35; g.add(b); return g; }
+  function propMesh(p) { const g = new THREE.Group();
+    if (p.kind === 'glass') { // ガラスケース（台＋透けた箱。証拠入りは中に赤い紙）
+      const base = new THREE.Mesh(new THREE.BoxGeometry(.7, .3, .55), tex('wood', 0x705030)); base.position.y = .15; g.add(base);
+      const gl = new THREE.Mesh(new THREE.BoxGeometry(.66, .5, .5), BSC(0xbfe8ff, { transparent: true, opacity: .32, depthWrite: false })); gl.position.y = .55; g.add(gl);
+      const in1 = new THREE.Mesh(new THREE.BoxGeometry(.22, .04, .28), LMB(p.clue ? 0xc03040 : 0xd8b040)); in1.position.y = .33; g.add(in1);
+      if (p.clue) { const r = new THREE.Mesh(new THREE.RingGeometry(.5, .58, 20), BSC(0xff6ad5, { transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false })); r.rotation.x = -Math.PI / 2; r.position.y = .02; g.add(r); }
+      return g; }
+    const b = new THREE.Mesh(new THREE.BoxGeometry(.7, .7, .7), tex('wood', 0xa07848)); b.position.y = .35; g.add(b); return g; }
   // 両手のメリケンサック（手首の子）
   function fists(e) {
     const eq = e.equip, have = fistM.get(e.id);
@@ -89,7 +98,7 @@ DIA.view = (function () {
     for (const it of w.items) { seen.add(it.id); let o = itemM.get(it.id); if (!o) { o = itemMesh(it); root.add(o); itemM.set(it.id, o); }
       o.position.set(it.px, .22 + Math.abs(Math.sin(now * 2 + it.id)) * .06, it.pz); if (it.kind === 'knuckles') o.rotation.y = now * 1.5; }
     for (const [id, o] of itemM) if (!seen.has(id)) { root.remove(o); itemM.delete(id); }
-    for (const p of w.props) { let o = propM.get(p.id); if (!o && !p.broken) { o = propMesh(); o.position.set(p.px, 0, p.pz); root.add(o); propM.set(p.id, o); } if (o && p.broken) { root.remove(o); propM.delete(p.id); } }
+    for (const p of w.props) { let o = propM.get(p.id); if (!o && !p.broken) { o = propMesh(p); o.position.set(p.px, 0, p.pz); root.add(o); propM.set(p.id, o); } if (o && p.broken) { root.remove(o); propM.delete(p.id); } }
     cutaway();
     if (stairsM) stairsM.userData.glow.visible = !!(w.dg.stairs && w.dg.stairs.open);
     for (const e of w.ev) onEvent(e); w.ev.length = 0;
@@ -130,11 +139,14 @@ DIA.view = (function () {
       case 'spark': BELT.shards.spark(e.x, e.y, e.z, e.big, e.col, e.blocked); break;
       case 'shake': shake = Math.max(shake, e.v); break;
       case 'crack': BELT.sound.thud('wood', .6, pan(e.x)); BELT.shards.burst(e.x, .5, e.z, 4, { color: 0xa07848, size: .6 }); break;
-      case 'break': BELT.sound.thud('wood', 1.1, pan(e.x)); BELT.shards.burst(e.x, .4, e.z, 12, { color: 0xa07848, size: 1.3, power: .7 }); break;
+      case 'break': if (e.kind === 'glass') { BELT.sound.glass(.9, pan(e.x)); BELT.shards.burst(e.x, .6, e.z, 16, { color: 0xbfe8ff, size: 1.1, power: .8 }); } else { BELT.sound.thud('wood', 1.1, pan(e.x)); BELT.shards.burst(e.x, .4, e.z, 12, { color: 0xa07848, size: 1.3, power: .7 }); } break;
+      case 'wall': C.sfx('heavy'); BELT.shards.burst(e.x, .7, e.z, 8, { color: 0x888070, size: .8, power: .6 }); break;
+      case 'bowl': C.sfx('heavy'); break;
+      case 'clue': case 'challengeOK': case 'arenaOK': case 'solved': C.sfx('rc'); break;
       case 'allRange': BELT.shards.spark(e.x, 1, e.z, true, 0x5ad8ff); C.sfx('rc'); shake = Math.max(shake, .08); break;
       case 'ko': C.sfx('heavy'); break;
       case 'pick': case 'equip': C.sfx('land'); break;
-      case 'spawn': { const en = w.en.find(x => x.id === e.id); if (en) recolor(en.f, DIA.ENEMIES[e.kind].color); break; }
+      case 'spawn': { const en = w.en.find(x => x.id === e.id); if (en) recolor(en.f, e.elite ? 0xe0b030 : DIA.ENEMIES[e.kind].color); break; }
     }
     DIA.hud.onEvent(e);
   }

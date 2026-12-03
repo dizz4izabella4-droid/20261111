@@ -46,6 +46,45 @@ DIA.TUNING = {
   coopTokens: 3,         // 同時に攻撃してくる敵の数
   reviveR: 1.5, reviveF: 120, reviveHp: 40, // 倒れた相方のそばにいると起こせる（距離・時間・戻る体力）
 
+  // 助け合い（2人協力だけ）
+  tossDmg: 1.3, tossPts: 300, tossVy: 3.2, tossMax: 6,  // トス：浮いた敵を相方が拾う。打ち上げ直すのは tossMax 回まで
+  shareR: 4.5, shareHeal: .5,                           // 回復を分ける：近くの相方も（この割合）
+  rescuePts: 500, rescueHp: 5, rescueInv: 30,           // 救出：相方をつかんでいる・殴り続けている敵を叩く
+  backR: 2.0, backDmg: 1.15, backTaken: .85,            // 背中合わせ：近くにいると与える・受けるダメージが変わる
+  uniteR: 2.5, uniteWindow: 24, uniteArea: 4.5, uniteDmg: 40, // 合体技：ゲージ満タン＋そばで2人が全方位
+  gaugeHit: 3, gaugeToss: 8, gaugeRescue: 20, gaugeRevive: 20,
+  giveR: 1.5,                                           // 装備を渡せる距離
+
+  // 叩きつけ・巻き込み（吹き飛んだ敵）
+  flyV: 1.6,             // この速さ（m/秒）より速く横へ飛んでいる敵は「吹き飛び中」
+  slamDmg: 8, slamPts: 200,  // 壁に叩きつける
+  bowlDmg: 6, bowlPts: 150,  // 飛んだ敵がほかの敵を巻き込む
+  glassDmg: 10,              // 飛んだ敵がガラスケースを割る
+  koBlow: 3.2,               // とどめの1発は吹き飛ばす
+  kickBlow: 2.4,             // 上段回し蹴りも吹き飛ばす
+
+  // 特殊な部屋
+  specialRate: .7,       // 脇の部屋が特殊な部屋（保管庫・挑戦・闘技場・休憩室）になる割合
+  pathSpecial: .15,      // 1本道の部屋が挑戦・闘技場になる割合
+  challengeF: 1800,      // 挑戦部屋の制限時間（30秒）
+  arenaWaves: 3,         // 闘技場の波の数
+  restHeal: 25,          // 休憩室に入ると回復
+
+  // 敵が増える
+  mixRate: .35,          // 2階から、新しい敵（enemies.js の from）が混ざる割合
+  eliteRate: .12, eliteHp: 1.7, eliteDmg: 1.25, eliteScale: 1.12, // 強敵（金色）。2階から
+
+  // 事件（rooms.js の CASE）
+  cluePts: 1000, clueBoss: .75, // 証拠：1階に1つ（ガラスケースの中）。ボスの前に拾うとボスの体力がこの倍率
+  solvePts: 10000, solveAll: 5000, // 黒幕を倒すと事件解決（証拠を全部集めていれば上乗せ）
+
+  // 階ごとの強化（drops.js の PERKS。階段を下りたときに3つから1つ）
+  perkHp: 20, perkFist: .15, perkKick: .2, perkIron: .15, perkDrain: 1, perkSpd: .15,
+
+  // メリケンサックの特殊効果（drops.js の KNUCKLE_FX）
+  fxRate: [.25, .45, .6, 1], // 段ごとの、特殊効果つきで出る割合
+  bleedF: 120, bleedDps: 3.6, shockStun: 8, heavyPush: 1.6, drainHp: 1.5,
+
   // 全方位技（囲まれたとき）
   allRangeCost: 8, allRangeMinHp: 1,
 

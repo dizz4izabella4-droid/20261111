@@ -24,13 +24,14 @@ DIA.ai = (function () {
       case 'idle': ai.st = 'approach'; break;
       case 'approach': {
         const tok = attackers(w) < (w.np > 1 ? T().coopTokens : T().attackTokens), want = tok ? D.range : 1.8;
+        const rush = D.rush || (D.boss ? 'b_rush' : null), ri = rush ? D.moves.findIndex(m => m[0] === rush) : -1; // 離れた所から突っ込む技
         if (d > want + .1) { inp.r = 1; if (d > 4 && D.boss && (ai.t & 31) === 0) inp.dashF = 1; }
         else if (!tok && d < want - .4) out.away = 1; // 順番待ちはガードせずに下がる（殴れば当たる）
         if (!tok && d < 2.6) out.strafe = e.slot % 2 ? 1 : -1; // 順番待ちは回り込む
         if (d <= D.range + .05 && ai.cool <= 0 && tok && !busy) {
           ai.st = 'attack'; ai.t = 0; ai.k = 0; ai.c = BELT.rndInt(w, D.moves.length);
-          if (D.boss && d > 1.6) { const ci = D.moves.findIndex(m => m[0] === 'b_rush'); if (ci >= 0) ai.c = ci; }
-        } else if (D.boss && tok && ai.cool <= 0 && d > 1.8 && d < 3.6 && R(w) < .02) { ai.st = 'attack'; ai.t = 0; ai.k = 0; ai.c = D.moves.findIndex(m => m[0] === 'b_rush'); }
+          if (ri >= 0 && d > 1.6) ai.c = ri;
+        } else if (ri >= 0 && tok && ai.cool <= 0 && d > 1.8 && d < 3.6 && R(w) < (D.boss ? .02 : .03)) { ai.st = 'attack'; ai.t = 0; ai.k = 0; ai.c = ri; }
         break;
       }
       case 'attack': {
