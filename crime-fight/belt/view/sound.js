@@ -65,5 +65,8 @@ BELT.sound = (function () {
     else if (kind === 'smoke') { nz(t, .9, { type: 'bandpass', f: 1800, f2: 600, q: .6, g: .25, a: .01 }); tn(t, 90, .2, { f2: 50, g: .2 }); }
     else { nz(t, .12, { type: 'lowpass', f: 900 * rnd(.9, 1.1), g: .4 }); tn(t, 140 * (1.3 - size * .3), .12, { f2: 60, g: .2 }); } }
   function gun(pan) { init(); if (!slot(2, .4)) return; const t = AC.currentTime + .005; nz(t, .18, { type: 'lowpass', f: 3000, f2: 300, g: .6, a: .001 }); tn(t, 90, .2, { f2: 40, g: .4 }); }
-  return { init, glass, crack, thud, gun, get voices() { return active.length; } };
+  // 掴まれた：服をつかむ「ガッ」＋危険を知らせる2回の高い音
+  function grab(pan) { init(); if (!slot(3, .4)) return; const t = AC.currentTime + .005; nz(t, .09, { type: 'bandpass', f: 1100, f2: 400, q: .8, g: .5, a: .001 }); tn(t, 110, .16, { f2: 55, g: .35 });
+    for (let i = 0; i < 2; i++) tn(t + .09 + i * .13, 880, .09, { type: 'square', f2: 1180, g: .11, a: .004 }); }
+  return { init, glass, crack, thud, gun, grab, get voices() { return active.length; } };
 })();

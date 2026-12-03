@@ -27,7 +27,7 @@ BELT.world = (function () {
       f.B = p; w.pl.push(p);
     });
     // 敵の入れ物（使い回す。alive が false の間は出ていない）
-    o.pool.forEach((slot, i) => { const e = { id: w.nextId++, team: 1, slot: i, f: slot.f, boss: !!slot.boss, lane: 1, lm: null, scale: 1, big: false, alive: false, gone: true, kind: null, hpMax: 0, ai: null, koT: 0, stopT: 0, fly: null, launches: 0, lastBy: -1, entered: false, grab: null, rec: 0 };
+    o.pool.forEach((slot, i) => { const e = { id: w.nextId++, team: 1, slot: i, f: slot.f, boss: !!slot.boss, lane: 1, lm: null, scale: 1, big: false, alive: false, gone: true, kind: null, hpMax: 0, ai: null, koT: 0, stopT: 0, fly: null, launches: 0, relay: 0, lastBy: -1, entered: false, grab: null, rec: 0 };
       slot.f.B = e; resetFighter(slot.f, -50, 1); w.en.push(e); });
     // 壊せる物・置いてあるアイテム
     St.sections.forEach((s, si) => {
@@ -44,7 +44,7 @@ BELT.world = (function () {
     const H = new BELT.Hash();
     H.n(w.frame).n(w.rng).n(w.hitstop).n(w.rcT).n(w.st.cx).n(w.st.trig).n(w.st.lock ? w.st.lock.x : -1).n(w.st.queue.length).n(w.st.act ? w.st.act.wave : -1).n(w.st.goT).n(w.st.clear).n(w.st.over);
     for (const e of w.pl.concat(w.en)) {
-      const f = e.f; H.n(e.alive).n(e.lane).n(e.lm ? e.lm.t * 10 + e.lm.to : -1).n(e.down).n(e.revive).n(e.koT).n(e.stopT).n(e.launches).n(e.lastBy).n(e.hold ? e.hold.id * 100 + e.hold.dur : -1);
+      const f = e.f; H.n(e.alive).n(e.lane).n(e.lm ? e.lm.t * 10 + e.lm.to : -1).n(e.down).n(e.revive).n(e.koT).n(e.stopT).n(e.launches).n(e.relay || 0).n(e.lastBy).n(e.hold ? e.hold.id * 100 + e.hold.dur : -1);
       if (!e.alive) continue;
       H.n(e.team === 0 ? e.held : e.rec).n(e.team === 0 ? e.mash : e.grab ? e.grab.t * 1000000 + e.grab.age * 1000 + e.grab.presses : -1); if (e.team === 0) H.s(e.chain.join()).n(e.airRefill);
       H.s(f.state); for (const k of FF) H.n(f[k]); for (const k of FB) H.n(f[k]);

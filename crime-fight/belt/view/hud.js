@@ -2,14 +2,26 @@
    1枚の画面ぶんを裏の canvas に1回だけ描き、モニターごとに写す（2P 側は180度回して写す＝対戦台方式） */
 window.BELT = window.BELT || {};
 BELT.hud = (function () {
-  let cv = null, cx = null, off = null, ox = null, rects = [], w = null, msgs = [], dev = false, boxes = false, fps = 60, fpsN = 0, fpsT = 0, dpr = 1;
+  let cv = null, cx = null, off = null, ox = null, rects = [], w = null, msgs = [], card = null, dev = false, boxes = false, fps = 60, fpsN = 0, fpsT = 0, dpr = 1;
   const T = () => BELT.TUNING;
   function init() {
     if (!cv) { cv = document.createElement('canvas'); cv.id = 'beltHud'; cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4'; document.body.appendChild(cv); cx = cv.getContext('2d'); off = document.createElement('canvas'); ox = off.getContext('2d'); }
     cv.style.display = 'block'; msgs = [];
     try { dev = localStorage.getItem('crimeFight.beltDev') === '1'; boxes = localStorage.getItem('crimeFight.beltBox') === '1'; } catch (e) { }
   }
-  function start(world) { w = world; msgs = []; }
+  function start(world) { w = world; msgs = []; card = null; }
+  // 始めに数秒だけ出す遊び方。lines：[見出し, 説明] の並び。ポーズ中は時間が進まない
+  function howto(lines) { card = { lines, t: 0, life: 7 }; }
+  function paintCard(g, W, H, u, dt) {
+    card.t += dt; if (card.t > card.life) { card = null; return; }
+    const a = Math.min(1, (card.life - card.t) / .4, card.t / .15), bw = W * .88, lh = 17 * u, bh = lh * card.lines.length + 8 * u, x = (W - bw) / 2, y = H - bh - 12 * u;
+    g.globalAlpha = a * .78; g.fillStyle = '#0a0806'; g.fillRect(x, y, bw, bh); g.globalAlpha = a;
+    g.textBaseline = 'middle'; g.textAlign = 'left';
+    card.lines.forEach((l, i) => { const cy = y + 4 * u + lh * (i + .5);
+      g.font = 'bold ' + Math.round(8 * u) + 'px system-ui,sans-serif'; g.fillStyle = '#ffd400'; g.fillText(l[0], x + 8 * u, cy, bw * .22);
+      g.font = Math.round(8 * u) + 'px system-ui,sans-serif'; g.fillStyle = '#fff'; g.fillText(l[1], x + bw * .27, cy, bw * .71); });
+    g.globalAlpha = 1; g.textBaseline = 'top';
+  }
   function stop() { if (cv) cv.style.display = 'none'; w = null; }
   // モニターの位置（CSS px）。rot：180度回して写す
   function layout(list) { rects = list; dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr); const r = list[0]; off.width = Math.round(r.w * dpr); off.height = Math.round(r.h * dpr); }
@@ -23,6 +35,7 @@ BELT.hud = (function () {
       case 'go': break; // GO→ は状態（goT）から描く
       case 'toss': say(e.cross ? 'ライン越しTOSS！' : 'TOSS！', { col: '#5ad8ff', y: .55, life: .9 }); break;
       case 'grabEnd': say(e.how === 'help' ? '助けた！' : '振りほどいた！', { col: '#7f7', y: .5, life: .9 }); break;
+      case 'relay': msgs = msgs.filter(m => !m.relay); say('リレー ×' + e.n + '　+' + e.pts + (e.heal ? '　体力回復' : ''), { col: e.heal ? '#7fffb0' : '#5ad8ff', y: .46, life: 1, size: .8, relay: true }); break;
       case 'revive': say('復活！', { col: '#7f7', y: .5 }); break;
       case 'down': say('仲間を起こせ：近くでしゃがむ', { col: '#fc6', y: .62, life: 2.4, size: .7 }); break;
       case 'clear': say('STAGE CLEAR', { size: 1.6, col: '#ffd400', life: 99 }); break;
@@ -67,6 +80,7 @@ BELT.hud = (function () {
     if (w.st.goT > 0 && (w.st.goT >> 4) & 1) { font(20, true); text('GO →', W - 10 * u, H * .42, '#ffd400', 'right'); }
     // 案内
     for (let i = msgs.length - 1; i >= 0; i--) { const m = msgs[i]; m.t += dt; if (m.t > m.life) { msgs.splice(i, 1); continue; } const a = Math.min(1, (m.life - m.t) / .25, m.t / .08); g.globalAlpha = a; font(14 * m.size, true); text(m.text, W / 2, H * m.y, m.col, 'center'); g.globalAlpha = 1; }
+    if (card) paintCard(g, W, H, u, dt);
     // 判定の箱
     if (boxes) drawBoxes(g, W, H, u);
     // フレーム表示（1P の技：発生・持続・硬直）
@@ -97,5 +111,5 @@ BELT.hud = (function () {
     for (const r of rects) { const x = r.x * dpr, y = r.y * dpr, ww = r.w * dpr, hh = r.h * dpr;
       if (r.rot) { cx.setTransform(-1, 0, 0, -1, x + ww, y + hh); cx.drawImage(off, 0, 0, ww, hh); cx.setTransform(1, 0, 0, 1, 0, 0); } else cx.drawImage(off, x, y, ww, hh); }
   }
-  return { init, start, stop, layout, draw, onEvent, say, toggleDev, toggleBoxes, get dev() { return dev; }, get boxes() { return boxes; }, get fps() { return fps; } };
+  return { init, start, stop, layout, draw, onEvent, say, howto, get card() { return card; }, toggleDev, toggleBoxes, get dev() { return dev; }, get boxes() { return boxes; }, get fps() { return fps; } };
 })();

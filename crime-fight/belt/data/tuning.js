@@ -29,6 +29,7 @@ BELT.TUNING = {
   coopProration: .02,    // 2人でお手玉するとき、1発ごとに追加で下がる補正
   coopProrationMin: .5,
   launchCap: 8,          // 浮かせがこの回数を超えると、浮かせが弱くなる（G の補正を共有コンボにも）
+  relay: { pts: 200, heal: 2, maxN: 8 }, // 2人で交互に浮いた敵を叩く「リレー」：点は pts×回数、2回目から2人の体力が heal 回復（maxN 回まで）
   tossVy: 7.2,           // トスの打ち上げ
   tossVxMax: 3.2,
   reviveR: .9, reviveF: 90, reviveHp: 30, // 倒れた相方の近くでしゃがみ続けると復活

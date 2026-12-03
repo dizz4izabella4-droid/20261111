@@ -42,7 +42,15 @@
   }
   function begin(sd) {
     seed = sd >>> 0; w = newWorld(seed, false); acc = 0; paused = false; ending = false; menu.classList.remove('on');
-    BELT.sim.enter(w); BELT.view.start(w, C); BELT.hud.start(w);
+    BELT.sim.enter(w); BELT.view.start(w, C); BELT.hud.start(w); BELT.hud.howto(howtoLines());
+  }
+  function howtoLines() {
+    const t = coarse();
+    return [
+      ['浮かせる', (t ? '↓を押しながら HS' : 'S＋I（下＋HS）') + ' → 当たったら ↑ で追いかける'],
+      ['掴まれたら', 'ボタンを連打して耐える'],
+      np === 2 ? ['協力', '掴んだ敵は相方が殴る。浮いた敵を交互に叩くと得点と回復'] : ['つなぐ', '当てたら別のボタンへ。浮いた敵は何度も叩ける'],
+    ];
   }
   async function start(o) {
     if (loading) return; loading = true;
@@ -59,11 +67,22 @@
   function disposeCast() { if (!cast) return; for (const f of cast.pl.concat(cast.pool.map(p => p.f))) f.dispose(); cast = null; }
   function stop() {
     if (!CF_BELT.active) return;
-    BELT.sim.leave(); BELT.view.stop(); BELT.hud.stop(); BELT.controls.stop(); disposeCast();
+    disarm(); BELT.sim.leave(); BELT.view.stop(); BELT.hud.stop(); BELT.controls.stop(); disposeCast();
     menu.classList.remove('on'); document.body.classList.remove('belt', 'belt2'); C.setMode(prevMode);
     C.PIX.rot = false; CF_BELT.active = false; w = null; C.setGame('title'); C.resizeMain();
   }
-  function back() { stop(); C.title(); }
+  function quit() { stop(); C.title(); }
+  // 画面の戻るボタン：遊んでいる途中の押し間違いを防ぐため、2.5 秒以内にもう一度押すと戻る
+  let armed = 0;
+  function disarm() {
+    if (!armed) return; clearTimeout(armed); armed = 0;
+    const b = document.getElementById('backBtn'); b.textContent = '‹ 戻る'; b.style.background = b.style.color = b.style.opacity = '';
+  }
+  function back() {
+    if (armed) { disarm(); quit(); return; }
+    const b = document.getElementById('backBtn'); b.textContent = 'もう一度で戻る'; b.style.background = '#c8261e'; b.style.color = '#fff'; b.style.opacity = '1';
+    armed = setTimeout(disarm, 2500);
+  }
 
   /* ---------- 毎フレーム ---------- */
   function frame(dt) {
@@ -110,7 +129,7 @@
     paused = true;
     showMenu('<h3>ポーズ</h3><div class="row"><button data-a="go">続ける</button><button data-a="re">最初から</button><button data-a="box">判定の箱 ' + (BELT.hud.boxes ? 'ON' : 'OFF') + '</button><button data-a="dev">開発表示 ' + (BELT.hud.dev ? 'ON' : 'OFF') + '</button><button data-a="ti">タイトルへ</button></div>' +
       '<small>浮いた敵に当てたら↑でジャンプして追撃。掴まれたらボタン連打（2人なら相方が掴んだ敵を殴る）<br>キー：移動 矢印/WASD　P＝J K＝K S＝L HS＝I D＝O 必殺＝P RC＝Space 奥へ＝Q 手前へ＝E 全方位＝U　（F3 開発表示・F4 判定の箱）</small>',
-      { go: pause, re: () => begin(Date.now() & 0x7fffffff), ti: back, box: () => { BELT.hud.toggleBoxes(); paused = false; pause(); }, dev: () => { BELT.hud.toggleDev(); paused = false; pause(); } });
+      { go: pause, re: () => begin(Date.now() & 0x7fffffff), ti: quit, box: () => { BELT.hud.toggleBoxes(); paused = false; pause(); }, dev: () => { BELT.hud.toggleDev(); paused = false; pause(); } });
   }
   function result(note) {
     const s = w.score, clear = w.st.clear;
@@ -118,7 +137,7 @@
       '<tr><td>倒した敵</td><td>' + s.kills + '</td></tr><tr><td>最大コンボ</td><td>' + s.maxCombo + '</td></tr><tr><td>割ったガラス</td><td>' + s.glass + '</td></tr>' +
       '<tr><td>時間</td><td>' + fmtT(s.frames) + '</td></tr><tr><td>得点</td><td>' + s.pts + '</td></tr></table>' + (note ? '<small>' + note + '</small>' : '') +
       '<div class="row"><button data-a="re">もう一度</button><button data-a="vf">同じ入力で再生して確かめる</button><button data-a="ti">タイトルへ</button></div>',
-      { re: () => begin(Date.now() & 0x7fffffff), ti: back, vf: () => { const r = verify(); result(r.ok ? '再生の結果が一致しました（' + r.n + ' 回の比べ合わせ）' : '一致しませんでした：' + r.at + ' 回目（' + r.frame + 'F）'); } });
+      { re: () => begin(Date.now() & 0x7fffffff), ti: quit, vf: () => { const r = verify(); result(r.ok ? '再生の結果が一致しました（' + r.n + ' 回の比べ合わせ）' : '一致しませんでした：' + r.at + ' 回目（' + r.frame + 'F）'); } });
   }
   /* ---------- 同じ種・同じ入力で最初から進め直し、途中の状態のハッシュが全部同じか確かめる ---------- */
   function verify() {

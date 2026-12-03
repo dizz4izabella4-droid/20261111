@@ -1,6 +1,6 @@
 # 事件現場ファイト（crime-fight）— 設計書・引き継ぎメモ
 
-最終更新：2026-12-01（**休戦中**：利用者の判断で開発を一時休止。サイトの一覧に「休戦中」。再開するときは DESIGN.md と下の記録から）
+最終更新：2026-12-03（**開発再開**：サイトの一覧に「熱意を持って開発中」。いま進めているのはベルトスクロール。下の「ベルトスクロール」の章と belt/DESIGN.md から）
 
 ## これは何か
 
@@ -152,7 +152,9 @@
 - 空中コンボの強化と敵の掴み（DESIGN 13章）：数値は `belt/data/tuning.js` の `juggle`・`grab`、`grabRate` は `enemies.js`。
 - **壊れやすい点**：`sim.js` の `postJuggle` は `fighter.js` の重力の式（G：15×(1+0.05×ヒット数)）との差を足し戻している。`comboAssist` は G の通常技の `lvl`・`jc`・`self` を前提にしている。格闘側の式や技表を変えたら、ここも見直す。
 - `belt/data/tuning.js` はダンジョンも読み込む。変えたら `diablo/tests/check.js` も走らせる。
-- 確認：`python3 crime-fight/belt/tests/check.py`（掴み・空中コンボ・再生の一致）。
+- 遊びやすさ（DESIGN 14章）：始めの案内カード、戻るの二度押し（`main.js` の `back`。メニューの「タイトルへ」は `quit`）、2人のリレー（`tuning.js` の `relay`）、掴みの音と振動。
+- 確認：`python3 crime-fight/belt/tests/check.py`（掴み・空中コンボ・リレー・案内・戻る・再生の一致）。
+- 次の候補（利用者の判断で後回し）：ステージ2・新しい敵。
 
 ## ダンジョン（2026-12-03・`diablo/`、斜め見下ろし・1人／2人協力は上下分割。DESIGN 7章）
 

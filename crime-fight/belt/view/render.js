@@ -118,6 +118,8 @@ BELT.view = (function () {
     if (shake > .002) { C.cam.position.x += (Math.random() - .5) * shake; C.cam.position.y += (Math.random() - .5) * shake; shake *= .85; } else shake = 0;
   }
   const pan = x => Math.max(-1, Math.min(1, (x - w.st.cx) / T().screenHalf)) * .7;
+  // 振動（対応している端末だけ。iPhone の Safari は未対応）
+  const buzz = v => { try { if (navigator.vibrate) navigator.vibrate(v); } catch (err) { } };
   function onEvent(e) {
     switch (e.t) {
       case 'sfx': C.sfx(e.k); break;
@@ -139,6 +141,8 @@ BELT.view = (function () {
       case 'allRange': BELT.shards.spark(e.x, 1, e.z, true, 0x5ad8ff); C.sfx('rc'); shake = Math.max(shake, .08); break;
       case 'ko': C.sfx('heavy'); break;
       case 'pick': C.sfx('land'); break;
+      case 'grab': { const p = w.pl[e.pi]; BELT.sound.grab(p ? pan(p.f.x) : 0); buzz([70, 40, 110]); break; }
+      case 'grabEnd': buzz(30); break;
       case 'spawn': { const en = w.en.find(x => x.id === e.id); if (en) recolor(en.f, BELT.ENEMIES[e.kind].color); break; }
     }
     BELT.hud.onEvent(e);

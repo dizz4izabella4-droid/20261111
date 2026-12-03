@@ -132,7 +132,7 @@ BELT.sim = (function () {
     const t = T(), x = w.st.cx + from * (t.screenHalf + 1.0 + R(w) * .8);
     const counts = [0, 1, 2].map(l => w.en.filter(o => o.alive && o.lane === l).length), min = Math.min(...counts), lanes = [0, 1, 2].filter(l => counts[l] === min);
     BELT.world.resetFighter(e.f, x, -from);
-    e.kind = kind; e.alive = true; e.gone = false; e.lane = lanes[BELT.rndInt(w, lanes.length)]; e.lm = null; e.koT = 0; e.stopT = 0; e.fly = null; e.launches = 0; e.lastBy = -1; e.entered = false; e.grab = null; e.rec = 0;
+    e.kind = kind; e.alive = true; e.gone = false; e.lane = lanes[BELT.rndInt(w, lanes.length)]; e.lm = null; e.koT = 0; e.stopT = 0; e.fly = null; e.launches = 0; e.relay = 0; e.lastBy = -1; e.entered = false; e.grab = null; e.rec = 0;
     e.scale = D.scale || 1; e.big = !!D.big; e.hpMax = Math.round(D.hp * (kind === 'boss' ? 1 : t.juggle.hpMul) * (w.np === 2 ? t.coopHp : 1)); e.f.hp = e.hpMax;
     e.f.ST = Object.assign({}, C().STYLES[D.style] || C().STYLES.red); e.f.ST.spd *= D.speed;
     e.ai = { st: 'enter', t: 0, cool: 0, k: 0, laneT: 0, guard: false, hurlT: 0, plan: null, tgt: -1 };
@@ -330,7 +330,7 @@ BELT.sim = (function () {
     const t = T(), D = d.f, inCombo = D.state === 'hit' || D.state === 'down' || (D.air && D.state !== 'jump');
     let hh = h;
     if (d.team === 1) {
-      if (!inCombo) { d.launches = 0; d.hitters = 0; }
+      if (!inCombo) { d.launches = 0; d.hitters = 0; d.relay = 0; }
       if (h.launch && ++d.launches > t.launchCap) hh = Object.assign({}, hh, { launch: false }); // 浮かせ回数の補正
       d.hitters = (d.hitters || 0) | (1 << (a.pi || 0));
       if (w.np === 2 && inCombo && d.hitters === 3) hh = Object.assign({}, hh, { dmg: hh.dmg * Math.max(t.coopProrationMin, 1 - t.coopProration * D.combo) }); // 2人でお手玉するときの補正
@@ -367,10 +367,19 @@ BELT.sim = (function () {
     if (d.team === 1) {
       if (h.toss) toss(w, a, d);
       if (d.lastBy >= 0 && d.lastBy !== a.pi && D.combo > 1) { w.coop.tossT = 50; ev({ t: 'toss', id: d.id }); }
+      if (w.np === 2 && inCombo && D.air && d.lastBy >= 0 && d.lastBy !== a.pi) relay(w, d);
       d.lastBy = a.pi; w.coop.combo = D.combo; w.coop.ent = d.id; w.coop.by = a.pi;
       if (D.combo > w.score.maxCombo) w.score.maxCombo = D.combo;
     }
     return r;
+  }
+  // リレー：浮いた敵を2人が交互に叩くごほうび（点と、2人の体力の回復）。1つのコンボで maxN 回まで
+  function relay(w, d) {
+    const R2 = T().relay, n = ++d.relay; if (n > R2.maxN) return;
+    w.score.pts += R2.pts * n;
+    let heal = 0;
+    if (n >= 2) for (const p of w.pl) if (p.alive && !p.down && p.f.hp > 0 && p.f.hp < 100) { const v = Math.min(R2.heal, 100 - p.f.hp); p.f.hp += v; heal = Math.max(heal, v); }
+    ev({ t: 'relay', n, pts: R2.pts * n, heal });
   }
   // トス：浮いた敵を相方の方へ打ち上げる。相方が別のラインならライン越し
   function toss(w, a, d) {

@@ -1,4 +1,4 @@
-# ベルトスクロール（crime-fight/belt/）の確認：敵の掴み・空中コンボ・自動で遊んだ結果の再生が一致するか・ページのエラー
+# ベルトスクロール（crime-fight/belt/）の確認：敵の掴み・空中コンボ・リレー・遊び方の案内・戻るの二度押し・掴みの音と振動・自動で遊んだ結果の再生が一致するか・ページのエラー
 # リポジトリ直下で：THREE_DIR=.../node_modules/three/ python3 crime-fight/belt/tests/check.py
 # サーバーは立てず、Playwright がリポジトリのファイルをそのまま返す（CDN に出られない環境用）
 import mimetypes, os, sys
@@ -47,6 +47,36 @@ JS3 = r"""() => {
   { const s = setup(); step(s, B.S); until(s, () => s.p.f.atk && s.p.f.atk.hitConfirm, () => 0); until(s, () => false, () => 0, 3); step(s, B.P); const back = until(s, () => name(s) === '5P', () => 0, 25); ok('S（強）から P（弱）へ戻ってつながる', back, name(s)); until(s, () => s.p.f.atk && s.p.f.atk.hitConfirm, () => 0); step(s, B.S); until(s, () => name(s) === '5S' && s.p.f.atk.hitConfirm, () => 0); step(s, B.P); const a0 = s.p.f.atk; const again = until(s, () => s.p.f.atk && s.p.f.atk !== a0 && name(s) === '5P', () => 0, 12); ok('使った弱い技へは2回戻れない（無限にならない）', !again, name(s)); }
   { const s = setup(); s.e.f.state = 'down'; s.e.f.air = true; s.e.f.y = .6; s.e.f.vy = 2; s.e.f.stun = 30; step(s, B.P); const h = until(s, () => s.e.f.state === 'hit', () => 0, 20); ok('吹き飛んで浮いている敵に追い打ちできる', h, s.e.f.state); }
   return out; }"""
+JS4 = r"""() => {
+  const out = [], ok = (n, c, i) => out.push((c ? 'PASS ' : 'FAIL ') + n + (i === undefined ? '' : '  ' + JSON.stringify(i)));
+  CF_BELT.restart(1); const w = CF_BELT.world; w.quiet = false; ok('始めに遊び方の案内が出る', !!BELT.hud.card && BELT.hud.card.lines.length === 3);
+  BELT.sim.spawn(w, 'thug', 1); const e = w.en.find(x => x.alive), [p, q] = w.pl; w.st.trig = 99; e.entered = true; e.f.hp = e.hpMax = 999;
+  q.lane = p.lane = e.lane; p.f.hp = q.f.hp = 50;
+  const pts0 = w.score.pts; let relays = [];
+  // 敵を浮かせた状態に保ち、2人が交互に当てる
+  const hit = (a) => { e.ai.st = 'retreat'; e.ai.t = -9999; e.f.state = 'hit'; e.f.air = true; e.f.y = .9; e.f.vy = 0; e.f.vx = 0; e.f.stun = 40; e.f.inv = 0; e.f.x = a.f.x + .45; e.lane = a.lane;
+    a.f.facing = 1; a.f.state = 'idle'; a.f.atk = null; a.chain = []; w.hitstop = 0;
+    BELT.sim.step(w, [0, 0]); for (let i = 0; i < 20; i++) { w.ev.length = 0; const P = i === 0 ? BELT.BIT.P : 0; BELT.sim.step(w, a === p ? [P, 0] : [0, P]); for (const v of w.ev) if (v.t === 'relay') relays.push(v); e.f.y = .9; e.f.vy = 0; if (a.f.atk && a.f.atk.contact) break; } };
+  const nrun = k => { for (let i = 0; i < k; i++) { const a = i % 2 ? q : p; a.f.x = w.st.cx; (a === p ? q : p).f.x = w.st.cx - 2; hit(a); } };
+  nrun(4);
+  ok('交互に当てるとリレーになる', relays.length >= 2 && relays[0].n === 1, relays.map(v => [v.n, v.pts, v.heal]));
+  ok('リレーで得点と2人の体力回復', w.score.pts - pts0 >= 600 && p.f.hp > 50 && q.f.hp > 50, { pts: w.score.pts - pts0, hp: [p.f.hp, q.f.hp] });
+  return out; }"""
+JS5 = r"""() => {
+  const out = [], ok = (n, c, i) => out.push((c ? 'PASS ' : 'FAIL ') + n + (i === undefined ? '' : '  ' + JSON.stringify(i)));
+  CF_BELT.restart(1); const w = CF_BELT.world; w.quiet = false; let snd = 0, vib = [];
+  const g0 = BELT.sound.grab; BELT.sound.grab = x => { snd++; g0(x); }; Object.defineProperty(navigator, 'vibrate', { configurable: true, value: v => (vib.push(v), true) });
+  w.ev.push({ t: 'grab', pi: 0 }); BELT.view.frame(0); BELT.sound.grab = g0;
+  ok('掴まれると専用の音と振動', snd === 1 && vib.length === 1, { snd, vib });
+  const btn = document.getElementById('backBtn');
+  btn.click(); ok('戻る：1回目は戻らない', CF_BELT.active && btn.textContent === 'もう一度で戻る', btn.textContent);
+  return out; }"""
+JS6 = r"""async () => {
+  const out = [], ok = (n, c, i) => out.push((c ? 'PASS ' : 'FAIL ') + n + (i === undefined ? '' : '  ' + JSON.stringify(i)));
+  const btn = document.getElementById('backBtn');
+  await new Promise(r => setTimeout(r, 2900)); ok('戻る：時間がたつと元に戻る', CF_BELT.active && btn.textContent === '‹ 戻る', btn.textContent);
+  btn.click(); btn.click(); ok('戻る：続けて2回でタイトルへ', !CF_BELT.active && btn.textContent === '‹ 戻る' && !btn.style.background, document.body.className);
+  return out; }"""
 REPLAY = """() => { CF_BELT.restart(2); const w = CF_BELT.world; CF_BELT.bot(true);
   for (let i = 0; i < 3600 && !w.st.clear && !w.st.over; i++) BELT.sim.step(w, BELT.controls.sample(w));
   CF_BELT.bot(false); return [(CF_BELT.verify().ok ? 'PASS ' : 'FAIL ') + '同じ入力で再生して一致']; }"""
@@ -62,7 +92,7 @@ def serve(route):
 results, errors = [], []
 with sync_playwright() as p:
     browser = p.chromium.launch(args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
-    for players, scripts in ((1, [JS, JS3, REPLAY]), (2, [JS2, REPLAY])):
+    for players, scripts in ((1, [JS, JS3, REPLAY, JS5, JS6]), (2, [JS2, JS4, REPLAY])):
         ctx = browser.new_context(viewport={'width': 390, 'height': 780})
         for pattern in ('**/three.min.js', '**/GLTFLoader.js', 'http://localhost:8765/**'): ctx.route(pattern, serve)
         page = ctx.new_page(); page.on('pageerror', lambda e: errors.append(str(e)))
