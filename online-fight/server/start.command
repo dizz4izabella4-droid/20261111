@@ -32,7 +32,22 @@ if [ -n "$TS" ]; then
 else
   echo "※ Tailscale が見つかりません。同じWi-Fiの中だけで試すか、Tailscale を入れてください。"
 fi
-caffeinate -i "$NODE" server.js
+echo ""
+echo "★ このウィンドウは閉じないでください（閉じるとサーバーが止まります。じゃまなら最小化）"
+echo "★ 止めるときは、管理画面の「サーバーを止める」"
+echo ""
+# 管理画面は最初の1回だけ自動で開く。キャラが1人もいなければ見本を2人登録する
+# 思わぬ失敗で止まったら、3秒後に起動し直す（「サーバーを止める」と Ctrl+C では起動し直さない）
+trap 'STOP=1' INT
+FIRST=1; STOP=0
+while true; do
+  OF_SEED_SAMPLES=1 OF_OPEN_ADMIN=$FIRST caffeinate -i "$NODE" server.js
+  CODE=$?
+  FIRST=0
+  if [ "$STOP" = "1" ] || [ "$CODE" = "0" ] || [ "$CODE" = "130" ]; then break; fi
+  echo "サーバーが止まりました（理由は server-data/logs に記録）。3秒後に起動し直します…"
+  sleep 3
+done
 if [ -n "$TS" ]; then
   echo "Funnel を止めます"
   "$TS" funnel --https=443 off || true

@@ -560,16 +560,22 @@ function findTailscaleName(cb) {
 }
 
 if (require.main === module) {
+  // 思わぬ失敗で止まったら、理由をログに残してから終わる（start.command が起動し直す）
+  const crash = (kind) => (e) => { try { fs.appendFileSync(path.join(DATA, 'logs', new Date().toISOString().slice(0, 10) + '.jsonl'), JSON.stringify({ t: new Date().toISOString(), type: 'crash', msg: kind + ' ' + String(e && e.stack || e).slice(0, 800) }) + '\n'); } catch (x) {} console.error('サーバーが止まりました：', e); process.exit(1); };
+  process.on('uncaughtException', crash('uncaught'));
+  process.on('unhandledRejection', crash('rejection'));
+  server.on('error', (e) => { if (e.code === 'EADDRINUSE') { console.error(`ポート ${config.port} はもう使われています（サーバーがすでに動いているかもしれません）。管理画面を開きます。`); if (process.platform === 'darwin') execFile('open', [`http://localhost:${config.port}/admin`], () => {}); process.exit(0); } else crash('listen')(e); });
   server.listen(config.port, config.host, () => {
     const local = `http://localhost:${config.port}/admin#token=${config.adminToken}`;
     console.log('\n=== オンライン対戦サーバー ===');
     console.log('管理画面（このMacのブラウザで開く）：\n  ' + local);
     log('server-start', { msg: `${config.host}:${config.port}${LAN ? ' LAN ' + lanUrl : ''}` });
     if (process.env.OF_SEED_SAMPLES === '1') seedSamples();
+    // 起動したら管理画面を自動で開く（start.command の初回だけ）
+    if (process.platform === 'darwin' && process.env.OF_OPEN_ADMIN === '1') execFile('open', [local], () => {});
     if (HOME) console.log(lanUrl ? `家の Wi-Fi のスマホ向けの招待URLの頭：${lanUrl}（外の人は Tailscale の https）` : '※ 家の Wi-Fi 用の LAN アドレスが見つかりません（外向きの招待URLだけ使えます）');
     if (LAN) {
       console.log(lanUrl ? `同じWi-Fiのスマホ向けの招待URLの頭：${lanUrl}` : '※ LAN のアドレスが見つかりません。Wi-Fi につながっているか確かめてください。');
-      if (process.platform === 'darwin' && process.env.OF_OPEN_ADMIN === '1') execFile('open', [local], () => {});
     } else if (!config.publicUrl && !process.env.OF_NO_TS) {
       findTailscaleName((n) => {
         if (n) { config.publicUrl = 'https://' + n; console.log('招待URLの頭：' + config.publicUrl + '（Tailscale から自動）'); }
