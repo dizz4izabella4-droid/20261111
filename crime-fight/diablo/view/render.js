@@ -50,10 +50,22 @@ DIA.view = (function () {
     if (it.kind === 'clue') { const g = new THREE.Group(), f = new THREE.Mesh(new THREE.BoxGeometry(.34, .04, .44), LMB(0xf2e6c4)); g.add(f); const s = new THREE.Mesh(new THREE.BoxGeometry(.2, .05, .06), LMB(0xc03040)); s.position.set(0, .01, -.12); g.add(s);
       const ring = new THREE.Mesh(new THREE.RingGeometry(.34, .42, 20), BSC(0xff6ad5, { transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = -.2; g.add(ring); return g; }
     if (it.kind === 'heal') { const H = DIA.HEALS[it.heal]; const o = new THREE.Mesh(it.heal === 'donut' ? new THREE.TorusGeometry(.13, .06, 6, 12) : new THREE.BoxGeometry(.34, .22, .26), LMB(H.color)); if (it.heal === 'donut') o.rotation.x = Math.PI / 2; return o; }
+    if (it.kind === 'gear' && it.slot !== 'fist') { // 靴・上着・お守り。床の輪とレアの光の柱はレア度の色
+      const g = new THREE.Group(), col = DIA.RARITY[it.rar].hex;
+      if (it.slot === 'shoes') for (const x of [-.09, .09]) { const s = new THREE.Mesh(new THREE.BoxGeometry(.12, .1, .26), LMB(0x5a4030)); s.position.x = x; g.add(s); }
+      if (it.slot === 'coat') { const c = new THREE.Mesh(new THREE.BoxGeometry(.4, .06, .34), LMB(0x34404a)); g.add(c); }
+      if (it.slot === 'charm') { const c = new THREE.Mesh(new THREE.BoxGeometry(.12, .18, .03), LMB(0xc03030)); g.add(c); const r = new THREE.Mesh(new THREE.TorusGeometry(.05, .012, 5, 10), LMB(0xd8b040)); r.position.y = .12; g.add(r); }
+      return lootDeco(g, it, col); }
     const K = DIA.KNUCKLES[it.tier], g = new THREE.Group();
     for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(.05, .022, 5, 10), LMB(K.color)); r.position.x = (i - 1.5) * .1; g.add(r); }
     const bar = new THREE.Mesh(new THREE.BoxGeometry(.42, .05, .05), LMB(K.color)); bar.position.y = -.07; g.add(bar);
+    if (it.kind === 'gear') return lootDeco(g, it, DIA.RARITY[it.rar].hex);
     const ring = new THREE.Mesh(new THREE.RingGeometry(.32, .38, 20), BSC(it.fx ? DIA.KNUCKLE_FX[it.fx].color : K.rare ? 0xff6ad5 : 0xffd400, { transparent: true, opacity: .6, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = -.2; g.add(ring);
+    return g;
+  }
+  function lootDeco(g, it, col) {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(.3, .38, 20), BSC(col, { transparent: true, opacity: .7, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = -.2; g.add(ring);
+    if (it.rar >= 2) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.4, 6, 1, true), BSC(col, { transparent: true, opacity: it.rar === 3 ? .55 : .35, depthWrite: false })); b.position.y = 1; g.add(b); } // レア・伝説は光の柱
     return g;
   }
   function propMesh(p) { const g = new THREE.Group();
@@ -96,7 +108,7 @@ DIA.view = (function () {
     // 拾う物
     const seen = new Set(), now = performance.now() / 1000;
     for (const it of w.items) { seen.add(it.id); let o = itemM.get(it.id); if (!o) { o = itemMesh(it); root.add(o); itemM.set(it.id, o); }
-      o.position.set(it.px, .22 + Math.abs(Math.sin(now * 2 + it.id)) * .06, it.pz); if (it.kind === 'knuckles') o.rotation.y = now * 1.5; }
+      o.position.set(it.px, .22 + Math.abs(Math.sin(now * 2 + it.id)) * .06, it.pz); if (it.kind === 'knuckles' || it.kind === 'gear') o.rotation.y = now * 1.5; }
     for (const [id, o] of itemM) if (!seen.has(id)) { root.remove(o); itemM.delete(id); }
     for (const p of w.props) { let o = propM.get(p.id); if (!o && !p.broken) { o = propMesh(p); o.position.set(p.px, 0, p.pz); root.add(o); propM.set(p.id, o); } if (o && p.broken) { root.remove(o); propM.delete(p.id); } }
     cutaway();
