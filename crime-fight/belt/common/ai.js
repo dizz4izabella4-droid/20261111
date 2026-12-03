@@ -31,7 +31,7 @@ BELT.ai = (function () {
       case 'approach': {
         if (D.ai === 'thrower') {
           const corner = dir > 0 ? f.x < BELT.sim.arena(w)[0] + .2 : f.x > BELT.sim.arena(w)[1] - .2; // 下がれない（画面の端）
-          if (same && adx < 1.0 && (corner || ai.t > 90) && ai.cool <= 0 && attackers(w) < T().attackTokens) { ai.st = 'attack'; ai.k = 0; ai.t = 0; ai.plan = 'jab'; break; } // 詰められたら殴って離れる
+          if (same && adx < 1.0 && (corner || ai.t > 90) && ai.cool <= 0 && attackers(w) < T().attackTokens) { ai.st = 'attack'; ai.k = 0; ai.t = 0; ai.plan = 'jab'; break; } // 詰められたら大振りで追い払って離れる
           if (adx < D.keep[0]) inp[bk] = 1; else if (adx > D.keep[1]) inp[fw] = 1;
           if (same && adx >= D.keep[0] - .4 && adx <= D.range && ai.cool <= 0 && attackers(w) < T().attackTokens) { ai.st = 'attack'; ai.k = 0; ai.t = 0; ai.plan = null; }
           break;
@@ -46,7 +46,7 @@ BELT.ai = (function () {
       }
       case 'attack': {
         if (ai.t === 1) {
-          if (ai.plan === 'jab') inp.move = MV.e_jab;
+          if (ai.plan === 'jab') inp.move = MV.e_swing;
           else if (D.ai === 'thrower') inp.move = MV[D.moves[0]];
           else if (ai.plan === 'rush') inp.move = MV.b_rush;
           else if (ai.plan === 'hurl') { inp.move = MV[D.hurl]; ai.hurlT = 240; }
