@@ -1,0 +1,80 @@
+{
+  "id": "e04-window",
+  "title": "窓、開けてもいいですか",
+  "titleEn": "Can I open the window?",
+  "place": "英語の授業の前",
+  "scene": {
+    "ja": "暑い教室。ALTのブラウン先生が授業の準備をしている。",
+    "art": "classroomWindow",
+    "objects": { "window": "窓", "door": "ドア", "brown": "ブラウン先生", "you": "あなた" }
+  },
+  "canDoToday": "自分がしていいか（Can I）と、相手に頼む（Can you）を聞き分けた",
+  "focus": { "new": ["can_request"], "known": [], "set": ["go_ahead"], "review": ["can_permission"] },
+  "preHear": [
+    { "en": "Go ahead.", "ja": "どうぞ（やっていいよ）。", "speaker": "brown", "item": "go_ahead" }
+  ],
+  "unlock": { "introduced": ["can_permission"], "minDays": 1, "after": ["e03-recording"] },
+  "lines": [
+    {
+      "id": "l1", "speaker": "you",
+      "en": "It's hot. Can I open the window?", "ja": "暑いですね。窓を開けてもいいですか。",
+      "items": { "review": ["can_permission"] },
+      "marks": [{ "text": "Can I", "item": "can_permission" }],
+      "show": ["window", "you"],
+      "help": {
+        "chunks": ["It's hot.", "Can I", "open the window?"],
+        "words": [{ "en": "hot", "ja": "暑い" }, { "en": "open", "ja": "開ける" }],
+        "note": "Can I ～? 「（私が）～してもいい？」。窓を開けるのは、あなた。"
+      }
+    },
+    {
+      "id": "l2", "speaker": "brown",
+      "en": "Sure. Go ahead.", "ja": "ええ、どうぞ。",
+      "items": { "known": ["sure"], "set": ["go_ahead"] },
+      "marks": [{ "text": "Go ahead.", "item": "go_ahead" }],
+      "help": { "chunks": ["Sure.", "Go ahead."], "note": "Go ahead. は「どうぞ、やって」。許可する返事です。" }
+    },
+    {
+      "id": "l3", "speaker": "brown",
+      "en": "Can you close the door, too?", "ja": "ドアも閉めてくれる？",
+      "items": { "new": ["can_request"] },
+      "marks": [{ "text": "Can you", "item": "can_request" }],
+      "show": ["door"],
+      "help": {
+        "chunks": ["Can you", "close the door,", "too?"],
+        "words": [{ "en": "close", "ja": "閉める" }, { "en": "too", "ja": "～も" }],
+        "note": "Can you ～? は「（あなたが）～してくれる？」と頼む形。ドアを閉めるのは、言われた人（あなた）。",
+        "contrast": {
+          "a": { "en": "Can I open the window?", "ja": "（私が）開けてもいい？", "who": "言った人が動く" },
+          "b": { "en": "Can you close the door?", "ja": "（あなたが）閉めてくれる？", "who": "言われた人が動く" }
+        }
+      }
+    },
+    {
+      "id": "l4", "speaker": "you",
+      "en": "OK.", "ja": "はい。",
+      "show": ["door"],
+      "sfx": "door",
+      "help": { "note": "OK. と引き受けて、ドアを閉めました。" }
+    }
+  ],
+  "interact": {
+    "line": "l1",
+    "prompt": "暑い。自分で窓を開けたい。先生に何と言う？",
+    "options": [
+      { "en": "It's hot. Can I open the window?", "ja": "暑いですね。窓を開けてもいいですか。", "kind": "target", "note": "自分がしていいか聞けました。" },
+      { "en": "It's hot. Can you open the window?", "ja": "暑いですね。窓を開けてくれますか。", "kind": "other",
+        "reply": [{ "speaker": "brown", "en": "Me? OK. ... Can you close the door, then?", "ja": "私が？ いいわよ。…じゃあドアを閉めてくれる？" }],
+        "note": "これは先生に開けてもらう頼み方。通じるけれど、自分で開けたいときは Can I。", "next": "retry" }
+    ]
+  },
+  "check": {
+    "q": "最後の会話で、ドアを閉めるのはだれ？",
+    "audioLine": "l3",
+    "options": ["あなた", "ブラウン先生"],
+    "answer": 0,
+    "item": "can_request",
+    "explain": "Can you ～? は「（あなたが）～してくれる？」。言われた人＝あなたが閉めます。"
+  },
+  "afterChat": null
+}

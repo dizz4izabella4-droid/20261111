@@ -1,0 +1,82 @@
+{
+  "id": "e03-recording",
+  "title": "録音、聞いてもいい？",
+  "titleEn": "Can I listen to it?",
+  "place": "放課後の廊下",
+  "scene": {
+    "ja": "廊下で、別のクラスのソラがスマホを見せてくる。自分のバンドの録音らしい。",
+    "art": "hallway",
+    "objects": { "phone": "ソラのスマホ（録音）", "sora": "ソラ", "you": "あなた" }
+  },
+  "canDoToday": "別の人にも、～していいか聞けた",
+  "focus": { "new": [], "known": ["it_ref", "i_like", "sure"], "set": ["here_you_are"], "review": ["can_permission", "listen_to"] },
+  "preHear": [
+    { "en": "Here you are.", "ja": "はい、どうぞ。（物を渡すとき）", "speaker": "sora", "item": "here_you_are" }
+  ],
+  "unlock": { "introduced": ["can_permission", "listen_to"], "minDays": 1 },
+  "lines": [
+    {
+      "id": "l1", "speaker": "sora",
+      "en": "Look. This is my song.", "ja": "見て。これ、ぼくの曲なんだ。",
+      "show": ["phone"],
+      "help": {
+        "chunks": ["Look.", "This is", "my song."],
+        "words": [{ "en": "Look.", "ja": "見て。" }, { "en": "my song", "ja": "ぼくの曲" }],
+        "note": "ソラは自分で作った（演奏した）曲の録音を見せています。"
+      }
+    },
+    {
+      "id": "l2", "speaker": "you",
+      "en": "Your song? Can I listen to it?", "ja": "君の曲？ 聞いてもいい？",
+      "items": { "review": ["can_permission", "listen_to"], "known": ["it_ref"] },
+      "marks": [{ "text": "Can I", "item": "can_permission" }, { "text": "listen to", "item": "listen_to" }, { "text": "it?", "item": "it_ref" }],
+      "show": ["phone"],
+      "help": {
+        "chunks": ["Your song?", "Can I", "listen to it?"],
+        "note": "ギターの会話で聞いた Can I ～? です。今度は「（私が）聞いてもいい？」。it はソラの曲。",
+        "refer": { "word": "it", "toLine": "l1", "phrase": "my song（ソラの曲）", "object": "phone" },
+        "contrast": {
+          "a": { "en": "Can I play with you?", "ja": "一緒に弾いてもいい？", "who": "ギターの会話" },
+          "b": { "en": "Can I listen to it?", "ja": "それ、聞いてもいい？", "who": "今日の会話" }
+        }
+      }
+    },
+    {
+      "id": "l3", "speaker": "sora",
+      "en": "Sure. Here you are.", "ja": "いいよ。はい、どうぞ。",
+      "items": { "known": ["sure"], "set": ["here_you_are"] },
+      "marks": [{ "text": "Sure.", "item": "sure" }, { "text": "Here you are.", "item": "here_you_are" }],
+      "sfx": "band",
+      "help": {
+        "chunks": ["Sure.", "Here you are."],
+        "note": "Here you are. は物を手渡すときの「はい、どうぞ」。スマホを渡してくれました。"
+      }
+    },
+    {
+      "id": "l4", "speaker": "you",
+      "en": "Wow, I like it!", "ja": "わあ、いいね！",
+      "items": { "known": ["i_like", "it_ref"] },
+      "marks": [{ "text": "it!", "item": "it_ref" }],
+      "help": { "chunks": ["Wow,", "I like it!"], "note": "it はソラの曲。" }
+    }
+  ],
+  "interact": {
+    "line": "l2",
+    "prompt": "ソラの曲を聞いてみたい。なんて言う？",
+    "options": [
+      { "en": "Your song? Can I listen to it?", "ja": "君の曲？ 聞いてもいい？", "kind": "target", "note": "聞いていいか尋ねられました。" },
+      { "en": "Do you play the guitar?", "ja": "ギター弾くの？", "kind": "other",
+        "reply": [{ "speaker": "sora", "en": "No, I don't. I play the drums.", "ja": "ううん。ぼくはドラム。" }],
+        "note": "話は続きました。録音を聞かせてもらうには？", "next": "retry" }
+    ]
+  },
+  "check": {
+    "q": "あなたはソラに何をしましたか？",
+    "audioLine": "l2",
+    "options": ["曲を聞いていいか尋ねた", "一緒に弾こうと誘った"],
+    "answer": 0,
+    "item": "can_permission",
+    "explain": "Can I listen to it? ＝「（私が）それを聞いてもいい？」。誘うときは Let's ～. でした。"
+  },
+  "afterChat": "c_after_e03"
+}

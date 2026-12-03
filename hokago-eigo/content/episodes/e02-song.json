@@ -1,0 +1,76 @@
+{
+  "id": "e02-song",
+  "title": "この曲、聞いて",
+  "titleEn": "Listen to this song.",
+  "place": "休み時間の教室",
+  "scene": {
+    "ja": "休み時間。ミオがスマホで好きな曲を聞かせてくれる。",
+    "art": "classroomSong",
+    "objects": { "phone": "ミオのスマホ（曲が流れる）", "mio": "ミオ", "you": "あなた" }
+  },
+  "canDoToday": "「これ聞いて」と言われて、it で曲の感想を返せた",
+  "focus": { "new": ["listen_to"], "known": ["i_like", "it_ref", "be_happy"], "set": ["me_too", "makes_me_happy"], "review": [] },
+  "preHear": [
+    { "en": "Me too.", "ja": "私も。", "speaker": "mio", "item": "me_too" }
+  ],
+  "unlock": { "after": ["e01-guitar"] },
+  "lines": [
+    {
+      "id": "l1", "speaker": "mio",
+      "en": "Listen to this song.", "ja": "この曲、聞いて。",
+      "items": { "new": ["listen_to"] },
+      "marks": [{ "text": "Listen to", "item": "listen_to" }],
+      "show": ["phone"],
+      "sfx": "song",
+      "help": {
+        "chunks": ["Listen to", "this song."],
+        "note": "listen to ～ は「～を聞く」。to のあとに聞く物が来ます。文の頭に動詞があるので「聞いて」と勧めています。",
+        "words": [{ "en": "this song", "ja": "この曲" }]
+      }
+    },
+    {
+      "id": "l2", "speaker": "you",
+      "en": "I like it.", "ja": "いいね（それ、好き）。",
+      "items": { "known": ["i_like", "it_ref"] },
+      "marks": [{ "text": "it", "item": "it_ref" }],
+      "help": {
+        "chunks": ["I like", "it."],
+        "note": "it は、前の台詞に出た this song（ミオの曲）を指しています。",
+        "refer": { "word": "it", "toLine": "l1", "phrase": "this song", "object": "phone" }
+      }
+    },
+    {
+      "id": "l3", "speaker": "mio",
+      "en": "Me too. This song makes me happy.", "ja": "私も。この曲を聞くと、うれしくなるの。",
+      "items": { "set": ["me_too", "makes_me_happy"] },
+      "marks": [{ "text": "Me too.", "item": "me_too" }, { "text": "makes me happy", "item": "makes_me_happy" }],
+      "help": {
+        "chunks": ["Me too.", "This song", "makes me happy."],
+        "note": "This song makes me happy. は「この曲が、私をうれしくする」→「この曲でうれしくなる」。",
+        "omake": "svoc"
+      }
+    }
+  ],
+  "interact": {
+    "line": "l2",
+    "prompt": "曲を聞いた。気に入ったら？",
+    "options": [
+      { "en": "I like it.", "ja": "いいね（それ、好き）。", "kind": "target", "note": "it で曲のことを言えました。" },
+      { "en": "I don't like it.", "ja": "あんまり好きじゃない。", "kind": "other",
+        "reply": [{ "speaker": "mio", "en": "Oh, OK. I like it!", "ja": "そっか。私は好き！" }],
+        "note": "正直な感想も会話になります。ミオの次の言葉も聞いてみよう。", "next": "retry" }
+    ]
+  },
+  "omake": {
+    "svoc": {
+      "title": "文の形のオマケ：makes me happy",
+      "rows": [
+        { "en": "I'm happy.", "pattern": "SVC", "parts": [["I", "S", "私は"], ["'m", "V", "（である）"], ["happy", "C", "うれしい"]], "note": "I と happy がイコール。「私」がうれしい。" },
+        { "en": "This song makes me happy.", "pattern": "SVOC", "parts": [["This song", "S", "この曲が"], ["makes", "V", "する"], ["me", "O", "私を"], ["happy", "C", "うれしく"]], "note": "me と happy がイコール。「私」がうれしくなる。原因は This song。" },
+        { "en": "She taught me a song.", "pattern": "SVOO", "parts": [["She", "S", "彼女は"], ["taught", "V", "教えた"], ["me", "O", "私に"], ["a song", "O", "曲を"]], "note": "me は教わる相手、a song は教わる物。me = a song ではない。" }
+      ],
+      "link": "me と happy を線で結べるのが SVOC。読めなくても会話はわかります。閉じたら、元の一文の前後を聞き直せます。"
+    }
+  },
+  "afterChat": "c_after_e02"
+}

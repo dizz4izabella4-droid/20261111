@@ -1,0 +1,85 @@
+{
+  "id": "e01-guitar",
+  "title": "放課後、一緒にギターを弾く",
+  "titleEn": "Can I play with you?",
+  "place": "放課後の音楽室",
+  "scene": {
+    "ja": "放課後の音楽室。ミオがギターを弾いている。あなたもギターを持ってきた。",
+    "art": "musicRoom",
+    "objects": { "guitarMio": "ミオのギター", "guitarYou": "あなたのギター", "mio": "ミオ", "you": "あなた" }
+  },
+  "canDoToday": "一緒にやっていいか聞けた",
+  "focus": { "new": ["can_permission"], "known": ["do_you", "yes_i_do"], "set": ["sure", "lets"], "review": [] },
+  "preHear": [
+    { "en": "Sure!", "ja": "いいよ！（気持ちよく引き受ける）", "speaker": "mio", "item": "sure" },
+    { "en": "Let's play together.", "ja": "一緒に弾こう。", "speaker": "mio", "item": "lets" }
+  ],
+  "unlock": {},
+  "lines": [
+    {
+      "id": "l1", "speaker": "you",
+      "en": "Do you play the guitar?", "ja": "ギター弾くの？",
+      "items": { "known": ["do_you"] },
+      "marks": [{ "text": "Do you", "item": "do_you" }],
+      "show": ["guitarMio"],
+      "help": {
+        "chunks": ["Do you", "play the guitar?"],
+        "words": [{ "en": "play", "ja": "（楽器を）弾く" }],
+        "note": "Do you ～? は「～する？」と相手のことを聞く形。前に習った形です。"
+      }
+    },
+    {
+      "id": "l2", "speaker": "mio",
+      "en": "Yes, I do.", "ja": "うん、弾くよ。",
+      "items": { "known": ["yes_i_do"] },
+      "marks": [{ "text": "Yes, I do.", "item": "yes_i_do" }],
+      "help": {
+        "chunks": ["Yes,", "I do."],
+        "note": "I do. の do は「弾く（play the guitar）」の代わり。同じ言葉をくり返さずに答えています。",
+        "refer": { "word": "do", "toLine": "l1", "phrase": "play the guitar" }
+      }
+    },
+    {
+      "id": "l3", "speaker": "you",
+      "en": "Can I play with you?", "ja": "一緒に弾いてもいい？",
+      "items": { "new": ["can_permission"] },
+      "marks": [{ "text": "Can I", "item": "can_permission" }],
+      "show": ["you", "guitarYou"],
+      "help": {
+        "chunks": ["Can I", "play with you?"],
+        "note": "Can I ～? は「（私が）～してもいい？」と許可を求める形。ここでは、自分も一緒に弾いていいか聞いています。",
+        "words": [{ "en": "with you", "ja": "あなたと一緒に" }],
+        "refer": { "word": "you", "object": "mio", "phrase": "ミオ" },
+        "contrast": {
+          "a": { "en": "Can I open the window?", "ja": "（私が）窓を開けてもいい？", "who": "あなた（話している人）が開ける" },
+          "b": { "en": "Can you open the window?", "ja": "（あなたが）窓を開けてくれる？", "who": "相手が開ける" }
+        }
+      }
+    },
+    {
+      "id": "l4", "speaker": "mio",
+      "en": "Sure! Let's play together.", "ja": "いいよ！一緒に弾こう。",
+      "items": { "set": ["sure", "lets"] },
+      "marks": [{ "text": "Sure!", "item": "sure" }, { "text": "Let's", "item": "lets" }],
+      "show": ["guitarMio", "guitarYou"],
+      "sfx": "guitarDuet",
+      "help": {
+        "chunks": ["Sure!", "Let's play together."],
+        "note": "Sure! は「いいよ！」と気持ちよく引き受ける返事。Let's ～. は「～しよう」と誘う形です。",
+        "replies": [{ "en": "Thank you!", "ja": "ありがとう！" }, { "en": "OK!", "ja": "うん！" }]
+      }
+    }
+  ],
+  "interact": {
+    "line": "l3",
+    "prompt": "ミオと一緒に弾きたい。なんて言う？",
+    "options": [
+      { "en": "Can I play with you?", "ja": "一緒に弾いてもいい？", "kind": "target", "flags": ["askedPlay"],
+        "note": "一緒にやっていいか聞けました。" },
+      { "en": "Do you play the piano?", "ja": "ピアノ弾くの？", "kind": "other",
+        "reply": [{ "speaker": "mio", "en": "No, I don't. I play the guitar!", "ja": "ううん、弾かない。ギターを弾くの！" }],
+        "note": "話は通じました。今度は一緒に弾いていいか聞いてみよう。", "next": "retry" }
+    ]
+  },
+  "afterChat": "c_after_e01"
+}
