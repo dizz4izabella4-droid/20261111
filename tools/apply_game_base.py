@@ -14,6 +14,8 @@ START = '<!--IZ-GAME-BASE:START-->'
 END = '<!--IZ-GAME-BASE:END-->'
 # 本体とソース(テンプレート)の両方を列挙する。rules.html のような説明ページは対象外
 TARGETS = [
+    'brainwashing-logic-drill/index.html',
+    'brainwashing-logic-drill/play.html',
     'ano-houseki/index.html',
     'toybox/index.html',
     'typing-pc/index.html',
