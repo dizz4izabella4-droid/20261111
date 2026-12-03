@@ -1,0 +1,91 @@
+/* 見た目の層：画面の文字と図（体力・コンボ・TOSS・GO→・案内・開発表示・判定の箱・フレーム表示）
+   1枚の画面ぶんを裏の canvas に1回だけ描き、モニターごとに写す（2P 側は180度回して写す＝対戦台方式） */
+window.BELT = window.BELT || {};
+BELT.hud = (function () {
+  let cv = null, cx = null, off = null, ox = null, rects = [], w = null, msgs = [], dev = false, boxes = false, fps = 60, fpsN = 0, fpsT = 0, dpr = 1;
+  const T = () => BELT.TUNING;
+  function init() {
+    if (!cv) { cv = document.createElement('canvas'); cv.id = 'beltHud'; cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4'; document.body.appendChild(cv); cx = cv.getContext('2d'); off = document.createElement('canvas'); ox = off.getContext('2d'); }
+    cv.style.display = 'block'; msgs = [];
+    try { dev = localStorage.getItem('crimeFight.beltDev') === '1'; boxes = localStorage.getItem('crimeFight.beltBox') === '1'; } catch (e) { }
+  }
+  function start(world) { w = world; msgs = []; }
+  function stop() { if (cv) cv.style.display = 'none'; w = null; }
+  // モニターの位置（CSS px）。rot：180度回して写す
+  function layout(list) { rects = list; dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr); const r = list[0]; off.width = Math.round(r.w * dpr); off.height = Math.round(r.h * dpr); }
+  function toggleDev() { dev = !dev; try { localStorage.setItem('crimeFight.beltDev', dev ? '1' : '0'); } catch (e) { } }
+  function toggleBoxes() { boxes = !boxes; try { localStorage.setItem('crimeFight.beltBox', boxes ? '1' : '0'); } catch (e) { } }
+  function say(text, o) { o = o || {}; msgs.push(Object.assign({ text, t: 0, life: o.life || 1.4, size: o.size || 1, col: o.col || '#fff', y: o.y == null ? .38 : o.y }, o)); if (msgs.length > 6) msgs.shift(); }
+  function onEvent(e) {
+    switch (e.t) {
+      case 'lock': say('敵が来る！', { col: '#ffd400' }); break;
+      case 'boss': say('BOSS', { size: 1.8, col: '#ff4040', life: 2 }); break;
+      case 'go': break; // GO→ は状態（goT）から描く
+      case 'toss': say(e.cross ? 'ライン越しTOSS！' : 'TOSS！', { col: '#5ad8ff', y: .55, life: .9 }); break;
+      case 'revive': say('復活！', { col: '#7f7', y: .5 }); break;
+      case 'down': say('仲間を起こせ：近くでしゃがむ', { col: '#fc6', y: .62, life: 2.4, size: .7 }); break;
+      case 'clear': say('STAGE CLEAR', { size: 1.6, col: '#ffd400', life: 99 }); break;
+      case 'over': say('GAME OVER', { size: 1.6, col: '#f44', life: 99 }); break;
+      case 'banner': if (e.cls === 'rc' || /投げ|抜け|カウンター/.test(e.text)) say(e.text, { y: .2, life: .7, size: .7, col: e.cls === 'rc' ? '#ff6ad5' : '#fff' }); break;
+      case 'pick': { const D = BELT.ITEMS[e.kind]; if (e.heal) say('+' + e.heal + ' ' + D.name, { col: '#7f7', y: .5, life: .8, size: .7 }); else if (e.pts) say('+' + e.pts + ' ' + D.name, { col: '#ffd400', y: .5, life: .8, size: .7 }); break; }
+      case 'allRange': say('全方位！', { col: '#5ad8ff', y: .25, life: .6, size: .8 }); break;
+    }
+  }
+  /* ---------- 1枚の画面を描く ---------- */
+  function paint(dt) {
+    const W = off.width, H = off.height, g = ox, u = H / 216; // u：内部 384×216 の 1 ドットぶん
+    g.clearRect(0, 0, W, H); g.textBaseline = 'top'; g.lineJoin = 'round';
+    const font = (px, b) => g.font = (b ? 'bold ' : '') + Math.round(px * u) + 'px system-ui,sans-serif';
+    const text = (s, x, y, col, al) => { g.textAlign = al || 'left'; g.lineWidth = 3 * u; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(s, x, y); g.fillStyle = col || '#fff'; g.fillText(s, x, y); };
+    // 体力（細い）
+    w.pl.forEach((p, i) => {
+      const bw = W * .36, x = i === 0 ? 6 * u : W - 6 * u - bw, y = 5 * u, k = Math.max(0, p.f.hp) / 100;
+      g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x - u, y - u, bw + 2 * u, 5 * u);
+      g.fillStyle = p.down ? '#844' : k < .3 ? '#f44' : i === 0 ? '#ffd400' : '#5ad8ff'; g.fillRect(i === 0 ? x : x + bw * (1 - k), y, bw * k, 3 * u);
+      font(7, true); text((i === 0 ? '1P' : '2P') + (p.hold ? '　' + BELT.ITEMS[p.hold.kind].name + (BELT.ITEMS[p.hold.kind].dur > 1 ? '×' + p.hold.dur : '') + (p.hold.ammo ? ' 弾' + p.hold.ammo : '') : ''), i === 0 ? x : x + bw, y + 5 * u, '#ddd', i === 0 ? 'left' : 'right');
+      if (p.down) { const k2 = p.revive / T().reviveF; g.fillStyle = '#333'; g.fillRect(x, y + 15 * u, bw * .5, 2 * u); g.fillStyle = '#7f7'; g.fillRect(x, y + 15 * u, bw * .5 * k2, 2 * u); }
+    });
+    // 敵の体力（ボス、または最後に殴った敵）
+    const tg = w.st.boss && w.st.boss.alive ? w.st.boss : w.en.find(e => e.id === w.coop.ent && e.alive);
+    if (tg) { const bw = W * .36, x = 6 * u, y = 24 * u, k = Math.max(0, tg.f.hp) / tg.hpMax; g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x - u, y - u, bw + 2 * u, 4 * u); g.fillStyle = tg.boss ? '#f44' : '#e0e0e0'; g.fillRect(x, y, bw * k, 2 * u); font(6, true); text(BELT.ENEMIES[tg.kind].name, x, y + 3 * u, '#ccc'); }
+    // コンボ（2人で1つ）
+    const ce = w.en.find(e => e.id === w.coop.ent), combo = ce && ce.alive && ce.f.combo > 1 ? ce.f.combo : 0;
+    if (combo) { font(16, true); text(combo + ' HIT', W - 8 * u, 26 * u, '#ffd400', 'right'); if (w.coop.tossT > 0) { font(9, true); text('TOSS', W - 8 * u, 44 * u, (w.coop.tossT >> 2) & 1 ? '#5ad8ff' : '#fff', 'right'); } }
+    // 点数
+    font(7, true); text(String(w.score.pts).padStart(7, '0'), W / 2, 4 * u, '#fff', 'center');
+    // GO→
+    if (w.st.goT > 0 && (w.st.goT >> 4) & 1) { font(20, true); text('GO →', W - 10 * u, H * .42, '#ffd400', 'right'); }
+    // 案内
+    for (let i = msgs.length - 1; i >= 0; i--) { const m = msgs[i]; m.t += dt; if (m.t > m.life) { msgs.splice(i, 1); continue; } const a = Math.min(1, (m.life - m.t) / .25, m.t / .08); g.globalAlpha = a; font(14 * m.size, true); text(m.text, W / 2, H * m.y, m.col, 'center'); g.globalAlpha = 1; }
+    // 判定の箱
+    if (boxes) drawBoxes(g, W, H, u);
+    // フレーム表示（1P の技：発生・持続・硬直）
+    if (boxes || dev) frameMeter(g, W, H, u);
+    if (dev) { font(6); g.textAlign = 'left'; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, H - 34 * u, 120 * u, 20 * u);
+      g.fillStyle = '#9f9'; g.fillText(fps.toFixed(0) + 'fps  敵 ' + w.en.filter(e => e.alive).length + '  破片 ' + BELT.shards.count + '  音 ' + BELT.sound.voices, 3 * u, H - 33 * u);
+      g.fillText('F' + w.frame + '  x ' + w.st.cx.toFixed(1) + '  区画 ' + (w.st.sec + 1) + (w.st.lock ? ' ロック' : '') + '  hash ' + (w.hashes[w.hashes.length - 1] || '-'), 3 * u, H - 25 * u); }
+  }
+  function drawBoxes(g, W, H, u) {
+    const P = (x, y, z) => { const p = BELT.view.project(x, y, z); return [p[0] * W, p[1] * H]; };
+    const rect = (b, z, col, fill) => { if (!b) return; const a = P(b[0], b[2], z), c = P(b[1], b[3], z); g.strokeStyle = col; g.lineWidth = Math.max(1, u * .6); g.strokeRect(a[0], c[1], c[0] - a[0], a[1] - c[1]); if (fill) { g.fillStyle = fill; g.fillRect(a[0], c[1], c[0] - a[0], a[1] - c[1]); } };
+    for (const e of w.pl.concat(w.en)) { if (!e.alive || e.gone) continue; const z = w.M.z(e);
+      rect(BELT.geom.hurt(e), z, e.team === 0 ? '#4af' : '#6f6');
+      const a = e.f.atk; if (a && a.def.hits) for (const h of a.def.hits) if (a.f > h.st && a.f <= h.st + h.act) rect(BELT.geom.atk(e, h), z, '#f33', 'rgba(255,40,40,.25)'); }
+    for (const p of w.props) if (!p.broken) rect(BELT.geom.propBox(p), w.M.z(p), '#fd0');
+  }
+  function frameMeter(g, W, H, u) {
+    const p = w.pl[0], a = p && p.f.atk; if (!a) return; const d = a.def, n = Math.min(60, d.total || 0); if (!n) return;
+    const cw = Math.min(4 * u, (W * .7) / n), x0 = (W - cw * n) / 2, y = H - 8 * u;
+    for (let i = 0; i < n; i++) { const fr = i + 1; let col = '#2f6dd8'; for (const h of d.hits) { if (fr <= h.st) { col = '#2fbf5a'; break; } if (fr <= h.st + h.act) { col = '#e83434'; break; } }
+      g.fillStyle = col; g.fillRect(x0 + i * cw, y, cw - Math.max(1, u * .3), 4 * u); if (fr === a.f) { g.fillStyle = '#fff'; g.fillRect(x0 + i * cw, y - 2 * u, cw, 1.5 * u); } }
+    const h0 = d.hits[0] || d.anim; g.font = Math.round(5 * u) + 'px monospace'; g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(d.name + (h0 ? ' ' + (h0.st + 1) + 'F/' + h0.act + '/' + (d.total - h0.st - h0.act) : ''), x0, y - 8 * u);
+  }
+  function draw(dt) {
+    if (!w || !cv) return; fpsN++; fpsT += dt; if (fpsT >= .5) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; }
+    paint(dt);
+    cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height);
+    for (const r of rects) { const x = r.x * dpr, y = r.y * dpr, ww = r.w * dpr, hh = r.h * dpr;
+      if (r.rot) { cx.setTransform(-1, 0, 0, -1, x + ww, y + hh); cx.drawImage(off, 0, 0, ww, hh); cx.setTransform(1, 0, 0, 1, 0, 0); } else cx.drawImage(off, x, y, ww, hh); }
+  }
+  return { init, start, stop, layout, draw, onEvent, say, toggleDev, toggleBoxes, get dev() { return dev; }, get boxes() { return boxes; }, get fps() { return fps; } };
+})();

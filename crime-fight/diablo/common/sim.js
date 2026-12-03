@@ -1,0 +1,276 @@
+/* ダンジョン共通：1フレーム進める。step(w, bits) の結果は「前の状態」と「入力のビット」だけで決まる
+   戦闘は格闘の芯（Fighter.update・landHit）を CF_CORE から呼ぶ（コピーしない。ベルトと同じ）
+   ★見下ろしの要（DESIGN 3 章）：芯は1次元なので、呼ぶたびに「自分の向き ang の線」を局所の x 軸にする。
+     自分は x＝0・向き＋1、相手はその線に映した位置。芯が動かした x・vx を、終わったら床の2次元へ戻す。
+     当たったときは受ける側を攻撃した側へ向かせ（ang）、吹き飛びは攻撃の線の向きで2次元へ戻す */
+window.DIA = window.DIA || {};
+DIA.sim = (function () {
+  const T = () => DIA.TUNING, C = () => window.CF_CORE, R = BELT.rnd, M = () => W.M;
+  let W = null, MV = null;
+  const ev = (o) => { if (W && !W.quiet) { o.f = W.frame; W.ev.push(o); if (W.ev.length > 600) W.ev.splice(0, 200); } };
+  const entOf = f => f && f.B;
+  const angTo = (a, b) => Math.atan2(b.pz - a.pz, b.px - a.px);
+  const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+  const dist = (a, b) => Math.hypot(b.px - a.px, b.pz - a.pz);
+  // 局所の x（いま芯を呼んでいる線の上）→ 床の位置（火花などの見た目用）
+  let FR = { ox: 0, oz: 0, ax: 1, az: 0 };
+  const toWorld = x => [FR.ox + FR.ax * x, FR.oz + FR.az * x];
+
+  /* ---------- 格闘の芯へ差し込む出口（状態の変更は landHit の中。ここは記録と見た目のイベント） ---------- */
+  const HIT = {
+    sfx: k => ev({ t: 'sfx', k }),
+    spark: (x, y, blocked, big, col) => { const p = toWorld(x); ev({ t: 'spark', x: p[0], y, z: p[1], blocked: !!blocked, big: !!big, col: col || 0 }); },
+    banner: (f, text, cls) => ev({ t: 'banner', who: entOf(f) ? entOf(f).id : 0, text, cls: cls || '' }),
+    ko: (a, d) => { const e = entOf(d); if (e) ev({ t: 'ko', id: e.id, x: e.px, z: e.pz }); },
+    score: (a, dmg) => { const e = entOf(a); if (e && e.team === 0) W.score.pts += dmg * 10; },
+    read: () => { },
+  };
+  const FXB = {
+    sfx: k => ev({ t: 'sfx', k }), spark: HIT.spark,
+    pop: (f, t) => HIT.banner(f, t), moveName: () => { }, di: () => { }, cost: () => { }, rush: () => { },
+    rage: f => HIT.banner(f, 'レイジ', 'rc'),
+    superFlash: (f, label) => ev({ t: 'banner', who: entOf(f).id, text: label || '起死回生', cls: 'rc' }),
+    rc: () => { }, burst: () => { }, burstHit: () => { }, fire: () => { }, hasProj: () => false,
+    tech: (a, d) => { for (const p of [a, d]) { const t = p.thr && p.thr.tgt; p.thr = null; p.thrownBy = null; p.state = 'block'; p.stun = 16; p.crouchBlock = false; p.atk = null; p.y = 0; p.vy = 0; if (t && t.state === 'thrown') t.state = 'idle'; }
+      a.vx = -2.6; d.vx = 2.6; W.hitstop = Math.max(W.hitstop, 4); ev({ t: 'sfx', k: 'block' }); HIT.banner(d, '投げ抜け'); },
+    throwHit: (a, d, back) => { // T の投げ（18）。呼ばれるのは投げた側の線の上（d の x・vx もその線の上。sim の local が床へ戻す）
+      const dmg = Math.round(18 * a.ST.atk * d.ST.def * dmgMulOf(entOf(a), null)), dir = back ? -1 : 1;
+      d.hp = Math.max(0, d.hp - dmg); d.combo = 1; d.comboDmg = dmg; HIT.score(a, dmg);
+      W.hitstop = Math.max(W.hitstop, 8); ev({ t: 'sfx', k: 'heavy' }); HIT.spark(d.x, d.y + .6, false, true); ev({ t: 'shake', v: .09 });
+      d.state = d.hp <= 0 ? 'ko' : 'down'; d.sf = 0; d.stun = 40; d.air = true; d.vx = dir * 3.0; d.vy = 2.6; d.y = Math.max(d.y, .01);
+      if (d.hp <= 0) HIT.ko(a, d);
+      HIT.banner(a, back ? '後ろ投げ' : '投げ');
+    },
+  };
+  function enter(w) { W = w; MV = DIA.MV; const c = C(); c.setFX(FXB); Object.assign(c.hitOut, HIT); c.hitstop = 0; c.shake = 0; c.setArena(-1e5, 1e5); }
+  function leave() { const c = C(); c.setFX(c.FX0); Object.assign(c.hitOut, c.hitOut0); c.setArena(c.arena0[0], c.arena0[1]); W = null; }
+
+  /* ---------- 局所の1次元で芯を呼ぶ ----------
+     e の向きの線：e は x＝0・向き＋1。opp はその線に映す。fn のあと、e の x の動き（mul 倍）を床へ、
+     opp が動かされた（投げ）なら opp も線の上へ、opp の vx が変えられたなら opp を e へ向かせて符号を直す */
+  function local(e, opp, fn, mul) {
+    const f = e.f, ax = Math.cos(e.ang), az = Math.sin(e.ang);
+    f.x = 0; f.facing = 1; FR = { ox: e.px, oz: e.pz, ax, az };
+    let o = null, fw = 0, vx0 = 0;
+    if (opp) { o = opp.f; fw = M().rel(e, opp)[0]; o.x = fw; vx0 = o.vx; }
+    fn();
+    const dx = f.x * (mul || 1); f.x = 0;
+    M().moveTo(W, e, e.px + ax * dx, e.pz + az * dx);
+    if (f.facing < 0) { e.ang = wrap(e.ang + Math.PI); f.facing = 1; f.vx = -f.vx; } // 芯が振り向かせた（相手が後ろ）
+    if (o) {
+      if (o.x !== fw) M().moveTo(W, opp, FR.ox + ax * o.x, FR.oz + az * o.x); // 投げ：つかんだ相手を線の上へ
+      if (o.vx !== vx0) { opp.ang = wrap(e.ang + Math.PI); o.vx = -o.vx; } // 芯が相手を飛ばした：相手は e の方を向き、自分の線で後ろへ
+      o.x = 0;
+    }
+  }
+
+  /* ---------- 1フレーム ---------- */
+  function step(w, bits) {
+    w.frame++; w.log.push(bits.slice());
+    for (const p of w.pl) DIA.inEdges(p.I, bits[p.pi] || 0);
+    if (w.hitstop > 0) { w.hitstop--; for (const p of w.pl) p.f.recordDir({ l: 0, r: 0, u: 0, d: (bits[p.pi] || 0) & DIA.BIT.CR ? 1 : 0 }); return tick(w); }
+    if (w.st.over || w.st.clear) { w.st.endT++; for (const e of w.pl.concat(w.en)) if (e.alive) local(e, null, () => e.f.update(DIA.ai.blank(), null, false)); return tick(w); }
+    w.score.frames++;
+    roomStep(w);
+    for (const p of w.pl) playerStep(w, p, bits[p.pi] || 0);
+    for (const e of w.en) if (e.alive) enemyStep(w, e);
+    resolveHits(w);
+    pushStep(w);
+    deaths(w);
+    stairsStep(w);
+    collectStop(w);
+    return tick(w);
+  }
+  function tick(w) { if (w.frame % T().hashEvery === 0) w.hashes.push(DIA.world.hash(w)); return w; }
+  function collectStop(w) { const c = C(); if (c.hitstop > 0) { w.hitstop = Math.max(w.hitstop, c.hitstop); c.hitstop = 0; } if (c.shake > 0) { ev({ t: 'shake', v: c.shake }); c.shake = 0; } }
+
+  /* ---------- 部屋：入ったら敵が出る。全滅で片付いた。ボスを倒すと階段が開く ---------- */
+  function roomStep(w) {
+    const p = w.pl[0]; if (!p.alive) return;
+    const ri = DIA.dungeon.roomOf(w, p.px, p.pz); w.st.room = ri;
+    if (ri >= 0) { const r = w.dg.rooms[ri];
+      if (!r.active && !r.cleared) { r.active = true; r.queue = [];
+        const D = DIA.ROOMS[r.kind], sp = w.dg.spawns.filter(s => s.room === ri), extra = Math.floor((w.depth - 1) / 2);
+        D.enemies.forEach(([kind, n], k) => { const m = kind === 'boss' ? 1 : n + (k === 0 ? extra : 0); for (let i = 0; i < m; i++) r.queue.push(kind); });
+        r.spawnPts = sp; r.spawnI = 0;
+        if (r.queue.length) ev({ t: r.boss ? 'boss' : 'room' }); else r.cleared = true;
+      } }
+    for (const r of w.dg.rooms) {
+      if (!r.active || r.cleared) continue;
+      if (r.queue.length && (w.frame % 10 === 0)) { const k = r.queue[0], pt = r.spawnPts[r.spawnI % Math.max(1, r.spawnPts.length)] || { px: (r.cx + .5) * T().tile, pz: (r.cy + .5) * T().tile };
+        if (spawn(w, k, pt.px + (BELT.rnd(w) - .5) * .6, pt.pz + (BELT.rnd(w) - .5) * .6, r.id)) { r.queue.shift(); r.spawnI++; } }
+      if (!r.queue.length && !w.en.some(e => e.alive && e.room === r.id && e.f.state !== 'ko')) { r.cleared = true; r.active = false; if (!r.boss) ev({ t: 'cleared' }); }
+    }
+  }
+  function spawn(w, kind, px, pz, room) {
+    const D = DIA.ENEMIES[kind], e = w.en.find(x => !x.alive && x.gone && (kind === 'boss' ? x.bossSlot : !x.bossSlot));
+    if (!e) return false;
+    DIA.world.resetFighter(e.f);
+    const p = w.pl[0];
+    Object.assign(e, { kind, alive: true, gone: false, px, pz, ang: Math.atan2(p.pz - pz, p.px - px), koT: 0, room, scale: D.scale || 1, dropped: false });
+    e.hpMax = Math.round(D.hp * (1 + T().floorHp * (w.depth - 1))); e.f.hp = e.hpMax; e.dmgMul = 1 + T().floorDmg * (w.depth - 1);
+    e.f.ST = Object.assign({}, C().STYLES[D.style] || C().STYLES.red);
+    e.ai = { st: 'idle', t: 0, cool: 20 + BELT.rndInt(w, 40), k: 0, c: 0, guard: false, seen: false };
+    if (D.boss) w.st.boss = e;
+    ev({ t: 'spawn', id: e.id, kind });
+    return true;
+  }
+
+  /* ---------- プレイヤー ---------- */
+  const liveEnemy = e => e.alive && e.f.state !== 'ko';
+  function pickLock(w, p) {
+    const t = T(), cur = w.en.find(e => e.id === p.lock);
+    if (cur && liveEnemy(cur) && dist(p, cur) < t.lockKeep) return cur;
+    let best = null, bd = t.lockR;
+    for (const e of w.en) { if (!liveEnemy(e)) continue; const d = dist(p, e) - (e.scale - 1); if (d < bd) { bd = d; best = e; } }
+    p.lock = best ? best.id : -1; return best;
+  }
+  const turn = (e, to, k) => { e.ang = wrap(e.ang + wrap(to - e.ang) * k); };
+  function playerStep(w, p, b) {
+    const f = p.f, t = T();
+    if (!p.alive) return;
+    if (p.down) { local(p, null, () => f.update(DIA.ai.blank(), null, false)); return; }
+    const tg = pickLock(w, p), st = DIA.stickDir(b), free = f.free() && f.grounded;
+    let fwd = 0, back = 0, side = 0;
+    if (tg) {
+      if (free) turn(p, angTo(p, tg), .5);
+      if (st) { const a = wrap(Math.atan2(st[1], st[0]) - angTo(p, tg)), dead = t.sideDeadDeg * Math.PI / 180;
+        if (Math.abs(a) < Math.PI / 2 - dead) fwd = 1; else if (Math.abs(a) > Math.PI / 2 + dead) back = 1; else side = a > 0 ? 1 : -1; }
+    } else if (st) { if (free || f.state === 'dash') turn(p, Math.atan2(st[1], st[0]), t.turnRate); fwd = 1; }
+    const h = DIA.inRead(p.I, b, fwd, back);
+    // 全方位技：体力を払う。立っている・食らっている・ガードしているときに出せる
+    if (h.all && f.hp > t.allRangeCost + t.allRangeMinHp && (free || ['hit', 'block', 'attack', 'land', 'walk', 'walkB', 'crouch', 'dash'].includes(f.state))) {
+      f.hp -= t.allRangeCost; f.atk = null; f.state = 'idle'; f.stun = 0; f.vx = 0; f.combo = 0; f.startAtk(MV.allRange); f.inv = MV.allRange.invuln; h.allUsed = 1;
+      ev({ t: 'allRange', x: p.px, z: p.pz }); h.P = h.HP = h.LK = h.K = 0;
+    }
+    const thrown = f.thr && f.thr.tgt ? entOf(f.thr.tgt) : null, opp = thrown || tg;
+    const mul = !tg && f.state === 'walk' ? t.freeWalk / (1.55 * f.ST.spd) : !tg && f.state === 'dash' ? t.freeRun / 3.3 : 1;
+    local(p, opp, () => f.update(h, opp ? opp.f : null, true), mul);
+    // ロック中の横歩き（サイドステップ）：芯は立ち止まっているので、横へだけ動かす
+    if (side && tg && f.free() && f.grounded && f.state !== 'crouch') {
+      const a = angTo(p, tg) + side * Math.PI / 2, s = t.sideSpd * C().DT;
+      M().moveTo(w, p, p.px + Math.cos(a) * s, p.pz + Math.sin(a) * s); f.state = 'walk'; p.sideT = side;
+    } else p.sideT = 0;
+    DIA.inAfter(p.I, h);
+    pickUp(w, p);
+  }
+  function pickUp(w, p) {
+    const t = T();
+    for (let i = w.items.length - 1; i >= 0; i--) {
+      const it = w.items[i]; if (Math.hypot(it.px - p.px, it.pz - p.pz) > t.pickR) continue;
+      if (it.kind === 'heal') { const H = DIA.HEALS[it.heal]; if (p.f.hp >= t.hpMax) continue; p.f.hp = Math.min(t.hpMax, p.f.hp + H.heal); w.items.splice(i, 1); ev({ t: 'pick', heal: H.heal, name: H.name }); }
+      else if (it.kind === 'knuckles') {
+        if (p.equip && p.equip.atk >= it.atk) { if (!it.seen) { it.seen = 1; ev({ t: 'weaker', it }); } continue; } // 今のほうが強い：拾わない
+        const old = p.equip; p.equip = { tier: it.tier, atk: it.atk }; w.items.splice(i, 1); ev({ t: 'equip', it });
+        if (old) w.items.push({ id: w.nextId++, kind: 'knuckles', tier: old.tier, atk: old.atk, px: p.px - Math.cos(p.ang) * .9, pz: p.pz - Math.sin(p.ang) * .9, seen: 1 }); // 前のは足元に置く
+      }
+    }
+  }
+
+  /* ---------- 敵 ---------- */
+  function enemyStep(w, e) {
+    const f = e.f;
+    if (f.state === 'ko') { local(e, null, () => f.update(DIA.ai.blank(), null, false)); return; }
+    const r = DIA.ai.think(w, e, MV), tg = r.tgt;
+    if (r.turn != null && f.free() && f.grounded) turn(e, r.turn, .3);
+    if (r.move && tg && ((f.free() && f.grounded) || (f.state === 'attack' && f.atk && f.atk.contact))) { e.ang = angTo(e, tg); local(e, null, () => { f.startAtk(r.move); }); }
+    local(e, tg, () => f.update(r.inp, tg ? tg.f : null, true));
+    if (r.strafe && f.free() && f.grounded && tg) { const a = angTo(e, tg) + r.strafe * Math.PI / 2, s = .9 * C().DT; M().moveTo(w, e, e.px + Math.cos(a) * s, e.pz + Math.sin(a) * s); }
+    if (r.away && f.free() && f.grounded && tg) { const a = angTo(e, tg) + Math.PI, s = 1.2 * C().DT; M().moveTo(w, e, e.px + Math.cos(a) * s, e.pz + Math.sin(a) * s); f.state = 'walk'; }
+  }
+
+  /* ---------- 当たり ---------- */
+  function dmgMulOf(a, def) {
+    if (!a) return 1;
+    if (a.team === 1) return T().enemyDmg * (a.dmgMul || 1);
+    if (a.equip && def && DIA.FIST_POSES.includes(def.pose)) return 1 + a.equip.atk / 100; // メリケンサック：拳の技だけ
+    return 1;
+  }
+  function resolveHits(w) {
+    for (const a of w.pl.concat(w.en)) {
+      const f = a.f, at = f.atk; if (!a.alive || a.down || f.state !== 'attack' || !at) continue;
+      const def = at.def; at.bh = at.bh || [];
+      def.hits.forEach((h, k) => {
+        if (at.f < h.st || at.f >= h.st + h.act) return;
+        for (const d of a.team === 0 ? w.en : w.pl) {
+          if (!d.alive || d.down || !C().hittable(d.f)) continue;
+          const key = d.id * 8 + k; if (at.bh.includes(key)) continue;
+          if (!M().canHit(a, h, d)) continue;
+          at.bh.push(key); hitOne(w, a, d, h, def);
+        }
+        if (a.team === 0) for (const pr of w.props) { // 壊せる箱
+          if (pr.broken) continue; const key = 1e6 + pr.id * 8 + k; if (at.bh.includes(key) || !M().canHitProp(a, h, pr)) continue;
+          at.bh.push(key); if (--pr.hp <= 0) breakProp(w, pr); else ev({ t: 'crack', x: pr.px, z: pr.pz });
+        }
+      });
+    }
+  }
+  // 1発当てる：受ける側を攻撃した側へ向かせ、攻撃の線の上で格闘の landHit を呼ぶ
+  function hitOne(w, a, d, h, def) {
+    const D = d.f, A = a.f, sc = a.scale || 1;
+    const faced = Math.abs(wrap(d.ang - angTo(d, a))) < Math.PI / 2; // 後ろからはガードできない
+    const V = [Math.cos(d.ang) * D.vx, Math.sin(d.ang) * D.vx];
+    d.ang = angTo(d, a); const vxD = V[0] * Math.cos(d.ang) + V[1] * Math.sin(d.ang);
+    if (!faced) D.back = false;
+    let hh = h; const k = dmgMulOf(a, def); if (k !== 1) hh = Object.assign({}, h, { dmg: h.dmg * k });
+    const fw = M().rel(a, d)[0];
+    A.x = 0; A.facing = 1; D.x = Math.max(.05, fw); D.facing = -1; D.vx = -vxD;
+    FR = { ox: a.px, oz: a.pz, ax: Math.cos(a.ang), az: Math.sin(a.ang) };
+    const hx = Math.min(Math.max(fw, .2), (h.reach || .8) * sc * .9);
+    const r = C().landHit(A, D, hh, def.name, 1, hx, { sp: !!def.sp });
+    collectStop(w);
+    if (r === 'hit' && h.blow) { D.vx = h.blow; D.vy = Math.max(D.vy, 3.0); D.y = Math.max(D.y, .02); D.air = true; if (D.state === 'hit' || D.state === 'idle') { D.state = 'down'; D.stun = Math.max(D.stun, 30); } }
+    D.vx = -D.vx; D.x = 0; D.facing = 1; A.x = 0; // 攻撃の線 → 受ける側の線（向かい合っているので符号だけ）
+    if (r !== 'miss' && A.atk) { A.atk.contact = true; if (r === 'hit') A.atk.hitConfirm = true; }
+    if (r === 'hit' && a.team === 0) { a.lock = d.id; w.combo.ent = d.id; if (D.combo > w.score.maxCombo) w.score.maxCombo = D.combo; }
+    if (r === 'hit' && d.team === 0) ev({ t: 'hurt' });
+    return r;
+  }
+  function breakProp(w, pr) {
+    pr.broken = true; ev({ t: 'break', x: pr.px, z: pr.pz }); w.score.pts += 100;
+    drop(w, 'chest', pr.px, pr.pz);
+  }
+  function drop(w, table, px, pz) {
+    const L = DIA.DROPS[table]; if (!L) return; let s = 0; for (const o of L) s += o.w; let r = R(w) * s, o = L[0];
+    for (const q of L) { r -= q.w; if (r < 0) { o = q; break; } }
+    if (o.heal) w.items.push({ id: w.nextId++, kind: 'heal', heal: o.heal, px, pz });
+    if (o.knuckles != null) w.items.push(DIA.world.knuckles(w, o.knuckles + w.depth - 1, px + .4, pz));
+    if (o.heal2) w.items.push({ id: w.nextId++, kind: 'heal', heal: o.heal2, px: px - .4, pz });
+  }
+
+  /* ---------- 押し合い（円どうし） ---------- */
+  function pushStep(w) {
+    const all = w.pl.concat(w.en).filter(e => e.alive && !e.down && !['ko', 'thrown', 'down'].includes(e.f.state));
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+      const a = all[i], b = all[j], o = M().pushPair(a, b); if (!o) continue;
+      M().moveTo(w, a, a.px - o[0], a.pz - o[1]); M().moveTo(w, b, b.px + o[0], b.pz + o[1]);
+    }
+  }
+
+  /* ---------- 倒れた・ゲームオーバー ---------- */
+  function deaths(w) {
+    const t = T();
+    for (const e of w.en) {
+      if (!e.alive || e.f.state !== 'ko') continue;
+      if (e.f.grounded) e.koT++;
+      if (e.koT === 1) { w.score.kills++; w.score.pts += DIA.ENEMIES[e.kind].score; drop(w, e.kind, e.px, e.pz); if (w.pl[0].lock === e.id) w.pl[0].lock = -1; }
+      if (e.koT >= t.koRemoveF) { e.alive = false; e.gone = true; e.f.atk = null; ev({ t: 'gone', id: e.id }); }
+    }
+    const p = w.pl[0];
+    if (p.alive && !p.down && p.f.state === 'ko') { p.down = true; ev({ t: 'down', id: p.id }); }
+    if (!w.st.over && w.pl.every(q => !q.alive || q.down)) { w.st.over = true; ev({ t: 'over' }); }
+    if (w.st.boss && w.st.boss.f.state === 'ko' && !w.st.bossKO) {
+      w.st.bossKO = true; w.hitstop = Math.max(w.hitstop, 30); ev({ t: 'bossKO' });
+      const br = w.dg.rooms[w.st.boss.room]; if (br) br.queue = [];
+      for (const e of w.en) if (e.alive && e !== w.st.boss && e.f.state !== 'ko') { e.f.hp = 0; e.f.state = 'ko'; e.f.vy = 3; e.f.vx = -3; e.f.y = .02; }
+      if (w.dg.stairs) { w.dg.stairs.open = true; ev({ t: 'stairs' }); }
+    }
+  }
+  function stairsStep(w) {
+    const s = w.dg.stairs, p = w.pl[0]; if (!s || !s.open || !p.alive || p.down) return;
+    if (w.st.descendT > 0) { if (--w.st.descendT === 0) { w.score.floors++; DIA.world.newFloor(w, w.depth + 1); ev({ t: 'floor', depth: w.depth }); } return; }
+    if (Math.hypot(s.px - p.px, s.pz - p.pz) < .8 && p.f.free()) { w.st.descendT = 40; ev({ t: 'descend' }); }
+  }
+
+  return { step, enter, leave, local, angTo, dist, wrap, spawn }; // spawn はテスト用にも出す
+})();

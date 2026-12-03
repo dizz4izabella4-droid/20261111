@@ -19,7 +19,7 @@ const hiScore = () => Math.max(50000, ...ranking().map(x => x.s));
 /* ---------- ブラウン管（localStorage：crimeFight.crt） ---------- */
 let CRT = true; try { CRT = localStorage.getItem('crimeFight.crt') !== '0'; } catch (e) { }
 function drawCrt() { PIX.crt = CRT; // 走査線・四隅の暗さは描画（prelude.js の PIX）でかける
-  $('cabBtn').textContent = '筐体：' + (CAB ? 'ON' : 'OFF'); $('cabBtn').classList.toggle('sel', CAB); $('crtBtn').textContent = 'ブラウン管：' + (CRT ? 'ON' : 'OFF'); $('crtBtn').classList.toggle('sel', CRT); }
+  $('cabBtn').innerHTML = optHtml('筐体', CAB); $('cabBtn').classList.toggle('sel', CAB); $('crtBtn').innerHTML = optHtml('ブラウン管', CRT); $('crtBtn').classList.toggle('sel', CRT); }
 $('crtBtn').onclick = () => { CRT = !CRT; try { localStorage.setItem('crimeFight.crt', CRT ? '1' : '0'); } catch (e) { } drawCrt(); };
 $('cabBtn').onclick = () => { CAB = !CAB; try { localStorage.setItem('crimeFight.cab', CAB ? '1' : '0'); } catch (e) { } drawCrt(); resize(); };
 drawCrt();
@@ -160,3 +160,61 @@ setInterval(() => {
   $('score').innerHTML = ARCADE && !ARCADE.challenge ? '<span>1P</span> ' + pad7(ARCADE.score) + '　<span>HI</span> ' + pad7(Math.max(hiScore(), ARCADE.score)) + '<small>CREDIT ' + (ARCADE.cont + 1) + '</small>' : ARCADE ? '<span>CHALLENGER</span>' : '';
 }, 100);
 window.CF_DEBUG.arcade = { get A() { return ARCADE; }, demo: () => { lastInput = 0; }, challenge }; // テスト用
+
+/* ---------- ベルトスクロール（crime-fight/belt/）へのつなぎ ----------
+   ベルトの JS は選んだときだけ読み込む（対戦だけ遊ぶときは重さが増えない）。戦闘の芯は CF_CORE から呼ぶ（コピーしない） */
+const FX0 = FX;
+window.CF_CORE = {
+  THREE, S, R, cam, PIX, ROOM, BODY, DT, LANE_Z, NORMALS, SPECIALS, STYLES, POSES, Fighter, landHit, hittable, heightOk, newStats,
+  get MODE() { return MODE; }, setMode: m => { MODE = m; },
+  arena0: [STAGE_L, STAGE_R], setArena: (l, r) => { STAGE_L = l; STAGE_R = r; },
+  hitOut: HIT_OUT, hitOut0: HIT_OUT0, FX0, setFX: f => { FX = f; },
+  get hitstop() { return hitstop; }, set hitstop(v) { hitstop = v; },
+  get shake() { return shake; }, set shake(v) { shake = v; },
+  setGame: m => { game = { mode: m }; }, get game() { return game; },
+  audio, sfx, sampleEntry, freshEntry, tint, get ENT() { return ENT; }, screen, title: () => SCREENS.title(), resizeMain: () => resize(),
+  bgmUpdate, get boxesOn() { return SHOW_BOX; },
+  endAttract: () => { if (ATTRACT) { ATTRACT = false; attractEndT = performance.now(); document.body.classList.remove('attract'); } },
+};
+let beltLoading = null;
+function loadBelt() {
+  if (window.CF_BELT) return Promise.resolve();
+  if (beltLoading) return beltLoading;
+  const files = ['data/tuning.js', 'data/moves.js', 'data/items.js', 'data/enemies.js', 'data/stage1.js',
+    'common/rng.js', 'common/input.js', 'common/geom.js', 'method/lane3.js', 'common/world.js', 'common/ai.js', 'common/sim.js',
+    'view/sound.js', 'view/shards.js', 'view/render.js', 'view/hud.js', 'view/controls.js', 'main.js'];
+  beltLoading = files.reduce((p, f) => p.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'belt/' + f; s.onload = res; s.onerror = () => rej(new Error('belt/' + f + ' を読めませんでした')); document.head.appendChild(s); })), Promise.resolve());
+  return beltLoading;
+}
+async function startBelt(np) {
+  audio(); if (!ENT.p1 || !ENT.p2) return;
+  try { await loadBelt(); } catch (e) { $('st').textContent = e.message; return; }
+  CF_BELT.start({ players: np });
+}
+$('belt1').onclick = () => startBelt(1); $('belt2').onclick = () => startBelt(2);
+if (/[?&]mode=belt\b/.test(location.search)) { // URL から直接（?mode=belt、2人協力は &p=2）
+  const np = /[?&]p=2\b/.test(location.search) ? 2 : 1, t = setInterval(() => { if (!ENT.p1 || !ENT.p2) return; clearInterval(t); CF_CORE.endAttract(); startBelt(np); }, 100);
+}
+
+/* ---------- ダンジョン（crime-fight/diablo/。T モード基準・見下ろし）へのつなぎ ----------
+   ベルトと同じく、選んだときだけ読み込む。ガラスの音・破片・乱数はベルトの部品を共有する（belt/ から読む） */
+let diabloLoading = null;
+function loadDiablo() {
+  if (window.CF_DIABLO) return Promise.resolve();
+  if (diabloLoading) return diabloLoading;
+  const files = ['belt/data/tuning.js', 'belt/common/rng.js', 'belt/view/sound.js', 'belt/view/shards.js',
+    'diablo/data/tuning.js', 'diablo/data/moves.js', 'diablo/data/enemies.js', 'diablo/data/drops.js', 'diablo/data/rooms.js',
+    'diablo/common/input.js', 'diablo/method/top.js', 'diablo/common/dungeon.js', 'diablo/common/world.js', 'diablo/common/ai.js', 'diablo/common/sim.js',
+    'diablo/view/render.js', 'diablo/view/hud.js', 'diablo/view/controls.js', 'diablo/main.js'];
+  diabloLoading = files.reduce((p, f) => p.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = f; s.onload = res; s.onerror = () => rej(new Error(f + ' を読めませんでした')); document.head.appendChild(s); })), Promise.resolve());
+  return diabloLoading;
+}
+async function startDiablo() {
+  audio(); if (!ENT.p1 || !ENT.p2) return;
+  try { await loadDiablo(); } catch (e) { $('st').textContent = e.message; return; }
+  CF_DIABLO.start({ players: 1 });
+}
+$('diablo1').onclick = () => startDiablo();
+if (/[?&]mode=diablo\b/.test(location.search)) { // URL から直接（?mode=diablo、&seed=数字 で種を固定）
+  const t = setInterval(() => { if (!ENT.p1 || !ENT.p2) return; clearInterval(t); CF_CORE.endAttract(); startDiablo(); }, 100);
+}

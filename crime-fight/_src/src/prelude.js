@@ -21,7 +21,7 @@ PIX.mat = new THREE.ShaderMaterial({
   uniforms: { t: { value: PIX.rt.texture }, res: { value: new THREE.Vector2(384, 216) }, crt: { value: 1 }, flip: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
   fragmentShader: 'uniform sampler2D t; uniform vec2 res; uniform float crt; uniform float flip; varying vec2 vUv;\n' +
-    'void main(){ vec2 uv = flip > .5 ? vec2(vUv.x, 1. - vUv.y) : vUv; vec3 c = texture2D(t, uv).rgb;\n' + // flip＝対面の2P側（上下だけ反転＝180度回して左右反転）
+    'void main(){ vec2 uv = flip > 1.5 ? 1. - vUv : flip > .5 ? vec2(vUv.x, 1. - vUv.y) : vUv; vec3 c = texture2D(t, uv).rgb;\n' + // flip＝対面の2P側（1：上下だけ反転＝180度回して左右反転。2：180度回転だけ＝ベルトスクロールの対戦台方式、2人とも同じ絵）
     ' if (crt > .5) { float y = fract(uv.y * res.y); c *= .72 + .28 * sin(y * 3.14159);\n' + // 走査線（ドット1段ごとの上下を暗く）
     '  vec2 d = vUv - .5; c *= 1.12 - dot(d, d) * 1.1; }\n' + // 四隅を暗く
     ' gl_FragColor = vec4(c, 1.); }',
@@ -30,7 +30,7 @@ PIX.mat = new THREE.ShaderMaterial({
 PIX.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), PIX.mat));
 /* 対面（PIX.face＝真ん中の帯の高さ÷モニターの高さ。0 なら通常）：3D は1回だけ描き、板を2回貼る。
    キャンバスは 下＝1P のモニター／すき間（帯）／上＝2P のモニター（上下反転）。uniforms は共有し flip だけ別 */
-PIX.aspect = 16 / 9; PIX.face = 0; PIX.gap = 0;
+PIX.aspect = 16 / 9; PIX.face = 0; PIX.gap = 0; PIX.rot = false; // rot＝2P 側を180度回すだけ（ベルトスクロール）
 PIX.mat2 = new THREE.ShaderMaterial({ uniforms: { t: PIX.mat.uniforms.t, res: PIX.mat.uniforms.res, crt: PIX.mat.uniforms.crt, flip: { value: 1 } }, vertexShader: PIX.mat.vertexShader, fragmentShader: PIX.mat.fragmentShader, depthTest: false, depthWrite: false });
 PIX.scene2 = new THREE.Scene(); PIX.scene2.add(new THREE.Mesh(PIX.scene.children[0].geometry, PIX.mat2));
 PIX.dims = i => { const w = PIX.levels[i][0]; return [w, Math.round(w / PIX.aspect)]; }; // 横幅はそのまま、縦はモニターの縦横比に合わせる（16:9 なら表のとおり）
@@ -42,7 +42,7 @@ PIX.render = () => { R.info.reset(); PIX.mat.uniforms.crt.value = PIX.crt ? 1 : 
   const all = H3 * 2 + PIX.gap;
   R.autoClear = false; R.setViewport(0, 0, W3, all); R.clear();
   R.setViewport(0, 0, W3, H3); R.render(PIX.scene, PIX.cam);
-  R.setViewport(0, H3 + PIX.gap, W3, H3); R.render(PIX.scene2, PIX.cam);
+  PIX.mat2.uniforms.flip.value = PIX.rot ? 2 : 1; R.setViewport(0, H3 + PIX.gap, W3, H3); R.render(PIX.scene2, PIX.cam);
   R.setViewport(0, 0, W3, all); R.autoClear = true; PIX.hiFaces([[0, false], [H3 + PIX.gap, true]], W3, H3); };
 /* 顔の板（layer 2）だけ、仕上がりの画面の解像度（内部の3倍）で上に重ねる。ブラウン管の処理はかからない（顔だけくっきり＝浮いてよい、2026-12-02 利用者）。
    手前に腕などがあれば隠れるよう、低解像度で描いたときの奥行き（PIX.rt.depthTexture）と比べる（体を描き直さないので軽い）。
@@ -52,7 +52,7 @@ PIX.faces = []; PIX._v1 = new THREE.Vector3(); PIX._v2 = new THREE.Vector3(); PI
 PIX.faceMat = map => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: Object.assign({ map: { value: map } }, PIX.faceU),
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
   fragmentShader: '#include <packing>\nuniform sampler2D map; uniform sampler2D dep; uniform vec4 vp; uniform float flip, near, far; varying vec2 vUv;\n' +
-    'void main(){ vec2 s = (gl_FragCoord.xy - vp.xy) / vp.zw; if (flip > .5) s.y = 1. - s.y;\n' +
+    'void main(){ vec2 s = (gl_FragCoord.xy - vp.xy) / vp.zw; if (flip > 1.5) s = 1. - s; else if (flip > .5) s.y = 1. - s.y;\n' +
     ' float sz = perspectiveDepthToViewZ(texture2D(dep, s).x, near, far), fz = perspectiveDepthToViewZ(gl_FragCoord.z, near, far);\n' +
     ' if (sz > fz + .03) discard;\n' + // 3cm より手前に何かある（腕・相手の体）→ 隠れる
     ' gl_FragColor = vec4(texture2D(map, vUv).rgb * .9, 1.); }' });
@@ -67,11 +67,14 @@ PIX.hiFaces = (views, W3, H3) => {
     PIX._q.setFromAxisAngle(PIX._up, Math.atan2(d.x, d.z)); p.getWorldQuaternion(PIX._q2); f.quaternion.copy(PIX._q2.invert().multiply(PIX._q)); f.updateMatrixWorld(); }
   const bg = S.background, pm = cam.projectionMatrix, keep = pm.clone(); S.background = null; R.autoClear = false; R.setScissorTest(true);
   for (const [y, flip] of views) {
-    R.setViewport(0, y, W3, H3); R.setScissor(0, y, W3, H3); R.clearDepth(); PIX.faceU.vp.value.set(0, y, W3, H3); PIX.faceU.flip.value = flip ? 1 : 0;
-    if (flip) { const e = pm.elements; e[1] *= -1; e[5] *= -1; e[9] *= -1; e[13] *= -1; }
+    R.setViewport(0, y, W3, H3); R.setScissor(0, y, W3, H3); R.clearDepth(); PIX.faceU.vp.value.set(0, y, W3, H3); PIX.faceU.flip.value = flip ? (PIX.rot ? 2 : 1) : 0;
+    if (flip) { const e = pm.elements; e[1] *= -1; e[5] *= -1; e[9] *= -1; e[13] *= -1; if (PIX.rot) { e[0] *= -1; e[4] *= -1; e[8] *= -1; e[12] *= -1; } }
     cam.layers.set(2); R.render(S, cam);
     pm.copy(keep);
   }
   cam.layers.set(0); S.background = bg; R.setScissorTest(false); R.setViewport(0, 0, W3, PIX.face ? H3 * 2 + PIX.gap : H3); R.autoClear = true;
 };
 PIX.setLevel(0);
+
+/* タイトルの設定ボタン：名前の下に ON／OFF を出す（2026-12-02） */
+function optHtml(name, on) { return name + '<b class="st ' + (on ? 'on' : 'off') + '">' + (on ? 'ON' : 'OFF') + '</b>'; }

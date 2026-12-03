@@ -87,7 +87,7 @@ function bgmUpdate(name) {
 function bgmKick() { if (!bgmWant() || (BGM.el && !BGM.el.paused)) return; audio(); if (AC && AC.state !== 'running') AC.resume().then(() => bgmUpdate()).catch(() => { }); else bgmUpdate(); }
 ['pointerdown', 'keydown', 'touchend'].forEach(ev => addEventListener(ev, bgmKick, true));
 document.addEventListener('visibilitychange', () => bgmUpdate());
-function drawBgm() { const b = $('bgmBtn'); if (b) { b.textContent = 'BGM：' + (BGM.on ? 'ON' : 'OFF'); b.classList.toggle('sel', BGM.on); } }
+function drawBgm() { const b = $('bgmBtn'); if (b) { b.innerHTML = optHtml('BGM', BGM.on); b.classList.toggle('sel', BGM.on); } }
 $('bgmBtn').onclick = () => { BGM.on = !BGM.on; try { localStorage.setItem('crimeFight.bgm', BGM.on ? '1' : '0'); } catch (e) { } drawBgm(); if (BGM.on) bgmKick(); else bgmUpdate(); };
 drawBgm();
 let viewObj = null; // 計量・入場で表示する GLB
@@ -110,8 +110,8 @@ function drawTitle() {
   document.querySelectorAll('#vs button').forEach(b => b.classList.toggle('sel', b.dataset.v === (FACE && VS2 ? 'f' : VS2 ? '2' : '1')));
   $('diff').style.visibility = VS2 ? 'hidden' : ''; $('p2lbl').textContent = VS2 ? '2P（人）' : '2P（CPU）'; $('how2').style.display = VS2 ? '' : 'none';
   const card = (e, el) => { if (!e) { el.innerHTML = '<span class="nm">読み込み中…</span>'; return; }
-    el.innerHTML = '<span class="nm">' + esc(e.name) + '</span><span class="wt">' + (e.sample ? '見本' : kg(e.weight) + ' kg') + '　動き：' + STYLES[e.style || 'red'].label + '（' + STYLES[e.style || 'red'].sub + '）' + '</span>' +
-      '<ol class="mvs">' + e.moves.map((m, i) => '<li>' + ['技', '前＋技', '下＋技'][i] + '：' + (m ? esc(m.name) : '<i>空き</i>') + '</li>').join('') + ((e.specials || []).some(Boolean) ? '<li>必殺技：' + (e.specials || []).map((m, i) => m ? SP_SLOT_NAMES[i] + '＝' + esc(m.name) : '').filter(Boolean).join('、') + '</li>' : '') + '</ol>'; };
+    el.innerHTML = '<span class="nm">' + esc(e.name).replace(/（[^）]*）$/, m => '<span class="pn">' + m + '</span>') + '</span><span class="wt">' + (e.sample ? '見本' : kg(e.weight) + ' kg') + '　動き：' + STYLES[e.style || 'red'].label + '（' + STYLES[e.style || 'red'].sub + '）' + '</span>' +
+      '<ol class="mvs">' + e.moves.map((m, i) => '<li><em>' + ['技', '前＋技', '下＋技'][i] + '</em><span>' + (m ? esc(m.name) : '<i>空き</i>') + '</span></li>').join('') + ((e.specials || []).some(Boolean) ? '<li><em>必殺技</em><span>' + (e.specials || []).map((m, i) => m ? SP_SLOT_NAMES[i] + '＝' + esc(m.name) : '').filter(Boolean).join('、') + '</span></li>' : '') + '</ol>'; };
   $('save1').style.display = ENT.p1 && !ENT.p1.sample ? '' : 'none';
   for (const k of ['p1', 'p2']) { const pk = PICK[k], e = ENT[k]; if (e) e.style = pk.style; const kind = e ? (e.sample ? e.kind : 'file') : pk.kind;
     document.querySelectorAll('.pk[data-p="' + k + '"] button[data-k]').forEach(b => b.classList.toggle('sel', b.dataset.k === kind));
@@ -416,7 +416,10 @@ function resizeFace() {
   const asp = mw / mh; PIX.setLayout(asp, FACE_MID / mh);
   cam.aspect = asp; cam.fov = 2 * Math.atan(Math.tan(20 * Math.PI / 180) * (16 / 9) / asp) * 180 / Math.PI; cam.updateProjectionMatrix(); // 横の見える範囲は 16:9・40° と同じ
 }
+// 後から読み込むモード（ベルト CF_BELT・ダンジョン CF_DIABLO）が動いている間は、frame・resize・戻るボタンをそちらに任せる
+const extMode = () => (window.CF_BELT && CF_BELT.active && CF_BELT) || (window.CF_DIABLO && CF_DIABLO.active && CF_DIABLO) || null;
 function resize() {
+  const XM = extMode(); if (XM) { XM.resize(); return; } // ベルトスクロール（crime-fight/belt/）・ダンジョン（crime-fight/diablo/）は自分で割り付ける
   if (FACE_ON) { resizeFace(); return; }
   PIX.setLayout(16 / 9, 0);
   const W = innerWidth, H = innerHeight, phone = MOBILE && Math.min(W, H) < 600, v = phone && H >= W, cab = v && CAB, b = document.body, st = safeProbe.offsetHeight || 0;
@@ -457,6 +460,7 @@ function faceTick() {
 }
 /* 戻るボタン：開いている画面のうち、いちばん上のものを閉じる・ひとつ前へ戻る */
 function backTarget() {
+  const XM = extMode(); if (XM) return () => XM.back();
   const on = id => { const e = $(id); return e && e.classList.contains('on'); }, b = document.body;
   if (on('crop')) return () => $('cropNo').click();
   if (on('ov-moves')) return () => $('mvClose').click();
@@ -475,7 +479,9 @@ function backTarget() {
 $('backBtn').onclick = () => { audio(); const f = backTarget(); if (f) f(); };
 let backN = 0; function backTick() { if (++backN % 6) return; $('backBtn').classList.toggle('on', !!backTarget()); }
 function frame(now) {
-  requestAnimationFrame(frame); faceTick(); backTick(); const rawDt = (now - last) / 1000, dt = Math.min(.1, rawDt); last = now;
+  requestAnimationFrame(frame);
+  const XM = extMode(); if (XM) { const rawDt = (now - last) / 1000; last = now; backTick(); XM.frame(Math.min(.1, rawDt)); if (!document.hidden && rawDt < .5) perfTick(rawDt, true); return; } // ベルトスクロール・ダンジョンの間は進行・描画を任せる
+  faceTick(); backTick(); const rawDt = (now - last) / 1000, dt = Math.min(.1, rawDt); last = now;
   const playing = P1 && P1.update && ['intro', 'fight', 'ko', 'training'].includes(game.mode);
   if (playing && !window.CF_FREEZE) { acc += dt * ((game.mode === 'ko' && slowT > 0) || slowMoT > 0 ? .3 : 1); while (acc >= DT) { acc -= DT; if (hitstop > 0) { hitstop--; holdStep(); continue; } if (slowT > 0) slowT--; step(); } }
   else if (P1 && P1.update) { acc += dt; while (acc >= DT) { acc -= DT; P1.sf++; if (P2.update) P2.sf++; } }
