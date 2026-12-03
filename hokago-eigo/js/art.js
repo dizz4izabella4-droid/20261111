@@ -1,5 +1,13 @@
-// 挿絵と小窓の表情。すべてインラインSVG（画像ファイルなし）。
+// 挿絵と小窓の表情。対応する添付素材は WebP、教材の見取り図は SVG。
 // data-obj を付けた部分は、ヒントで「it が指す物」などを光らせるのに使う。
+
+const assetURL = path => new URL(`../assets/${path}`, import.meta.url).href;
+const musicImage = assetURL('scenes/guitar-rain-guitar-music-room.webp');
+const portraits = {
+  idle: assetURL('portraits/mio-idle.webp'),
+  talk: assetURL('portraits/mio-question.webp'),
+  smile: assetURL('portraits/mio-laugh.webp')
+};
 
 const C = {
   skin: '#f6d7bf', skinS: '#e9bfa2', mioHair: '#4a2f27', mioClip: '#ff8fa3',
@@ -87,12 +95,22 @@ const scenes = {
 
 export function sceneSVG(name) {
   const body = (scenes[name] || scenes.musicRoom)();
-  return `<svg class="scene-svg" viewBox="0 0 360 190" role="img" aria-hidden="true" preserveAspectRatio="xMidYMid slice">${body}</svg>`;
+  const diagram = `<svg class="scene-svg" viewBox="0 0 360 190" role="img" aria-hidden="true" preserveAspectRatio="xMidYMid slice">${body}</svg>`;
+  if (name !== 'musicRoom') return diagram;
+  // 二本のギターを区別するヒントは見取り図に残す。
+  return `<div class="scene-illustrated"><img class="scene-photo" src="${musicImage}" alt="音楽室でギターを弾くミオ" decoding="async"><div class="scene-diagram">${diagram}<span class="diagram-label">会話の見取り図</span></div></div>`;
 }
 
 // ---- 小窓の女の子（ミオ）の表情 ----
 export const FACES = ['idle', 'talk', 'smile', 'surprised', 'shy', 'listen'];
 export function mioSVG(face = 'idle') {
+  // 限られた表情素材で意味が近い状態を共用。口の形を音素とは対応させない。
+  const key = face === 'talk' || face === 'surprised' ? 'talk' : face === 'smile' ? 'smile' : 'idle';
+  return `<img class="mio-portrait face-${FACES.includes(face) ? face : 'idle'}" src="${portraits[key]}" alt="" decoding="async">`;
+}
+
+// 旧SVGは素材が揃わない状態の参照として保持。
+export function legacyMioSVG(face = 'idle') {
   const ink = '#2b2b2b';
   let eyes, mouth, blush = 0.35;
   switch (face) {

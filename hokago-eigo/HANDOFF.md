@@ -34,7 +34,10 @@
 
 ## 素材
 
-- 挿絵・表情はインラインSVG（`js/art.js`）、効果音は Web Audio で合成（`js/sfx.js`）。画像・音声ファイルは今のところ無い。
+- 音楽室の挿絵とミオの小窓は添付画像を切り分けた WebP（`assets/scenes/`・`assets/portraits/`）。その他の場面と、二本のギターなどを区別する見取り図はインラインSVG（`js/art.js`）。効果音は Web Audio で合成（`js/sfx.js`）。
+- 添付10枚を51点に分割し、4点を使用・47点を保管。元画像は `assets/archive/originals/`、未使用の分割画像は `assets/archive/panels/`。アプリは保管画像を読み込まない。
+- `assets/manifest.json` に元画像名・SHA256・切り出し座標・採用状況・理由を記録。詳細は `assets/README.md`。
+- ミオはギター演奏画像に合わせて紫の服・オレンジ色の髪の子を採用。小窓の `idle/listen/shy` は通常顔、`talk/surprised` は問いかけ顔、`smile` は笑顔を使う。素材のない表情を口形として捏造しない。
 - 収録音声は `audio/<会話id>.mp3`（64kbps モノラル、30秒で約240KB）。
 
 ## 確認用スクリプト
