@@ -6,6 +6,23 @@
   const menu = document.createElement('div'); menu.id = 'beltMenu'; document.body.appendChild(menu);
   const coarse = () => !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
 
+  /* ---------- BGM（ベルトの間だけ。ループ） ----------
+     ON/OFF はタイトルの BGM ボタン（localStorage crimeFight.bgm）に従う。ポーズ・画面を隠した・タイトルへ戻ったら止める。
+     クリア・ゲームオーバーでは小さくする。音量は効果音と同じ AudioContext の gain で変える（iPhone の audio.volume は効かないため） */
+  const MUSIC = { src: 'assets/bgm/piston_heart.mp3', vol: .3, lowVol: .12, el: null, gain: null, level: -1, busy: false };
+  function music() {
+    let on = true; try { on = localStorage.getItem('crimeFight.bgm') !== '0'; } catch (e) { }
+    const el = MUSIC.el;
+    if (!(CF_BELT.active && w && on && !paused && !document.hidden)) { if (el && !el.paused) el.pause(); return; }
+    const a = C.audio(); if (!a || a.state !== 'running') return; // 画面に触るまで音は出せない
+    if (!el) { try { const n = new Audio(MUSIC.src); n.loop = true; n.preload = 'auto'; const g = a.createGain(); g.gain.value = 0; a.createMediaElementSource(n).connect(g); g.connect(a.destination); MUSIC.el = n; MUSIC.gain = g; MUSIC.level = -1; } catch (e) { } return; }
+    const lv = ending ? MUSIC.lowVol : MUSIC.vol;
+    if (lv !== MUSIC.level) { MUSIC.level = lv; MUSIC.gain.gain.setTargetAtTime(lv, a.currentTime, .3); }
+    if (el.paused && !MUSIC.busy) { MUSIC.busy = true; el.play().then(() => { MUSIC.busy = false; }, () => { setTimeout(() => { MUSIC.busy = false; }, 1000); }); }
+  }
+  function rewind() { if (MUSIC.el) { try { MUSIC.el.currentTime = 0; } catch (e) { } } } // 始め直しは曲の頭から
+  document.addEventListener('visibilitychange', () => { if (window.CF_BELT && CF_BELT.active) music(); });
+
   /* ---------- 敵の大振りの見た目：振りかぶる→ためる→振り抜く→しばらく隙。windup のある技だけ差し替える（状態は変えない） ---------- */
   const PK = ['sp', 'tw', 'hd', 'lS', 'lSo', 'lE', 'rS', 'rSo', 'rE', 'lH', 'lHo', 'lK', 'rH', 'rHo', 'rK', 'lA', 'rA', 'pit']; // rig.js と同じ並び
   const poseOf = name => { const o = BELT.POSES[name]; if (!o) return C.POSES[name]; const a = C.POSES.stance.slice(); for (const k in o) a[PK.indexOf(k)] = o[k]; return a; };
@@ -42,7 +59,7 @@
   }
   function begin(sd) {
     seed = sd >>> 0; w = newWorld(seed, false); acc = 0; paused = false; ending = false; menu.classList.remove('on');
-    BELT.sim.enter(w); BELT.view.start(w, C); BELT.hud.start(w); BELT.hud.howto(howtoLines());
+    BELT.sim.enter(w); BELT.view.start(w, C); BELT.hud.start(w); BELT.hud.howto(howtoLines()); rewind();
   }
   function howtoLines() {
     const t = coarse();
@@ -69,7 +86,7 @@
     if (!CF_BELT.active) return;
     disarm(); BELT.sim.leave(); BELT.view.stop(); BELT.hud.stop(); BELT.controls.stop(); disposeCast();
     menu.classList.remove('on'); document.body.classList.remove('belt', 'belt2'); C.setMode(prevMode);
-    C.PIX.rot = false; CF_BELT.active = false; w = null; C.setGame('title'); C.resizeMain();
+    C.PIX.rot = false; CF_BELT.active = false; w = null; music(); C.setGame('title'); C.resizeMain();
   }
   function quit() { stop(); C.title(); }
   // 画面の戻るボタン：遊んでいる途中の押し間違いを防ぐため、2.5 秒以内にもう一度押すと戻る
@@ -86,6 +103,7 @@
 
   /* ---------- 毎フレーム ---------- */
   function frame(dt) {
+    music();
     if (!w) { C.PIX.render(); return; }
     if (!paused) {
       acc += dt; let n = 0;
@@ -169,7 +187,7 @@
 
   window.CF_BELT = {
     active: false, start, stop, back, frame, resize, pause, verify,
-    get world() { return w; }, get seed() { return seed; }, get paused() { return paused; },
+    get world() { return w; }, get seed() { return seed; }, get paused() { return paused; }, get music() { return MUSIC; },
     bot: on => { BELT.controls.bot = on ? [botFn, botFn] : null; },
     restart: sd => begin(sd == null ? Date.now() & 0x7fffffff : sd),
   };

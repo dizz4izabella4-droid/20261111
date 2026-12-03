@@ -153,7 +153,8 @@
 - **壊れやすい点**：`sim.js` の `postJuggle` は `fighter.js` の重力の式（G：15×(1+0.05×ヒット数)）との差を足し戻している。`comboAssist` は G の通常技の `lvl`・`jc`・`self` を前提にしている。格闘側の式や技表を変えたら、ここも見直す。
 - `belt/data/tuning.js` はダンジョンも読み込む。変えたら `diablo/tests/check.js` も走らせる。
 - 遊びやすさ（DESIGN 14章）：始めの案内カード、戻るの二度押し（`main.js` の `back`。メニューの「タイトルへ」は `quit`）、2人のリレー（`tuning.js` の `relay`）、掴みの音と振動。
-- 確認：`python3 crime-fight/belt/tests/check.py`（掴み・空中コンボ・リレー・案内・戻る・再生の一致）。
+- BGM（DESIGN 15章）：`assets/bgm/piston_heart.mp3`、ベルトの間だけ（`main.js` の `music`）。ON/OFF はタイトルの BGM ボタンと共通。
+- 確認：`python3 crime-fight/belt/tests/check.py`（掴み・空中コンボ・リレー・案内・戻る・BGM・再生の一致）。
 - 次の候補（利用者の判断で後回し）：ステージ2・新しい敵。
 
 ## ダンジョン（2026-12-03・`diablo/`、斜め見下ろし・1人／2人協力は上下分割。DESIGN 7章）

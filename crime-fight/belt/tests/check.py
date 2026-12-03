@@ -77,6 +77,16 @@ JS6 = r"""async () => {
   await new Promise(r => setTimeout(r, 2900)); ok('戻る：時間がたつと元に戻る', CF_BELT.active && btn.textContent === '‹ 戻る', btn.textContent);
   btn.click(); btn.click(); ok('戻る：続けて2回でタイトルへ', !CF_BELT.active && btn.textContent === '‹ 戻る' && !btn.style.background, document.body.className);
   return out; }"""
+MUSIC = r"""async () => {
+  const out = [], ok = (n, c, i) => out.push((c ? 'PASS ' : 'FAIL ') + n + (i === undefined ? '' : '  ' + JSON.stringify(i)));
+  const wait = ms => new Promise(r => setTimeout(r, ms)), M = CF_BELT.music, playing = () => !!M.el && !M.el.paused;
+  const until = async c => { for (let i = 0; i < 60 && !c(); i++) await wait(250); return c(); };
+  CF_BELT.restart(1); CF_CORE.audio(); if (CF_BELT.paused) CF_BELT.pause();
+  ok('ベルトでBGMが鳴る', await until(() => playing() && M.el.currentTime > .2), M.el && { t: +M.el.currentTime.toFixed(2), len: Math.round(M.el.duration), loop: M.el.loop });
+  CF_BELT.pause(); ok('ポーズでBGMが止まる', await until(() => !playing())); CF_BELT.pause(); ok('再開でまた鳴る', await until(playing));
+  localStorage.setItem('crimeFight.bgm', '0'); ok('BGM OFF の設定に従う', await until(() => !playing())); localStorage.removeItem('crimeFight.bgm'); await until(playing);
+  CF_BELT.back(); CF_BELT.back(); ok('タイトルへ戻るとBGMが止まる', !CF_BELT.active && !playing());
+  return out; }"""
 REPLAY = """() => { CF_BELT.restart(2); const w = CF_BELT.world; CF_BELT.bot(true);
   for (let i = 0; i < 3600 && !w.st.clear && !w.st.over; i++) BELT.sim.step(w, BELT.controls.sample(w));
   CF_BELT.bot(false); return [(CF_BELT.verify().ok ? 'PASS ' : 'FAIL ') + '同じ入力で再生して一致']; }"""
@@ -91,8 +101,8 @@ def serve(route):
 
 results, errors = [], []
 with sync_playwright() as p:
-    browser = p.chromium.launch(args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
-    for players, scripts in ((1, [JS, JS3, REPLAY, JS5, JS6]), (2, [JS2, JS4, REPLAY])):
+    browser = p.chromium.launch(args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'])
+    for players, scripts in ((1, [JS, JS3, REPLAY, JS5, JS6]), (2, [JS2, JS4, REPLAY, MUSIC])):
         ctx = browser.new_context(viewport={'width': 390, 'height': 780})
         for pattern in ('**/three.min.js', '**/GLTFLoader.js', 'http://localhost:8765/**'): ctx.route(pattern, serve)
         page = ctx.new_page(); page.on('pageerror', lambda e: errors.append(str(e)))
