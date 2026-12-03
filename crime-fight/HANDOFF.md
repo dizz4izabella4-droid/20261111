@@ -148,6 +148,11 @@
 - 戦闘は格闘の `Fighter.update`・`landHit` を `window.CF_CORE` から呼ぶ（コピーしない）。ベルトの間だけ `HIT_OUT`・`FX`・`STAGE_L/R`・`MODE` を差し替える（`belt/common/sim.js` の `enter`・`leave`）。
 - **つなぎ目（ここを変えるとベルトが壊れる）**：`window.CF_CORE` の中身、`HIT_OUT` の関数名、`FX` の関数名（`throwHit`・`tech`・`fire`・`hasProj`・`rc` ほか）、`Fighter.zView`、`PIX.rot`、`ROOM`、`screens.js` の `CF_BELT.active` の分かれ道。
 - 対戦が変わっていないことの確認：T・G・S の入力列を全フレーム書き出して比べる（直す前と後、ベルトで遊んでから戻った後、どれも同じ）。
+- 敵の攻撃は大振りが主力で、小技はたまに（割合は `belt/data/enemies.js` の `smallRate`）。戻るボタンは小さく中央（`head.html` の `body.belt`）。
+- 空中コンボの強化と敵の掴み（DESIGN 13章）：数値は `belt/data/tuning.js` の `juggle`・`grab`、`grabRate` は `enemies.js`。
+- **壊れやすい点**：`sim.js` の `postJuggle` は `fighter.js` の重力の式（G：15×(1+0.05×ヒット数)）との差を足し戻している。`comboAssist` は G の通常技の `lvl`・`jc`・`self` を前提にしている。格闘側の式や技表を変えたら、ここも見直す。
+- `belt/data/tuning.js` はダンジョンも読み込む。変えたら `diablo/tests/check.js` も走らせる。
+- 確認：`python3 crime-fight/belt/tests/check.py`（掴み・空中コンボ・再生の一致）。
 
 ## ダンジョン（2026-12-03・`diablo/`、斜め見下ろし・1人／2人協力は上下分割。DESIGN 7章）
 
