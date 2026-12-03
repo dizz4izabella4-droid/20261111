@@ -22,6 +22,7 @@ BELT.hud = (function () {
       case 'boss': say('BOSS', { size: 1.8, col: '#ff4040', life: 2 }); break;
       case 'go': break; // GO→ は状態（goT）から描く
       case 'toss': say(e.cross ? 'ライン越しTOSS！' : 'TOSS！', { col: '#5ad8ff', y: .55, life: .9 }); break;
+      case 'grabEnd': say(e.how === 'help' ? '助けた！' : '振りほどいた！', { col: '#7f7', y: .5, life: .9 }); break;
       case 'revive': say('復活！', { col: '#7f7', y: .5 }); break;
       case 'down': say('仲間を起こせ：近くでしゃがむ', { col: '#fc6', y: .62, life: 2.4, size: .7 }); break;
       case 'clear': say('STAGE CLEAR', { size: 1.6, col: '#ffd400', life: 99 }); break;
@@ -51,6 +52,15 @@ BELT.hud = (function () {
     // コンボ（2人で1つ）
     const ce = w.en.find(e => e.id === w.coop.ent), combo = ce && ce.alive && ce.f.combo > 1 ? ce.f.combo : 0;
     if (combo) { font(16, true); text(combo + ' HIT', W - 8 * u, 26 * u, '#ffd400', 'right'); if (w.coop.tossT > 0) { font(9, true); text('TOSS', W - 8 * u, 44 * u, (w.coop.tossT >> 2) & 1 ? '#5ad8ff' : '#fff', 'right'); } }
+    // 掴まれている：残り時間と、することの案内
+    w.pl.forEach((p, i) => {
+      const e = p.held >= 0 && w.en.find(x => x.id === p.held); if (!e || !e.grab) return;
+      const G = T().grab, y = H * (.2 + i * .14), bw = W * .4, alone = !w.pl.some(q => q !== p && q.alive && !q.down);
+      font(11, true); text((i + 1) + 'P 掴まれた！ 連打！', W / 2, y, (w.frame >> 3) & 1 ? '#ff5a5a' : '#fff', 'center');
+      g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect((W - bw) / 2 - u, y + 14 * u, bw + 2 * u, 5 * u);
+      g.fillStyle = '#ff8a3a'; g.fillRect((W - bw) / 2, y + 15 * u, bw * Math.max(0, Math.min(1, e.grab.t / G.holdF)), 3 * u);
+      font(7, true); text(alone ? '振りほどくまで あと' + Math.max(0, G.escapePresses - e.grab.presses) + '回' : '相方：掴んだ敵を殴れ！', W / 2, y + 21 * u, '#ffd400', 'center');
+    });
     // 点数
     font(7, true); text(String(w.score.pts).padStart(7, '0'), W / 2, 4 * u, '#fff', 'center');
     // GO→

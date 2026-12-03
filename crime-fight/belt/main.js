@@ -14,8 +14,9 @@
     const base = f.targetPose;
     f.targetPose = function () {
       const a = this.atk, d = a && a.def;
+      if (this.state === 'bgrab') return poseOf(this.B && this.B.grab ? 'hold' : 'smash'); // 掴んでいる／投げ終わり
       if (this.state !== 'attack' || !d || !d.windup) return base.call(this);
-      const h = d.hits[0], st = h.st, end = st + h.act, rest = C.POSES.stance, wind = poseOf(d.windup), strike = poseOf(d.strike || d.pose);
+      const h = d.hits[0] || d.anim, st = h.st, end = st + h.act, rest = C.POSES.stance, wind = poseOf(d.windup), strike = poseOf(d.strike || d.pose);
       let from = wind, to = wind, k = 1;
       if (a.f < st * .45) { from = rest; k = smooth(a.f / (st * .45)); }                       // 振りかぶる
       else if (a.f >= st - 4 && a.f < st) { to = strike; k = smooth((a.f - st + 4) / 4); }      // 振り抜く
@@ -108,7 +109,7 @@
     if (paused) { paused = false; menu.classList.remove('on'); return; }
     paused = true;
     showMenu('<h3>ポーズ</h3><div class="row"><button data-a="go">続ける</button><button data-a="re">最初から</button><button data-a="box">判定の箱 ' + (BELT.hud.boxes ? 'ON' : 'OFF') + '</button><button data-a="dev">開発表示 ' + (BELT.hud.dev ? 'ON' : 'OFF') + '</button><button data-a="ti">タイトルへ</button></div>' +
-      '<small>キー：移動 矢印/WASD　P＝J K＝K S＝L HS＝I D＝O 必殺＝P RC＝Space 奥へ＝Q 手前へ＝E 全方位＝U　（F3 開発表示・F4 判定の箱）</small>',
+      '<small>浮いた敵に当てたら↑でジャンプして追撃。掴まれたらボタン連打（2人なら相方が掴んだ敵を殴る）<br>キー：移動 矢印/WASD　P＝J K＝K S＝L HS＝I D＝O 必殺＝P RC＝Space 奥へ＝Q 手前へ＝E 全方位＝U　（F3 開発表示・F4 判定の箱）</small>',
       { go: pause, re: () => begin(Date.now() & 0x7fffffff), ti: back, box: () => { BELT.hud.toggleBoxes(); paused = false; pause(); }, dev: () => { BELT.hud.toggleDev(); paused = false; pause(); } });
   }
   function result(note) {
@@ -132,12 +133,13 @@
   /* ---------- 確かめ用：自動で遊ぶ（テストスクリプトから CF_BELT.bot(true)） ---------- */
   function botFn(w, i) {
     const B = BELT.BIT, p = w.pl[i]; if (!p || !p.alive || p.down) return 0; const f = p.f, k = w.frame;
+    if (p.held >= 0) return (k % 8) < 2 ? B.P : 0; // 掴まれたら連打（1秒に約7回）
     const mate = w.pl.find(q => q !== p && q.down);
     if (mate) { const dx = mate.f.x - f.x; if (mate.lane !== p.lane) return k & 4 ? (mate.lane < p.lane ? B.LB : B.LF) : 0; if (Math.abs(dx) > .6) return dx > 0 ? B.R : B.L; return B.D; }
-    let tg = null, bd = 1e9; for (const e of w.en) { if (!e.alive || e.f.state === 'ko' || !e.entered) continue; const d = Math.abs(e.f.x - f.x) + (e.lane === p.lane ? 0 : 1.5); if (d < bd) { bd = d; tg = e; } }
+    let tg = null, bd = 1e9; for (const e of w.en) { if (!e.alive || e.f.state === 'ko' || !e.entered) continue; const d = e.grab ? 0 : Math.abs(e.f.x - f.x) + (e.lane === p.lane ? 0 : 1.5); /* 相方を掴んだ敵を先に */ if (d < bd) { bd = d; tg = e; } }
     const it = w.items.find(t => t.lane === p.lane && Math.abs(t.x - f.x) < .4);
     if (it && !p.hold && !(k & 1)) return B.P;
-    if (!tg) { const pr = w.props.find(q => !q.broken && q.lane === p.lane && Math.abs(q.x - f.x) < 1.0); if (pr && (k % 12) < 2) return (pr.x > f.x ? B.R : B.L) | B.P; return B.R; }
+    if (!tg) { const pr = w.props.find(q => !q.broken && !BELT.PROPS[q.kind].hitAll && q.lane === p.lane && Math.abs(q.x - f.x) < 1.0); if (pr && (k % 12) < 2) return (pr.x > f.x ? B.R : B.L) | B.P; return B.R; }
     const dx = tg.f.x - f.x, adx = Math.abs(dx), tw = dx > 0 ? B.R : B.L;
     if (tg.lane !== p.lane && adx < 3) return (k % 10) < 2 ? (tg.lane < p.lane ? B.LB : B.LF) : 0;
     if (adx > .75) return tw;

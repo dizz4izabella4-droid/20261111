@@ -35,6 +35,8 @@ BELT.makeMoves = function (C) {
     // windup＝振りかぶりの姿勢、strike＝振り抜きの姿勢（BELT.POSES。見た目だけで、当たりは reach で決まる）
     e_swing: M('大振りフック', 'cross', 30, 4, 30, { reach: .85, dmg: 11, hs: 24, bs: 16, push: .6 }, { windup: 'hook', lunge: .5 }),
     e_heavy: M('力持ちの叩きつけ', 'cross', 38, 5, 34, { reach: 1.0, dmg: 15, hs: 20, bs: 14, push: .4, blow: 2.6, down: true }, { windup: 'over', strike: 'smash', lunge: .3 }),
+    // 掴み：両手を広げて構える。当たり判定はなく、st のフレームで目の前の相手をつかむ（sim.js grabStep）
+    e_grab: M('掴み', 'cross', 18, 4, 34, { reach: 0, dmg: 0 }, { hits: [], grab: true, windup: 'reach', strike: 'hold' }),
     e_bottle: M('ビンを投げる', 'cross', 13, 1, 22, { reach: 0, dmg: 0 }, { hits: [], proj: { at: 13, item: 'bottle' } }),
     b_rush: M('ボスの突進', 'cross', 16, 10, 26, { reach: .9, dmg: 16, blow: 3.8, down: true, allLanes: true, prop: 4 }, { lunge: 5.2, slide: true }),
     b_slam: M('ボスの叩きつけ', 'upper', 36, 5, 34, { reach: 1.1, dmg: 18, launch: true, allLanes: true, prop: 4 }, { windup: 'over', strike: 'smash' }),
@@ -43,6 +45,8 @@ BELT.makeMoves = function (C) {
 };
 // 敵の大振りの姿勢（構え stance からの差分。欄の意味は格闘の rig.js の PK）
 BELT.POSES = {
+  reach: { sp: .15, lS: 1.4, lSo: .9, lE: .25, rS: 1.4, rSo: .9, rE: .25 },
+  hold: { sp: -.12, lS: 1.7, lSo: .1, lE: .7, rS: 1.7, rSo: .1, rE: .7 },
   hook: { sp: -.2, tw: -1.25, rS: -.9, rSo: 1.0, rE: .5, lS: 1.5, lE: 1.2 },
   over: { sp: -.45, tw: 0, hd: -.2, lS: 2.9, lSo: .3, lE: .7, rS: 2.9, rSo: .3, rE: .7 },
   smash: { sp: .7, tw: .1, hd: -.3, lS: 1.0, lSo: .1, lE: .15, rS: 1.0, rSo: .1, rE: .15, lK: .8, rK: .7 },
