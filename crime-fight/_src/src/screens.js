@@ -417,6 +417,7 @@ function resizeFace() {
   cam.aspect = asp; cam.fov = 2 * Math.atan(Math.tan(20 * Math.PI / 180) * (16 / 9) / asp) * 180 / Math.PI; cam.updateProjectionMatrix(); // 横の見える範囲は 16:9・40° と同じ
 }
 function resize() {
+  if (window.CF_BELT && CF_BELT.active) { CF_BELT.resize(); return; } // ベルトスクロール（crime-fight/belt/）は自分で割り付ける
   if (FACE_ON) { resizeFace(); return; }
   PIX.setLayout(16 / 9, 0);
   const W = innerWidth, H = innerHeight, phone = MOBILE && Math.min(W, H) < 600, v = phone && H >= W, cab = v && CAB, b = document.body, st = safeProbe.offsetHeight || 0;
@@ -457,6 +458,7 @@ function faceTick() {
 }
 /* 戻るボタン：開いている画面のうち、いちばん上のものを閉じる・ひとつ前へ戻る */
 function backTarget() {
+  if (window.CF_BELT && CF_BELT.active) return () => CF_BELT.back();
   const on = id => { const e = $(id); return e && e.classList.contains('on'); }, b = document.body;
   if (on('crop')) return () => $('cropNo').click();
   if (on('ov-moves')) return () => $('mvClose').click();
@@ -475,7 +477,9 @@ function backTarget() {
 $('backBtn').onclick = () => { audio(); const f = backTarget(); if (f) f(); };
 let backN = 0; function backTick() { if (++backN % 6) return; $('backBtn').classList.toggle('on', !!backTarget()); }
 function frame(now) {
-  requestAnimationFrame(frame); faceTick(); backTick(); const rawDt = (now - last) / 1000, dt = Math.min(.1, rawDt); last = now;
+  requestAnimationFrame(frame);
+  if (window.CF_BELT && CF_BELT.active) { const rawDt = (now - last) / 1000; last = now; backTick(); CF_BELT.frame(Math.min(.1, rawDt)); if (!document.hidden && rawDt < .5) perfTick(rawDt, true); return; } // ベルトスクロールの間は進行・描画を任せる
+  faceTick(); backTick(); const rawDt = (now - last) / 1000, dt = Math.min(.1, rawDt); last = now;
   const playing = P1 && P1.update && ['intro', 'fight', 'ko', 'training'].includes(game.mode);
   if (playing && !window.CF_FREEZE) { acc += dt * ((game.mode === 'ko' && slowT > 0) || slowMoT > 0 ? .3 : 1); while (acc >= DT) { acc -= DT; if (hitstop > 0) { hitstop--; holdStep(); continue; } if (slowT > 0) slowT--; step(); } }
   else if (P1 && P1.update) { acc += dt; while (acc >= DT) { acc -= DT; P1.sf++; if (P2.update) P2.sf++; } }

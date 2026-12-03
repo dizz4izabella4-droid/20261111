@@ -1,7 +1,9 @@
 /* ===== 格闘家（T・G 共通） ===== */
 // 体格比 1.0 の長さ（m）。方針書の例は 1.8m だが、利用者の判断で見本の体（標準の体格）の身長 1.60m に合わせた（2026-12-01）。全キャラ共通（キャラごとには変えない）
 const BODY = 1.6;
-const LANE_Z = .75, STAGE_L = -(7.5 / 2 - .15) * BODY, STAGE_R = (7.5 / 2 - .15) * BODY, DT = 1 / 60; // ステージ幅 7.50（体格比・全モード共通）
+const LANE_Z = .75, DT = 1 / 60;
+let STAGE_L = -(7.5 / 2 - .15) * BODY, STAGE_R = (7.5 / 2 - .15) * BODY; // ステージ幅 7.50（体格比・全モード共通）。ベルトスクロールは画面の端に合わせて毎フレーム置き換える（CF_CORE.setArena）
+const nearWall = (x, dir, m) => dir > 0 ? x > STAGE_R - m : dir < 0 ? x < STAGE_L + m : (x > STAGE_R - m || x < STAGE_L + m); // 壁の近く（dir＝向き。0 ならどちらの壁でも）
 /* S の赤：体格・移動（DESIGN.md 6-7）。体格比 1.0＝BODY（m）、1F＝1/60秒 */
 const SFM = { walkF: .030 * BODY * 60, walkB: .024 * BODY * 60, dashF: 19, dashD: .90 * BODY, backF: 23, backD: .80 * BODY, backThrowInv: 15, jumpF: 45, preJ: 4, jumpH: 1.00 * BODY, jumpX: 1.40 * BODY, start: 1.60 * BODY, push: .30 * BODY, throwX: [.15 * BODY, (.55 + .15) * BODY] };
 // ジャンプは1フレームずつの計算（速さ→位置の順）で、ちょうど air フレームで着地・最高点 jumpH になる重力と初速
@@ -358,7 +360,7 @@ class Fighter {
   render() {
     const T = this.targetPose(), k = this.state === 'attack' ? (this.fit && this.atk && this.fit.has(this.atk.def) ? 1 : .55) : .3; lerpA(this.cur, this.cur, T, k); // 箱に合わせた技は遅れなしで（持続の瞬間に手足が箱の中）
     applyPose(this.R, this.cur, this.y);
-    const r = this.R.root; r.position.set(this.x, 0, LANE_Z);
+    const r = this.R.root; r.position.set(this.x, 0, this.zView != null ? this.zView : LANE_Z); // zView：ベルトスクロールのライン（見た目だけ）
     const ty = this.facing > 0 ? Math.PI / 2 : -Math.PI / 2; r.rotation.y += (ty - r.rotation.y) * .35;
     if (hitstop > 0 && (this.state === 'hit' || this.state === 'block' || this.crumple)) r.position.x += (Math.random() - .5) * (.03 + .03 * (this.hitTier || 0)); // 当たった瞬間の揺れ（強いほど大きい）
     const full = this.full; rigTargets(full, this.R); let hips = full.hipsLocal;
