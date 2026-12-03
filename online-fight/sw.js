@@ -1,6 +1,6 @@
 /* オンライン対戦（試作）— 基本パックを端末に保存する Service Worker
  * 版を上げるときは VERSION を変える。新しい版は試合の外（ルーム画面）でだけ切り替える。 */
-const VERSION = 'of-pack-3';
+const VERSION = 'of-pack-4';
 const PACK = ['./', 'index.html', 'js/core.js', 'js/rollback.js', 'js/sha256.js', 'js/assets.js', 'js/net.js', 'js/app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(PACK.map(u => new Request(u, { cache: 'reload' })))));

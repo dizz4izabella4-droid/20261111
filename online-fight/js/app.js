@@ -467,8 +467,13 @@
   let online = null;
   const onl = {
     slot: -1, room: null, chars: [], hello: null, assets: {}, loading: {}, loadedSig: '', quality: null, measuring: false,
-    session: null, match: null, early: [], ended: false, resultSent: false, lastStats: 0, myName: LS.get('name', ''), pathReady: false
+    session: null, match: null, early: [], ended: false, resultSent: false, lastStats: 0, myName: LS.get('name', ''), pathReady: false,
+    susp: null, holdUntil: 0, silentSent: false, rejoin: false, resumeAskPending: false
   };
+  // 状態（Int32Array）と文字列の受け渡し（再接続のとき、相手に状態を渡すため）
+  const st2b64 = (st) => { const u = new Uint8Array(st.buffer, st.byteOffset, st.byteLength); let x = ''; for (let i = 0; i < u.length; i++) x += String.fromCharCode(u[i]); return btoa(x); };
+  const b642st = (b) => { const x = atob(b), u = new Uint8Array(x.length); for (let i = 0; i < x.length; i++) u[i] = x.charCodeAt(i); return new Int32Array(u.buffer); };
+  const inMatch = () => !!(onl.match && !onl.ended);
   const charUrl = (id, name) => `chars/${id}/${name}?r=${encodeURIComponent(roomId)}&k=${encodeURIComponent(roomKey)}`;
 
   function lobbyStatus(t, pct) {
@@ -588,6 +593,7 @@
   async function onPath(p) {
     onl.pathReady = true;
     online.send({ t: 'path', path: p });
+    if (inMatch()) return; // 試合中に作り直した道：そのまま使う（直接がだめなら Mac 経由のまま）
     updateReady();
     // 回線を測る（スマホ側の操作はいらない）
     onl.measuring = true;
@@ -636,9 +642,10 @@
         }
         onl.pathStarted = false;
         renderLobby(); ensureAssets(); startPathIfNeeded();
-        if (m.match && m.room.phase === 'playing' && !onl.session) {
-          // 対戦中に開き直した：この試合は続けられないので中断を伝える
-          online.send({ t: 'abort', reason: 'reload' });
+        if (m.match && m.room.phase !== 'lobby' && !onl.session) {
+          // 試合中に開き直した：Mac が試合を止めて待っているので、相手から状態をもらって続きに戻る
+          onl.match = m.match; onl.ended = false; onl.rejoin = true; onl.waitSec = m.waitSec;
+          showSuspend({ who: [onl.slot], reason: 'rejoin', left: (m.room.susp && m.room.susp.left) || 0 });
         }
       } else if (m.t === 'room') {
         const prev = onl.room;
@@ -655,11 +662,23 @@
         // 対戦中は直接の通信路を残す（Mac から切れても直接つながっていれば続く）
         if (!m.connected && mode !== 'online') { onl.pathStarted = false; onl.pathReady = false; onl.quality = null; online.resetPeer(); online.path = null; }
         if (!m.connected && mode === 'online') onl.repathAfter = true;
-        if (mode === 'online' && !m.connected) warn('相手が Mac から切れました（直接つながっていれば続きます）');
+        // 試合中に切れたときは、Mac から「一時停止」の知らせが来て画面に出る
         updateReady();
       } else if (m.t === 'start') {
+        onl.rejoin = false;
         beginMatch(m.match);
+      } else if (m.t === 'suspend') {
+        if (inMatch()) showSuspend(m);
+      } else if (m.t === 'resume-ask') {
+        if (inMatch() && m.no === onl.match.no) answerResumeAsk();
+      } else if (m.t === 'resume-prepare') {
+        const s = onl.session, st = s && s.stateAt(m.frame);
+        online.send({ t: 'resume-ready', no: onl.match.no, frame: m.frame, hash: st ? String(core.hash(st)) : '', state: st && m.sendState ? st2b64(st) : undefined });
+      } else if (m.t === 'resume') {
+        if (inMatch() && m.no === onl.match.no) doResume(m);
       } else if (m.t === 'end') {
+        onl.susp = null; onl.rejoin = false;
+        if (mode !== 'online' && onl.match) { mode = 'online'; } // 戻る途中で終わった：結果画面を出す
         endMatch(m);
       } else if (m.t === 'error') {
         if (m.code === 'reload-chars') refreshChars();
@@ -668,7 +687,42 @@
     }
   }
 
-  function beginMatch(match) {
+  // ---- 再接続：止まって待つ・状態をそろえる・続きから ----
+  function showSuspend(m) {
+    const susp = onl.susp = { until: performance.now() + (m.left || 0), who: m.who || [], reason: m.reason };
+    if (mode !== 'online') { show('game'); $('sim').classList.remove('on'); sizeCanvas(); }
+    const me = (m.who || []).includes(onl.slot);
+    const tick = () => {
+      if (onl.susp !== susp) return; // 再開した／新しい知らせが来た
+      const left = Math.max(0, Math.ceil((onl.susp.until - performance.now()) / 1000));
+      const t = m.reason === 'rejoin' ? '試合に戻っています…' : me ? 'Mac とのつながりを戻しています…' : m.reason === 'away' ? '相手がアプリを離れました' : m.reason === 'peer-silent' ? '2人の間の通信が切れました' : '相手の通信が切れました';
+      overlay('一時停止', `${t}<br>再接続を待っています${left ? `（あと ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}）` : ''}`,
+        [{ label: 'あきらめる（試合をやめる）', fn: () => { if (confirm('試合をやめますか？')) online.send({ t: 'giveup' }); } }]);
+      setTimeout(tick, 500);
+    };
+    tick();
+  }
+  function answerResumeAsk() {
+    const s = onl.session;
+    if (s && !onl.rejoin) { const r = s.stateRange(); online.send({ t: 'resume-have', no: onl.match.no, lo: r ? r.lo : null, hi: r ? r.hi : null }); return; }
+    // 読み込み直した端末：素材がそろってから「状態なし」と答える
+    const ok = onl.match.chars.every(c => { const m = onl.chars.find(x => x.id === c.id); return m && onl.assets[m.id + '@' + m.version]; });
+    if (!ok) { ensureAssets(); clearTimeout(onl.askT); onl.askT = setTimeout(() => { if (inMatch()) answerResumeAsk(); }, 300); return; }
+    online.send({ t: 'resume-have', no: onl.match.no, lo: null, hi: null });
+  }
+  function doResume(m) {
+    let st = null;
+    if (m.state) st = b642st(m.state);
+    else if (onl.session) st = onl.session.stateAt(m.frame);
+    if (!st || String(core.hash(st)) !== m.hash) { online.send({ t: 'abort', reason: 'desync' }); overlay('同期ずれ', '再開する場面がそろわなかったため、この試合は中断しました。', [{ label: 'ルームへ戻る', main: true, fn: backToLobby }]); onl.ended = true; return; }
+    onl.susp = null; onl.rejoin = false;
+    onl.match.epoch = m.epoch;
+    // 直接の道が切れていたら作り直す（作り直す間は Mac 経由で続ける）
+    if (m.repath || !(online.dc && online.dc.readyState === 'open')) { online.path = null; online.startPath(onl.slot === 0, onl.hello.iceServers, 7000); }
+    beginMatch(onl.match, { startFrame: m.frame, startState: st, epoch: m.epoch, countdown: m.countdown || 3000 });
+  }
+
+  function beginMatch(match, resume) {
     const room = onl.room;
     const mans = match.chars.map(c => onl.chars.find(x => x.id === c.id));
     const as = mans.map(m => m && onl.assets[m.id + '@' + m.version]);
@@ -680,15 +734,17 @@
       maxHp: [cfg.players[0].hp, cfg.players[1].hp], you: onl.slot,
       charNames: mans.map(m => m.name)
     };
-    onl.match = match; onl.ended = false; onl.resultSent = false; onl.stallSince = 0;
-    played.clear(); fx.length = 0;
+    onl.match = match; onl.ended = false; onl.resultSent = false; onl.stallSince = 0; onl.silentSent = false; onl.susp = null;
+    if (!resume) { played.clear(); fx.length = 0; } // 再開のときは、すでに出した演出をもう一度出さない
+    onl.holdUntil = resume ? performance.now() + resume.countdown : 0;
     const sess = new RB.Session({
       core, cfg, seed: match.seed, local: onl.slot, delay: match.delay, maxPred: match.maxPred || 8, hist: 120,
+      startFrame: resume ? resume.startFrame : 0, startState: resume ? resume.startState : null, epoch: resume ? resume.epoch : (match.epoch || 0),
       send: (buf) => online.sendData(buf),
       onDesync: (inf) => { online.send({ t: 'abort', reason: 'desync' }); overlay('同期ずれ', '両方の画面の結果がずれたため、この試合は中断しました。ログに記録しました。', [{ label: 'ルームへ戻る', main: true, fn: backToLobby }]); onl.ended = true; }
     });
     sess.eventSink = (f, evs) => onEvents(f, evs);
-    if (match.path === 'relay') online.path = 'relay';
+    if (match.path === 'relay' && !resume) online.path = 'relay';
     for (const b of onl.early.splice(0)) sess.onPacket(b);
     onl.session = sess;
     mode = 'online';
@@ -696,6 +752,12 @@
     let tickN = 0;
     startLoop(() => {
       const s = onl.session; if (!s) return 'ok';
+      if (onl.susp) return 'wait'; // 止まって待っている
+      if (onl.holdUntil) {
+        const left = onl.holdUntil - performance.now();
+        if (left > 0) { overlay(); warn('再開まで ' + Math.ceil(left / 1000)); return 'wait'; }
+        onl.holdUntil = 0; warn('');
+      }
       const r = s.tick(onl.ended ? 0 : (window.OF_DEBUG.autoplay ? cpuInput(s.state, onl.slot, s.frame) : readInput()));
       tickN++;
       const now = performance.now();
@@ -704,7 +766,8 @@
         if (!onl.stallSince) onl.stallSince = now;
         const quiet = now - (online.lastRecv || now);
         if (now - onl.stallSince > 400) warn(quiet > 3000 ? `相手の通信が途切れています…（${Math.floor(quiet / 1000)}秒）` : '通信待ち');
-        if (quiet > 15000 && !onl.ended) { online.send({ t: 'abort', reason: 'timeout' }); onl.ended = true; overlay('通信が切れました', '15秒以上、相手の入力が届きませんでした。', [{ label: 'ルームへ戻る', main: true, fn: backToLobby }]); }
+        // 5秒届かなければ Mac に知らせる（Mac が試合を止めて、道を作り直してから続きへ）
+        if (quiet > 5000 && !onl.silentSent && !onl.ended) { onl.silentSent = true; online.send({ t: 'peer-silent', no: match.no, epoch: s.epoch }); }
       } else if (onl.stallSince) { onl.stallSince = 0; warn(''); }
       // 試合終了：確定した結果だけを送る
       const st = s.state, G = core.G;
@@ -725,6 +788,18 @@
       $('netinfo').textContent = `${online.path === 'direct' ? '直接' : 'Mac経由'} 往復${q.rtt === 999 ? '-' : q.rtt}ms ディレイ${match.delay}F 戻り${st.maxRollback}F ${fps}fps`;
     });
   }
+  // 試合中の心拍（1秒ごと）と、アプリを離れた／戻ったの知らせ
+  setInterval(() => {
+    if (!online || !online.wsOpen || !inMatch()) return;
+    // Mac から4秒なにも来ない：接続が黙って死んでいるので、つなぎ直す
+    if (performance.now() - (online.lastWsMsg || 0) > 4000) { online.reconnectNow(); return; }
+    online.send({ t: 'hb', f: onl.session ? onl.session.frame : -1 });
+  }, 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (!online || !inMatch()) return;
+    if (!document.hidden && performance.now() - (online.lastWsMsg || 0) > 3000) { online.reconnectNow(); return; } // 戻ってきたら、まずつなぎ直す
+    online.send({ t: document.hidden ? 'away' : 'back' });
+  });
   function sendStats(force) {
     const s = onl.session; if (!s) return;
     onl.lastStats = performance.now();

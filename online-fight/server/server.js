@@ -30,7 +30,9 @@ function loadConfig() {
     inviteHours: 12,
     netMode: 'auto',        // auto（直接→だめなら中継）/ relay（いつも中継）/ direct
     iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
-    maxPred: 8
+    maxPred: 8,
+    reconnectWaitSec: 120,  // 試合中に切れたとき、戻ってくるのを待つ秒数（30〜600）
+    homeInvite: true        // 家の Wi-Fi 用の招待URL（http://MacのLANアドレス）も出す。LAN にも開く
   };
   c = Object.assign(def, c);
   fs.writeFileSync(CONFIG_PATH, JSON.stringify(c, null, 1));
@@ -54,7 +56,10 @@ function lanAddress() {
   cands.sort((x, y) => x[0] - y[0]);
   return cands.length ? cands[0][1] : '';
 }
-if (LAN) { config.host = '0.0.0.0'; const ip = lanAddress(); if (ip) lanUrl = `http://${ip}:${config.port}`; }
+const HOME = !LAN && config.homeInvite !== false && process.env.OF_HOME !== '0';
+if (LAN || HOME) { config.host = '0.0.0.0'; const ip = lanAddress(); if (ip) lanUrl = `http://${ip}:${config.port}`; }
+const HB_LOST_MS = +process.env.OF_HB_LOST_MS || 5000; // 試合中、心拍がこれだけ来なければ「切れた」
+const waitSec = () => Math.max(5, Math.min(600, +process.env.OF_WAIT_SEC || config.reconnectWaitSec || 120));
 const store = new pack.CharStore(DATA);
 
 // ---------- ログ ----------
@@ -83,8 +88,14 @@ function newRoom(rule, mode) {
 }
 function inviteUrl(room, req) {
   let base = LAN && lanUrl ? lanUrl : config.publicUrl;
+  if (!base && HOME && lanUrl) base = lanUrl;
   if (!base && req) base = (req.headers['x-forwarded-proto'] || 'http') + '://' + req.headers.host;
   return base.replace(/\/$/, '') + '/?r=' + room.id + '&k=' + room.key;
+}
+// 家の Wi-Fi 用（Mac の LAN アドレス）。外向きの公開URLがあるときだけ別に出す
+function homeInviteUrl(room) {
+  if (!HOME || !lanUrl || !config.publicUrl) return '';
+  return lanUrl + '/?r=' + room.id + '&k=' + room.key;
 }
 function roomByKey(r, k) {
   const room = rooms.get(String(r || ''));
@@ -94,10 +105,14 @@ function roomByKey(r, k) {
 function safeEq(a, b) { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); }
 function publicPlayer(p) {
   if (!p) return null;
-  return { name: p.name, char: p.char, ready: p.ready, loaded: !!p.loaded, connected: p.connected, path: p.path || null, quality: p.quality || null };
+  return { name: p.name, char: p.char, ready: p.ready, loaded: !!p.loaded, connected: p.connected, away: !!p.away, path: p.path || null, quality: p.quality || null };
 }
 function roomState(room) {
-  return { id: room.id, rule: room.rule, mode: room.mode, phase: room.phase, players: room.players.map(publicPlayer), matches: room.matches, match: room.match ? { delay: room.match.delay, path: room.match.path, chars: room.match.chars } : null };
+  return {
+    id: room.id, rule: room.rule, mode: room.mode, phase: room.phase, players: room.players.map(publicPlayer), matches: room.matches,
+    match: room.match ? { delay: room.match.delay, path: room.match.path, chars: room.match.chars, resumes: room.match.epoch || 0 } : null,
+    susp: room.susp ? { who: room.susp.who, reason: room.susp.reason, left: Math.max(0, room.susp.until - Date.now()) } : null
+  };
 }
 function broadcast(room, msg) { for (const p of room.players) if (p && p.conn && p.conn.open) p.conn.sendJSON(msg); }
 function pushRoom(room) { broadcast(room, { t: 'room', room: roomState(room) }); }
@@ -135,14 +150,18 @@ function tryStart(room) {
     no: room.matches, seed: crypto.randomBytes(4).readInt32LE(0) || 1, delay, path, maxPred: config.maxPred,
     chars: exp, rule: room.rule, mode: room.mode, core: core.VERSION, startedAt: Date.now()
   };
-  for (const p of room.players) { p.ready = false; p.stats = null; }
+  room.match.epoch = 0;
+  room.susp = null; room.resume = null;
+  for (const p of room.players) { p.ready = false; p.stats = null; p.hbAt = Date.now(); p.away = false; }
   broadcast(room, { t: 'start', match: room.match });
   pushRoom(room);
   log('match-start', { room: room.id, no: room.matches, mode: room.mode, delay, path, rtt, jitter: jit, chars: exp.map(c => c.id + '@' + c.version) });
 }
 
+const IN_MATCH = (room) => room.phase === 'playing' || room.phase === 'suspended' || room.phase === 'resuming';
 function finishMatch(room, reason) {
-  if (room.phase !== 'playing') return;
+  if (!IN_MATCH(room)) return;
+  room.susp = null; room.resume = null;
   const r = room.results;
   const res = [r[0], r[1]];
   const agree = res[0] && res[1] && res[0].result === res[1].result && res[0].hash === res[1].hash;
@@ -151,6 +170,94 @@ function finishMatch(room, reason) {
   broadcast(room, { t: 'end', reason, agree: !!agree, results: res });
   pushRoom(room);
 }
+
+// ---------- 試合中に切れたとき：止めて待ち、戻ったら続きから ----------
+// playing →（だれかが切れた・離れた・2人の間の道が切れた）→ suspended（待つ）→（全員そろった）→ resuming（状態をそろえる）→ playing
+function present(p) { return p && p.connected && !p.away && Date.now() - (p.hbAt || 0) < HB_LOST_MS; }
+function suspend(room, who, reason) {
+  if (!IN_MATCH(room)) return;
+  room.phase = 'suspended';
+  room.resume = null;
+  if (room.susp) {
+    // 待っている間（または状態をそろえている間）にまた切れた：待ち時間はそのまま
+    for (const w of who) if (!room.susp.who.includes(w)) room.susp.who.push(w);
+  } else {
+    room.susp = { since: Date.now(), until: Date.now() + waitSec() * 1000, who: who.slice(), reason, repath: reason === 'peer-silent' };
+    log('match-suspend', { room: room.id, no: room.match.no, who, msg: reason, frames: room.players.map(p => p && p.lastFrame) });
+  }
+  if (reason === 'peer-silent') room.susp.repath = true;
+  broadcast(room, { t: 'suspend', who: room.susp.who, reason: room.susp.reason, left: room.susp.until - Date.now() });
+  pushRoom(room);
+  checkResume(room);
+}
+// 全員そろったら、手元の状態を聞く
+function checkResume(room) {
+  if (room.phase !== 'suspended') return;
+  if (!room.players.every(present)) return;
+  room.phase = 'resuming';
+  room.resume = { have: {}, ready: {}, askedAt: Date.now(), R: null };
+  broadcast(room, { t: 'resume-ask', no: room.match.no });
+  pushRoom(room);
+}
+// 各端末の答え { t:'resume-have', lo, hi }（状態がなければ lo/hi は null）
+function onResumeHave(room, slot, m) {
+  const rs = room.resume; if (room.phase !== 'resuming' || !rs || rs.R != null) return;
+  const lo = Number.isInteger(m.lo) ? m.lo : null, hi = Number.isInteger(m.hi) ? m.hi : null;
+  rs.have[slot] = lo != null && hi != null && lo <= hi ? { lo, hi } : null;
+  if (room.players.some((p, i) => !(i in rs.have))) return;
+  const holders = Object.entries(rs.have).filter(([, v]) => v).map(([i, v]) => [+i, v]);
+  if (!holders.length) { finishMatch(room, 'aborted:no-state'); return; }
+  const R = Math.min(...holders.map(([, v]) => v.hi));
+  if (holders.some(([, v]) => R < v.lo)) { finishMatch(room, 'aborted:no-common-state'); return; }
+  rs.R = R; rs.holders = holders.map(([i]) => i);
+  rs.donor = holders.sort((a, b) => b[1].hi - a[1].hi)[0][0];
+  // 状態を持っている端末に、R の状態（のハッシュ）を出してもらう。持っていない端末がいれば、1人には状態そのものも
+  const needState = room.players.some((p, i) => !rs.have[i]);
+  for (const i of rs.holders) {
+    const p = room.players[i];
+    p.conn.sendJSON({ t: 'resume-prepare', frame: R, sendState: needState && i === rs.donor });
+  }
+}
+// { t:'resume-ready', frame, hash, state? }
+function onResumeReady(room, slot, m) {
+  const rs = room.resume; if (room.phase !== 'resuming' || !rs || rs.R == null || m.frame !== rs.R || !rs.holders.includes(slot)) return;
+  const st = typeof m.state === 'string' && m.state.length < 48000 ? m.state : null;
+  rs.ready[slot] = { hash: String(m.hash || '').slice(0, 16), state: st };
+  if (rs.holders.some(i => !rs.ready[i])) return;
+  const hashes = new Set(rs.holders.map(i => rs.ready[i].hash));
+  if (hashes.size !== 1) { log('match-resume-mismatch', { room: room.id, frame: rs.R, hashes: [...hashes] }); finishMatch(room, 'aborted:resume-desync'); return; }
+  const hash = [...hashes][0];
+  const state = rs.donor != null && rs.ready[rs.donor] ? rs.ready[rs.donor].state : null;
+  if (room.players.some((p, i) => !rs.have[i]) && !state) { finishMatch(room, 'aborted:no-state'); return; }
+  room.match.epoch = ((room.match.epoch || 0) + 1) & 255;
+  const waited = Date.now() - (room.susp ? room.susp.since : Date.now());
+  const repath = !!(room.susp && room.susp.repath);
+  room.players.forEach((p, i) => p.conn.sendJSON({
+    t: 'resume', no: room.match.no, frame: rs.R, epoch: room.match.epoch, hash, countdown: 3000, repath,
+    state: rs.have[i] ? null : state
+  }));
+  log('match-resume', { room: room.id, no: room.match.no, frame: rs.R, epoch: room.match.epoch, waitedMs: waited, donor: room.players.some((p, i) => !rs.have[i]) ? rs.donor : null, msg: room.susp && room.susp.reason });
+  room.phase = 'playing'; room.susp = null; room.resume = null;
+  for (const p of room.players) p.hbAt = Date.now();
+  pushRoom(room);
+}
+// 1秒ごと：心拍の途切れ・待ち時間切れ・答えの遅れ
+setInterval(() => {
+  const now = Date.now();
+  for (const room of rooms.values()) {
+    if (room.phase === 'playing') {
+      const lost = room.players.map((p, i) => present(p) ? -1 : i).filter(i => i >= 0);
+      if (lost.length) suspend(room, lost, room.players.some((p, i) => lost.includes(i) && p && p.away) ? 'away' : 'lost');
+    } else if (room.phase === 'suspended') {
+      if (now > room.susp.until) finishMatch(room, 'aborted:reconnect-timeout');
+      else checkResume(room);
+    } else if (room.phase === 'resuming') {
+      // 状態をそろえている途中でまた切れた／15秒たっても答えがそろわない → 待ちに戻す
+      const gone = room.players.map((p, i) => present(p) ? -1 : i).filter(i => i >= 0);
+      if (gone.length || now - room.resume.askedAt > 15000) suspend(room, gone, gone.length ? 'lost' : 'resume-timeout');
+    }
+  }
+}, 1000).unref();
 
 // ---------- WebSocket（参加者） ----------
 function onWs(req, socket) {
@@ -162,7 +269,7 @@ function onWs(req, socket) {
   let cid = String(u.searchParams.get('cid') || '').slice(0, 40);
   let slot = room.players.findIndex(p => p && p.cid === cid && cid);
   if (slot < 0) slot = room.players.findIndex(p => !p);
-  if (slot < 0) slot = room.players.findIndex(p => p && !p.connected && Date.now() - p.leftAt > 60e3);
+  if (slot < 0 && room.phase === 'lobby') slot = room.players.findIndex(p => p && !p.connected && Date.now() - p.leftAt > 60e3);
   if (slot < 0) { conn.sendJSON({ t: 'error', msg: 'この部屋は満員です', code: 'full' }); conn.close(); return; }
   if (!room.players[slot] || room.players[slot].cid !== cid) {
     cid = crypto.randomBytes(12).toString('base64url');
@@ -170,7 +277,7 @@ function onWs(req, socket) {
   }
   const me = room.players[slot];
   if (me.conn && me.conn.open && me.conn !== conn) me.conn.close(4000);
-  me.conn = conn; me.connected = true;
+  me.conn = conn; me.connected = true; me.hbAt = Date.now(); me.away = false;
   const nm = String(u.searchParams.get('name') || '').trim().slice(0, 12);
   if (nm) me.name = nm;
   const peer = () => room.players[1 - slot];
@@ -179,8 +286,10 @@ function onWs(req, socket) {
   conn.sendJSON({
     t: 'hello', slot, cid, server: SERVER_VERSION, core: core.VERSION, room: roomState(room),
     netMode: config.netMode, iceServers: config.iceServers, maxPred: config.maxPred,
-    chars: store.list(), match: room.phase === 'playing' ? room.match : null
+    chars: store.list(), match: IN_MATCH(room) ? room.match : null, waitSec: waitSec()
   });
+  if (room.phase === 'resuming' && room.resume && room.resume.R == null) conn.sendJSON({ t: 'resume-ask', no: room.match.no });
+  checkResume(room);
   pushRoom(room);
   const pp = peer(); if (pp && pp.conn && pp.conn.open) pp.conn.sendJSON({ t: 'peer', connected: true, slot: 1 - slot });
 
@@ -189,6 +298,7 @@ function onWs(req, socket) {
     const now = Date.now();
     if (now - rateT > 1000) { rateT = now; rate = 0; }
     if (++rate > 400) return;
+    me.hbAt = now; // 中継の入力も心拍の代わりになる
     const o = peer();
     if (o && o.conn && o.conn.open) o.conn.sendBinary(b);
   });
@@ -196,7 +306,15 @@ function onWs(req, socket) {
     let m; try { m = JSON.parse(s); } catch (e) { return; }
     if (!m || typeof m.t !== 'string') return;
     const o = peer();
+    me.hbAt = Date.now();
     switch (m.t) {
+      case 'hb': if (Number.isInteger(m.f)) me.lastFrame = m.f; conn.sendJSON({ t: 'hb-ok' }); break;
+      case 'away': me.away = true; if (room.phase === 'playing') suspend(room, [slot], 'away'); pushRoom(room); break;
+      case 'back': me.away = false; pushRoom(room); checkResume(room); break;
+      case 'peer-silent': if (room.phase === 'playing' && room.match && m.no === room.match.no && m.epoch === room.match.epoch) suspend(room, [], 'peer-silent'); break;
+      case 'resume-have': if (room.match && m.no === room.match.no) onResumeHave(room, slot, m); break;
+      case 'resume-ready': if (room.match && m.no === room.match.no) onResumeReady(room, slot, m); break;
+      case 'giveup': if (IN_MATCH(room) && room.phase !== 'playing') finishMatch(room, 'aborted:giveup'); break;
       case 'name': me.name = String(m.name || '').trim().slice(0, 12) || me.name; pushRoom(room); break;
       case 'select':
         if (room.phase !== 'lobby') break;
@@ -230,7 +348,7 @@ function onWs(req, socket) {
         if (room.results[0] && room.results[1]) finishMatch(room, 'finished');
         break;
       case 'abort':
-        if (room.phase === 'playing') { room.results[slot] = { aborted: String(m.reason || '').slice(0, 40) }; finishMatch(room, 'aborted:' + String(m.reason || '').slice(0, 40)); }
+        if (IN_MATCH(room)) { room.results[slot] = { aborted: String(m.reason || '').slice(0, 40) }; finishMatch(room, 'aborted:' + String(m.reason || '').slice(0, 40)); }
         break;
       case 'bye': conn.close(); break;
     }
@@ -239,6 +357,7 @@ function onWs(req, socket) {
     if (me.conn !== conn) return;
     me.connected = false; me.leftAt = Date.now(); me.ready = false;
     log('leave', { room: room.id, slot, msg: me.name });
+    if (room.phase === 'playing' || room.phase === 'resuming') suspend(room, [slot], 'lost');
     const o = peer(); if (o && o.conn && o.conn.open) o.conn.sendJSON({ t: 'peer', connected: false, slot });
     pushRoom(room);
   });
@@ -345,9 +464,10 @@ async function adminApi(req, res, u) {
   const m = req.method;
   if (p === '/state' && m === 'GET') {
     return json(res, 200, {
-      server: SERVER_VERSION, core: core.VERSION, lan: LAN ? lanUrl || '（LANのアドレスが見つかりません）' : '', config: { port: config.port, publicUrl: config.publicUrl, inviteHours: config.inviteHours, netMode: config.netMode, iceServers: config.iceServers },
+      server: SERVER_VERSION, core: core.VERSION, lan: LAN ? lanUrl || '（LANのアドレスが見つかりません）' : '', home: HOME ? lanUrl || '' : '',
+      config: { port: config.port, publicUrl: config.publicUrl, inviteHours: config.inviteHours, netMode: config.netMode, iceServers: config.iceServers, reconnectWaitSec: config.reconnectWaitSec },
       rooms: [...rooms.values()].map(r => Object.assign(roomState(r), {
-        invite: inviteUrl(r, req), expires: r.expires,
+        invite: inviteUrl(r, req), homeInvite: homeInviteUrl(r), expires: r.expires,
         live: r.players.map(pl => pl ? { stats: pl.stats || null, bytesIn: pl.conn ? pl.conn.bytesIn : 0, bytesOut: pl.conn ? pl.conn.bytesOut : 0 } : null)
       })),
       chars: store.list(), logs: recent.slice(-80)
@@ -356,7 +476,7 @@ async function adminApi(req, res, u) {
   if (p === '/rooms' && m === 'POST') {
     const body = JSON.parse((await readBody(req, 4096)).toString() || '{}');
     const r = newRoom(body.rule, body.mode);
-    return json(res, 200, { id: r.id, invite: inviteUrl(r, req) });
+    return json(res, 200, { id: r.id, invite: inviteUrl(r, req), homeInvite: homeInviteUrl(r) });
   }
   let mm = /^\/rooms\/([a-z0-9]+)$/.exec(p);
   if (mm && m === 'DELETE') {
@@ -369,6 +489,7 @@ async function adminApi(req, res, u) {
     if (typeof b.publicUrl === 'string' && (b.publicUrl === '' || /^https?:\/\/[^\s/]+\/?$/.test(b.publicUrl))) config.publicUrl = b.publicUrl.replace(/\/$/, '');
     if (['auto', 'relay', 'direct'].includes(b.netMode)) config.netMode = b.netMode;
     if (b.inviteHours >= 1 && b.inviteHours <= 168) config.inviteHours = Math.round(b.inviteHours);
+    if (b.reconnectWaitSec >= 30 && b.reconnectWaitSec <= 600) config.reconnectWaitSec = Math.round(b.reconnectWaitSec);
     fs.writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 1));
     return json(res, 200, { ok: true });
   }
@@ -445,6 +566,7 @@ if (require.main === module) {
     console.log('管理画面（このMacのブラウザで開く）：\n  ' + local);
     log('server-start', { msg: `${config.host}:${config.port}${LAN ? ' LAN ' + lanUrl : ''}` });
     if (process.env.OF_SEED_SAMPLES === '1') seedSamples();
+    if (HOME) console.log(lanUrl ? `家の Wi-Fi のスマホ向けの招待URLの頭：${lanUrl}（外の人は Tailscale の https）` : '※ 家の Wi-Fi 用の LAN アドレスが見つかりません（外向きの招待URLだけ使えます）');
     if (LAN) {
       console.log(lanUrl ? `同じWi-Fiのスマホ向けの招待URLの頭：${lanUrl}` : '※ LAN のアドレスが見つかりません。Wi-Fi につながっているか確かめてください。');
       if (process.platform === 'darwin' && process.env.OF_OPEN_ADMIN === '1') execFile('open', [local], () => {});
@@ -470,4 +592,4 @@ function seedSamples() {
   }
 }
 
-module.exports = { server, config, rooms, newRoom, inviteUrl, store };
+module.exports = { server, config, rooms, newRoom, inviteUrl, homeInviteUrl, store };

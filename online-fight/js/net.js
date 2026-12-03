@@ -26,13 +26,14 @@
       const ws = new WebSocket(u.toString());
       ws.binaryType = 'arraybuffer';
       this.ws = ws;
-      ws.onopen = () => { this.wsOpen = true; this.o.onState && this.o.onState('open'); };
+      ws.onopen = () => { this.wsOpen = true; this.lastWsMsg = performance.now(); this.o.onState && this.o.onState('open'); };
       ws.onclose = () => {
         this.wsOpen = false;
         this.o.onState && this.o.onState('closed');
         if (!this.closedByUs) setTimeout(() => this.connect(), 2000); // 自動で再接続
       };
       ws.onmessage = (e) => {
+        this.lastWsMsg = performance.now();
         if (typeof e.data === 'string') {
           let m; try { m = JSON.parse(e.data); } catch (er) { return; }
           if (m.t === 'hello') { this.o.cid = m.cid; this.netMode = m.netMode; }
@@ -41,6 +42,8 @@
         } else this._bin(e.data, 'relay');
       };
     }
+    // 黙って死んだ接続（回線の切り替え・iPhone の画面オフ明けなど）を切って、つなぎ直す
+    reconnectNow() { try { this.ws && this.ws.close(); } catch (e) {} }
     close() { this.closedByUs = true; try { this.ws && this.ws.close(); } catch (e) {} this.resetPeer(); }
     send(o) { if (this.wsOpen) this.ws.send(JSON.stringify(o)); }
 

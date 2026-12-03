@@ -10,7 +10,7 @@
  */
 (function (root) {
   'use strict';
-  const VERSION = 'of-core-2';
+  const VERSION = 'of-core-3'; // 3：入力パケットに再開の回（epoch）を入れた（計算そのものは 2 と同じ）
 
   // 入力ビット（S＝必殺ボタン）
   const L = 1, R = 2, U = 4, D = 8, P = 16, K = 32, S = 64;

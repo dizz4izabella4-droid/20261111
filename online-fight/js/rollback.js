@@ -9,7 +9,9 @@
   const HASH_EVERY = 30;
 
   class Session {
-    // opts: { core, cfg, seed, local(0|1), delay, maxPred, hist, send(buf), onDesync(info) }
+    // opts: { core, cfg, seed, local(0|1), delay, maxPred, hist, send(buf), onDesync(info),
+    //         startFrame, startState, epoch }  ← 再接続の再開用：フレーム startFrame の状態から始め直す
+    //         epoch：再開の回数（0〜255）。入力パケットの15バイト目に入れ、違う回の古いパケットは捨てる
     constructor(opts) {
       this.core = opts.core;
       this.cfg = opts.cfg;
@@ -22,25 +24,29 @@
       this.onDesync = opts.onDesync || (() => {});
       const S = this.core.SIZE, H = this.H;
       this.state = this.core.create(this.cfg, opts.seed | 0);
+      if (opts.startState) this.state.set(opts.startState);
       this.states = new Int32Array(S * H);
-      this.frame = 0; // 次に計算するフレーム
+      this.startFrame = Math.max(0, opts.startFrame | 0);
+      this.epoch = (opts.epoch | 0) & 255;
+      this.frame = this.startFrame; // 次に計算するフレーム
       // 入力履歴（[p][f % H] と、そのフレーム番号）
       this.inVal = [new Uint8Array(H), new Uint8Array(H)];
       this.inTag = [new Int32Array(H).fill(-1), new Int32Array(H).fill(-1)];
       this.predVal = new Uint8Array(H); // 相手入力として実際に使った値
       this.predTag = new Int32Array(H).fill(-1);
-      for (let f = 0; f < this.delay; f++) { this._set(0, f, 0); this._set(1, f, 0); }
-      this.localTop = this.delay - 1;   // 自分の入力がある最後のフレーム
-      this.lastRemote = this.delay - 1; // 相手の入力が途切れなく届いている最後のフレーム
+      const F0 = this.startFrame;
+      for (let f = F0; f < F0 + this.delay; f++) { this._set(0, f, 0); this._set(1, f, 0); }
+      this.localTop = F0 + this.delay - 1;   // 自分の入力がある最後のフレーム
+      this.lastRemote = F0 + this.delay - 1; // 相手の入力が途切れなく届いている最後のフレーム
       this.lastRemoteVal = 0;
-      this.remoteAck = -1;              // 相手が受け取った自分の入力の最後
-      this.remoteFrame = 0;
+      this.remoteAck = F0 - 1;               // 相手が受け取った自分の入力の最後
+      this.remoteFrame = F0;
       this.remoteAdv = 0;
       this.rollbackTo = Infinity;
       this.waitFrames = 0;
       this.advSamples = [];
       // ハッシュ照合
-      this.hashSentFrame = -1; this.hashSentVal = 0;
+      this.hashSentFrame = F0 - 1; this.hashSentVal = 0;
       this.myHashes = new Map(); this.theirHashes = new Map();
       this.confirmedHashes = []; // [frame, hash]（試験用の記録）
       // 統計
@@ -155,6 +161,7 @@
       dv.setUint32(6, this.lastRemote < 0 ? NONE : this.lastRemote, true);
       dv.setUint32(10, this.frame, true);
       dv.setInt8(14, Math.max(-127, Math.min(127, this.frame - this.remoteFrame)));
+      dv.setUint8(15, this.epoch);
       dv.setUint32(16, this.hashSentFrame < 0 ? NONE : this.hashSentFrame, true);
       dv.setUint32(20, this.hashSentVal >>> 0, true);
       for (let i = 0; i < n; i++) dv.setUint8(24 + i, this._get(this.local, start + i));
@@ -166,6 +173,7 @@
     onPacket(buf) {
       const dv = new DataView(buf);
       if (dv.byteLength < 24 || dv.getUint8(0) !== T_INPUT) return false;
+      if (dv.getUint8(15) !== this.epoch) return false; // 再開前の古い回のパケット
       this.stats.packetsIn++;
       const n = dv.getUint8(1), start = dv.getUint32(2, true);
       const ack = dv.getUint32(6, true), rf = dv.getUint32(10, true), adv = dv.getInt8(14);
@@ -175,7 +183,7 @@
       if (rf >= this.remoteFrame) { this.remoteFrame = rf; this.remoteAdv = adv; }
       for (let i = 0; i < n; i++) {
         const f = start + i;
-        if (f <= this.lastRemote || f < this.frame - this.H + 1) continue;
+        if (f <= this.lastRemote || f < this.frame - this.H + 1 || f < this.startFrame) continue;
         if (this._has(this.remote, f)) continue;
         const v = dv.getUint8(24 + i) & 127;
         this._set(this.remote, f, v);
@@ -192,6 +200,24 @@
 
     // 確定済みで最後のフレーム（両者の入力がそろっている）
     confirmedFrame() { return Math.min(this.lastRemote, this.frame - 1); }
+
+    // ---- 再接続の再開用 ----
+    // 「フレーム f を計算する前の状態」が確定している最後の f（両者の入力が f-1 までそろっている）
+    confirmedStateFrame() { this._applyRollback(); return Math.min(this.lastRemote + 1, this.frame); }
+    // 手元に残っている確定した状態の範囲 [lo, hi]
+    stateRange() {
+      const hi = this.confirmedStateFrame();
+      const lo = Math.max(this.startFrame, this.frame - this.H + 1);
+      return lo <= hi ? { lo, hi } : null;
+    }
+    // フレーム f の状態（f を計算する前）の写し。範囲外なら null
+    stateAt(f) {
+      const r = this.stateRange();
+      if (!r || f < r.lo || f > r.hi) return null;
+      if (f === this.frame) return this.state.slice();
+      const S = this.core.SIZE;
+      return this.states.slice((f % this.H) * S, (f % this.H) * S + S);
+    }
   }
 
   // 回線品質の測定用 ping/pong

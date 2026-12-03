@@ -90,6 +90,61 @@ function run(o) {
   };
 }
 
+// 再接続の再開：途中で回線が完全に切れて両方止まる → 確定した同じフレーム R から新しい回（epoch）で始め直す。
+// lost=true なら片方はページを読み込み直した扱い（状態を持たず、相手から R の状態を受け取る）。
+// 古い回のパケットは配送待ちの列にわざと残し、新しい回に混ざらないか（epoch で捨てるか）も確かめる。
+function runResume(o) {
+  const rnd = mulberry(o.seed || 3);
+  const cfg = core.makeConfig(null, null, false, o.mode);
+  const seed = 24680, delay = chooseDelay(o.rtt, o.jitter);
+  const queue = []; let now = 0;
+  const mk = (p, extra) => new Session(Object.assign({
+    core, cfg, seed, local: p, delay, maxPred: 8, hist: 120,
+    send: (buf) => {
+      // 切断中に送ったものは、再開の直後にまとめて届く（Mac 経由の TCP にたまっていた古い回のパケット）
+      if (now >= o.cut[0] && now < o.resumeAt) { queue.push({ t: o.resumeAt + 20 + rnd() * 200, to: 1 - p, buf: buf.slice(0) }); return; }
+      if (rnd() < (o.loss || 0)) return;
+      const lat = o.rtt / 2 + (rnd() * 2 - 1) * (o.jitter || 0);
+      queue.push({ t: now + Math.max(0, lat), to: 1 - p, buf: buf.slice(0) });
+    }
+  }, extra || {}));
+  let ss = [mk(0), mk(1)];
+  const zeroFrom = []; // 再開ごとに入力が0になるフレームの範囲
+  const step = 1000 / 60, next = [0, 0], N = o.frames || 3000;
+  let resumed = false, R = -1, sameAtR = false, stalled = [0, 0];
+  // 再開後は別の手を入れる（切断前に送られて捨てられるはずの入力と、値が違うようにする）
+  const input = (p, f) => zeroFrom.some(([a, b]) => f >= a && f < b) || f < delay ? 0 : (resumed && f >= R + delay ? gen(p, f + 100003) : gen(p, f));
+  while ((ss[0].frame < N || ss[1].frame < N) && now < N * step * 4 + 60000) {
+    const p = next[0] <= next[1] ? 0 : 1;
+    now = next[p];
+    if (!resumed && now >= o.resumeAt) {
+      // サーバーの役：両者の確定した範囲から R を決め、状態をそろえて新しい回で始め直す
+      resumed = true;
+      const r0 = ss[0].stateRange(), r1 = o.lost ? null : ss[1].stateRange();
+      R = r1 ? Math.min(r0.hi, r1.hi) : r0.hi;
+      const st0 = ss[0].stateAt(R), st1 = r1 ? ss[1].stateAt(R) : st0.slice(); // lost：相手から受け取る
+      sameAtR = core.hash(st0) === core.hash(st1);
+      zeroFrom.push([R, R + delay]);
+      ss = [mk(0, { startFrame: R, startState: st0, epoch: 1 }), mk(1, { startFrame: R, startState: st1, epoch: 1 })];
+    }
+    queue.sort((a, b) => a.t - b.t);
+    while (queue.length && queue[0].t <= now) { const q = queue.shift(); ss[q.to].onPacket(q.buf); }
+    const s = ss[p];
+    if (s.frame < N + 200) {
+      const r = s.tick(input(p, s.frame + s.delay));
+      if (r === 'stall') stalled[p]++;
+      if (r === 'desync') break;
+    }
+    next[p] += step;
+  }
+  const ref = core.create(cfg, seed), refHash = new Map();
+  const maxF = Math.max(...ss.map(s => s.frame)) + 1;
+  for (let f = 0; f <= maxF; f++) { refHash.set(f, core.hash(ref)); core.step(ref, input(0, f), input(1, f), cfg); }
+  let checked = 0, bad = 0;
+  for (const s of ss) for (const [f, h] of s.confirmedHashes) { checked++; if (refHash.get(f) !== h) bad++; }
+  return { R, sameAtR, checked, bad, frames: ss.map(s => s.frame), desyncs: ss.map(s => s.stats.desyncs), stalled, delay };
+}
+
 function determinism(mode) {
   const cfg = core.makeConfig(null, null, false, mode);
   const a = core.create(cfg, 42), b = core.create(cfg, 42);
@@ -135,6 +190,17 @@ for (const c of cases) {
   const ok = r.bad === 0 && r.checked > 10 && r.desyncs.every(d => d === 0) && r.frames.every(f => f >= (c.frames || 3000)) && r.maxRollback.every(m => m <= 9);
   if (!ok) fail++;
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${c.name}  遅延${r.delay}F  照合${r.checked}件(不一致${r.bad})  最大戻り${r.maxRollback.join('/')}F  戻り回数${r.rollbacks.join('/')}  相手待ち${r.stalls.join('/')}  時間合わせ${r.syncWaits.join('/')}  ラウンド${r.round} 結果${r.result}${c.mode === 'coop' ? ' 波' + (r.wave + 1) : ''}`);
+}
+const resumeCases = [
+  { name: '再開：RTT 60ms 8秒切断・両方とも状態あり', rtt: 60, jitter: 10, loss: 0.01, cut: [15000, 23000], resumeAt: 23000 },
+  { name: '再開：RTT 120ms 揺らぎ30 欠落5% 30秒切断・片方は読み込み直し', rtt: 120, jitter: 30, loss: 0.05, cut: [12000, 42000], resumeAt: 42000, lost: true },
+  { name: '再開：協力 RTT 80ms 10秒切断・片方は読み込み直し', mode: 'coop', rtt: 80, jitter: 15, loss: 0.02, cut: [14000, 24000], resumeAt: 24000, lost: true }
+];
+for (const c of resumeCases) {
+  const r = runResume(Object.assign({ seed: 11 }, c));
+  const ok = r.sameAtR && r.R > 600 && r.bad === 0 && r.checked > 10 && r.desyncs.every(d => d === 0) && r.frames.every(f => f >= 3000);
+  if (!ok) fail++;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${c.name}  再開フレーム${r.R}（状態一致${r.sameAtR ? 'OK' : 'NG'}）  遅延${r.delay}F  照合${r.checked}件(不一致${r.bad})  到達${r.frames.join('/')}`);
 }
 console.log(fail ? `FAIL ${fail}` : 'ALL PASS');
 process.exit(fail ? 1 : 0);

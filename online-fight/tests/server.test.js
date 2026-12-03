@@ -7,6 +7,7 @@ const path = require('path');
 const http = require('http');
 process.env.OF_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'of-test-'));
 process.env.OF_QUIET = '1';
+process.env.OF_HB_LOST_MS = '1500'; // 試験では「切れた」の判定を短く
 const { server, config, store } = require('../server/server.js');
 const pack = require('../server/pack.js');
 const core = require('../js/core.js');
@@ -114,7 +115,7 @@ function client(port, room, key) {
   const f2 = await req(port, 'GET', `/chars/${A.id}/model.glb?r=${room.id}&k=${key}`, null, { 'If-None-Match': f.headers.etag });
   ok(f2.status === 304, '取得済みは送り直さない（ETag）');
 
-  const c1 = client(port, room.id, key), c2 = client(port, room.id, key);
+  let c1 = client(port, room.id, key), c2 = client(port, room.id, key);
   await Promise.all([c1.opened, c2.opened]);
   const h1 = await c1.wait('hello'), h2 = await c2.wait('hello');
   ok(h1.slot === 0 && h2.slot === 1, '2人が1P・2Pに入る');
@@ -156,6 +157,81 @@ function client(port, room, key) {
   c2.send({ t: 'result', no: s2.match.no, result: 0, frames: 999, hash: 'abc' });
   const end = await c1.wait('end');
   ok(end.reason === 'finished' && end.agree === true, '両者の結果を照合して終了');
+  // --- 試合中に切れたら止めて待ち、戻ったら続きから（片方はページを読み込み直した＝状態なし） ---
+  {
+    const B64 = (st) => Buffer.from(st.buffer, st.byteOffset, st.byteLength).toString('base64');
+    const unB64 = (b) => { const u = Buffer.from(b, 'base64'); return new Int32Array(u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength)); };
+    c1.send({ t: 'ready', ready: true }); c2.send({ t: 'ready', ready: true });
+    const m1 = (await c1.wait('start')).match; await c2.wait('start');
+    ok(m1.epoch === 0, '開始時の回（epoch）は0');
+    const mkS = (c, slot, extra) => { const s = new Session(Object.assign({ core, cfg, seed: m1.seed, local: slot, delay: m1.delay, send: (b) => { try { c.ws.send(b); } catch (e) {} } }, extra || {})); c.onBin = (b) => s.onPacket(b); return s; };
+    let A1 = mkS(c1, 0), A2 = mkS(c2, 1);
+    const hb = setInterval(() => { for (const c of [c1, c2]) try { c.ws.readyState === 1 && c.send({ t: 'hb' }); } catch (e) {} }, 300);
+    const runTo = (S, n) => new Promise((resolve) => { const iv = setInterval(() => { for (const [s, p] of S) if (s && s.frame < n) s.tick(inp(p, s.frame + s.delay)); if (S.every(([s]) => !s || s.frame >= n)) { clearInterval(iv); resolve(); } }, 4); });
+    await runTo([[A1, 0], [A2, 1]], 300);
+    // 2P のページが落ちた（状態ごと失う）
+    c2.ws.close(); A2 = null;
+    const sus = await c1.wait('suspend', 4000);
+    ok(sus.who.includes(1) && sus.left > 100000, `相手が切れたら止まって待つ（待ち${Math.round(sus.left / 1000)}秒）`);
+    const intruder = client(port, room.id, key); await intruder.opened;
+    ok((await intruder.wait('error')).code === 'full', '待っている間、別の人は席に入れない');
+    intruder.ws.close();
+    // 同じ端末（cid）で戻る
+    c2 = client(port, room.id, key + '&cid=' + h2.cid); await c2.opened;
+    const hb2 = await c2.wait('hello');
+    ok(hb2.slot === 1 && hb2.match && hb2.match.no === m1.no && hb2.room.phase !== 'lobby', '戻った端末に試合の情報が届く（読み込み直しても続けられる）');
+    const ask1 = await c1.wait('resume-ask'), ask2 = await c2.wait('resume-ask');
+    ok(ask1.no === m1.no && ask2.no === m1.no, '全員そろったら手元の状態を聞かれる');
+    const rg = A1.stateRange();
+    c1.send({ t: 'resume-have', no: m1.no, lo: rg.lo, hi: rg.hi });
+    c2.send({ t: 'resume-have', no: m1.no, lo: null, hi: null });
+    const prep = await c1.wait('resume-prepare');
+    ok(prep.frame === rg.hi && prep.sendState === true, `状態を持つ側に再開フレーム（${prep.frame}）と状態の提出が頼まれる`);
+    const stR = A1.stateAt(prep.frame);
+    c1.send({ t: 'resume-ready', no: m1.no, frame: prep.frame, hash: String(core.hash(stR)), state: B64(stR) });
+    const rs1 = await c1.wait('resume'), rs2 = await c2.wait('resume');
+    const got = unB64(rs2.state);
+    ok(rs1.frame === prep.frame && rs1.epoch === 1 && rs2.epoch === 1 && !rs1.state && String(core.hash(got)) === rs2.hash, '再開の合図：状態のない側にだけ状態が届き、ハッシュが合う');
+    A1 = mkS(c1, 0, { startFrame: rs1.frame, startState: stR, epoch: rs1.epoch });
+    A2 = mkS(c2, 1, { startFrame: rs2.frame, startState: got, epoch: rs2.epoch });
+    await runTo([[A1, 0], [A2, 1]], prep.frame + 400);
+    const hA = new Map(A1.confirmedHashes), comm = A2.confirmedHashes.filter(([fr]) => hA.has(fr));
+    ok(comm.length > 5 && comm.every(([fr, h]) => hA.get(fr) === h) && !A1.desynced && !A2.desynced, `再開後も両者の状態が一致（照合${comm.length}件）`);
+    // 心拍が止まっても（接続は生きたまま）止まる
+    clearInterval(hb);
+    const sus2 = await c1.wait('suspend', 5000);
+    ok(sus2.reason === 'lost', '心拍が途切れても止まって待つ');
+    // 「あきらめる」
+    c2.ws.close();
+    const hb1 = setInterval(() => { try { c1.send({ t: 'hb' }); } catch (e) {} }, 300);
+    await new Promise(r => setTimeout(r, 200));
+    c1.send({ t: 'giveup' });
+    const end2 = await c1.wait('end', 3000);
+    ok(end2.reason === 'aborted:giveup', '「あきらめる」で試合を終えられる');
+    clearInterval(hb1);
+    // 待ち時間切れ（短く設定して確かめる）
+    c2 = client(port, room.id, key + '&cid=' + h2.cid); await c2.opened; await c2.wait('hello');
+    process.env.OF_WAIT_SEC = '5';
+    for (const c of [c1, c2]) c.send({ t: 'ready', ready: true });
+    await c1.wait('start'); await c2.wait('start');
+    const hb3 = setInterval(() => { try { c1.send({ t: 'hb' }); } catch (e) {} }, 300);
+    c2.ws.close();
+    const s3 = await c1.wait('suspend', 4000);
+    const e3b = await c1.wait('end', 9000);
+    ok(s3.left <= 5000 && e3b.reason === 'aborted:reconnect-timeout', '待ち時間を過ぎたら試合を終える');
+    clearInterval(hb3); delete process.env.OF_WAIT_SEC;
+    c2 = client(port, room.id, key + '&cid=' + h2.cid); await c2.opened; await c2.wait('hello');
+    const lg = fs.readFileSync(path.join(process.env.OF_DATA, 'logs', fs.readdirSync(path.join(process.env.OF_DATA, 'logs'))[0]), 'utf8');
+    ok(/match-suspend/.test(lg) && /match-resume/.test(lg) && /reconnect-timeout/.test(lg), '止まった・再開した・待ち切れたをログに残す');
+  }
+
+  // --- 家の Wi-Fi 用の招待URL ---
+  {
+    const st = J(await req(port, 'GET', '/api/admin/state', null, T));
+    const rr = st.rooms.find(x => x.id === room.id);
+    ok(rr && 'homeInvite' in rr, '管理画面に家の Wi-Fi 用の招待URLの欄がある');
+  }
+
   // 再接続（同じ cid で同じ席に戻る）
   c2.ws.close();
   await new Promise(r => setTimeout(r, 150));
