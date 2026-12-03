@@ -8,6 +8,7 @@ BELT.sim = (function () {
   const ev = (o) => { if (W && !W.quiet) { o.f = W.frame; W.ev.push(o); if (W.ev.length > 600) W.ev.splice(0, 200); } };
   const zOf = e => W.M.z(e);
   const entOf = f => f && f.B;
+  const isHeavy = e => !!(e && e.hold && BELT.ITEMS[e.hold.kind].kind === 'heavy');
 
   /* ---------- 格闘の芯へ差し込む出口（状態の変更は landHit の中。ここは記録と見た目のイベント） ---------- */
   const HIT = {
@@ -65,7 +66,7 @@ BELT.sim = (function () {
     w.frame++; w.log.push(bits.slice());
     for (const p of w.pl) {
       if (p.held >= 0) { let on = (bits[p.pi] || 0) & ~p.I.pb & MASH(); for (; on; on &= on - 1) p.mash++; } // 掴まれている間の連打（ヒットストップ中も数える）
-      const bb = bits[p.pi] || 0; if (w.np === 2 && (bb & ~p.I.pb & BELT.BIT.SP) && !(bb & BELT.BIT.D)) syncPress(w, p);
+      const bb = bits[p.pi] || 0; if (w.np === 2 && (bb & ~p.I.pb & BELT.BIT.SP) && !(bb & BELT.BIT.D) && !isHeavy(p)) syncPress(w, p);
       BELT.inEdges(p.I, bb);
     }
     if (w.hitstop > 0) { // ヒットストップ：止まる。方向だけ記録（コマンド用。格闘の holdStep と同じ）
@@ -301,6 +302,13 @@ BELT.sim = (function () {
     // トス：↓＋必殺。通常技が当たったあとならキャンセルして出せる
     const contact = f.state === 'attack' && f.atk && f.atk.contact && f.atk.def.hits[0] && f.atk.f >= f.atk.def.hits[0].st;
     if (h.Q && h.d && (free || contact)) { f.startAtk(MV.toss); h.Q = 0; }
+    // でかい物：必殺（↓なし）で大回転。耐久を2つ使う
+    if (isHeavy(p) && h.Q && !h.d && (free || contact)) { if (p.hold.dur > 1) p.hold.dur--; f.startAtk(MV.h_spin); f.inv = T().heavy.spinInv; h.Q = 0; clearAtk(h); ev({ t: 'spin', id: p.id }); }
+    // 持っている物の連続技：当てたあと、もう一度攻撃（↓なし）で次の段
+    if (p.hold && f.state === 'attack' && f.atk && f.atk.contact && atkPressed(h) && !h.d) {
+      const D = BELT.ITEMS[p.hold.kind], ch = D.kind === 'heavy' ? T().heavy.chain : D.kind === 'melee' ? [D.move, D.move + '_2'] : null, a = f.atk, i = ch ? ch.findIndex(n => MV[n] === a.def) : -1, hl = a.def.hits[0];
+      if (i >= 0 && i < ch.length - 1 && MV[ch[i + 1]] && a.f >= hl.st + hl.act - 1) { f.startAtk(MV[ch[i + 1]]); clearAtk(h); }
+    }
     // アイテム：上で攻撃＝拾う、持っている間の攻撃＝使う、↓＋攻撃＝投げる
     if (free && atkPressed(h)) {
       if (p.hold) {
@@ -318,7 +326,9 @@ BELT.sim = (function () {
     if (h.T) p.throwLane = h.laneHeld || 0;
     if (h.T && p.hold) h.T = 0;
     comboAssist(p, h);
+    const x0 = f.x;
     f.update(h, opp ? opp.f : null, true);
+    if (isHeavy(p) && f.grounded && ['walk', 'walkB', 'dash'].includes(f.state)) f.x = x0 + (f.x - x0) * T().heavy.walk; // でかい物を持つと遅い
     BELT.inAfter(p.I, h);
   }
   function pick(w, p, it) {
@@ -416,7 +426,8 @@ BELT.sim = (function () {
       if (D.hp > dmg) { D.hp -= dmg; if (a.f.atk) a.f.atk.contact = true; w.hitstop = Math.max(w.hitstop, 4); ev({ t: 'sfx', k: 'block' }); HIT.spark(D.x - dir * .15, D.y + .9, true, false); return 'armor'; }
     }
     const dx = Math.abs(D.x - a.f.x), hx = a.f.x + dir * Math.min(Math.max(dx, .2), (h.reach || .8) * .9);
-    const hp0 = D.hp;
+    if (d.team === 1 && hh.crush && D.back) { D.back = false; if (D.state === 'block') D.state = 'idle'; } // でかい物はガードを崩す
+    const hp0 = D.hp, heavyAtk = a.team === 0 && !proj && isHeavy(a);
     const r = C().landHit(a.f, D, hh, name, dir, proj ? D.x - dir * .15 : hx, Object.assign({ proj: !!proj }, o));
     collectStop(w);
     if (r !== 'miss' && !proj && a.f.atk) { a.f.atk.contact = true; if (r === 'hit') a.f.atk.hitConfirm = true; }
@@ -424,6 +435,8 @@ BELT.sim = (function () {
     if (D.hp < hp0) ev({ t: 'dmg', x: D.x, y: D.y + 1.3 * d.scale, z: zOf(d), v: Math.round(hp0 - D.hp), pl: d.team === 0 });
     if (r !== 'hit') return r;
     if (d.team === 0) w.st.hurt = true;
+    if (heavyAtk) { ev({ t: 'shake', v: .06 }); ev({ t: 'heavyHit', x: D.x, kind: (a.hold || {}).kind || 'bench' }); }
+    if (isHeavy(d) && (D.state === 'down' || D.state === 'ko' || hh.down || hh.blow || hh.launch)) dropHeld(w, d); /* 倒されると落とす */
     const J = t.juggle;
     if (juggler(d) && D.state !== 'ko') {
       if (D.state === 'hit' && D.air && D.combo <= J.maxHits) {
@@ -465,6 +478,9 @@ BELT.sim = (function () {
     D.stun = Math.max(D.stun, 46);
     if (mate.lane !== d.lane) w.M.knock(w, d, mate.lane > d.lane ? 1 : -1);
     w.coop.tossT = 60; ev({ t: 'toss', id: d.id, cross: mate.lane !== d.lane });
+  }
+  function dropHeld(w, p) {
+    const it = BELT.world.newItem(w, p.hold.kind, Math.max(screenL(w), Math.min(screenR(w), p.f.x)), p.lane); it.dur = p.hold.dur; w.items.push(it); p.hold = null; ev({ t: 'drop', id: p.id });
   }
   function useDur(w, a) {
     const it = a.hold; if (!it) return; const D = BELT.ITEMS[it.kind]; if (D.kind === 'shoot') return;
@@ -583,5 +599,5 @@ BELT.sim = (function () {
       if (w.st.act) w.st.act.wave = w.st.act.tr.waves.length; w.st.queue.length = 0; for (const e of w.en) if (e.alive && e !== w.st.boss && e.f.state !== 'ko') { e.f.hp = 0; e.f.state = 'ko'; e.f.vy = 3; e.f.vx = Math.sign(e.f.x - w.st.boss.f.x) * 3; e.f.y = .02; } }
   }
 
-  return { step, enter, leave, spawn, nearestEnemy, arena: w => [screenL(w), screenR(w)] };
+  return { step, enter, leave, spawn, nearestEnemy, isHeavy, arena: w => [screenL(w), screenR(w)] };
 })();

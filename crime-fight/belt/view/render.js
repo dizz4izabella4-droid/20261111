@@ -83,7 +83,7 @@ BELT.view = (function () {
     }
     const o = new THREE.Mesh(geo, kind === 'shard' || kind === 'bottle' ? BSC(L.color, { transparent: true, opacity: .8 }) : m); o.userData.L = L; return o;
   }
-  function layItem(o, it) { const L = o.userData.L; o.position.set(it.x, (L.shape === 'rod' || L.shape === 'shard' ? L.w / 2 : L.shape === 'ring' ? L.w * .35 : L.h / 2) + .01, T().laneZ[it.lane]); o.rotation.set(L.shape === 'rod' || L.shape === 'shard' ? Math.PI / 2 : 0, 0, L.shape === 'rod' ? Math.PI / 2 : 0); }
+  function layItem(o, it) { const L = o.userData.L; if (L.lay) { o.position.set(it.x, L.w / 2 + .01, T().laneZ[it.lane]); o.rotation.set(0, 0, Math.PI / 2); return; } o.position.set(it.x, (L.shape === 'rod' || L.shape === 'shard' ? L.w / 2 : L.shape === 'ring' ? L.w * .35 : L.h / 2) + .01, T().laneZ[it.lane]); o.rotation.set(L.shape === 'rod' || L.shape === 'shard' ? Math.PI / 2 : 0, 0, L.shape === 'rod' ? Math.PI / 2 : 0); }
 
   /* ---------- 1フレームの描画 ---------- */
   function frame(dt) {
@@ -101,9 +101,10 @@ BELT.view = (function () {
       if (e.team === 1 && e.f.state === 'ko' && e.koT > t.koRemoveF - 30) f.R.root.visible = (e.koT >> 2) & 1; // 消える前に点滅
       if (e.team === 0 && e.down) f.R.root.visible = true;
       f.render();
+      if (f.state === 'attack' && f.atk && f.atk.def === BELT.MV.h_spin) f.R.root.rotation.y += Math.min(f.atk.f, 40) * .45; // 大回転は体ごと回す（見た目だけ）
       // 持っている物（右手）
       const hm = heldM.get(e.id);
-      if (e.hold) { if (!hm || hm.userData.kind !== e.hold.kind) { if (hm) hm.parent && hm.parent.remove(hm); const o = itemMesh(e.hold.kind); o.userData.kind = e.hold.kind; o.rotation.x = Math.PI / 2; o.position.set(0, -.1, .05); f.R.wr[1].add(o); heldM.set(e.id, o); } }
+      if (e.hold) { if (!hm || hm.userData.kind !== e.hold.kind) { if (hm) hm.parent && hm.parent.remove(hm); const o = itemMesh(e.hold.kind); o.userData.kind = e.hold.kind; o.rotation.x = Math.PI / 2; o.position.set(0, -.1, .05); if (BELT.ITEMS[e.hold.kind].kind === 'heavy') { const L = o.userData.L; o.position.set(0, -.05, L.h * .42); } f.R.wr[1].add(o); heldM.set(e.id, o); } }
       else if (hm) { hm.parent && hm.parent.remove(hm); heldM.delete(e.id); }
     }
     C.hitstop = 0;
@@ -157,6 +158,9 @@ BELT.view = (function () {
         fin = { x: e.x, t: 0, life: e.boss ? 2.2 : 1.1, boss: e.boss };
         BELT.sound.glass(e.boss ? 1.5 : 1.1, pan(e.x)); BELT.shards.burst(e.x, e.y + 1, e.z, e.boss ? 60 : 28, { color: 0xcfeeff, w: 1.2, h: 1.2, size: e.boss ? 1.5 : 1, power: e.boss ? 1.5 : 1.1 }); shake = Math.max(shake, .06); break; }
       case 'cont': C.sfx('rc'); break;
+      case 'heavyHit': BELT.sound.thud(BELT.ITEMS[e.kind].snd || 'wood', 1.4, pan(e.x)); break;
+      case 'spin': C.sfx('swing'); shake = Math.max(shake, .05); break;
+      case 'drop': C.sfx('land'); break;
       case 'comboEnd': C.sfx('land'); break;
       case 'team': {
         BELT.sound.glass(1.5, 0); C.sfx('rc'); shake = Math.max(shake, .14); buzz([40, 30, 80]);

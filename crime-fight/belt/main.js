@@ -151,7 +151,7 @@
     if (paused) { paused = false; menu.classList.remove('on'); return; }
     paused = true;
     const mc = Object.keys(loadMedals()).length; showMenu('<h3>ポーズ</h3><p style="margin:0 0 6px">メダル ' + mc + ' / ' + MEDAL_LIST.length + '</p><div class="row"><button data-a="go">続ける</button><button data-a="re">最初から</button><button data-a="box">判定の箱 ' + (BELT.hud.boxes ? 'ON' : 'OFF') + '</button><button data-a="dev">開発表示 ' + (BELT.hud.dev ? 'ON' : 'OFF') + '</button><button data-a="ti">タイトルへ</button></div>' +
-      '<small>2人：同時に必殺で合体技。浮いた敵に当てたら↑でジャンプして追撃。掴まれたらボタン連打（2人なら相方が掴んだ敵を殴る）<br>キー：移動 矢印/WASD　P＝J K＝K S＝L HS＝I D＝O 必殺＝P RC＝Space 奥へ＝Q 手前へ＝E 全方位＝U　（F3 開発表示・F4 判定の箱）</small>',
+      '<small>武器は当てたあともう一度攻撃で2段目。でかい物（椅子・柱・ベンチ・標識・ロッカー）は攻撃を続けて3段、必殺で大回転、↓＋攻撃で投げる。<br>2人：同時に必殺で合体技。浮いた敵に当てたら↑でジャンプして追撃。掴まれたらボタン連打（2人なら相方が掴んだ敵を殴る）<br>キー：移動 矢印/WASD　P＝J K＝K S＝L HS＝I D＝O 必殺＝P RC＝Space 奥へ＝Q 手前へ＝E 全方位＝U　（F3 開発表示・F4 判定の箱）</small>',
       { go: pause, re: () => begin(Date.now() & 0x7fffffff), ti: quit, box: () => { BELT.hud.toggleBoxes(); paused = false; pause(); }, dev: () => { BELT.hud.toggleDev(); paused = false; pause(); } });
   }
   /* ---------- ランクと最高記録（1人と2人で別。localStorage crimeFight.beltBest） ----------
@@ -229,6 +229,7 @@
     if (tg.lane !== p.lane && adx < 3) return (k % 10) < 2 ? (tg.lane < p.lane ? B.LB : B.LF) : 0;
     if (adx > .75) return tw;
     if (w.en.filter(e => e.alive && e.entered && Math.abs(e.f.x - f.x) < 1.2).length >= 3 && f.hp > 30 && (k % 90) === 0) return B.ALL;
+    if (BELT.sim.isHeavy(p) && w.en.filter(e => e.alive && e.entered && e.f.state !== 'ko' && Math.abs(e.f.x - f.x) < 1.6).length >= 2 && (k % 30) === 0) return B.SP; // でかい物で囲まれたら大回転
     const c = (k >> 1) % 8; if (k & 1) return 0;
     return c < 3 ? B.P : c < 5 ? B.K : c < 6 ? B.S : c < 7 ? B.HS : (B.D | B.SP);
   }

@@ -32,6 +32,8 @@ BELT.TUNING = {
   relay: { pts: 200, heal: 2, maxN: 8 }, // 2人で交互に浮いた敵を叩く「リレー」：点は pts×回数、2回目から2人の体力が heal 回復（maxN 回まで）
   // ごほうび：コンボの締め（comboMin ヒット以上で 回数×回数×comboPts 点）、区切りのクリア（parF より早いほど1秒 secPts 点、被弾なしで noHitPts 点）
   bonus: { comboMin: 10, comboPts: 6, parF: 1800, secPts: 50, noHitPts: 3000 },
+  // でかい物：続けて出す段・歩きの遅さ（倍率）・大回転の出だしの無敵
+  heavy: { chain: ['h_swing', 'h_back', 'h_slam'], walk: .72, spinInv: 12 },
   // ピンチ：体力が hp 以下のあいだ、与えるダメージが mul 倍
   pinch: { hp: 25, mul: 1.25 },
   // 2人の合体技：2人が windowF フレーム以内に必殺（↓なし）を押すと、画面の敵すべてを吹き飛ばす

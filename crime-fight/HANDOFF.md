@@ -156,7 +156,8 @@
 - BGM（DESIGN 15章）：`assets/bgm/piston_heart.mp3`、ベルトの間だけ（`main.js` の `music`）。ON/OFF はタイトルの BGM ボタンと共通。
 - 合体技・とどめの演出・ランクと最高記録・ボスの怒り（DESIGN 16章）。数値は `tuning.js` の `team`・`rage`。とどめは `C.cam.zoom` を使うので、止めるとき 1 に戻すこと。
 - CPUの相棒・コンティニュー・ごほうび・ピンチ・ダメージの数字・メダル・自己ベスト（DESIGN 17章）。タイトルのボタン `belt3` は `_src/src/head.html`・`arcade.js`（組み立て直しは `python3 _src/build.py`。`tools/apply_game_base.py` はほかの作品の index.html も書き換えるので、変わったら戻す）。
-- 確認：`python3 crime-fight/belt/tests/check.py`（1人・2人・CPUの相棒の3通り、54件）。
+- でかい物（椅子・柱・ベンチ・標識・ロッカー）と武器の2段目（DESIGN 18章）。アイテムは `belt/data/items.js` に1行、技は `moves.js`。
+- 確認：`python3 crime-fight/belt/tests/check.py`（1人・2人・CPUの相棒の3通り、64件）。
 - 次の候補（利用者の判断で後回し）：ステージ2・新しい敵。
 
 ## ダンジョン（2026-12-03・`diablo/`、斜め見下ろし・1人／2人協力は上下分割。DESIGN 7章）

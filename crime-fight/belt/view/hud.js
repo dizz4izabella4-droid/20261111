@@ -48,7 +48,7 @@ BELT.hud = (function () {
       case 'clear': say('STAGE CLEAR', { size: 1.6, col: '#ffd400', life: 99 }); break;
       case 'over': say('GAME OVER', { size: 1.6, col: '#f44', life: 99 }); break;
       case 'banner': if (e.cls === 'rc' || /投げ|抜け|カウンター/.test(e.text)) say(e.text, { y: .2, life: .7, size: .7, col: e.cls === 'rc' ? '#ff6ad5' : '#fff' }); break;
-      case 'pick': { const D = BELT.ITEMS[e.kind]; if (e.heal) say('+' + e.heal + ' ' + D.name, { col: '#7f7', y: .5, life: .8, size: .7 }); else if (e.pts) say('+' + e.pts + ' ' + D.name, { col: '#ffd400', y: .5, life: .8, size: .7 }); break; }
+      case 'pick': { const D = BELT.ITEMS[e.kind]; if (D.kind === 'heavy') say(D.name + '！ 攻撃を続けて3段・必殺で大回転・↓＋攻撃で投げる', { col: '#ffd400', y: .62, life: 2.6, size: .6 }); if (e.heal) say('+' + e.heal + ' ' + D.name, { col: '#7f7', y: .5, life: .8, size: .7 }); else if (e.pts) say('+' + e.pts + ' ' + D.name, { col: '#ffd400', y: .5, life: .8, size: .7 }); break; }
       case 'allRange': say('全方位！', { col: '#5ad8ff', y: .25, life: .6, size: .8 }); break;
     }
   }
