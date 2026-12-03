@@ -1,13 +1,13 @@
 /* 操作：タッチ・キーボード・ゲームパッドを、1人分の入力ビット（DIA.BIT）にまとめる。進行はこのビットだけを見る
-   タッチ：左にレバー（床の上の8方向）、右に T の4ボタン（左P・右P／左K・右K）と、しゃがみ・ジャンプ・必殺・起死回生・全方位
+   タッチ：左にレバー（床の上の8方向）、右に T の4ボタン（左P・右P／左K・右K）と、上下のガード・ジャンプ。必殺・起死回生・全方位は遊ぶ画面の中
    短く押して離したボタンも次のフレームで1回は押されたことにする（取りこぼし防止） */
 window.DIA = window.DIA || {};
 DIA.controls = (function () {
   const B = DIA.BIT, keys = {};
-  let latch = [0, 0], padBits = [0, 0], panels = [], on = false, bot = null, np = 1;
-  // キー：移動 矢印/WASD、左P＝U 右P＝I 左K＝J 右K＝K、しゃがみ＝L、ジャンプ＝Space、必殺＝O、起死回生＝P、全方位＝H
+  let latch = [0, 0], padBits = [0, 0], panels = [], overs = [], places = [], on = false, bot = null, np = 1;
+  // キー：移動 矢印/WASD、左P＝U 右P＝I 左K＝J 右K＝K、下ガード＝L、上ガード＝G、ジャンプ＝Space、必殺＝O、起死回生＝P、全方位＝H
   const K1 = { ArrowLeft: 'L', KeyA: 'L', ArrowRight: 'R', KeyD: 'R', ArrowUp: 'U', KeyW: 'U', ArrowDown: 'D', KeyS: 'D',
-    KeyU: 'LP', KeyI: 'RP', KeyJ: 'LK', KeyK: 'RK', KeyL: 'CR', Space: 'JP', KeyO: 'SP', KeyP: 'RC', KeyH: 'ALL' };
+    KeyU: 'LP', KeyI: 'RP', KeyJ: 'LK', KeyK: 'RK', KeyL: 'CR', KeyG: 'GRD', Space: 'JP', KeyO: 'SP', KeyP: 'RC', KeyH: 'ALL' };
   function onKey(e, down) {
     if (!on) return; if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if (e.code === 'F2') return;
@@ -20,8 +20,8 @@ DIA.controls = (function () {
   }
   addEventListener('keydown', e => onKey(e, true), true); addEventListener('keyup', e => onKey(e, false), true);
   addEventListener('blur', () => { for (const k in keys) keys[k] = null; });
-  // ゲームパッド（標準配列）：十字/左スティック、□＝左P △＝右P ×＝左K ○＝右K L1＝しゃがみ R1＝ジャンプ R2＝必殺 L2＝起死回生 SELECT＝全方位
-  const PAD = { 2: 'LP', 3: 'RP', 0: 'LK', 1: 'RK', 4: 'CR', 5: 'JP', 7: 'SP', 6: 'RC', 8: 'ALL' };
+  // ゲームパッド（標準配列）：十字/左スティック、□＝左P △＝右P ×＝左K ○＝右K L1＝下ガード R1＝ジャンプ R2＝上ガード 右スティック押し込み＝必殺 L2＝起死回生 SELECT＝全方位
+  const PAD = { 2: 'LP', 3: 'RP', 0: 'LK', 1: 'RK', 4: 'CR', 5: 'JP', 7: 'GRD', 6: 'RC', 8: 'ALL', 11: 'SP' };
   function readPad() {
     let l = []; try { l = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean); } catch (e) { }
     padBits = [0, 1].map(n => {
@@ -34,7 +34,8 @@ DIA.controls = (function () {
   }
   const padStart = [false, false];
   /* ---------- タッチの欄 ---------- */
-  const BTNS = [['LP', '左P'], ['RP', '右P'], ['CR', 'しゃがみ'], ['SP', '必殺'], ['RC', '起死回生'], ['LK', '左K'], ['RK', '右K'], ['JP', 'ジャンプ'], ['ALL', '全方位']];
+  const BTNS = [['GRD', '上ガード'], ['LP', '左P'], ['RP', '右P'], ['JP', 'ジャンプ'], ['CR', '下ガード'], ['LK', '左K'], ['RK', '右K']];
+  const OVER = [['SP', '必殺'], ['RC', '起死回生<small>TAP</small>'], ['ALL', '全方位']]; // 遊ぶ画面の中：左下・下中央・右下
   function makePanel(pi) {
     const el = document.createElement('div'); el.className = 'dctl' + (np > 1 ? ' two p' + (pi + 1) : ''); const flip = pi ? -1 : 1;
     el.innerHTML = '<div class="dpad"><i></i></div><div class="dbtn">' + BTNS.map(([k, n]) => '<button data-b="' + k + '" class="d' + k + '">' + n + '</button>').join('') + '</div>';
@@ -48,10 +49,13 @@ DIA.controls = (function () {
     st.pad.addEventListener('pointermove', e => { if (e.pointerId === st.padId) padMove(e); });
     const padUp = e => { if (e.pointerId !== st.padId) return; st.padId = null; st.dir = 0; st.knob.style.transform = ''; st.pad.classList.remove('run'); };
     st.pad.addEventListener('pointerup', padUp); st.pad.addEventListener('pointercancel', padUp);
-    el.querySelectorAll('button[data-b]').forEach(b => {
+    const ov = document.createElement('div'); ov.className = 'dover'; ov.innerHTML = OVER.map(([k, n]) => '<button data-b="' + k + '" class="o' + k + '">' + n + '</button>').join(''); document.body.appendChild(ov); st.ov = ov;
+    // ガードは指を滑らせて上下を切り替えられる
+    el.querySelectorAll('.dGRD,.dCR').forEach(g => g.addEventListener('pointermove', e => { if (!st.btn.has(e.pointerId)) return; const t = document.elementFromPoint(e.clientX, e.clientY), n = t && t.closest && t.closest('.dGRD,.dCR'); if (!n || n.parentNode !== g.parentNode) return; const bit = B[n.dataset.b]; if (st.btn.get(e.pointerId) === bit) return; st.btn.set(e.pointerId, bit); el.querySelectorAll('.dGRD,.dCR').forEach(x => x.classList.toggle('on', x === n)); }));
+    [...el.querySelectorAll('button[data-b]'), ...ov.querySelectorAll('button[data-b]')].forEach(b => {
       const bit = B[b.dataset.b];
       b.addEventListener('pointerdown', e => { e.preventDefault(); window.CF_CORE.audio(); st.btn.set(e.pointerId, bit); latch[pi] |= bit; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (x) { } });
-      const up = e => { st.btn.delete(e.pointerId); b.classList.remove('on'); }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+      const up = e => { st.btn.delete(e.pointerId); b.classList.remove('on'); if (/GRD|CR/.test(b.dataset.b)) el.querySelectorAll('.dGRD,.dCR').forEach(x => x.classList.remove('on')); }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
     });
     return st;
   }
@@ -67,13 +71,20 @@ body.diablo .dctl.two{display:flex}
 .dctl.two.p1{bottom:var(--dsafe)}
 .dctl.two.p2{top:var(--dsafe);bottom:auto;transform:rotate(180deg)}
 .dctl.two .dpad{width:min(34vw,calc(var(--dctl) - 22px));margin:0 4px}
-.dctl.two .dbtn{gap:4px}.dctl.two .dbtn button{height:min(calc((var(--dctl) - 20px) / 2),62px);font-size:11px}.dctl.two .dRC,.dctl.two .dCR,.dctl.two .dJP{font-size:9px!important}
+.dctl.two .dbtn{gap:4px}.dctl.two .dbtn button{height:min(calc((var(--dctl) - 20px) / 2),62px);font-size:11px}
 body.diablo #backBtn{display:block!important;left:50%!important;top:var(--dback)!important;transform:translate(-50%,-50%);padding:2px 10px!important;font-size:11px!important;opacity:.6}
-.dbtn{flex:1;min-width:0;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;align-content:center}
-.dbtn button{height:min(calc((var(--dctl) - 44px) / 2),62px);font-size:12px}
+.dbtn{flex:1;min-width:0;display:grid;grid-template-columns:1.15fr 1fr 1fr 1fr;gap:6px;align-content:center}
+.dbtn button{height:min(calc((var(--dctl) - 44px) / 2),78px);font-size:12px}
 .dctl button{white-space:nowrap;letter-spacing:-.04em;border-radius:12px;border:1px solid #444;background:#1c1c22;color:#ddd;font-weight:bold;touch-action:none;padding:0}
 .dctl button.on{background:#ffd400;color:#000}
-.dctl .dLP,.dctl .dRP{color:#ffe08a}.dctl .dLK,.dctl .dRK{color:#9fd8ff}.dctl .dSP{color:#ff8a8a}.dctl .dRC{color:#ff6ad5;font-size:10px}.dctl .dCR,.dctl .dJP,.dctl .dRC{font-size:10px!important}.dctl .dALL{color:#5ad8ff}.dctl .dCR,.dctl .dJP{color:#bbb}
+.dctl .dLP,.dctl .dRP{color:#ffe08a}.dctl .dLK,.dctl .dRK{color:#9fd8ff}.dctl .dSP{color:#ff8a8a}.dctl .dRC{color:#ff6ad5;font-size:10px}.dctl .dALL{color:#5ad8ff}.dctl .dCR,.dctl .dJP{color:#bbb}
+.dctl .dbtn button.dJP{grid-column:4;grid-row:1 / span 2;height:auto!important;align-self:stretch}
+.dctl .dGRD,.dctl .dCR{color:#9f9!important;background:#16241a;border-color:#3a6a46}.dctl .dGRD.on,.dctl .dCR.on{background:#9f9;color:#000!important}
+.dover{position:fixed;z-index:6;pointer-events:none;display:flex;align-items:flex-end;justify-content:space-between;padding:6px;box-sizing:border-box;user-select:none;-webkit-user-select:none}
+.dover button{pointer-events:auto;touch-action:none;width:56px;height:56px;border-radius:50%;border:2px solid;background:rgba(10,10,14,.5);font-weight:bold;font-size:13px;padding:0;white-space:nowrap}
+.dover .oSP{color:#ff8a8a}.dover .oALL{color:#5ad8ff}.dover button.dim{opacity:.35}.dover button.on{background:#ffd400;color:#000}
+.dover .oRC{width:104px;height:46px;border-radius:23px;color:#fff;background:rgba(190,30,130,.75);visibility:hidden}.dover .oRC small{display:block;font-size:9px}
+.dover .oRC.ready{visibility:visible;animation:dglow .45s infinite alternate}@keyframes dglow{to{background:rgba(255,106,213,.95);box-shadow:0 0 16px #ff6ad5}}
 body.diablo #c{left:var(--dx)!important;top:var(--dTop)!important;width:var(--dw)!important;height:var(--dH)!important;border-radius:0!important}
 body.diablo #touch,body.diablo #hud,body.diablo #dev,body.diablo #trPanel,body.diablo #cabDeco,body.diablo #bez,body.diablo #fmid,body.diablo #faceTop,body.diablo #rot,body.diablo #boxCv{display:none!important}
 #diaMenu{position:fixed;inset:0;display:none;z-index:30;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}
@@ -86,9 +97,14 @@ body.diablo #touch,body.diablo #hud,body.diablo #dev,body.diablo #trPanel,body.d
   function start(n) {
     np = n || 1; on = true; latch = [0, 0]; for (const k in keys) keys[k] = null;
     if (!styled) { const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); styled = true; }
-    panels.forEach(p => p.el.remove()); panels = Array.from({ length: np }, (_, i) => makePanel(i));
+    panels.forEach(p => { p.el.remove(); p.ov.remove(); }); panels = Array.from({ length: np }, (_, i) => makePanel(i)); place(places);
   }
-  function stop() { on = false; panels.forEach(p => p.el.remove()); panels = []; bot = null; }
+  function stop() { on = false; panels.forEach(p => { p.el.remove(); p.ov.remove(); }); panels = []; places = []; bot = null; }
+  // 遊ぶ画面の中のボタンを置く（list＝人ごとの { x, y, w, h, rot }）
+  function place(list) { places = list || []; panels.forEach((p, i) => { const r = places[i]; if (!r) return; Object.assign(p.ov.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px', transform: r.rot ? 'rotate(180deg)' : '' }); }); }
+  // 使える・使えないの表示
+  function update(w) { const t = DIA.TUNING; panels.forEach((p, i) => { const q = w.pl[i]; if (!q) return; const f = q.f;
+    p.ov.querySelector('.oRC').classList.toggle('ready', !!(f.rage && !f.rageUsed && !q.down)); p.ov.querySelector('.oALL').classList.toggle('dim', q.down || f.hp <= t.allRangeCost + t.allRangeMinHp); p.ov.querySelector('.oSP').classList.toggle('dim', q.down); }); }
   function sample(w) {
     readPad(); const out = [];
     for (let i = 0; i < np; i++) {
@@ -99,5 +115,5 @@ body.diablo #touch,body.diablo #hud,body.diablo #dev,body.diablo #trPanel,body.d
     }
     return out;
   }
-  return { start, stop, sample, set bot(b) { bot = b; }, get bot() { return bot; } };
+  return { start, stop, sample, place, update, set bot(b) { bot = b; }, get bot() { return bot; } };
 })();

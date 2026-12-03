@@ -10,6 +10,8 @@ DIA.makeMoves = function (C) {
   return {
     // 全方位技：体力を払って周りを吹き飛ばす（囲まれたとき用）。円で当たる
     allRange: M('全方位', 'burst', 5, 6, 24, { reach: 1.2, arc: 360, h: 'mid', dmg: 8, launch: true, blow: 3.4, hs: 30, bs: 20 }, { invuln: 22 }),
+    // プレイヤーの足払い：左K（前蹴り）→左K の2発目（しゃがみ攻撃のボタンは無いので、下段は連携で出す）
+    p_sweep: re(T.sweep, '足払い'),
     // 敵の技（T の通常技を土台に。数値は T のまま、ダメージは tuning.enemyDmg 倍）
     e_jab: re(T.jab, 'ジャブ'),
     e_cross: re(T.cross, 'ストレート'),
