@@ -46,14 +46,15 @@ BELT.ai = (function () {
       }
       case 'attack': {
         if (ai.t === 1) {
-          if (ai.plan === 'jab') inp.move = MV.e_swing;
+          if (D.small && (D.ai === 'thrower' ? ai.plan === 'jab' : !ai.plan) && R(w) < D.smallRate) { ai.plan = 'small'; inp.move = MV[D.small[0]]; } // たまに小技
+          else if (ai.plan === 'jab') inp.move = MV.e_swing;
           else if (D.ai === 'thrower') inp.move = MV[D.moves[0]];
           else if (ai.plan === 'rush') inp.move = MV.b_rush;
           else if (ai.plan === 'hurl') { inp.move = MV[D.hurl]; ai.hurlT = 240; }
           else if ((D.ai === 'grappler' || D.ai === 'boss') && adx < .75 && R(w) < D.throwRate) { inp[fw] = 1; inp.T = 1; }
           else inp.move = MV[D.moves[D.ai === 'boss' ? BELT.rndInt(w, 2) + 1 : 0]];
-        } else if (f.state === 'attack' && f.atk && f.atk.contact && D.ai === 'brawler' && ai.k < D.moves.length - 1 && f.atk.f >= f.atk.def.hits[0].st + f.atk.def.hits[0].act) {
-          ai.k++; inp.move = MV[D.moves[ai.k]]; // 当たったら続けて（チンピラの連携）
+        } else if (f.state === 'attack' && f.atk && f.atk.contact && D.ai === 'brawler' && ai.plan === 'small' && ai.k < D.small.length - 1 && f.atk.f >= f.atk.def.hits[0].st + f.atk.def.hits[0].act) {
+          ai.k++; inp.move = MV[D.small[ai.k]]; // 当たったら続けて（チンピラの連携）
         } else if (ai.t > 6 && !busy) { ai.st = 'retreat'; ai.t = 0; ai.cool = D.cool[0] + BELT.rndInt(w, D.cool[1] - D.cool[0]); }
         break;
       }
