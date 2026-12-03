@@ -2915,21 +2915,31 @@ const safeName = s => (s || 'fighter').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0,
 /* ---------- 画面の切り替え ---------- */
 const SCREENS = {};
 function screen(name) { document.body.className = document.body.className.replace(/\bscr-\w+/g, '').trim() + ' scr-' + name; document.querySelectorAll('.ov').forEach(o => o.classList.toggle('on', o.id === 'ov-' + name));  bgmUpdate(name); }
-/* ---------- BGM（メニュー画面だけで流す。2026-12-02） ----------
-   タイトル・入場・計量・ランキングでループ。試合・VS・コンティニューなどでは0.6秒で小さくして止める。
+/* ---------- BGM（2026-12-02。2026-12-04 から対戦中も流す） ----------
+   メニュー（タイトル・入場・計量・ランキング）と対戦中でループ。VS・結果・トレーニングなどでは0.6秒で小さくして止める。
    ブラウザは触るまで音を出せないので、最初のタップ・キーで鳴らし始める。ON/OFF は localStorage crimeFight.bgm。
    音量は効果音と同じ AudioContext の gain で変える（iPhone の audio.volume は効かないため）。 */
-const BGM_SRC = 'assets/bgm/menu_concrete_ground.mp3', BGM_VOL = .35, BGM_MENU = ['title', 'entry', 'weigh', 'rank'];
-const BGM_DUN = 'assets/bgm/dungeon_titans_wake.mp3', BGM_DUN_VOL = .3; // ダンジョン中の曲（2026-12-04）
+/* 曲の割り当て（2026-12-04 利用者の指示）：メニュー＝Crown Of Cinders、対戦中は S＝Concrete Ground・G＝Piston Heart（ベルトと同じ曲）・T＝Titan's Wake（ダンジョンと同じ曲）。
+   対戦中は ROUND の表示から K.O. まで流す（トレーニング・デモ・VS・結果では鳴らさない）。ベルトはベルト側（belt/main.js）が自分で流す */
+const BGM_MENU = ['title', 'entry', 'weigh', 'rank'];
+const BGM_TR = { menu: ['assets/bgm/crown_of_cinders.mp3', .35], S: ['assets/bgm/menu_concrete_ground.mp3', .35], G: ['assets/bgm/piston_heart.mp3', .3], T: ['assets/bgm/dungeon_titans_wake.mp3', .3] };
 const bgmDun = () => !!game && game.mode === 'diablo';
-const BGM = { el: null, gain: null, on: true, scr: 'title' };
+const BGM = { el: null, gain: null, on: true, scr: 'title', k: '' };
 try { BGM.on = localStorage.getItem('crimeFight.bgm') !== '0'; } catch (e) { }
-function bgmWant() { return BGM.on && (bgmDun() || BGM_MENU.includes(BGM.scr)) && !document.hidden; }
+function bgmTrack() {
+  if (bgmDun()) return BGM_TR.T; // ダンジョン
+  if (window.CF_BELT && CF_BELT.active) return null;
+  if (BGM_MENU.includes(BGM.scr)) return BGM_TR.menu;
+  if (game && ['intro', 'fight', 'ko'].includes(game.mode) && !game.demo && !document.body.classList.contains('attract')) return BGM_TR[MODE] || null; // 対戦中
+  return null;
+}
+function bgmWant() { return BGM.on && !!bgmTrack() && !document.hidden; }
+function bgmTick() { const t = bgmTrack(), k = (t ? t[0] : '') + (BGM.on ? 1 : 0); if (k !== BGM.k) { BGM.k = k; bgmUpdate(); } } // 毎フレーム：曲が変わる場面になったときだけ切り替える
 function bgmUpdate(name) {
   if (name) BGM.scr = name;
   const a = AC; if (!a || a.state !== 'running') return; // 触る前は何もしない（下の bgmKick で始める）
-  if (!BGM.el) { try { const el = new Audio(BGM_SRC); el.loop = true; el.preload = 'auto'; const g = a.createGain(); g.gain.value = 0; a.createMediaElementSource(el).connect(g); g.connect(a.destination); BGM.el = el; BGM.gain = g; } catch (e) { return; } }
-  const g = BGM.gain.gain, t = a.currentTime, want = bgmWant(), src = bgmDun() ? BGM_DUN : BGM_SRC, vol = bgmDun() ? BGM_DUN_VOL : BGM_VOL;
+  if (!BGM.el) { try { const el = new Audio(BGM_TR.menu[0]); el.loop = true; el.preload = 'auto'; const g = a.createGain(); g.gain.value = 0; a.createMediaElementSource(el).connect(g); g.connect(a.destination); BGM.el = el; BGM.gain = g; } catch (e) { return; } }
+  const g = BGM.gain.gain, t = a.currentTime, want = bgmWant(), tr = bgmTrack() || BGM_TR.menu, src = tr[0], vol = tr[1];
   if (want && BGM.el.getAttribute('src') !== src) { BGM.el.src = src; g.cancelScheduledValues(t); g.setValueAtTime(0, t); } // 曲の切り替え（頭から、小さい音から）
   g.cancelScheduledValues(t); g.setValueAtTime(g.value, t);
   if (want) { g.linearRampToValueAtTime(vol, t + 1.2); if (BGM.el.paused) BGM.el.play().catch(() => { }); clearTimeout(BGM.stop); }
@@ -3339,7 +3349,7 @@ function frame(now) {
   if (P1) { P1.render(); P2.render(); }
   for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.userData.t += dt; const t = s.userData.t / s.userData.life; s.scale.set(s.userData.s * (.5 + t) * (s.userData.flip || 1), s.userData.s * (.5 + t), 1); s.material.opacity = 1 - t; if (t >= 1) { S.remove(s); s.material.dispose(); sparks.splice(i, 1); } }
   if (viewObj && game.mode === 'weigh') viewObj.rotation.y += dt * .3;
-  updateCamera(); if (P1 && P1.update && game.mode !== 'entry') drawHud(); PIX.render(); drawBoxes();
+  updateCamera(); if (P1 && P1.update && game.mode !== 'entry') drawHud(); PIX.render(); drawBoxes(); bgmTick();
   if (!document.hidden && rawDt < .5) perfTick(rawDt, playing);
 }
 requestAnimationFrame(frame);
@@ -3355,7 +3365,7 @@ requestAnimationFrame(frame);
   if (game.mode === 'title') drawTitle();
 })();
 // 確認用（テストスクリプトから状態を読む）
-window.CF_DEBUG = { BODY, PERF, PIX, SFM, STAGE: [STAGE_L, STAGE_R], press, get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, get slowMo() { return slowMoT; }, get hitstop() { return hitstop; }, get projs() { return PROJ; }, IN, INS, step: () => { if (hitstop > 0) { hitstop--; holdStep(); } else step(); }, setDummy: m => dummyMode = m };
+window.CF_DEBUG = { BODY, PERF, PIX, SFM, STAGE: [STAGE_L, STAGE_R], press, get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, get slowMo() { return slowMoT; }, get hitstop() { return hitstop; }, get projs() { return PROJ; }, get bgm() { return BGM.el ? (BGM.el.paused ? '' : BGM.el.getAttribute('src')) : null; }, IN, INS, step: () => { if (hitstop > 0) { hitstop--; holdStep(); } else step(); }, setDummy: m => dummyMode = m };
 
 /* ===== 最初の案内：横画面・ホーム画面に追加（全画面）===== */
 (function () {

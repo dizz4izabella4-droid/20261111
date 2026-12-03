@@ -188,6 +188,19 @@
 - 既存のテスト（`_src/tests/`）でページを開いた直後にタイトルを前提にしているものは、`document.body.classList.remove('attract')` が要るかもしれない（未確認）。
 - 確認：ヘッドレスChromium（1280×720・390×844）。起動8秒でデモが流れ、マウス移動では止まらず、クリックでタイトルに移り BGM が再生、ページエラーなし。
 
+## BGM の割り当て（2026-12-04・利用者の指示）
+
+| 場面 | 曲 | ファイル |
+|---|---|---|
+| メニュー（タイトル・入場・計量・ランキング） | Crown Of Cinders（12/2 に対戦用として `crime-fight-bgm` ブランチで作り、未公開だった曲） | `assets/bgm/crown_of_cinders.mp3`（192kbps → 128kbps に変換、2分59秒・2.9MB） |
+| S の対戦中 | Concrete Ground（以前のメニューの曲） | `assets/bgm/menu_concrete_ground.mp3`（ファイル名はそのまま） |
+| G の対戦中 | Piston Heart（ベルトと同じ曲） | `assets/bgm/piston_heart.mp3` |
+| T の対戦中 | Titan's Wake（ダンジョンと同じ曲） | `assets/bgm/dungeon_titans_wake.mp3` |
+
+- `screens.js` の `BGM_TR`・`bgmTrack()`。対戦中＝ `game.mode` が intro・fight・ko（デモ・起動デモ・トレーニング・VS・結果では鳴らさない）。毎フレーム `bgmTick()` が場面の曲を見て、変わったときだけ `bgmUpdate()`。ベルトの間は鳴らさない（ベルトは `belt/main.js` が自分で流す）。ダンジョンは今までどおり Titan's Wake。
+- 確認：ヘッドレスChromium（タイトル→Crown、S/G/T の対戦→それぞれの曲、タイトルへ戻る→Crown、トレーニング→止まる、ページのエラーなし）。`CF_DEBUG.bgm` でいま流れている曲が読める。音そのものは未確認。
+- 下の「メニュー画面のBGM」は 12/2 の記録（曲は上の表に置き換わった）。
+
 ## メニュー画面のBGM（2026-12-02）
 
 - 曲：`assets/bgm/menu_concrete_ground.mp3`（利用者提供の「Concrete Ground」。元は192kbps・3.9MB、ffmpeg で128kbps に変換）。
