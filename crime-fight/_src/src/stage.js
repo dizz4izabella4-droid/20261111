@@ -11,12 +11,14 @@ const LT = (n, rx, ry, c) => new THREE.MeshLambertMaterial({ map: tex(n, rx, ry)
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(15, 12), LT('floor', 10, 7.7, 0xb59a82)); // 幅15m（ステージ幅 13.5m＋端） // 縦画面でカメラが引いても床が切れないよう手前に長く
 floor.rotation.x = -Math.PI / 2; floor.position.z = 2.5; ROOM.add(floor);
 const wallM = LT('wallpaper', 6.25, 1.3, 0x9aa08e), wallS = LT('wallpaper', 2.9, 1.3, 0x9aa08e);
-box(15, 3.2, .2, wallM, 0, 1.6, -3.5); box(.2, 3.2, 7, wallS, 7.5, 1.6, 0); box(.2, 3.2, 7, wallS, -7.5, 1.6, 0);
+// 横の壁はキャラが止まる位置（画面端）に置く：内側の面が中心から 6.0m（ステージ幅 7.50×1.60m の半分）。以前は 7.5m で、端に追い詰めても壁が見えなかった（2026-12-04）
+const WALL_X = 6.0;
+box(15, 3.2, .2, wallM, 0, 1.6, -3.5); box(.2, 3.2, 7, wallS, WALL_X + .1, 1.6, 0); box(.2, 3.2, 7, wallS, -WALL_X - .1, 1.6, 0);
 box(15, .2, 7, L(0x6a6a68), 0, 3.2, 0);                       // 天井
 const wn = LT('wainscot', 12.5, .7, 0xb0a090), wnS = LT('wainscot', 5.8, .7, 0xb0a090);                                       // 腰板
-box(15, .85, .04, wn, 0, .425, -3.38); box(.04, .85, 7, wnS, 7.38, .425, 0); box(.04, .85, 7, wnS, -7.38, .425, 0);
+box(15, .85, .04, wn, 0, .425, -3.38); box(.04, .85, 7, wnS, WALL_X - .02, .425, 0); box(.04, .85, 7, wnS, -WALL_X + .02, .425, 0);
 // 窓（光る板1枚）
-box(.06, 1.5, 1.8, new THREE.MeshBasicMaterial({ color: 0x9fb8e8 }), -7.38, 1.7, -.2);
+box(.06, 1.5, 1.8, new THREE.MeshBasicMaterial({ color: 0x9fb8e8 }), -WALL_X + .04, 1.7, -.2);
 // 机・本棚（色の箱だけ）
 box(2.2, .06, .9, L(0x24160c), 1.2, .8, -2.75); box(2.2, .5, .85, L(0x1a1008), 1.2, .45, -2.75);
 { const k = document.createElement('canvas'); k.width = 256; k.height = 256; const g = k.getContext('2d'); g.fillStyle = '#4a3a2c'; g.fillRect(0, 0, 256, 256);

@@ -632,12 +632,15 @@ function updateCamera() {
   if (camOverride) { camOverride(); return; }
   let mx = P1 ? (P1.x + P2.x) / 2 : 0, sep = P1 ? Math.abs(P1.x - P2.x) : 2, my = P1 ? Math.max(P1.y, P2.y) : 0;
   if (game.mode === 'title') { const t = performance.now() / 1000; mx = Math.sin(t * .15) * 1.2; sep = 2.5; }
-  mx = Math.max(STAGE_L + 2.4, Math.min(STAGE_R - 2.4, mx));
   const G = MODE === 'G', asp = cam.aspect;
   let d = Math.max(G ? 3.3 : 2.95, Math.min(G ? 4.8 : 4.4, (G ? 2.6 : 2.2) + sep * .6 + my * .5)); if (asp < 1) d *= Math.min(1.25, 1 / asp); else if (asp < 1.5) d *= Math.min(2, 1.5 / asp); // 縦画面は画角を広げている（resize）ので引きすぎない
   if (superT > 0 && superWho) { mx = superWho.x; d = 2.2; my = superWho.y; }
   if (camKick > .002) { d *= 1 - camKick; camKick *= .88; } else camKick = 0;
+  // 画面端＝壁（元ネタどおり）：カメラは、画面の端がちょうど壁（WALL_X）に来るところまで寄る。以前は中心が端から2.4m手前で止まり、壁が見えず、端のキャラが切れることもあった（2026-12-04）
+  const tanH = Math.tan(cam.fov * Math.PI / 360) * asp, lim = d => Math.max(0, WALL_X - tanH * d);
+  if (game.mode !== 'title') mx = Math.max(-lim(d), Math.min(lim(d), mx));
   camPos.lerp(new THREE.Vector3(mx, 1.2 + d * .07 + my * .5, LANE_Z + d), superT > 0 ? .2 : .08); camLook.lerp(new THREE.Vector3(mx, .88 + my * .6, LANE_Z), .1);
+  if (game.mode !== 'title') { const L = lim(camPos.z - LANE_Z); camPos.x = Math.max(-L, Math.min(L, camPos.x)); camLook.x = Math.max(-L, Math.min(L, camLook.x)); } // 寄り・引きの途中でも壁の外を映さない
   cam.position.copy(camPos); if (shake > 0) { cam.position.x += (Math.random() - .5) * shake; cam.position.y += (Math.random() - .5) * shake; shake *= .85; if (shake < .002) shake = 0; }
   cam.lookAt(camLook);
 }
