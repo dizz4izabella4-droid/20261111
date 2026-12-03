@@ -29,7 +29,7 @@ BELT.sim = (function () {
     tech: (a, d) => { for (const p of [a, d]) { const t = p.thr && p.thr.tgt; p.thr = null; p.thrownBy = null; p.state = 'block'; p.stun = 16; p.crouchBlock = false; p.atk = null; p.y = 0; p.vy = 0; if (t && t.state === 'thrown') t.state = 'idle'; }
       const s = Math.sign(d.x - a.x) || a.facing; a.vx = -s * 2.6; d.vx = s * 2.6; W.hitstop = Math.max(W.hitstop, 4); ev({ t: 'sfx', k: 'block' }); HIT.banner(d, '投げ抜け'); },
     throwHit: (a, d, back) => { // G の投げ（14）。ベルトでは、投げた人が奥・手前を押していれば隣のラインへ飛ばす（ライン飛ばし）
-      const ea = entOf(a), ed = entOf(d), dmg = Math.round(14 * a.ST.atk * d.ST.def), dir = back ? -a.facing : a.facing;
+      const ea = entOf(a), ed = entOf(d), dmg = Math.round(14 * a.ST.atk * d.ST.def * (ea.team === 1 ? T().diff.dmg[W.diff] : 1)), dir = back ? -a.facing : a.facing;
       if (ed.team === 0) W.st.hurt = true; ev({ t: 'dmg', x: d.x, y: d.y + 1.3, z: zOf(ed), v: dmg, pl: ed.team === 0 });
       d.hp = Math.max(0, d.hp - dmg); d.combo = 1; d.comboDmg = dmg; a.tension = Math.min(100, a.tension + 10); HIT.score(a, dmg);
       W.hitstop = Math.max(W.hitstop, 8); W.curZ = zOf(ed); ev({ t: 'sfx', k: 'heavy' }); HIT.spark(d.x, d.y + .6, false, true); ev({ t: 'shake', v: .09 });
@@ -159,16 +159,16 @@ BELT.sim = (function () {
   }
   const finish = (e, boss) => ev({ t: 'finish', x: e.f.x, y: e.f.y, z: zOf(e), boss });
   function spawn(w, kind, from) {
-    const D = BELT.ENEMIES[kind], e = w.en.find(x => !x.alive && x.gone && (kind === 'boss' ? x.boss : !x.boss));
+    const D = BELT.ENEMIES[kind], e = w.en.find(x => !x.alive && x.gone && (D.boss ? x.boss : !x.boss));
     if (!e) return false;
     const t = T(), x = w.st.cx + from * (t.screenHalf + 1.0 + R(w) * .8);
     const counts = [0, 1, 2].map(l => w.en.filter(o => o.alive && o.lane === l).length), min = Math.min(...counts), lanes = [0, 1, 2].filter(l => counts[l] === min);
     BELT.world.resetFighter(e.f, x, -from);
-    e.kind = kind; e.alive = true; e.gone = false; e.lane = lanes[BELT.rndInt(w, lanes.length)]; e.lm = null; e.koT = 0; e.stopT = 0; e.fly = null; e.launches = 0; e.relay = 0; e.lastBy = -1; e.entered = false; e.grab = null; e.rec = 0; e.rage = false; e.cmax = 0;
-    e.scale = D.scale || 1; e.big = !!D.big; e.hpMax = Math.round(D.hp * (kind === 'boss' ? 1 : t.juggle.hpMul) * (w.np === 2 ? t.coopHp : 1)); e.f.hp = e.hpMax;
+    e.kind = kind; e.alive = true; e.gone = false; e.lane = lanes[BELT.rndInt(w, lanes.length)]; e.lm = null; e.koT = 0; e.stopT = 0; e.fly = null; e.launches = 0; e.relay = 0; e.lastBy = -1; e.entered = false; e.grab = null; e.rec = 0; e.rage = false; e.cmax = 0; e.hold = null;
+    e.scale = D.scale || 1; e.big = !!D.big; e.hpMax = Math.round(D.hp * (D.boss ? 1 : t.juggle.hpMul) * t.diff.hp[w.diff] * (w.np === 2 ? t.coopHp : 1)); e.f.hp = e.hpMax;
     e.f.ST = Object.assign({}, C().STYLES[D.style] || C().STYLES.red); e.f.ST.spd *= D.speed;
     e.ai = { st: 'enter', t: 0, cool: 0, k: 0, laneT: 0, guard: false, hurlT: 0, plan: null, tgt: -1 };
-    if (kind === 'boss') w.st.boss = e;
+    if (D.boss) w.st.boss = e;
     ev({ t: 'spawn', id: e.id, kind });
     return true;
   }
@@ -350,7 +350,9 @@ BELT.sim = (function () {
       f.update(BELT.ai.blank(), null, false); return;
     }
     if (e.stopT > 0) { e.stopT--; f.update(BELT.ai.blank(), null, false); return; } // 消火器の煙で止まる
-    const inp = BELT.ai.think(w, e, MV), tg = w.pl.find(p => p.id === e.ai.tgt);
+    const inp = BELT.ai.think(w, e, MV);
+    if (inp.pickId && f.free() && f.grounded) { const it = w.items.find(i => i.id === inp.pickId); if (it) { w.items.splice(w.items.indexOf(it), 1); e.hold = it; ev({ t: 'epick', id: e.id, kind: it.kind }); } } // 落ちている物を拾う
+    const tg = w.pl.find(p => p.id === e.ai.tgt);
     if (e.lm) { f.update(BELT.ai.blank(), null, true); return; }
     if (inp.lane && f.free() && f.grounded) { if (w.M.move(w, e, inp.lane)) { f.update(BELT.ai.blank(), null, true); return; } }
     if (inp.move && tg) {
@@ -416,6 +418,7 @@ BELT.sim = (function () {
       d.hitters = (d.hitters || 0) | (1 << (a.pi || 0));
       if (w.np === 2 && inCombo && d.hitters === 3) hh = Object.assign({}, hh, { dmg: hh.dmg * Math.max(t.coopProrationMin, 1 - t.coopProration * D.combo) }); // 2人でお手玉するときの補正
     }
+    if (a.team === 1 && d.team === 0) hh = Object.assign({}, hh, { dmg: hh.dmg * t.diff.dmg[w.diff] }); // 難しさ
     if (a.team === 0 && a.f.hp > 0 && a.f.hp <= t.pinch.hp) hh = Object.assign({}, hh, { dmg: hh.dmg * t.pinch.mul }); // ピンチで強くなる
     if (t.gOverride && t.gOverride.dmgMul) hh = Object.assign({}, hh, { dmg: hh.dmg * t.gOverride.dmgMul });
     if (BELT.geom.juggleDown(d)) { D.state = 'hit'; D.air = true; } // 吹き飛んでいる敵への追い打ち
@@ -581,7 +584,8 @@ BELT.sim = (function () {
     for (const e of w.en) {
       if (!e.alive || e.f.state !== 'ko') continue;
       if (e.f.grounded) e.koT++;
-      if (e.koT === 1) { w.score.kills++; w.score.pts += BELT.ENEMIES[e.kind].score; if (e.kind !== 'boss' && R(w) < .18) w.items.push(BELT.world.newItem(w, R(w) < .5 ? 'donut' : 'coffee', e.f.x, e.lane)); }
+      if (e.koT === 1 && e.hold) { const it = BELT.world.newItem(w, e.hold.kind, Math.max(screenL(w), Math.min(screenR(w), e.f.x)), e.lane); it.dur = e.hold.dur; w.items.push(it); e.hold = null; } // 持っていた物を落とす
+      if (e.koT === 1) { w.score.kills++; w.score.pts += BELT.ENEMIES[e.kind].score; if (!e.boss && R(w) < .18) w.items.push(BELT.world.newItem(w, R(w) < .5 ? 'donut' : 'coffee', e.f.x, e.lane)); }
       if (e.koT >= t.koRemoveF) { e.alive = false; e.gone = true; e.f.atk = null; ev({ t: 'gone', id: e.id }); }
     }
     for (const p of w.pl) {

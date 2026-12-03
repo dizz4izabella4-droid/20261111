@@ -170,6 +170,25 @@ HEAVY = r"""() => {
     ok('武器は当てたあともう一度攻撃で振り上げ（2段目）', seen.includes('ゴルフクラブ・振り上げ'), seen); }
   { const got = ['golf', 'umbrella', 'chain', 'pot'].map(k => { const s = setup(k); return !!s.p.hold; }); ok('新しい武器（ゴルフ・傘・鎖・植木鉢）', got.every(Boolean), got); }
   CF_BELT.restart(1); return out; }"""
+STAGE2 = r"""() => {
+  const out = [], ok = (n, c, i) => out.push((c ? 'PASS ' : 'FAIL ') + n + (i === undefined ? '' : '  ' + JSON.stringify(i)));
+  const B = BELT.BIT;
+  CF_BELT.restart(1); { const w = CF_BELT.world; w.st.clear = true; w.score.pts = 7777; w.pl[0].f.hp = 33; CF_BELT.next(); const v = CF_BELT.world;
+    ok('クリア後に次のステージへ（点と体力を持ち越す）', CF_BELT.stageNo === 1 && v.stage.name === '港の倉庫' && v.score.pts === 7777 && v.pl[0].f.hp === 40, { st: CF_BELT.stageNo, pts: v.score.pts, hp: v.pl[0].f.hp }); }
+  const one = (kind) => { CF_BELT.goStage(1, 2); const w = CF_BELT.world; w.quiet = false; w.st.trig = 99; BELT.sim.spawn(w, kind, 1); const e = w.en.find(x => x.alive); e.entered = true; e.lane = w.pl[0].lane; return { w, e, p: w.pl[0] }; };
+  { const ks = ['knife', 'charger', 'boss2'].map(k => { const s = one(k); return s.e.kind === k && s.e.alive && (k !== 'boss2' || s.w.st.boss === s.e); }); ok('新しい敵（ナイフ使い・突進男・組長）が出る', ks.every(Boolean), ks); }
+  { const s = one('charger'); s.e.f.x = s.p.f.x + 3; s.e.f.facing = -1; let rush = false; for (let i = 0; i < 900 && !rush; i++) { BELT.sim.step(s.w, [0]); if (s.e.f.atk && s.e.f.atk.def.name === '突進') rush = true; } ok('突進男が遠くから突進してくる', rush); }
+  { const s = one('thug'); s.e.f.x = s.p.f.x + 3.6; s.p.f.x -= 0; s.w.items.push(BELT.world.newItem(s.w, 'pipe', s.p.f.x + 2.8, s.e.lane)); let got = false;
+    for (let i = 0; i < 300 && !got; i++) { BELT.sim.step(s.w, [0]); if (s.e.hold) got = true; } ok('敵が落ちている武器を拾う', got);
+    let used = false; for (let i = 0; i < 900 && !used; i++) { BELT.sim.step(s.w, [0]); if (s.e.f.atk && s.e.f.atk.def.name.startsWith('鉄パイプ')) used = true; } ok('拾った武器で殴ってくる', used);
+    s.e.f.hp = 1; s.e.f.inv = 0; s.e.f.x = s.p.f.x + .6; s.e.lane = s.p.lane; s.e.ai.st = 'retreat'; s.e.ai.t = -9999; s.p.f.facing = 1; s.p.f.state = 'idle'; s.p.f.atk = null; for (let i = 0; i < 60; i++) { BELT.sim.step(s.w, [i % 8 === 0 ? B.S : 0]); }
+    ok('倒すと武器を落とす', !s.e.hold && s.w.items.some(i => i.kind === 'pipe'), { st: s.e.f.state }); }
+  { const dm = d => { localStorage.setItem('crimeFight.beltDiff', String(d)); const s = one('thug'); s.e.f.x = s.p.f.x + .7; s.e.f.facing = -1; s.e.ai.st = 'attack'; s.e.ai.t = 5; s.e.f.startAtk(BELT.MV.e_swing); s.p.f.facing = 1;
+      for (let i = 0; i < 60; i++) { s.e.ai.st = 'attack'; BELT.sim.step(s.w, [0]); } return 100 - s.p.f.hp; };
+    const r = [0, 1, 2].map(dm); localStorage.removeItem('crimeFight.beltDiff'); ok('難しさで受けるダメージが変わる', r[0] < r[1] && r[1] < r[2], r); }
+  { CF_BELT.goStage(1, 3); const w = CF_BELT.world; CF_BELT.bot(true); for (let i = 0; i < 60 * 240 && !w.st.clear && !w.st.over; i++) BELT.sim.step(w, CF_BELT.inputs()); CF_BELT.bot(false);
+    ok('（参考）ステージ2を自動で遊んだ結果', true, { clear: w.st.clear, over: w.st.over, kills: w.score.kills, x: Math.round(w.st.cx) }); ok('ステージ2も再生が一致', CF_BELT.verify().ok); }
+  CF_BELT.restart(1); return out; }"""
 REPLAY = """() => { CF_BELT.restart(2); const w = CF_BELT.world; CF_BELT.bot(true);
   for (let i = 0; i < 3600 && !w.st.clear && !w.st.over; i++) BELT.sim.step(w, BELT.controls.sample(w));
   CF_BELT.bot(false); return [(CF_BELT.verify().ok ? 'PASS ' : 'FAIL ') + '同じ入力で再生して一致']; }"""
@@ -185,7 +204,7 @@ def serve(route):
 results, errors = [], []
 with sync_playwright() as p:
     browser = p.chromium.launch(args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'])
-    for players, scripts in (('p=1', [JS, JS3, EXTRA1, EXTRA3, HEAVY, REPLAY, JS5, JS6]), ('p=2', [JS2, JS4, EXTRA2, REPLAY, MUSIC]), ('cpu=1', [CPU, REPLAY])):
+    for players, scripts in (('p=1', [JS, JS3, EXTRA1, EXTRA3, HEAVY, REPLAY, JS5, JS6]), ('p=2', [JS2, JS4, EXTRA2, REPLAY, MUSIC]), ('cpu=1', [CPU, REPLAY]), ('p=1', [STAGE2])):
         ctx = browser.new_context(viewport={'width': 390, 'height': 780})
         for pattern in ('**/three.min.js', '**/GLTFLoader.js', 'http://localhost:8765/**'): ctx.route(pattern, serve)
         page = ctx.new_page(); page.on('pageerror', lambda e: errors.append(str(e)))

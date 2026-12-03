@@ -52,6 +52,8 @@ BELT.makeMoves = function (C) {
     e_heavy: M('力持ちの叩きつけ', 'cross', 38, 5, 34, { reach: 1.0, dmg: 15, hs: 20, bs: 14, push: .4, blow: 2.6, down: true }, { windup: 'over', strike: 'smash', lunge: .3 }),
     // 掴み：両手を広げて構える。当たり判定はなく、st のフレームで目の前の相手をつかむ（sim.js grabStep）
     e_grab: M('掴み', 'cross', 18, 4, 34, { reach: 0, dmg: 0 }, { hits: [], grab: true, windup: 'reach', strike: 'hold' }),
+    e_stab: M('ナイフ突き', 'jab', 14, 3, 22, { reach: .8, dmg: 9, push: .3, hs: 20, bs: 12 }, { windup: 'hook', lunge: 1.4 }),
+    e_charge: M('突進', 'cross', 20, 10, 30, { reach: .85, dmg: 12, blow: 3.2, down: true, prop: 3, hs: 22, bs: 14 }, { windup: 'reach', lunge: 4.2, slide: true }),
     e_bottle: M('ビンを投げる', 'cross', 13, 1, 22, { reach: 0, dmg: 0 }, { hits: [], proj: { at: 13, item: 'bottle' } }),
     b_rush: M('ボスの突進', 'cross', 16, 10, 26, { reach: .9, dmg: 16, blow: 3.8, down: true, allLanes: true, prop: 4 }, { lunge: 5.2, slide: true }),
     b_slam: M('ボスの叩きつけ', 'upper', 36, 5, 34, { reach: 1.1, dmg: 18, launch: true, allLanes: true, prop: 4 }, { windup: 'over', strike: 'smash' }),
@@ -62,6 +64,10 @@ BELT.makeMoves = function (C) {
   // 武器の2段目：当たったあと、もう一度攻撃で振り上げ（浮く）。sim.js の playerStep がつなぐ
   for (const k of Object.keys(o)) if (/^w_/.test(k) && k !== 'w_gun' && !/_2$/.test(k)) {
     const d = o[k], h = d.hits[0]; o[k + '_2'] = Object.assign({}, d, { name: d.name + '・振り上げ', pose: 'upper', hits: [Object.assign({}, h, { st: Math.max(4, h.st - 2), dmg: Math.round(h.dmg * 1.1), launch: true, blow: 0, down: false, push: .2 })] });
+  }
+  // 敵が武器を使うとき：同じ技を長く振りかぶってから（見てよけられるように）。名前は 〇〇_e
+  for (const k of Object.keys(o)) if (/^[wh]_/.test(k) && k !== 'w_gun' && !/_(2|e)$/.test(k)) {
+    const d = o[k], add = /^h_/.test(k) ? 16 : 12; o[k + '_e'] = Object.assign({}, d, { total: d.total + add, windup: /^h_/.test(k) ? 'over' : 'hook', strike: /^h_/.test(k) ? 'smash' : null, hits: d.hits.map(h => Object.assign({}, h, { st: h.st + add, crush: false })) });
   }
   return o;
 };

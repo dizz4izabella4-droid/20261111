@@ -2,14 +2,14 @@
    1枚の画面ぶんを裏の canvas に1回だけ描き、モニターごとに写す（2P 側は180度回して写す＝対戦台方式） */
 window.BELT = window.BELT || {};
 BELT.hud = (function () {
-  let cv = null, cx = null, off = null, ox = null, rects = [], w = null, msgs = [], pops = [], card = null, dev = false, boxes = false, fps = 60, fpsN = 0, fpsT = 0, dpr = 1;
+  let cv = null, cx = null, off = null, ox = null, rects = [], w = null, msgs = [], pops = [], praise = 0, card = null, dev = false, boxes = false, fps = 60, fpsN = 0, fpsT = 0, dpr = 1;
   const T = () => BELT.TUNING;
   function init() {
     if (!cv) { cv = document.createElement('canvas'); cv.id = 'beltHud'; cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4'; document.body.appendChild(cv); cx = cv.getContext('2d'); off = document.createElement('canvas'); ox = off.getContext('2d'); }
     cv.style.display = 'block'; msgs = [];
     try { dev = localStorage.getItem('crimeFight.beltDev') === '1'; boxes = localStorage.getItem('crimeFight.beltBox') === '1'; } catch (e) { }
   }
-  function start(world) { w = world; msgs = []; pops = []; card = null; }
+  function start(world) { w = world; msgs = []; pops = []; praise = 0; card = null; }
   // 始めに数秒だけ出す遊び方。lines：[見出し, 説明] の並び。ポーズ中は時間が進まない
   function howto(lines) { card = { lines, t: 0, life: 7 }; }
   function paintCard(g, W, H, u, dt) {
@@ -43,6 +43,7 @@ BELT.hud = (function () {
       case 'comboEnd': say(e.n + ' HIT ボーナス +' + e.pts, { col: '#ffd400', y: .5, life: 1.2, size: .8 }); break;
       case 'secBonus': say('区切りクリア　タイム +' + e.time + (e.nohit ? '　ノーダメージ +' + e.nohit : ''), { col: '#7fffb0', y: .52, life: 2, size: .7 }); break;
       case 'cont': msgs = []; say('CONTINUE（' + e.n + '回目）', { col: '#ffd400', size: 1.3, life: 1.6 }); break;
+      case 'spawn': { const D = BELT.ENEMIES[e.kind]; if (D.boss) say(D.title || D.name, { col: '#ff8a7a', y: .3, life: 2.4, size: 1 }); break; }
       case 'revive': say('復活！', { col: '#7f7', y: .5 }); break;
       case 'down': say('仲間を起こせ：近くでしゃがむ', { col: '#fc6', y: .62, life: 2.4, size: .7 }); break;
       case 'clear': say('STAGE CLEAR', { size: 1.6, col: '#ffd400', life: 99 }); break;
@@ -71,6 +72,8 @@ BELT.hud = (function () {
     if (tg) { const bw = W * .36, x = 6 * u, y = 24 * u, k = Math.max(0, tg.f.hp) / tg.hpMax; g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x - u, y - u, bw + 2 * u, 4 * u); g.fillStyle = tg.boss ? '#f44' : '#e0e0e0'; g.fillRect(x, y, bw * k, 2 * u); font(6, true); text(BELT.ENEMIES[tg.kind].name, x, y + 3 * u, '#ccc'); }
     // コンボ（2人で1つ）
     const ce = w.en.find(e => e.id === w.coop.ent), combo = ce && ce.alive && ce.f.combo > 1 ? ce.f.combo : 0;
+    { const th = [10, 20, 30, 50].filter(x => combo >= x).pop() || 0; // コンボのほめ言葉
+      if (th > praise) say({ 10: 'GOOD!', 20: 'GREAT!!', 30: 'EXCELLENT!!', 50: 'UNBELIEVABLE!!!' }[th], { col: th >= 30 ? '#ff6ad5' : '#ffd400', y: .16, life: 1, size: .9 }); praise = combo ? Math.max(praise, th) : 0; }
     if (combo) { font(16, true); text(combo + ' HIT', W - 8 * u, 26 * u, '#ffd400', 'right'); if (w.coop.tossT > 0) { font(9, true); text('TOSS', W - 8 * u, 44 * u, (w.coop.tossT >> 2) & 1 ? '#5ad8ff' : '#fff', 'right'); } }
     // 掴まれている：残り時間と、することの案内
     w.pl.forEach((p, i) => {

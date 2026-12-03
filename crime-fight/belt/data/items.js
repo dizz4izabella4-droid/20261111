@@ -56,5 +56,6 @@ BELT.PROPS = {
   mirror:       { name: '鏡', hp: 1, glass: true, size: 1.2, w: .8, y0: .6, y1: 1.9, look: 'mirror' },
   aquarium:     { name: '水槽', hp: 2, glass: true, size: 1.1, w: 1.0, y0: .6, y1: 1.3, look: 'aquarium' },
   fluorescent:  { name: '蛍光灯', hp: 1, glass: true, size: .6, w: 1.2, y0: 2.3, y1: 2.5, look: 'fluorescent', hitAll: true },
+  crate:        { name: '木箱', hp: 2, glass: false, size: .9, w: .7, y0: 0, y1: .75, look: 'crate', mat: 'wood' },
   bigWindow:    { name: '大きなガラス窓', hp: 3, glass: true, size: 1.5, w: 3.0, y0: .3, y1: 2.6, look: 'bigWindow', big: true },
 };
