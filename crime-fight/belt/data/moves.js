@@ -14,6 +14,11 @@ BELT.makeMoves = function (C) {
     // 全方位技：体力を払って周りを吹き飛ばす。全ラインに当たる
     allRange: M('全方位', 'burst', 5, 6, 24, { box: [-1.05, 1.05, -.2, 1.4], dmg: 8, launch: true, blow: 3.4, allLanes: true, hs: 30, bs: 20, prop: 2 }, { invuln: 22, allRange: true }),
 
+    // 覚醒必殺技（テンション100で RC）：踏み込んで5連撃、最後に打ち上げて吹き飛ばす。全ラインに当たる
+    over: Object.assign(M('覚醒必殺・紅蓮五連', 'cross', 6, 4, 30, { reach: 1, dmg: 6 }, { lunge: 2.2, slide: true }), { total: 64,
+      hits: [6, 14, 22, 30, 40].map((st, i) => H({ st, act: 4, box: [-.2, 1.35, 0, 1.4], dmg: i < 4 ? 7 : 16, allLanes: true, crush: true, hs: i < 4 ? 12 : 30, bs: 10, push: .15, prop: 3, launch: i === 4, blow: i === 4 ? 4.6 : 0, down: i === 4 })) }),
+    // デッドアングルアタック：ガードから割り込む。前の敵を吹き飛ばす
+    dead: M('デッドアングルアタック', 'hkick', 6, 6, 24, { box: [-.2, 1.25, 0, 1.3], dmg: 10, blow: 3.6, down: true, crush: true, hs: 22, bs: 14, push: .8, prop: 2 }),
     // 一撃必殺の構え（当たりは sim.js の afterUpdate が直接出す）
     ik: M('一撃必殺', 'cross', 40, 4, 40, { reach: 0, dmg: 0 }, { hits: [] }),
     // 2人の合体技の構え（当たりは sim.js の teamStep が直接出す）

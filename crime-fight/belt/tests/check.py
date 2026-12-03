@@ -207,6 +207,22 @@ GG = r"""() => {
   { const s = setup('boss'); s.p.f.tension = 100; const hp = s.e.f.hp; evs(s, 70, i => i === 0 ? (B.SP | B.RC) : 0); ok('ボスには一撃必殺で体力の25%', hp - s.e.f.hp === Math.round(s.e.hpMax * .25), { dmg: hp - s.e.f.hp }); }
   { const s = setup(); s.p.f.tension = 60; const got = evs(s, 40, i => i === 0 ? B.S : i === 6 ? B.RC : 0); ok('当てたあと RC でロマンキャンセル（テンション50使う）', got.includes('rc') && s.p.f.tension < 20, { t: s.p.f.tension }); }
   CF_BELT.restart(1); return out; }"""
+GG2 = r"""() => {
+  const out = [], ok = (n, c, i) => out.push((c ? 'PASS ' : 'FAIL ') + n + (i === undefined ? '' : '  ' + JSON.stringify(i)));
+  const B = BELT.BIT;
+  function setup() { CF_BELT.restart(1); const w = CF_BELT.world; w.quiet = false; w.st.trig = 99; w.items.length = 0; BELT.sim.spawn(w, 'thug', 1); const e = w.en.find(x => x.alive), p = w.pl[0];
+    e.entered = true; e.lane = p.lane; e.f.x = p.f.x + .6; e.f.facing = -1; e.ai.st = 'retreat'; e.ai.t = -9999; e.f.hp = e.hpMax = 999; p.f.facing = 1; return { w, p, e }; }
+  const calm = s => { if (s.e.ai.st !== 'attack') { s.e.ai.st = 'retreat'; s.e.ai.t = -9999; } };
+  const evs = (s, n, fn) => { const got = []; for (let i = 0; i < n; i++) { calm(s); s.w.ev.length = 0; BELT.sim.step(s.w, [fn ? fn(i) : 0]); got.push(...s.w.ev.map(v => v.t + (v.mortal ? ':m' : ''))); } return got; };
+  const swing = s => { s.p.f.x = BELT.sim.arena(s.w)[0]; s.e.f.x = s.p.f.x + .7; s.e.ai.st = 'attack'; s.e.ai.t = 5; s.e.f.startAtk(BELT.MV.e_swing); };
+  { const s = setup(); s.p.f.tension = 100; const got = evs(s, 10, i => i === 0 ? B.RC : 0); ok('テンション100で RC＝覚醒必殺技（止まってカットイン）', got.includes('super') && s.p.f.tension === 0, got.filter(x => x === 'super')); }
+  { const s = setup(); s.w.dangerWait = 1; const got = evs(s, 2); ok('DANGER TIME が始まる', got.includes('danger') && s.w.dangerT > 0);
+    swing(s); const got2 = evs(s, 30, i => i === 0 ? B.P : 0); ok('DANGER TIME 中のカウンターは MORTAL COUNTER', got2.includes('counter:m'), got2.filter(x => x.startsWith('counter'))); }
+  { const s = setup(); swing(s); s.p.f.tension = 50; const got = evs(s, 45, i => B.L | (i > 20 ? B.P | B.K : 0)); ok('ガード中に P＋K でフォルトレスディフェンス（押し返す・テンションを使う）', got.includes('fd') && s.p.f.tension < 50, { t: +s.p.f.tension.toFixed(1) }); }
+  { const s = setup(); swing(s); s.p.f.tension = 60; let st = ''; const got = evs(s, 50, i => { if (s.p.f.state === 'block' && !st) { st = 'b'; return B.R | B.HS; } return st ? 0 : B.L; });
+    ok('ガード中に 前＋HS でデッドアングルアタック（テンション50）', got.includes('deadAngle') && s.p.f.tension <= 20, { t: +s.p.f.tension.toFixed(1) }); }
+  { const s = setup(); s.w.st.lock = { x: s.w.st.cx, f: s.w.frame }; s.p.f.x = BELT.sim.arena(s.w)[1] - 1; s.p.f.tension = 40; const got = evs(s, 230, () => { s.e.f.x = s.p.f.x + 1.5; return B.L; }); ok('下がり続けると NEGATIVE PENALTY（テンション0）', got.includes('negative') && s.p.f.tension === 0); }
+  CF_BELT.restart(1); return out; }"""
 REPLAY = """() => { CF_BELT.restart(2); const w = CF_BELT.world; CF_BELT.bot(true);
   for (let i = 0; i < 3600 && !w.st.clear && !w.st.over; i++) BELT.sim.step(w, BELT.controls.sample(w));
   CF_BELT.bot(false); return [(CF_BELT.verify().ok ? 'PASS ' : 'FAIL ') + '同じ入力で再生して一致']; }"""
@@ -222,7 +238,7 @@ def serve(route):
 results, errors = [], []
 with sync_playwright() as p:
     browser = p.chromium.launch(args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'])
-    for players, scripts in (('p=1', [JS, JS3, EXTRA1, EXTRA3, HEAVY, GG, REPLAY, JS5, JS6]), ('p=2', [JS2, JS4, EXTRA2, REPLAY, MUSIC]), ('cpu=1', [CPU, REPLAY]), ('p=1', [STAGE2])):
+    for players, scripts in (('p=1', [JS, JS3, EXTRA1, EXTRA3, HEAVY, GG, GG2, REPLAY, JS5, JS6]), ('p=2', [JS2, JS4, EXTRA2, REPLAY, MUSIC]), ('cpu=1', [CPU, REPLAY]), ('p=1', [STAGE2])):
         ctx = browser.new_context(viewport={'width': 390, 'height': 780})
         for pattern in ('**/three.min.js', '**/GLTFLoader.js', 'http://localhost:8765/**'): ctx.route(pattern, serve)
         page = ctx.new_page(); page.on('pageerror', lambda e: errors.append(str(e)))

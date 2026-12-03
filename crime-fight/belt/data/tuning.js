@@ -38,6 +38,14 @@ BELT.TUNING = {
   wall: { stickF: 55, pts: 2000, tension: 25, posF: 600, posMul: 1.1 },
   // 一撃必殺：テンション100で 必殺＋RC。目の前（全ライン）の一番近い敵を倒す（ボスは体力の ikBoss 割）
   ik: { range: 2.4, ikBoss: .25, pts: 5000 },
+  // DANGER TIME：画面ロックが始まると chance の確率で、wait 後に len のあいだ。お互いのダメージ dmg 倍、カウンターは MORTAL COUNTER（mortal 倍）
+  danger: { chance: .3, wait: 240, len: 600, dmg: 1.3, mortal: 1.5 },
+  // フォルトレスディフェンス（ガード中に P＋K）：テンションを毎フレーム drain 使い、ガードした相手を push で押し返す
+  fd: { drain: .35, push: 3.2 },
+  // デッドアングルアタック（ガード中に 前＋HS）：テンション cost
+  dead: { cost: 50 },
+  // ネガティブペナルティ：敵がいるのに下がり続けると（negF フレーム）テンション0
+  neg: { negF: 200 },
   // でかい物：続けて出す段・歩きの遅さ（倍率）・大回転の出だしの無敵
   heavy: { chain: ['h_swing', 'h_back', 'h_slam'], walk: .72, spinInv: 12 },
   // ピンチ：体力が hp 以下のあいだ、与えるダメージが mul 倍

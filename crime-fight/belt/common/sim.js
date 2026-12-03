@@ -23,7 +23,7 @@ BELT.sim = (function () {
   const FXB = {
     sfx: k => ev({ t: 'sfx', k }), spark: HIT.spark,
     pop: (f, t) => HIT.banner(f, t), moveName: () => { }, rage: () => { }, di: () => { }, cost: () => { }, rush: () => { },
-    superFlash: (f, label) => ev({ t: 'banner', who: entOf(f).id, text: label || '覚醒', cls: 'rc' }),
+    superFlash: (f, label) => { W.hitstop = Math.max(W.hitstop, 30); ev({ t: 'super', id: entOf(f).id, text: label || (f.atk ? f.atk.def.name : '覚醒必殺技'), team: entOf(f).team }); }, // 覚醒必殺技：止めてカットイン
     rc: f => { W.rcT = 24; W.rcWho = entOf(f).team; ev({ t: 'rc', id: entOf(f).id }); ev({ t: 'sfx', k: 'rc' }); }, // ロマンキャンセル：相手側が24F 半分の速さ
     burst: () => { }, burstHit: () => { },
     tech: (a, d) => { for (const p of [a, d]) { const t = p.thr && p.thr.tgt; p.thr = null; p.thrownBy = null; p.state = 'block'; p.stun = 16; p.crouchBlock = false; p.atk = null; p.y = 0; p.vy = 0; if (t && t.state === 'thrown') t.state = 'idle'; }
@@ -68,7 +68,11 @@ BELT.sim = (function () {
       if (p.held >= 0) { let on = (bits[p.pi] || 0) & ~p.I.pb & MASH(); for (; on; on &= on - 1) p.mash++; } // 掴まれている間の連打（ヒットストップ中も数える）
       const bb = bits[p.pi] || 0; if (w.np === 2 && (bb & ~p.I.pb & BELT.BIT.SP) && !(bb & BELT.BIT.D) && !isHeavy(p)) syncPress(w, p);
       { const B = BELT.BIT, on = bb & ~p.I.pb; if (((on & B.SP) && (bb & B.RC)) || ((on & B.RC) && (bb & B.SP))) p.ikReq = 4; } // 必殺＋RC：一撃必殺
-      BELT.inEdges(p.I, bb);
+      let eb = bb; { const B = BELT.BIT, f = p.f, back = f.facing > 0 ? B.L : B.R; // フォルトレスディフェンス：後ろ＋P＋K を押している間は攻撃せずに構える
+        p.fd = !!((bb & B.P) && (bb & B.K) && (bb & back) && f.tension > 0 && (f.free() || f.state === 'block'));
+        if (p.fd) { eb = bb & ~(B.P | B.K); if (f.state === 'block') f.tension = Math.max(0, f.tension - T().fd.drain); } }
+      { const B = BELT.BIT, fw = p.f.facing > 0 ? B.R : B.L; if ((eb & ~p.I.pb & B.HS) && (eb & fw) && p.f.state === 'block') p.daReq = 12; } // デッドアングル（ヒットストップをまたいで覚える）
+      BELT.inEdges(p.I, eb);
       if (p.ikReq > 0 && p.f.tension >= 100) { p.I.buf.RC = 0; p.I.buf.Q = 0; }
     }
     if (w.hitstop > 0) { // ヒットストップ：止まる。方向だけ記録（コマンド用。格闘の holdStep と同じ）
@@ -90,6 +94,7 @@ BELT.sim = (function () {
     pushStep(w);
     wallStep(w);
     if (w.posT > 0) w.posT--;
+    if (w.dangerWait > 0 && !--w.dangerWait) { w.dangerT = T().danger.len; ev({ t: 'danger' }); } else if (w.dangerT > 0) w.dangerT--;
     deaths(w);
     comboBonus(w);
     if (w.coop.tossT > 0) w.coop.tossT--;
@@ -111,7 +116,7 @@ BELT.sim = (function () {
       // 次の仕掛け
       if (!S.act && S.trig < w.trigs.length && Math.max(...pl.map(p => p.f.x)) >= w.trigs[S.trig].at - 1.0) {
         const tr = w.trigs[S.trig++]; S.act = { tr, wave: 0, started: false };
-        if (tr.lock) { S.lock = { x: S.cx, f: w.frame }; S.hurt = false; }
+        if (tr.lock) { S.lock = { x: S.cx, f: w.frame }; S.hurt = false; if (!tr.boss && R(w) < T().danger.chance) w.dangerWait = T().danger.wait; }
         ev({ t: tr.boss ? 'boss' : tr.lock ? 'lock' : 'wave' });
       }
     }
@@ -130,10 +135,10 @@ BELT.sim = (function () {
       }
       if (S.queue.length && w.frame % 18 === 0 && alive < t.enemyMax) { const q = S.queue.shift(); if (!spawn(w, q.e, q.from)) S.queue.unshift(q); }
       if (A.wave >= waves.length && !S.queue.length && liveEn(w).length === 0) { // 全滅
-        if (A.tr.boss) { secBonus(w); S.clear = true; ev({ t: 'clear' }); }
+        if (A.tr.boss) { secBonus(w); S.clear = true; ev({ t: 'clear', perfect: !S.hurt }); }
         else if (S.lock) {
           const last = w.en.filter(e => e.alive && e.f.state === 'ko').sort((a, b) => a.koT - b.koT)[0]; if (last) finish(last, false); // とどめの演出（区切りの最後の1体）
-          secBonus(w); S.lock = null; S.goT = 150; ev({ t: 'go' });
+          secBonus(w); S.lock = null; S.goT = 150; w.dangerT = 0; w.dangerWait = 0; ev({ t: 'go' });
         }
         S.act = null;
       }
@@ -334,6 +339,10 @@ BELT.sim = (function () {
     const opp = nearestEnemy(w, p, 3.2);
     if (!opp && f.free() && f.grounded) { const l = b & B.L, r = b & B.R; if (r && !l) f.facing = 1; else if (l && !r) f.facing = -1; } // 近くに敵がいなければ進む向きを向く
     const h = BELT.inRead(p.I, b, f.facing);
+    if (p.daReq > 0) p.daReq--;
+    if (f.state === 'block' && p.daReq > 0 && f.tension >= T().dead.cost) { p.daReq = 0; // デッドアングルアタック：ガード中に 前＋HS
+      f.tension -= T().dead.cost; f.state = 'idle'; f.stun = 0; f.atk = null; f.startAtk(MV.dead); f.inv = 18; clearAtk(h); ev({ t: 'deadAngle', id: p.id, x: f.x, z: zOf(p) });
+    }
     if (f.state === 'hit' || f.state === 'block') h.RC = 0; // バーストは使わない（全方位技に置き換え）
     const free = f.free() && f.grounded;
     if (p.lm) { const n = BELT.ai.blank(); f.update(n, null, true); BELT.inAfter(p.I, h); return; } // ライン移動中は無防備
@@ -349,6 +358,9 @@ BELT.sim = (function () {
     if (h.Q && h.d && (free || contact)) { f.startAtk(MV.toss); h.Q = 0; }
     // でかい物：必殺（↓なし）で大回転。耐久を2つ使う
     if (isHeavy(p) && h.Q && !h.d && (free || contact)) { if (p.hold.dur > 1) p.hold.dur--; f.startAtk(MV.h_spin); f.inv = T().heavy.spinInv; h.Q = 0; clearAtk(h); ev({ t: 'spin', id: p.id }); }
+    if (h.RC && !h.Q && f.tension >= 100 && free && p.ikReq <= 0) { // 覚醒必殺技（格闘の芯の覚醒必殺はベルトでは使わない）
+      f.tension = 0; f.startAtk(MV.over, { super: true }); if (f.atk) f.atk.super = true; f.inv = 20; h.RC = 0; clearAtk(h); FXB.superFlash(f);
+    }
     if (ikStep(w, p, h)) { f.update(h, opp ? opp.f : null, true); BELT.inAfter(p.I, h); return; }
     // 持っている物の連続技：当てたあと、もう一度攻撃（↓なし）で次の段
     if (p.hold && f.state === 'attack' && f.atk && f.atk.contact && atkPressed(h) && !h.d) {
@@ -374,6 +386,8 @@ BELT.sim = (function () {
     comboAssist(p, h);
     const x0 = f.x;
     f.update(h, opp ? opp.f : null, true);
+    const ne = w.en.find(e => e.alive && e.entered && e.f.state !== 'ko' && Math.abs(e.f.x - f.x) < 4); // 近くの敵から離れる向きに歩き続けると
+    if (ne && w.st.lock && f.grounded && f.state !== 'attack' && Math.abs(f.x - x0) > .004 && Math.sign(f.x - x0) === Math.sign(f.x - ne.f.x)) { if (++p.negF >= T().neg.negF) { p.negF = 0; if (f.tension > 0) { f.tension = 0; ev({ t: 'negative', id: p.id }); } } } else if (p.negF > 0) p.negF = Math.max(0, p.negF - 2); // ネガティブペナルティ
     if (isHeavy(p) && f.grounded && ['walk', 'walkB', 'dash'].includes(f.state)) f.x = x0 + (f.x - x0) * T().heavy.walk; // でかい物を持つと遅い
     BELT.inAfter(p.I, h);
   }
@@ -466,6 +480,7 @@ BELT.sim = (function () {
       if (w.np === 2 && inCombo && d.hitters === 3) hh = Object.assign({}, hh, { dmg: hh.dmg * Math.max(t.coopProrationMin, 1 - t.coopProration * D.combo) }); // 2人でお手玉するときの補正
     }
     if (a.team === 1 && d.team === 0) hh = Object.assign({}, hh, { dmg: hh.dmg * t.diff.dmg[w.diff] }); // 難しさ
+    if (w.dangerT > 0) hh = Object.assign({}, hh, { dmg: hh.dmg * t.danger.dmg }); // DANGER TIME
     if (a.team === 0 && w.posT > 0) hh = Object.assign({}, hh, { dmg: hh.dmg * t.wall.posMul }); // ポジティブボーナス
     if (a.team === 0 && a.f.hp > 0 && a.f.hp <= t.pinch.hp) hh = Object.assign({}, hh, { dmg: hh.dmg * t.pinch.mul }); // ピンチで強くなる
     if (t.gOverride && t.gOverride.dmgMul) hh = Object.assign({}, hh, { dmg: hh.dmg * t.gOverride.dmgMul });
@@ -479,15 +494,17 @@ BELT.sim = (function () {
     const dx = Math.abs(D.x - a.f.x), hx = a.f.x + dir * Math.min(Math.max(dx, .2), (h.reach || .8) * .9);
     if (d.team === 1 && hh.crush && D.back) { D.back = false; if (D.state === 'block') D.state = 'idle'; } // でかい物はガードを崩す
     const counter = d.team === 1 && D.state === 'attack' && D.atk && D.atk.f < ((D.atk.def.hits[0] || D.atk.def.anim || { st: 0 }).st);
+    if (counter && w.dangerT > 0 && a.team === 0) hh = Object.assign({}, hh, { dmg: hh.dmg * t.danger.mortal, launch: true });
     const hp0 = D.hp, heavyAtk = a.team === 0 && !proj && isHeavy(a);
     const r = C().landHit(a.f, D, hh, name, dir, proj ? D.x - dir * .15 : hx, Object.assign({ proj: !!proj }, o));
     collectStop(w);
     if (r !== 'miss' && !proj && a.f.atk) { a.f.atk.contact = true; if (r === 'hit') a.f.atk.hitConfirm = true; }
     if (r !== 'miss' && !proj && a.hold) useDur(w, a);
+    if (r === 'block' && d.team === 0 && d.fd) { a.f.vx = dir * T().fd.push; D.vx = 0; ev({ t: 'fd', x: D.x, z: zOf(d) }); } // フォルトレス：押し返す
     if (D.hp < hp0) ev({ t: 'dmg', x: D.x, y: D.y + 1.3 * d.scale, z: zOf(d), v: Math.round(hp0 - D.hp), pl: d.team === 0 });
     if (r !== 'hit') return r;
     if (d.team === 0) w.st.hurt = true;
-    if (counter && a.team === 0) { w.hitstop = Math.max(w.hitstop, 14); ev({ t: 'counter', x: D.x, z: zOf(d) }); }
+    if (counter && a.team === 0) { w.hitstop = Math.max(w.hitstop, w.dangerT > 0 ? 28 : 14); ev({ t: 'counter', x: D.x, z: zOf(d), mortal: w.dangerT > 0 }); }
     if (d.team === 1 && d.wallT > 0 && D.state !== 'ko') { wallBreak(w, a, d); return r; }
     if (heavyAtk) { ev({ t: 'shake', v: .06 }); ev({ t: 'heavyHit', x: D.x, kind: (a.hold || {}).kind || 'bench' }); }
     if (isHeavy(d) && (D.state === 'down' || D.state === 'ko' || hh.down || hh.blow || hh.launch)) dropHeld(w, d); /* 倒されると落とす */

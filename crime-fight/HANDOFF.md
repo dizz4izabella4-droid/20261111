@@ -159,7 +159,8 @@
 - でかい物（椅子・柱・ベンチ・標識・ロッカー）と武器の2段目（DESIGN 18章）。アイテムは `belt/data/items.js` に1行、技は `moves.js`。
 - ステージ2・新しい敵・難しさ・敵が武器を拾う（DESIGN 19章）。ステージを足すときは `data/stageN.js` を作り `BELT.STAGES` に足し、`_src/src/arcade.js` の `loadBelt` の一覧にも足して組み立て直す。
 - ギルティらしさ（テンション表示・口上・COUNTER・RC演出・WALL BREAK・一撃必殺。DESIGN 20章）。数値は `tuning.js` の `wall`・`ik`。
-- 確認：`python3 crime-fight/belt/tests/check.py`（80件）。
+- ファン向けの演出（覚醒必殺技とカットイン・フォルトレス・デッドアングル・DANGER TIME・PSYCH BURST・PERFECT・NEGATIVE PENALTY。DESIGN 21章）。数値は `tuning.js` の `danger`・`fd`・`dead`・`neg`。
+- 確認：`python3 crime-fight/belt/tests/check.py`（86件）。
 - 次の候補：ステージ3、敵の種類をさらに増やす。
 
 ## ダンジョン（2026-12-03・`diablo/`、斜め見下ろし・1人／2人協力は上下分割。DESIGN 7章）

@@ -106,6 +106,8 @@ BELT.view = (function () {
       if (e.team === 1 && e.f.state === 'ko' && e.koT > t.koRemoveF - 30) f.R.root.visible = (e.koT >> 2) & 1; // 消える前に点滅
       if (e.team === 0 && e.down) f.R.root.visible = true;
       f.render();
+      if (e.team === 0 && (f.state === 'dash' || f.state === 'airdash' || (f.state === 'attack' && f.atk && f.atk.super)) && (w.frame % 3 === 0)) BELT.shards.spark(f.x - f.facing * .35, f.y + 1, M.z(e), false, f.atk && f.atk.super ? 0xffd400 : 0x5ad8ff); // 残像
+      if (e.team === 0 && e.fd && (w.frame % 4 === 0)) BELT.shards.spark(f.x + f.facing * .3, f.y + 1, M.z(e), false, 0x5aff8a, true); // フォルトレスのバリア
       if (f.state === 'attack' && f.atk && f.atk.def === BELT.MV.h_spin) f.R.root.rotation.y += Math.min(f.atk.f, 40) * .45; // 大回転は体ごと回す（見た目だけ）
       // 持っている物（右手）
       const hm = heldM.get(e.id);
@@ -154,7 +156,7 @@ BELT.view = (function () {
         break; }
       case 'smoke': BELT.shards.smoke(e.x, e.z, e.r); break;
       case 'sfx2': if (e.k === 'gun') BELT.sound.gun(pan(e.x)); break;
-      case 'allRange': BELT.shards.spark(e.x, 1, e.z, true, 0x5ad8ff); C.sfx('rc'); shake = Math.max(shake, .08); break;
+      case 'allRange': for (const c of [0x5ad8ff, 0xffd400, 0xffffff]) BELT.shards.spark(e.x, 1, e.z, true, c); BELT.shards.burst(e.x, 1, e.z, 30, { color: 0xffe06a, w: 2, h: 2, size: 1, power: 1.3 }); C.sfx('rc'); shake = Math.max(shake, .1); break;
       case 'ko': C.sfx('heavy'); break;
       case 'pick': C.sfx('land'); break;
       case 'grab': { const p = w.pl[e.pi]; BELT.sound.grab(p ? pan(p.f.x) : 0); buzz([70, 40, 110]); break; }
@@ -163,8 +165,13 @@ BELT.view = (function () {
         fin = { x: e.x, t: 0, life: e.boss ? 2.2 : 1.1, boss: e.boss };
         BELT.sound.glass(e.boss ? 1.5 : 1.1, pan(e.x)); BELT.shards.burst(e.x, e.y + 1, e.z, e.boss ? 60 : 28, { color: 0xcfeeff, w: 1.2, h: 1.2, size: e.boss ? 1.5 : 1, power: e.boss ? 1.5 : 1.1 }); shake = Math.max(shake, .06); break; }
       case 'cont': C.sfx('rc'); break;
+      case 'super': { const en = w.pl.concat(w.en).find(x => x.id === e.id); C.sfx('super'); shake = Math.max(shake, .08); if (en) { for (const c of [0xffd400, 0xff3a3a, 0xffffff]) BELT.shards.spark(en.f.x, 1.1, w.M.z(en), true, c); fin = { x: en.f.x, t: 0, life: .6, zoom: .35 }; } break; }
+      case 'deadAngle': C.sfx('rc'); shake = Math.max(shake, .06); BELT.shards.spark(e.x, 1, e.z, true, 0xffffff); break;
+      case 'fd': BELT.shards.spark(e.x, 1, e.z, false, 0x5aff8a, true); break;
+      case 'danger': C.sfx('super'); shake = Math.max(shake, .05); break;
+      case 'negative': C.sfx('block'); break;
       case 'rc': { const en = w.pl.concat(w.en).find(x => x.id === e.id); if (en) for (const c of [0xff3a5a, 0xffd400, 0x5ad8ff]) BELT.shards.spark(en.f.x, 1, w.M.z(en), true, c); shake = Math.max(shake, .06); break; }
-      case 'counter': if (!fin) fin = { x: e.x, t: 0, life: .35, zoom: .12 }; C.sfx('heavy'); break;
+      case 'counter': if (!fin || e.mortal) fin = { x: e.x, t: 0, life: e.mortal ? .8 : .35, zoom: e.mortal ? .4 : .12 }; C.sfx('heavy'); if (e.mortal) { BELT.sound.glass(1.2, pan(e.x)); shake = Math.max(shake, .12); } break;
       case 'wallStick': C.sfx('heavy'); shake = Math.max(shake, .07); BELT.shards.burst(e.x, 1.2, e.z, 8, { color: 0xb0a090, size: .8, power: .5 }); break;
       case 'wallBreak': BELT.sound.glass(1.5, pan(e.x)); C.sfx('rc'); shake = Math.max(shake, .16); buzz([50, 30, 90]); BELT.shards.burst(e.x, e.y + 1, e.z, 70, { color: 0xcfeeff, w: 2, h: 2.4, size: 1.5, power: 1.6 }); fin = { x: e.x, t: 0, life: 1.1, zoom: .3 }; break;
       case 'ikStart': C.sfx('super'); shake = Math.max(shake, .05); break;
