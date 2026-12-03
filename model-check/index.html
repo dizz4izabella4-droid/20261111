@@ -26,6 +26,8 @@
   button{cursor:pointer}
   button:hover{background:#30343c}
   button.on{background:#2f4a7a;border-color:#4d70b0}
+  button:disabled,select:disabled,input:disabled{opacity:.5;cursor:default}
+  #perfResult{margin:6px 0;padding:6px;background:#24262b;border-radius:4px}
   input[type=number]{width:80px}
   input[type=range]{padding:0;width:100%}
   .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0}
@@ -81,6 +83,7 @@
       <li><b>動かして見る</b>：待機（IDLE）・歩き（WALK）・見回し（LOOK）などの動きを再生して、関節の曲がりや形の崩れを探します。モデルに入っている動きも切り替えて再生できます。</li>
       <li><b>ゲームと同じ光で見る</b>：ライトと色の処理を制作中のゲーム本体（three.js r128）と同じにしてあります。「組み込んだら色が明るく飛んだ」「暗い部屋で光らない素材だけ浮いた」といった事故を、組み込む前に見つけるためです。</li>
       <li><b>予算を守る</b>：三角形の数とテクスチャの大きさに上限（PS1風なら三角形800個まで、など）を決めておくと、超えたときに警告します。</li>
+      <li><b>動作の軽さを見る</b>：メモリ使用量の目安を確認し、大きい画面だけで約6秒計測。平均FPS・遅いフレーム・描画回数から、この端末での動かしやすさを評価します。</li>
     </ul>
     <p class="private">読み込んだファイルはこのブラウザの中だけで扱い、どこにも送りません。PC向けです。</p>
     <div class="acts">
@@ -130,6 +133,18 @@
 
     <h2>警告</h2>
     <div id="warnings"><div class="dim">モデルを読み込むと検査します</div></div>
+
+    <h2>動作の軽さ</h2>
+    <div class="small dim">ファイル容量と、表示・動作の負荷は別です。まず構造を確認し、動きを選んで計測してください。</div>
+    <table id="perfStructure"><tr><td class="dim">モデルを読み込むと表示します</td></tr></table>
+    <div id="perfHints" class="small note"></div>
+    <div class="row">
+      <label>目標 <select id="perfTarget"><option value="60">60 FPS</option><option value="30">30 FPS</option></select></label>
+      <button id="perfStart" disabled>軽さを計測（約6秒）</button>
+      <button id="perfCancel" hidden>中止</button>
+    </div>
+    <div id="perfResult" class="small" role="status" aria-live="polite">未計測</div>
+    <details class="small dim"><summary>計測条件・判定の目安</summary>大きい画面のみ・現在の光／面と線／床／骨／モーションで計測します。準備1秒＋実測5秒。端末・表示サイズ・他のアプリにも左右され、ゲーム全体の速さを保証するものではありません。<br>判定の目安：平均が目標の時間枠の110%以内、遅い5%の境目が125%以内なら「余裕あり」。平均125%超または遅い5%の境目が200%超なら「重い」、間は「注意」。</details>
 
     <h2>上限</h2>
     <div class="row">
@@ -197,6 +212,7 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="performance.js"></script>
 <script>
 'use strict';
 // ---- ゲーム本体（src/00_core.js・02_player.js・04_world.js）から写した値 ----
@@ -229,6 +245,7 @@ renderer.physicallyCorrectLights = GAME.physicallyCorrectLights;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.setScissorTest(true);
+renderer.info.autoReset = false;
 
 const scene = new THREE.Scene();
 const BG_GAME = new THREE.Color(GAME.bg), BG_ORTHO = new THREE.Color(0x2b2e34);
@@ -370,10 +387,26 @@ function parse(buf, name, bytes) {
 }
 
 function clearModel() {
+  stopBenchmark('モデルを変更したため計測を終了しました');
   if (S.mixer) S.mixer.stopAllAction();
-  if (S.root) scene.remove(S.root);
-  if (S.skelHelper) { scene.remove(S.skelHelper); S.skelHelper = null; }
+  if (S.root) {
+    scene.remove(S.root);
+    const geometries = new Set(), materials = new Set(), textures = new Set(), skeletons = new Set();
+    S.root.traverse(o => {
+      if (o.geometry) geometries.add(o.geometry);
+      if (o.skeleton) skeletons.add(o.skeleton);
+      (Array.isArray(o.material) ? o.material : [o.material]).filter(Boolean).forEach(m => {
+        materials.add(m); Object.values(m).forEach(t => { if (t && t.isTexture) textures.add(t); });
+      });
+    });
+    geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose()); textures.forEach(t => t.dispose());
+    skeletons.forEach(s => { if (s.dispose) s.dispose(); });
+    S.root = null;
+  }
+  if (S.skelHelper) { scene.remove(S.skelHelper); S.skelHelper.geometry.dispose(); S.skelHelper.material.dispose(); S.skelHelper = null; }
   S.mixer = null; S.actions = {}; S.current = null; S.bones = []; S.selBone = null; marker.visible = false;
+  $('#perfStart').disabled = true; $('#perfResult').textContent = '未計測';
+  $('#perfStructure').innerHTML = '<tr><td class="dim">モデルを読み込むと表示します</td></tr>'; $('#perfHints').textContent = '';
 }
 
 function closeModel() {
@@ -415,6 +448,7 @@ function setModel(gltf, name, bytes) {
 
   // モーション
   S.mixer = new THREE.AnimationMixer(root);
+  S.mixer.timeScale = +$('#speed').value;
   const clips = gltf.animations.slice();
   const builtin = makeBuiltinClips(root, S.bones);
   buildClipUI(clips, builtin);
@@ -424,6 +458,7 @@ function setModel(gltf, name, bytes) {
   setCam(S.cam === 'free' ? 'free' : S.cam, true);
   buildBoneUI();
   refreshReport();
+  showStructure();
 }
 
 // ---- 検査 ----
@@ -713,10 +748,90 @@ function fitOrtho(v, rc) {
   cam.up.fromArray(v.up); cam.lookAt(c); cam.updateProjectionMatrix();
 }
 
+// ---- 動作の軽さ：構造の目安と単一画面での実測 ----
+const mb = n => (n / 1048576).toFixed(2) + ' MiB';
+let benchmark = null;
+function showStructure() {
+  const p = ModelPerformance.structure(S.root);
+  const rows = [
+    ['メッシュ／マテリアル', `${p.meshes} ／ ${p.materials}`],
+    ['骨つきメッシュ／骨', `${p.skinned} ／ ${p.bones}`],
+    ['シェイプ数（メッシュ合計）', p.morphs],
+    ['頂点・インデックス等の容量', mb(p.geometryBytes)],
+    ['テクスチャ数／展開容量目安', `${p.textures} ／ ${mb(p.textureBytes)}`]
+  ];
+  $('#perfStructure').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td class="n">${v}</td></tr>`).join('');
+  const hints = ['容量は共有データを重複させず集計。テクスチャはRGBA8＋ミップマップ換算で、GPU全体の使用量ではありません。'];
+  if (p.unknownTextures) hints.push('寸法不明のテクスチャがあり、容量目安から除外しています。');
+  if (p.materials > 20) hints.push('素材が多めです。素材の共通化・テクスチャの集約で描画回数を減らせます。');
+  if (p.textureBytes > 64 * 1048576) hints.push('展開容量が64MiB超。テクスチャを縮小するとメモリ負荷を減らせます。');
+  if ([...S.stats.mats.keys()].some(m => m.transparent)) hints.push('半透明の重なりは負荷が増えます。必要な箇所に絞ってください。');
+  if (p.skinned || p.morphs) hints.push('骨・シェイプの更新も負荷になります。再生中のモーションでも計測してください。');
+  $('#perfHints').textContent = hints.join(' ');
+  $('#perfStart').disabled = false;
+}
+function stopBenchmark(message) {
+  if (!benchmark) return;
+  const b = benchmark; benchmark = null;
+  b.disabled.forEach(([el, disabled]) => { el.disabled = disabled; });
+  controls.enabled = b.controlsEnabled;
+  $('#perfCancel').hidden = true;
+  if (message) $('#perfResult').textContent = message;
+}
+$('#perfCancel').onclick = () => stopBenchmark('計測を中止しました。条件を選んで再計測できます。');
+$('#perfStart').onclick = () => {
+  if (!S.root || benchmark || document.hidden) return;
+  const rc = rectOf($('#vMain'), views.getBoundingClientRect());
+  const action = S.current && S.actions[S.current];
+  const disabled = [...document.querySelectorAll('#side button, #side select, #side input')]
+    .filter(el => el.id !== 'perfCancel').map(el => [el, el.disabled]);
+  const motion = action ? `${action.getClip().name || '(無名)'}（${S.playing ? '再生' : '停止'}・${$('#speed').value}倍）` : '立ち姿';
+  const vectorText = v => v.toArray().map(n => n.toFixed(2)).join(', ');
+  benchmark = { start: performance.now(), last: null, samples: [], cpu: [], calls: [], triangles: [],
+    target: +$('#perfTarget').value, disabled, controlsEnabled: controls.enabled,
+    width: lastW, height: lastH, dpr: renderer.getPixelRatio(),
+    conditions: `${S.name}／${Math.round(rc.w)}×${Math.round(rc.h)} CSS px・描画倍率${renderer.getPixelRatio()}／${S.light === 'game' ? 'ゲーム照明' : '確認用照明'}／${({ solid: '面', both: '面＋線', wire: '線のみ' })[S.wire]}／床${S.floor ? 'あり' : 'なし'}・骨${S.skel ? 'あり' : 'なし'}・懐中電灯${S.flash ? 'あり' : 'なし'}／${motion}／カメラ(${vectorText(mainCam.position)}) → (${vectorText(controls.target)})` };
+  disabled.forEach(([el]) => { el.disabled = true; }); controls.enabled = false;
+  $('#perfCancel').hidden = false; $('#perfResult').textContent = '準備中…（1秒）';
+};
+function sampleBenchmark(now, cpu) {
+  const b = benchmark; if (!b) return;
+  if (document.hidden || lastW !== b.width || lastH !== b.height || renderer.getPixelRatio() !== b.dpr) {
+    stopBenchmark('画面が非表示、または表示サイズが変わったため中止しました。再計測してください。'); return;
+  }
+  if (now - b.start < 1000) return;
+  if (b.last !== null) {
+    b.samples.push(now - b.last); b.cpu.push(cpu);
+    b.calls.push(renderer.info.render.calls); b.triangles.push(renderer.info.render.triangles);
+  }
+  b.last = now;
+  if (now - b.start < 6000) {
+    const remaining = Math.ceil((6000 - now + b.start) / 1000);
+    if (remaining !== b.remaining) { b.remaining = remaining; $('#perfResult').textContent = `計測中… あと${remaining}秒`; }
+    return;
+  }
+  const result = ModelPerformance.summarize(b.samples, b.target);
+  stopBenchmark();
+  if (!result || result.frames < 10) { $('#perfResult').textContent = 'フレーム数不足で判定できませんでした。再計測してください。'; return; }
+  const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+  const label = { ok: '余裕あり', note: '注意', warn: '重い' }[result.grade];
+  $('#perfResult').innerHTML = `<b class="${result.grade}">この端末での評価：${label}（目標${b.target} FPS）</b><br>` +
+    `平均 ${result.fps.toFixed(1)} FPS ／ ${result.mean.toFixed(2)} ms<br>` +
+    `遅い5%の境目（p95） ${result.p95.toFixed(2)} ms<br>` +
+    `時間枠を25%超過したフレーム ${(result.slow * 100).toFixed(1)}%<br>` +
+    `CPU処理 平均 ${avg(b.cpu).toFixed(2)} ms（GPUの完了待ちは含まない）<br>` +
+    `1フレームの描画回数 平均 ${avg(b.calls).toFixed(1)} 回 ／ 三角形 ${Math.round(avg(b.triangles)).toLocaleString()} 個<br>` +
+    `<details class="dim"><summary>前回の計測条件</summary>影・床・線の追加描画も含む。${result.frames}フレーム実測。<br>前回計測 ${esc(new Date().toLocaleString())}<br>${esc(b.conditions)}<br>ブラウザ：${esc(navigator.userAgent)}<br>FPSは画面のリフレッシュレートでも頭打ちになります。</details>` +
+    (result.grade !== 'ok' ? '<br>三角形・素材の数、テクスチャ寸法、半透明、骨やシェイプ、影の負荷を確認してください。' : '');
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopBenchmark('画面を離れたため中止しました。再計測してください。'); });
+canvas.addEventListener('webglcontextlost', () => stopBenchmark('WebGLが中断したため計測を中止しました。'));
+
 const clock = new THREE.Clock();
 let lastW = 0, lastH = 0;
-function frame() {
+function frame(now = performance.now()) {
   requestAnimationFrame(frame);
+  const cpuStart = performance.now();
   const dt = Math.min(clock.getDelta(), 0.1);
   const base = views.getBoundingClientRect();
   if (base.width !== lastW || base.height !== lastH) { lastW = base.width; lastH = base.height; renderer.setSize(base.width, base.height, false); }
@@ -726,16 +841,19 @@ function frame() {
     if (a) { const d = a.getClip().duration; const t = a.time % d; if (S.playing) $('#seek').value = Math.round(t / d * 1000); $('#clipTime').textContent = `${a.getClip().name}　${t.toFixed(2)} / ${d.toFixed(2)} 秒`; }
   }
   if (S.selBone) S.selBone.getWorldPosition(marker.position);
-  controls.update();
+  if (!benchmark) controls.update();
   drawAll(base);
+  sampleBenchmark(now, performance.now() - cpuStart);
 }
 function drawAll(base) {
+  renderer.info.reset();
 
   // 大きい画面
   const rm = rectOf($('#vMain'), base);
   mainCam.aspect = rm.w / rm.h; mainCam.updateProjectionMatrix();
   setLights(S.light, S.flash);
   renderView(mainCam, rm);
+  if (benchmark) return; // 検品用の残り5画面は計測に混ぜない
 
   // 4面（確認用ライト・霧なし）
   setLights('studio', false);
@@ -752,6 +870,7 @@ function snap() {
 }
 $('#snapBtn').onclick = snap;
 addEventListener('keydown', e => {
+  if (benchmark) { if (e.key === 'Escape') stopBenchmark('計測を中止しました。'); return; }
   if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   if (!titleEl.classList.contains('hide')) { if (e.key === 'Escape' || e.key === 'Enter') hideTitle(); return; }
   const k = e.key.toLowerCase();
