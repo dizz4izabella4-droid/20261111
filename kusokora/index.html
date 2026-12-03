@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#202523">
+  <title>くそコラ製造機</title>
+  <meta name="description" content="2枚の写真を重ねるだけ。手でくり抜いた写真を自動保存して、好きな顔に入れ替えよう。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23c6f47b'/%3E%3Cpath d='M16 17h32v30H16z' fill='%23202523'/%3E%3Cellipse cx='32' cy='32' rx='9' ry='11' fill='%23c6f47b'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="header">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i></span><h1>くそコラ製造機</h1></div>
+    <div class="header-actions"><span id="save-status" role="status">くり抜きを自動保存</span><button class="button dark" id="preview-button">スクショ表示 <span aria-hidden="true">⛶</span></button></div>
+  </header>
+
+  <main class="editor">
+    <aside class="layers-panel panel">
+      <div class="panel-heading"><h2>使う写真</h2><span class="mini-label">2 LAYERS</span></div>
+      <p class="panel-intro">上をくり抜く。下から見せる。</p>
+      <article class="layer-card selected" id="top-card">
+        <button class="layer-select" id="select-top" aria-pressed="true"><span class="layer-thumb" id="top-thumb"><span aria-hidden="true">▧</span></span><span><strong>上の写真</strong><small id="top-name">穴をあける写真</small></span><span class="layer-badge">上</span></button>
+        <button class="button layer-upload" id="upload-top">写真を選ぶ <span aria-hidden="true">＋</span></button>
+        <span class="layer-note">写真とくり抜きを自動保存</span>
+      </article>
+      <div class="layer-connector" aria-hidden="true"><span></span>重ねる<span></span></div>
+      <article class="layer-card" id="bottom-card">
+        <button class="layer-select" id="select-bottom" aria-pressed="false"><span class="layer-thumb" id="bottom-thumb"><span aria-hidden="true">▧</span></span><span><strong>下の写真</strong><small id="bottom-name">穴から見せる顔など</small></span><span class="layer-badge">下</span></button>
+        <button class="button layer-upload" id="upload-bottom">写真を選ぶ <span aria-hidden="true">＋</span></button>
+        <span class="layer-note">何度でも差し替えOK</span>
+      </article>
+      <div class="side-bottom"><div class="local-note"><span aria-hidden="true">◈</span><div><strong>写真は、この端末の中で。</strong><p>画像をサーバーに送信せずに編集します。</p></div></div><button id="sample-button" class="text-button">サンプルで試す</button><button id="clear-button" class="text-button muted">保存したくり抜きを削除</button></div>
+    </aside>
+
+    <section class="workspace" aria-label="写真の編集">
+      <nav class="toolbar" aria-label="編集モード"><div class="mode-group"><button class="mode active" data-mode="move" aria-pressed="true"><span aria-hidden="true">✥</span> 位置調整</button><button class="mode" data-mode="erase" aria-pressed="false"><span aria-hidden="true">◩</span> 消す</button><button class="mode" data-mode="restore" aria-pressed="false"><span aria-hidden="true">◧</span> 戻す</button></div><div class="undo-group"><button class="icon-button" id="undo" title="取り消し (⌘Z)" aria-label="取り消し" disabled>↶</button><button class="icon-button" id="redo" title="やり直し (⌘⇧Z)" aria-label="やり直し" disabled>↷</button></div></nav>
+      <div class="stage" id="stage">
+        <div class="canvas-wrap" id="canvas-wrap" hidden><canvas id="composition" aria-label="合成プレビュー。位置調整ではドラッグ、消す・戻すではなぞって編集できます。"></canvas></div>
+        <div class="empty-state" id="empty-state"><div class="paper-stack" aria-hidden="true"><div class="paper back"><span></span></div><div class="paper front"><i></i><b>cut here</b></div><span class="spark">✳</span></div><h2>顔だけ、<br><span>入れ替えよう。</span></h2><p>写真に穴をあけて、もう1枚を下に。<br>一度くり抜けば、あとは顔を変えるだけ。</p><button class="button primary" id="start-button">上の写真を選んで始める <span aria-hidden="true">＋</span></button><button class="text-button" id="empty-sample">まずはサンプルで遊ぶ</button></div>
+        <div class="stage-tag" id="stage-tag" hidden>上の写真 · 位置調整</div>
+        <div class="missing-bottom" id="missing-bottom" hidden><button id="choose-face">下から見せる写真を選ぶ ＋</button></div>
+      </div>
+      <footer class="workspace-footer"><span id="hint">まずは、穴をあけたい写真を選ぼう。</span><div class="view-control"><button class="text-button" id="fit-view">全体表示</button><label for="view-zoom" class="sr-only">表示倍率</label><input type="range" min="100" max="400" value="100" id="view-zoom"><output id="zoom-output">100%</output></div></footer>
+    </section>
+
+    <aside class="settings-panel panel">
+      <div class="panel-heading"><h2 id="settings-title">位置を合わせる</h2><span class="tool-symbol" id="tool-symbol" aria-hidden="true">✥</span></div>
+      <p class="panel-intro" id="settings-description">写真をドラッグして移動できます。</p>
+      <div id="move-settings"><label class="range-label" for="scale">写真の大きさ <output id="scale-output">100%</output></label><input id="scale" type="range" min="5" max="500" value="100"><label class="range-label" for="rotation">角度 <output id="rotation-output">0°</output></label><input id="rotation" type="range" min="-180" max="180" value="0"><button class="button subtle full" id="center-image">位置・大きさをリセット</button><div class="nudge"><span>少しずつ移動</span><div><button data-nudge="-1,0" aria-label="左へ1ピクセル">←</button><button data-nudge="0,-1" aria-label="上へ1ピクセル">↑</button><button data-nudge="0,1" aria-label="下へ1ピクセル">↓</button><button data-nudge="1,0" aria-label="右へ1ピクセル">→</button></div></div></div>
+      <div id="brush-settings" hidden><label class="range-label" for="brush-size">ブラシの大きさ <output id="brush-output">60 px</output></label><input id="brush-size" type="range" min="4" max="300" value="60"><label class="range-label" for="softness">ブラシのぼかし <output id="softness-output">15%</output></label><input id="softness" type="range" min="0" max="100" value="15"><div class="brush-preview"><span id="brush-example"></span></div><p class="small-note">「消す」で透明に、「戻す」で元どおり。拡大すると細かく作業できます。</p></div>
+      <details class="retouch"><summary>ちょっとだけ画質調整 <span aria-hidden="true">＋</span></summary><p class="small-note" id="retouch-target">上の写真に適用</p><label class="range-label" for="brightness">明るさ <output id="brightness-output">100%</output></label><input id="brightness" type="range" min="50" max="150" value="100"><label class="range-label" for="contrast">コントラスト <output id="contrast-output">100%</output></label><input id="contrast" type="range" min="50" max="150" value="100"><label class="range-label" for="blur">写真のぼかし <output id="blur-output">0 px</output></label><input id="blur" type="range" min="0" max="12" step="0.5" value="0"></details>
+      <div class="tip-card"><span class="tip-title">ちょっとしたコツ</span><p>先に顔の位置をざっくり合わせて、ふちを少しぼかす。それくらいの雑さが、ちょうどいい。</p></div>
+    </aside>
+  </main>
+  <div class="bottom-bar"><span>切り抜きは次回もそのまま。顔は毎回、新しく。</span><span>完成したら、スクショでどうぞ。</span></div>
+  <input type="file" id="top-file" accept="image/jpeg,image/png" hidden><input type="file" id="bottom-file" accept="image/jpeg,image/png" hidden>
+  <div id="brush-cursor" hidden></div>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <button id="exit-preview" class="button" hidden>編集に戻る <kbd>Esc</kbd></button>
+  <div class="preview-help" id="preview-help" hidden>画面をタップすると操作ボタンも隠せます</div>
+  <dialog id="confirm-dialog"><form method="dialog"><h2 id="confirm-title"></h2><p id="confirm-text"></p><div class="dialog-actions"><button class="button" value="cancel">キャンセル</button><button class="button dark" value="confirm">続ける</button></div></form></dialog>
+  <script>window.IZ_BASE = {pos: 'bl'};</script>
+  <script src="../shared/game-base.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
