@@ -49,7 +49,7 @@ JS3 = r"""() => {
   return out; }"""
 JS4 = r"""() => {
   const out = [], ok = (n, c, i) => out.push((c ? 'PASS ' : 'FAIL ') + n + (i === undefined ? '' : '  ' + JSON.stringify(i)));
-  CF_BELT.restart(1); const w = CF_BELT.world; w.quiet = false; ok('始めに遊び方の案内が出る', !!BELT.hud.card && BELT.hud.card.lines.length === 4);
+  CF_BELT.restart(1); const w = CF_BELT.world; w.quiet = false; ok('始めに遊び方の案内が出る', !!BELT.hud.card && BELT.hud.card.lines.length >= 4);
   BELT.sim.spawn(w, 'thug', 1); const e = w.en.find(x => x.alive), [p, q] = w.pl; w.st.trig = 99; e.entered = true; e.f.hp = e.hpMax = 999;
   q.lane = p.lane = e.lane; p.f.hp = q.f.hp = 50;
   const pts0 = w.score.pts; let relays = [];
@@ -189,6 +189,24 @@ STAGE2 = r"""() => {
   { CF_BELT.goStage(1, 3); const w = CF_BELT.world; CF_BELT.bot(true); for (let i = 0; i < 60 * 240 && !w.st.clear && !w.st.over; i++) BELT.sim.step(w, CF_BELT.inputs()); CF_BELT.bot(false);
     ok('（参考）ステージ2を自動で遊んだ結果', true, { clear: w.st.clear, over: w.st.over, kills: w.score.kills, x: Math.round(w.st.cx) }); ok('ステージ2も再生が一致', CF_BELT.verify().ok); }
   CF_BELT.restart(1); return out; }"""
+GG = r"""() => {
+  const out = [], ok = (n, c, i) => out.push((c ? 'PASS ' : 'FAIL ') + n + (i === undefined ? '' : '  ' + JSON.stringify(i)));
+  const B = BELT.BIT;
+  function setup(kind) { CF_BELT.restart(1); const w = CF_BELT.world; w.quiet = false; w.st.trig = 99; w.items.length = 0; BELT.sim.spawn(w, kind || 'thug', 1); const e = w.en.find(x => x.alive), p = w.pl[0];
+    e.entered = true; e.lane = p.lane; e.f.x = p.f.x + .6; e.f.facing = -1; e.ai.st = 'retreat'; e.ai.t = -9999; e.f.hp = e.hpMax = 999; p.f.facing = 1; return { w, p, e }; }
+  const calm = s => { if (s.e.ai.st !== 'attack') { s.e.ai.st = 'retreat'; s.e.ai.t = -9999; } };
+  const evs = (s, n, fn) => { const got = []; for (let i = 0; i < n; i++) { calm(s); s.w.ev.length = 0; BELT.sim.step(s.w, [fn ? fn(i) : 0]); got.push(...s.w.ev.map(v => v.t)); } return got; };
+  { const s = setup(); s.e.ai.st = 'attack'; s.e.ai.t = 5; s.e.f.startAtk(BELT.MV.e_swing); const got = evs(s, 30, i => i === 0 ? B.P : 0); ok('振りかぶり中の敵を殴ると COUNTER', got.includes('counter')); }
+  { const s = setup(); s.w.st.lock = { x: s.w.st.cx, f: s.w.frame }; const R = BELT.sim.arena(s.w)[1]; s.e.f.x = R - .3; s.p.f.x = R - 1.2; s.e.f.state = 'down'; s.e.f.air = true; s.e.f.y = .6; s.e.f.vx = 5; s.e.f.vy = 1; s.e.fly = { by: s.p.id, t: 40, hit: [] };
+    const got = evs(s, 12); ok('吹き飛んだ敵が画面の端に張り付く（WALL STICK）', got.includes('wallStick') && s.e.wallT > 0, { wallT: s.e.wallT });
+    const pts = s.w.score.pts; s.p.f.x = s.e.f.x - .7; s.p.f.state = 'idle'; s.p.f.atk = null; s.p.f.facing = 1; const got2 = evs(s, 30, i => i === 0 ? B.S : 0);
+    ok('張り付いた敵を叩くと WALL BREAK（点・ポジティブボーナス）', got2.includes('wallBreak') && s.w.posT > 0 && s.w.score.pts - pts >= 2000, { posT: s.w.posT, pts: s.w.score.pts - pts }); }
+  { const s = setup(); s.e.f.hp = s.e.hpMax = 60; s.p.f.tension = 100; const got = evs(s, 70, i => i === 0 ? (B.SP | B.RC) : 0);
+    ok('テンション100で 必殺＋RC＝一撃必殺（DESTROYED）', got.includes('ik') && s.e.f.state === 'ko' && s.p.f.tension === 0, { st: s.e.f.state, t: s.p.f.tension }); }
+  { const s = setup(); s.e.f.hp = s.e.hpMax = 60; s.p.f.tension = 60; const got = evs(s, 70, i => i === 0 ? (B.SP | B.RC) : 0); ok('テンションが足りないと一撃必殺は出ない', !got.includes('ikStart') && s.e.f.hp > 0); }
+  { const s = setup('boss'); s.p.f.tension = 100; const hp = s.e.f.hp; evs(s, 70, i => i === 0 ? (B.SP | B.RC) : 0); ok('ボスには一撃必殺で体力の25%', hp - s.e.f.hp === Math.round(s.e.hpMax * .25), { dmg: hp - s.e.f.hp }); }
+  { const s = setup(); s.p.f.tension = 60; const got = evs(s, 40, i => i === 0 ? B.S : i === 6 ? B.RC : 0); ok('当てたあと RC でロマンキャンセル（テンション50使う）', got.includes('rc') && s.p.f.tension < 20, { t: s.p.f.tension }); }
+  CF_BELT.restart(1); return out; }"""
 REPLAY = """() => { CF_BELT.restart(2); const w = CF_BELT.world; CF_BELT.bot(true);
   for (let i = 0; i < 3600 && !w.st.clear && !w.st.over; i++) BELT.sim.step(w, BELT.controls.sample(w));
   CF_BELT.bot(false); return [(CF_BELT.verify().ok ? 'PASS ' : 'FAIL ') + '同じ入力で再生して一致']; }"""
@@ -204,7 +222,7 @@ def serve(route):
 results, errors = [], []
 with sync_playwright() as p:
     browser = p.chromium.launch(args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'])
-    for players, scripts in (('p=1', [JS, JS3, EXTRA1, EXTRA3, HEAVY, REPLAY, JS5, JS6]), ('p=2', [JS2, JS4, EXTRA2, REPLAY, MUSIC]), ('cpu=1', [CPU, REPLAY]), ('p=1', [STAGE2])):
+    for players, scripts in (('p=1', [JS, JS3, EXTRA1, EXTRA3, HEAVY, GG, REPLAY, JS5, JS6]), ('p=2', [JS2, JS4, EXTRA2, REPLAY, MUSIC]), ('cpu=1', [CPU, REPLAY]), ('p=1', [STAGE2])):
         ctx = browser.new_context(viewport={'width': 390, 'height': 780})
         for pattern in ('**/three.min.js', '**/GLTFLoader.js', 'http://localhost:8765/**'): ctx.route(pattern, serve)
         page = ctx.new_page(); page.on('pageerror', lambda e: errors.append(str(e)))

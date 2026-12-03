@@ -34,6 +34,10 @@ BELT.TUNING = {
   bonus: { comboMin: 10, comboPts: 6, parF: 1800, secPts: 50, noHitPts: 3000 },
   // 難しさ（0 やさしい・1 ふつう・2 むずかしい）：敵から受けるダメージ・敵の体力・同時に攻撃してくる数
   diff: { names: ['やさしい', 'ふつう', 'むずかしい'], dmg: [.65, 1, 1.3], hp: [.85, 1, 1.2], tok: [-1, 0, 1] },
+  // ギルティらしさ：壁張り付き（画面ロック中に吹き飛んだ敵が画面の端に張り付く）→ 次の1発で WALL BREAK
+  wall: { stickF: 55, pts: 2000, tension: 25, posF: 600, posMul: 1.1 },
+  // 一撃必殺：テンション100で 必殺＋RC。目の前（全ライン）の一番近い敵を倒す（ボスは体力の ikBoss 割）
+  ik: { range: 2.4, ikBoss: .25, pts: 5000 },
   // でかい物：続けて出す段・歩きの遅さ（倍率）・大回転の出だしの無敵
   heavy: { chain: ['h_swing', 'h_back', 'h_slam'], walk: .72, spinInv: 12 },
   // ピンチ：体力が hp 以下のあいだ、与えるダメージが mul 倍

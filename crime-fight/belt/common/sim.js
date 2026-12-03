@@ -67,7 +67,9 @@ BELT.sim = (function () {
     for (const p of w.pl) {
       if (p.held >= 0) { let on = (bits[p.pi] || 0) & ~p.I.pb & MASH(); for (; on; on &= on - 1) p.mash++; } // 掴まれている間の連打（ヒットストップ中も数える）
       const bb = bits[p.pi] || 0; if (w.np === 2 && (bb & ~p.I.pb & BELT.BIT.SP) && !(bb & BELT.BIT.D) && !isHeavy(p)) syncPress(w, p);
+      { const B = BELT.BIT, on = bb & ~p.I.pb; if (((on & B.SP) && (bb & B.RC)) || ((on & B.RC) && (bb & B.SP))) p.ikReq = 4; } // 必殺＋RC：一撃必殺
       BELT.inEdges(p.I, bb);
+      if (p.ikReq > 0 && p.f.tension >= 100) { p.I.buf.RC = 0; p.I.buf.Q = 0; }
     }
     if (w.hitstop > 0) { // ヒットストップ：止まる。方向だけ記録（コマンド用。格闘の holdStep と同じ）
       w.hitstop--; for (const p of w.pl) { const b = bits[p.pi] || 0, B = BELT.BIT; p.f.recordDir({ l: b & B.L ? 1 : 0, r: b & B.R ? 1 : 0, u: b & B.U ? 1 : 0, d: b & B.D ? 1 : 0 }); }
@@ -86,6 +88,8 @@ BELT.sim = (function () {
     flyStep(w);
     grabStep(w);
     pushStep(w);
+    wallStep(w);
+    if (w.posT > 0) w.posT--;
     deaths(w);
     comboBonus(w);
     if (w.coop.tossT > 0) w.coop.tossT--;
@@ -261,6 +265,47 @@ BELT.sim = (function () {
     ev({ t: 'team', x: mid, n: foes.length });
   }
 
+  /* ---------- 壁張り付きと WALL BREAK（画面ロック中だけ。画面の端が壁） ---------- */
+  function wallStep(w) {
+    const t = T();
+    for (const e of w.en) {
+      if (!e.alive) continue; const D = e.f;
+      if (e.wallT > 0) {
+        if (D.state === 'ko') { e.wallT = 0; continue; }
+        e.wallT--; D.x = e.wallX; D.y = e.wallY; D.vx = 0; D.vy = 0; D.air = true; D.state = 'hit'; D.stun = Math.max(D.stun, 2);
+        if (!e.wallT) { D.state = 'down'; D.stun = 30; D.vy = -1; } // 張り付きが終わって落ちる
+        continue;
+      }
+      if (e.boss || !w.st.lock || !e.fly || !e.entered || Math.abs(D.vx) < t.flyHitSpeed || !['hit', 'down'].includes(D.state)) continue;
+      const L = screenL(w), Rr = screenR(w);
+      if ((D.x <= L + .02 && D.vx < 0) || (D.x >= Rr - .02 && D.vx > 0)) { /* 端に当たってもまだ外へ飛んでいる */ e.wallT = t.wall.stickF; e.wallX = D.x; e.wallY = Math.max(.15, Math.min(.5, D.y)); e.fly = null; ev({ t: 'wallStick', x: D.x, z: zOf(e) }); }
+    }
+  }
+  function wallBreak(w, a, d) {
+    const t = T(), D = d.f, side = D.x > w.st.cx ? 1 : -1;
+    d.wallT = 0; D.state = 'down'; D.stun = 50; D.vx = -side * 5.2; D.vy = 4.2; D.air = true; d.fly = { by: a.id, t: 60, hit: [] };
+    w.score.pts += t.wall.pts; w.posT = t.wall.posF; for (const p of w.pl) if (p.alive && !p.down) p.f.tension = Math.min(100, p.f.tension + t.wall.tension);
+    w.hitstop = Math.max(w.hitstop, 20); ev({ t: 'wallBreak', x: D.x, y: D.y, z: zOf(d) });
+  }
+
+  /* ---------- 一撃必殺 ---------- */
+  function ikStep(w, p, h) {
+    if (p.ikReq <= 0) return false; p.ikReq--; const f = p.f;
+    if (f.tension < 100 || !(f.free() && f.grounded) || p.held >= 0) return false;
+    p.ikReq = 0; f.tension = 0; f.startAtk(MV.ik); f.inv = 90; h.RC = 0; h.Q = 0; clearAtk(h); ev({ t: 'ikStart', id: p.id, x: f.x, z: zOf(p) }); return true;
+  }
+  function ikHit(w, p) {
+    const t = T(), f = p.f; let best = null, bd = t.ik.range;
+    for (const e of w.en) { if (!e.alive || !e.entered || e.f.state === 'ko') continue; const dx = (e.f.x - f.x) * f.facing; if (dx < -.2 || dx > bd) continue; bd = dx; best = e; }
+    if (!best) { ev({ t: 'ik', hit: false, x: f.x }); return; }
+    const D = best.f, dmg = best.boss ? Math.round(best.hpMax * t.ik.ikBoss) : D.hp;
+    D.hp = Math.max(0, D.hp - dmg); D.atk = null; D.thr = null; D.combo = 1; D.comboDmg = dmg; HIT.score(f, dmg);
+    D.state = D.hp <= 0 ? 'ko' : 'down'; D.sf = 0; D.stun = 50; D.air = true; D.vx = f.facing * 5.5; D.vy = 5; D.y = Math.max(D.y, .05); best.wallT = 0;
+    if (D.hp <= 0) { HIT.ko(f, D); w.score.pts += t.ik.pts; }
+    best.fly = { by: p.id, t: 60, hit: [] }; w.hitstop = Math.max(w.hitstop, 30);
+    ev({ t: 'ik', hit: true, kill: D.hp <= 0, x: D.x, y: D.y, z: zOf(best) });
+  }
+
   /* ---------- ボスの怒り ---------- */
   function rageStep(w, e) {
     const G = T().rage, f = e.f;
@@ -304,6 +349,7 @@ BELT.sim = (function () {
     if (h.Q && h.d && (free || contact)) { f.startAtk(MV.toss); h.Q = 0; }
     // でかい物：必殺（↓なし）で大回転。耐久を2つ使う
     if (isHeavy(p) && h.Q && !h.d && (free || contact)) { if (p.hold.dur > 1) p.hold.dur--; f.startAtk(MV.h_spin); f.inv = T().heavy.spinInv; h.Q = 0; clearAtk(h); ev({ t: 'spin', id: p.id }); }
+    if (ikStep(w, p, h)) { f.update(h, opp ? opp.f : null, true); BELT.inAfter(p.I, h); return; }
     // 持っている物の連続技：当てたあと、もう一度攻撃（↓なし）で次の段
     if (p.hold && f.state === 'attack' && f.atk && f.atk.contact && atkPressed(h) && !h.d) {
       const D = BELT.ITEMS[p.hold.kind], ch = D.kind === 'heavy' ? T().heavy.chain : D.kind === 'melee' ? [D.move, D.move + '_2'] : null, a = f.atk, i = ch ? ch.findIndex(n => MV[n] === a.def) : -1, hl = a.def.hits[0];
@@ -364,6 +410,7 @@ BELT.sim = (function () {
 
   /* ---------- 技の途中で出すもの（投げる・撃つ） ---------- */
   function afterUpdate(w) {
+    for (const p of w.pl) { const a = p.f.atk; if (p.alive && p.f.state === 'attack' && a && a.def === MV.ik && a.f === a.def.anim.st) ikHit(w, p); }
     for (const e of w.en) { const a = e.f.atk; if (e.alive && e.f.state === 'attack' && a && a.def === MV.b_quake && a.f === a.def.hits[0].st) ev({ t: 'quake', x: e.f.x }); }
     for (const p of w.pl) {
       const f = p.f, a = f.atk; if (!p.alive || f.state !== 'attack' || !a) continue;
@@ -419,6 +466,7 @@ BELT.sim = (function () {
       if (w.np === 2 && inCombo && d.hitters === 3) hh = Object.assign({}, hh, { dmg: hh.dmg * Math.max(t.coopProrationMin, 1 - t.coopProration * D.combo) }); // 2人でお手玉するときの補正
     }
     if (a.team === 1 && d.team === 0) hh = Object.assign({}, hh, { dmg: hh.dmg * t.diff.dmg[w.diff] }); // 難しさ
+    if (a.team === 0 && w.posT > 0) hh = Object.assign({}, hh, { dmg: hh.dmg * t.wall.posMul }); // ポジティブボーナス
     if (a.team === 0 && a.f.hp > 0 && a.f.hp <= t.pinch.hp) hh = Object.assign({}, hh, { dmg: hh.dmg * t.pinch.mul }); // ピンチで強くなる
     if (t.gOverride && t.gOverride.dmgMul) hh = Object.assign({}, hh, { dmg: hh.dmg * t.gOverride.dmgMul });
     if (BELT.geom.juggleDown(d)) { D.state = 'hit'; D.air = true; } // 吹き飛んでいる敵への追い打ち
@@ -430,6 +478,7 @@ BELT.sim = (function () {
     }
     const dx = Math.abs(D.x - a.f.x), hx = a.f.x + dir * Math.min(Math.max(dx, .2), (h.reach || .8) * .9);
     if (d.team === 1 && hh.crush && D.back) { D.back = false; if (D.state === 'block') D.state = 'idle'; } // でかい物はガードを崩す
+    const counter = d.team === 1 && D.state === 'attack' && D.atk && D.atk.f < ((D.atk.def.hits[0] || D.atk.def.anim || { st: 0 }).st);
     const hp0 = D.hp, heavyAtk = a.team === 0 && !proj && isHeavy(a);
     const r = C().landHit(a.f, D, hh, name, dir, proj ? D.x - dir * .15 : hx, Object.assign({ proj: !!proj }, o));
     collectStop(w);
@@ -438,6 +487,8 @@ BELT.sim = (function () {
     if (D.hp < hp0) ev({ t: 'dmg', x: D.x, y: D.y + 1.3 * d.scale, z: zOf(d), v: Math.round(hp0 - D.hp), pl: d.team === 0 });
     if (r !== 'hit') return r;
     if (d.team === 0) w.st.hurt = true;
+    if (counter && a.team === 0) { w.hitstop = Math.max(w.hitstop, 14); ev({ t: 'counter', x: D.x, z: zOf(d) }); }
+    if (d.team === 1 && d.wallT > 0 && D.state !== 'ko') { wallBreak(w, a, d); return r; }
     if (heavyAtk) { ev({ t: 'shake', v: .06 }); ev({ t: 'heavyHit', x: D.x, kind: (a.hold || {}).kind || 'bench' }); }
     if (isHeavy(d) && (D.state === 'down' || D.state === 'ko' || hh.down || hh.blow || hh.launch)) dropHeld(w, d); /* 倒されると落とす */
     const J = t.juggle;
@@ -567,7 +618,7 @@ BELT.sim = (function () {
 
   /* ---------- 押し合い（同じラインだけ） ---------- */
   function pushStep(w) {
-    const all = w.pl.concat(w.en).filter(e => e.alive && !e.down && !['ko', 'thrown', 'down'].includes(e.f.state));
+    const all = w.pl.concat(w.en).filter(e => e.alive && !e.down && (e.team === 0 || e.entered) && !['ko', 'thrown', 'down'].includes(e.f.state)); /* 画面に入る前の敵は押し返さない（端に人がいると入れなくなるため） */
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
       const a = all[i], b = all[j]; if (a.team === 0 && b.team === 0) continue; if (!w.M.pushPair(a, b)) continue;
       const dx = b.f.x - a.f.x, minD = .42 * Math.max(a.scale, b.scale);

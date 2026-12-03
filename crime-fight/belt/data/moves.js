@@ -14,6 +14,8 @@ BELT.makeMoves = function (C) {
     // 全方位技：体力を払って周りを吹き飛ばす。全ラインに当たる
     allRange: M('全方位', 'burst', 5, 6, 24, { box: [-1.05, 1.05, -.2, 1.4], dmg: 8, launch: true, blow: 3.4, allLanes: true, hs: 30, bs: 20, prop: 2 }, { invuln: 22, allRange: true }),
 
+    // 一撃必殺の構え（当たりは sim.js の afterUpdate が直接出す）
+    ik: M('一撃必殺', 'cross', 40, 4, 40, { reach: 0, dmg: 0 }, { hits: [] }),
     // 2人の合体技の構え（当たりは sim.js の teamStep が直接出す）
     team: M('合体技', 'upper', 10, 1, 34, { reach: 0, dmg: 0 }, { hits: [] }),
 

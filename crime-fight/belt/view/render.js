@@ -22,7 +22,7 @@ BELT.view = (function () {
   function finishCam(dt) {
     if (!fin) return; fin.t += dt; if (fin.t >= fin.life) { endFinish(); return; }
     const k = Math.min(1, fin.t / .15, (fin.life - fin.t) / .35), dx = Math.max(-2, Math.min(2, fin.x - view.cx));
-    C.cam.position.x += dx * .55 * k; C.cam.zoom = 1 + (fin.boss ? .45 : .28) * k; C.cam.updateProjectionMatrix();
+    C.cam.position.x += dx * .55 * k; C.cam.zoom = 1 + (fin.zoom != null ? fin.zoom : fin.boss ? .45 : .28) * k; C.cam.updateProjectionMatrix();
   }
   function stop() { endFinish(); if (root) S.remove(root); root = null; BELT.shards.dispose(); heldM.forEach(m => m.parent && m.parent.remove(m)); heldM.clear(); if (C) { C.ROOM.visible = true; if (bg0 !== null) S.background = bg0; bg0 = null; } }
 
@@ -163,6 +163,12 @@ BELT.view = (function () {
         fin = { x: e.x, t: 0, life: e.boss ? 2.2 : 1.1, boss: e.boss };
         BELT.sound.glass(e.boss ? 1.5 : 1.1, pan(e.x)); BELT.shards.burst(e.x, e.y + 1, e.z, e.boss ? 60 : 28, { color: 0xcfeeff, w: 1.2, h: 1.2, size: e.boss ? 1.5 : 1, power: e.boss ? 1.5 : 1.1 }); shake = Math.max(shake, .06); break; }
       case 'cont': C.sfx('rc'); break;
+      case 'rc': { const en = w.pl.concat(w.en).find(x => x.id === e.id); if (en) for (const c of [0xff3a5a, 0xffd400, 0x5ad8ff]) BELT.shards.spark(en.f.x, 1, w.M.z(en), true, c); shake = Math.max(shake, .06); break; }
+      case 'counter': if (!fin) fin = { x: e.x, t: 0, life: .35, zoom: .12 }; C.sfx('heavy'); break;
+      case 'wallStick': C.sfx('heavy'); shake = Math.max(shake, .07); BELT.shards.burst(e.x, 1.2, e.z, 8, { color: 0xb0a090, size: .8, power: .5 }); break;
+      case 'wallBreak': BELT.sound.glass(1.5, pan(e.x)); C.sfx('rc'); shake = Math.max(shake, .16); buzz([50, 30, 90]); BELT.shards.burst(e.x, e.y + 1, e.z, 70, { color: 0xcfeeff, w: 2, h: 2.4, size: 1.5, power: 1.6 }); fin = { x: e.x, t: 0, life: 1.1, zoom: .3 }; break;
+      case 'ikStart': C.sfx('super'); shake = Math.max(shake, .05); break;
+      case 'ik': if (e.hit) { BELT.sound.glass(1.5, pan(e.x)); C.sfx('heavy'); shake = Math.max(shake, .22); buzz([90, 40, 160]); BELT.shards.burst(e.x, e.y + 1, e.z, 80, { color: 0xff3a3a, w: 1.6, h: 2, size: 1.5, power: 1.8 }); fin = { x: e.x, t: 0, life: 1.8, zoom: .5 }; } break;
       case 'heavyHit': BELT.sound.thud(BELT.ITEMS[e.kind].snd || 'wood', 1.4, pan(e.x)); break;
       case 'spin': C.sfx('swing'); shake = Math.max(shake, .05); break;
       case 'drop': C.sfx('land'); break;
