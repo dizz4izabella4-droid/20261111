@@ -12,6 +12,7 @@
   let maskDirty = true, surfaceDirty = true, scheduled = false, preview = false, busy = false;
   let sliderBefore = null, revision = 0, savedRevision = 0, persistQueue = Promise.resolve();
   let toastTimer, dbPromise, dbAvailable = true, booting = true;
+  let heicDecoderPromise;
   const pointers = new Map();
   const layer = () => selected === 'top' ? top : bottom;
   const cloneTransform = l => l && ({ x:l.x, y:l.y, scale:l.scale, rotation:l.rotation, brightness:l.brightness, contrast:l.contrast, blur:l.blur });
@@ -74,11 +75,49 @@
     try { const img=new Image(); img.src=url; await img.decode(); return img; }
     finally { URL.revokeObjectURL(url); }
   }
+  async function isHeic(file) {
+    if (/^image\/(heic|heif)(-sequence)?$/i.test(file.type) || /\.hei[cf]$/i.test(file.name)) return true;
+    const header=new TextDecoder().decode(await file.slice(4,12).arrayBuffer());
+    return /^ftyp(hei[cxms]|hev[cxms]|mif1|msf1)$/.test(header);
+  }
+  function loadHeicDecoder() {
+    if (!heicDecoderPromise) {
+      heicDecoderPromise=new Promise((resolve,reject)=>{
+        const script=document.createElement('script');
+        script.src='https://cdn.jsdelivr.net/npm/heic-to@1.6.7/dist/iife/heic-to.js';
+        script.integrity='sha384-f0j56i/85T2+bZ9Y5sSaw7lvxHImEr3LuncAm2tNkfvJdhfcNBPj7ES//QWvXCYC';
+        script.crossOrigin='anonymous';
+        const failed=()=>{
+          script.remove();
+          reject(new Error('HEIC変換機能を読み込めませんでした。通信状況を確認して、もう一度お試しください。'));
+        };
+        script.onload=()=>typeof window.HeicTo==='function'?resolve(window.HeicTo):failed();
+        script.onerror=failed;
+        document.head.append(script);
+      }).catch(error=>{
+        heicDecoderPromise=undefined;
+        throw error;
+      });
+    }
+    return heicDecoderPromise;
+  }
+  async function decodeUpload(file) {
+    try { return await decode(file); }
+    catch {
+      if (!await isHeic(file)) throw new Error('写真を読み込めませんでした。別の画像でお試しください。');
+    }
+    notify('HEIC・HEIFの写真を読み込み中…');
+    const heicTo=await loadHeicDecoder();
+    try { return await heicTo({blob:file,type:'bitmap'}); }
+    catch { throw new Error('このHEIC・HEIFの写真を読み込めませんでした。別の画像でお試しください。'); }
+  }
   async function prepare(file) {
-    if (!['image/jpeg','image/png'].includes(file.type)) throw new Error('JPEG・PNGを選んでください。HEICはJPEGかPNGに変換してから読み込めます。');
-    const image=await decode(file), ratio=Math.min(1,MAX_SIZE/Math.max(image.naturalWidth,image.naturalHeight));
-    const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(image.naturalWidth*ratio)); c.height=Math.max(1,Math.round(image.naturalHeight*ratio));
-    c.getContext('2d').drawImage(image,0,0,c.width,c.height);
+    const image=await decodeUpload(file);
+    const width=image.naturalWidth??image.width, height=image.naturalHeight??image.height;
+    const ratio=Math.min(1,MAX_SIZE/Math.max(width,height));
+    const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(width*ratio)); c.height=Math.max(1,Math.round(height*ratio));
+    try { c.getContext('2d').drawImage(image,0,0,c.width,c.height); }
+    finally { image.close?.(); }
     const blob=await toBlob(c);
     return {image:c,blob,name:file.name||'写真',x:0,y:0,scale:1,rotation:0,brightness:100,contrast:100,blur:0};
   }
@@ -101,7 +140,7 @@
       selected=which; mode=which==='bottom'?'move':'erase'; view={zoom:1,x:0,y:0};
       clearHistory(); syncUI(); drawSoon(); changed();
       notify(which==='top'?'「消す」でなぞると、下の写真が見えます。':'下の写真をドラッグして、穴に顔を合わせよう。');
-    } catch(e) { notify(e.message || '写真を読み込めませんでした。別のJPEG・PNGでお試しください。'); }
+    } catch(e) { notify(e.message || '写真を読み込めませんでした。別の画像でお試しください。'); }
     finally { busy=false; }
   }
   function stamp(stroke,x,y) {
