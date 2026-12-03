@@ -22,7 +22,7 @@ BELT.view = (function () {
   function finishCam(dt) {
     if (!fin) return; fin.t += dt; if (fin.t >= fin.life) { endFinish(); return; }
     const k = Math.min(1, fin.t / .15, (fin.life - fin.t) / .35), dx = Math.max(-2, Math.min(2, fin.x - view.cx));
-    C.cam.position.x += dx * .55 * k; C.cam.zoom = 1 + (fin.boss ? .45 : .28) * k; C.cam.updateProjectionMatrix();
+    C.cam.position.x += dx * .55 * k; C.cam.zoom = 1 + (fin.zoom != null ? fin.zoom : fin.boss ? .45 : .28) * k; C.cam.updateProjectionMatrix();
   }
   function stop() { endFinish(); if (root) S.remove(root); root = null; BELT.shards.dispose(); heldM.forEach(m => m.parent && m.parent.remove(m)); heldM.clear(); if (C) { C.ROOM.visible = true; if (bg0 !== null) S.background = bg0; bg0 = null; } }
 
@@ -30,21 +30,25 @@ BELT.view = (function () {
   function buildSection(i) {
     const s = w.stage.sections[i], g = new THREE.Group(), L = T().laneZ, x0 = s.x0, x1 = s.x1, W = x1 - x0, cx = (x0 + x1) / 2, back = L[0] - 1.4;
     root.add(g);
-    if (s.look === 'alley') {
-      const fl = new THREE.Mesh(new THREE.PlaneGeometry(W, 9), tex('plaster', W / 2, 4.5, 0x55524e)); fl.rotation.x = -Math.PI / 2; fl.position.set(cx, 0, 1); g.add(fl);
-      box(W, 4.5, .3, tex('wood', W / 3, 1.5, 0x6a3a2a), cx, 2.25, back, g); // レンガ風の壁
+    const PAL = { alley: [0x55524e, 0x6a3a2a], dock: [0x44484c, 0x24405a], inside: [0xb59a82, 0x9aa08e], boss: [0x7a6a5a, 0x6a5868], warehouse: [0x6e6a64, 0x56606a], office: [0x5e5048, 0x4a3c4c] }[s.look] || [0xb59a82, 0x9aa08e];
+    if (s.look === 'alley' || s.look === 'dock') {
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(W, 9), tex('plaster', W / 2, 4.5, PAL[0])); fl.rotation.x = -Math.PI / 2; fl.position.set(cx, 0, 1); g.add(fl);
+      box(W, 4.5, .3, tex('wood', W / 3, 1.5, PAL[1]), cx, 2.25, back, g);
+      if (s.look === 'dock') for (let x = x0 + 1.5; x < x1; x += 4.3) { box(1.1, 1.1, 1.1, LMB(0x7a5a3a), x, .55, back + .8, g); if ((x | 0) % 2) box(.9, .9, .9, LMB(0x8a6a44), x + .1, 1.55, back + .8, g); } // 積んだ木箱 // レンガ風の壁
       box(W, .12, .4, LMB(0x8c8a84), cx, .06, L[2] + 1.2, g); // 歩道の縁
+      if (s.look === 'alley') {
       for (let x = x0 + 1; x < x1; x += 3.2) box(.06, .9, .06, LMB(0xd8c020), x, .45, L[0] - .8, g);
       const tape = box(W, .08, .02, BSC(0xffd400), cx, .82, L[0] - .78, g); tape.userData.tape = true; // KEEP OUT テープ
       const k = document.createElement('canvas'); k.width = 512; k.height = 32; const x = k.getContext('2d'); x.fillStyle = '#ffd400'; x.fillRect(0, 0, 512, 32); x.fillStyle = '#111'; x.font = 'bold 22px sans-serif'; for (let i = 0; i < 4; i++) x.fillText('KEEP OUT', 6 + i * 128, 24);
       const t = new THREE.CanvasTexture(k); t.wrapS = THREE.RepeatWrapping; t.repeat.set(W / 4, 1); tape.material = new THREE.MeshBasicMaterial({ map: t }); tape.scale.y = 1.6;
+      }
     } else {
-      const dark = s.look === 'boss';
-      const fl = new THREE.Mesh(new THREE.PlaneGeometry(W, 9), tex('floor', W / 1.5, 6, dark ? 0x7a6a5a : 0xb59a82)); fl.rotation.x = -Math.PI / 2; fl.position.set(cx, 0, 1); g.add(fl);
-      box(W, 3.4, .25, tex('wallpaper', W / 2.4, 1.3, dark ? 0x6a5868 : 0x9aa08e), cx, 1.7, back, g);
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(W, 9), tex('floor', W / 1.5, 6, PAL[0])); fl.rotation.x = -Math.PI / 2; fl.position.set(cx, 0, 1); g.add(fl);
+      box(W, 3.4, .25, tex('wallpaper', W / 2.4, 1.3, PAL[1]), cx, 1.7, back, g);
       box(W, .85, .05, tex('wainscot', W / 1.2, .7, 0xb0a090), cx, .425, back + .14, g);
       box(.25, 3.4, 4, tex('plaster', 1, 1, 0x8a8478), x0, 1.7, back + 2, g);
       if (i === w.stage.sections.length - 1) box(.25, 3.4, 4, tex('plaster', 1, 1, 0x8a8478), x1, 1.7, back + 2, g);
+      if (s.look === 'warehouse') for (let x = x0 + 2; x < x1; x += 5.5) { box(2.2, .08, .7, LMB(0x3a3a40), x, 1.2, back + .5, g); box(2.2, .08, .7, LMB(0x3a3a40), x, 2.2, back + .5, g); box(.6, .5, .5, LMB(0x8a6a44), x - .5, 1.5, back + .5, g); box(.5, .6, .5, LMB(0x7a5a3a), x + .6, .3, back + .5, g); } // 棚
       // チョーク線（殺人現場）
       if (s.look === 'inside') { const chalk = new THREE.LineBasicMaterial({ color: 0xe8e6df }), pts = [[0, 0], [.6, .1], [1.1, -.2], [1.6, .3], [1.2, .5], [.5, .45], [0, .3]].map(p => new THREE.Vector3(x0 + 9 + p[0], .014, L[1] + p[1] - .2)); g.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), chalk)); }
     }
@@ -63,6 +67,7 @@ BELT.view = (function () {
       case 'showcase': box(1.3, .3, .6, frame, pr.x, .15, backZ + .4, g); g.userData.glass = box(1.2, .9, .55, glassM, pr.x, .75, backZ + .4, g); box(.3, .2, .2, BSC(0xe8c040), pr.x, .45, backZ + .4, g); break;
       case 'mirror': box(.9, 1.4, .06, frame, pr.x, 1.25, backZ + .05, g); g.userData.glass = box(.8, 1.3, .03, BSC(0xdfe8ee), pr.x, 1.25, backZ + .1, g); break;
       case 'aquarium': box(1.1, .6, .6, frame, pr.x, .3, backZ + .4, g); g.userData.glass = box(1.0, .7, .55, BSC(0x2f9ad0, { transparent: true, opacity: .55, depthWrite: false }), pr.x, .95, backZ + .4, g); break;
+      case 'crate': g.userData.glass = box(.7, .7, .7, LMB(0x9a6a3a), pr.x, .35, (pr.lane === 0 ? backZ + .3 : z), g); break;
       case 'fluorescent': g.userData.glass = box(1.2, .06, .12, BSC(0xf4fff8), pr.x, 2.45, z, g); break;
       case 'bigWindow': box(3.2, 2.5, .1, frame, pr.x, 1.45, backZ, g); g.userData.glass = box(3.0, 2.3, .03, BSC(0x88b8e8, { transparent: true, opacity: .4, depthWrite: false }), pr.x, 1.45, backZ + .08, g); break;
     }
@@ -83,7 +88,7 @@ BELT.view = (function () {
     }
     const o = new THREE.Mesh(geo, kind === 'shard' || kind === 'bottle' ? BSC(L.color, { transparent: true, opacity: .8 }) : m); o.userData.L = L; return o;
   }
-  function layItem(o, it) { const L = o.userData.L; o.position.set(it.x, (L.shape === 'rod' || L.shape === 'shard' ? L.w / 2 : L.shape === 'ring' ? L.w * .35 : L.h / 2) + .01, T().laneZ[it.lane]); o.rotation.set(L.shape === 'rod' || L.shape === 'shard' ? Math.PI / 2 : 0, 0, L.shape === 'rod' ? Math.PI / 2 : 0); }
+  function layItem(o, it) { const L = o.userData.L; if (L.lay) { o.position.set(it.x, L.w / 2 + .01, T().laneZ[it.lane]); o.rotation.set(0, 0, Math.PI / 2); return; } o.position.set(it.x, (L.shape === 'rod' || L.shape === 'shard' ? L.w / 2 : L.shape === 'ring' ? L.w * .35 : L.h / 2) + .01, T().laneZ[it.lane]); o.rotation.set(L.shape === 'rod' || L.shape === 'shard' ? Math.PI / 2 : 0, 0, L.shape === 'rod' ? Math.PI / 2 : 0); }
 
   /* ---------- 1フレームの描画 ---------- */
   function frame(dt) {
@@ -101,9 +106,12 @@ BELT.view = (function () {
       if (e.team === 1 && e.f.state === 'ko' && e.koT > t.koRemoveF - 30) f.R.root.visible = (e.koT >> 2) & 1; // 消える前に点滅
       if (e.team === 0 && e.down) f.R.root.visible = true;
       f.render();
+      if (e.team === 0 && (f.state === 'dash' || f.state === 'airdash' || (f.state === 'attack' && f.atk && f.atk.super)) && (w.frame % 3 === 0)) BELT.shards.spark(f.x - f.facing * .35, f.y + 1, M.z(e), false, f.atk && f.atk.super ? 0xffd400 : 0x5ad8ff); // 残像
+      if (e.team === 0 && e.fd && (w.frame % 4 === 0)) BELT.shards.spark(f.x + f.facing * .3, f.y + 1, M.z(e), false, 0x5aff8a, true); // フォルトレスのバリア
+      if (f.state === 'attack' && f.atk && f.atk.def === BELT.MV.h_spin) f.R.root.rotation.y += Math.min(f.atk.f, 40) * .45; // 大回転は体ごと回す（見た目だけ）
       // 持っている物（右手）
       const hm = heldM.get(e.id);
-      if (e.hold) { if (!hm || hm.userData.kind !== e.hold.kind) { if (hm) hm.parent && hm.parent.remove(hm); const o = itemMesh(e.hold.kind); o.userData.kind = e.hold.kind; o.rotation.x = Math.PI / 2; o.position.set(0, -.1, .05); f.R.wr[1].add(o); heldM.set(e.id, o); } }
+      if (e.hold) { if (!hm || hm.userData.kind !== e.hold.kind) { if (hm) hm.parent && hm.parent.remove(hm); const o = itemMesh(e.hold.kind); o.userData.kind = e.hold.kind; o.rotation.x = Math.PI / 2; o.position.set(0, -.1, .05); if (BELT.ITEMS[e.hold.kind].kind === 'heavy') { const L = o.userData.L; o.position.set(0, -.05, L.h * .42); } f.R.wr[1].add(o); heldM.set(e.id, o); } }
       else if (hm) { hm.parent && hm.parent.remove(hm); heldM.delete(e.id); }
     }
     C.hitstop = 0;
@@ -148,7 +156,7 @@ BELT.view = (function () {
         break; }
       case 'smoke': BELT.shards.smoke(e.x, e.z, e.r); break;
       case 'sfx2': if (e.k === 'gun') BELT.sound.gun(pan(e.x)); break;
-      case 'allRange': BELT.shards.spark(e.x, 1, e.z, true, 0x5ad8ff); C.sfx('rc'); shake = Math.max(shake, .08); break;
+      case 'allRange': for (const c of [0x5ad8ff, 0xffd400, 0xffffff]) BELT.shards.spark(e.x, 1, e.z, true, c); BELT.shards.burst(e.x, 1, e.z, 30, { color: 0xffe06a, w: 2, h: 2, size: 1, power: 1.3 }); C.sfx('rc'); shake = Math.max(shake, .1); break;
       case 'ko': C.sfx('heavy'); break;
       case 'pick': C.sfx('land'); break;
       case 'grab': { const p = w.pl[e.pi]; BELT.sound.grab(p ? pan(p.f.x) : 0); buzz([70, 40, 110]); break; }
@@ -157,6 +165,21 @@ BELT.view = (function () {
         fin = { x: e.x, t: 0, life: e.boss ? 2.2 : 1.1, boss: e.boss };
         BELT.sound.glass(e.boss ? 1.5 : 1.1, pan(e.x)); BELT.shards.burst(e.x, e.y + 1, e.z, e.boss ? 60 : 28, { color: 0xcfeeff, w: 1.2, h: 1.2, size: e.boss ? 1.5 : 1, power: e.boss ? 1.5 : 1.1 }); shake = Math.max(shake, .06); break; }
       case 'cont': C.sfx('rc'); break;
+      case 'super': { const en = w.pl.concat(w.en).find(x => x.id === e.id); C.sfx('super'); shake = Math.max(shake, .08); if (en) { for (const c of [0xffd400, 0xff3a3a, 0xffffff]) BELT.shards.spark(en.f.x, 1.1, w.M.z(en), true, c); fin = { x: en.f.x, t: 0, life: .6, zoom: .35 }; } break; }
+      case 'deadAngle': C.sfx('rc'); shake = Math.max(shake, .06); BELT.shards.spark(e.x, 1, e.z, true, 0xffffff); break;
+      case 'fd': BELT.shards.spark(e.x, 1, e.z, false, 0x5aff8a, true); break;
+      case 'danger': C.sfx('super'); shake = Math.max(shake, .05); break;
+      case 'negative': C.sfx('block'); break;
+      case 'rc': { const en = w.pl.concat(w.en).find(x => x.id === e.id); if (en) for (const c of [0xff3a5a, 0xffd400, 0x5ad8ff]) BELT.shards.spark(en.f.x, 1, w.M.z(en), true, c); shake = Math.max(shake, .06); break; }
+      case 'counter': if (!fin || e.mortal) fin = { x: e.x, t: 0, life: e.mortal ? .8 : .35, zoom: e.mortal ? .4 : .12 }; C.sfx('heavy'); if (e.mortal) { BELT.sound.glass(1.2, pan(e.x)); shake = Math.max(shake, .12); } break;
+      case 'wallStick': C.sfx('heavy'); shake = Math.max(shake, .07); BELT.shards.burst(e.x, 1.2, e.z, 8, { color: 0xb0a090, size: .8, power: .5 }); break;
+      case 'wallBreak': BELT.sound.glass(1.5, pan(e.x)); C.sfx('rc'); shake = Math.max(shake, .16); buzz([50, 30, 90]); BELT.shards.burst(e.x, e.y + 1, e.z, 70, { color: 0xcfeeff, w: 2, h: 2.4, size: 1.5, power: 1.6 }); fin = { x: e.x, t: 0, life: 1.1, zoom: .3 }; break;
+      case 'ikStart': C.sfx('super'); shake = Math.max(shake, .05); break;
+      case 'ik': if (e.hit) { BELT.sound.glass(1.5, pan(e.x)); C.sfx('heavy'); shake = Math.max(shake, .22); buzz([90, 40, 160]); BELT.shards.burst(e.x, e.y + 1, e.z, 80, { color: 0xff3a3a, w: 1.6, h: 2, size: 1.5, power: 1.8 }); fin = { x: e.x, t: 0, life: 1.8, zoom: .5 }; } break;
+      case 'heavyHit': BELT.sound.thud(BELT.ITEMS[e.kind].snd || 'wood', 1.4, pan(e.x)); break;
+      case 'spin': C.sfx('swing'); shake = Math.max(shake, .05); break;
+      case 'drop': C.sfx('land'); break;
+      case 'epick': C.sfx('land'); break;
       case 'comboEnd': C.sfx('land'); break;
       case 'team': {
         BELT.sound.glass(1.5, 0); C.sfx('rc'); shake = Math.max(shake, .14); buzz([40, 30, 80]);

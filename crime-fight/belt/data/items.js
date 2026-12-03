@@ -3,7 +3,9 @@
    look: 見た目の形・色・大きさ（m）。move: 持って攻撃したときの技（moves.js）。
    throwAs: 投げたときの挙動（arc＝放物線、straight＝まっすぐ、roll＝転がる）。hit: 当たり（moves.js の PROJ_HITS）
    dur: 耐久（殴った・当てた回数。0 で壊れる）。onBreak: 壊れたときの演出（shatter＝割れる、crumble＝砕ける、smoke＝煙）
-   weight: 重さ（投げる速さが変わる）。snd: 音の種類（view/sound.js） */
+   weight: 重さ（投げる速さが変わる）。snd: 音の種類（view/sound.js）
+   heavy（でかい物）：両手でぶん回す。攻撃を続けて3段（tuning.js の heavy.chain）、必殺（↓なし）で大回転、↓＋攻撃で投げる。持つと歩きが遅い。倒されると落とす
+   melee は、当てたあともう一度攻撃で2段目（振り上げ。moves.js が自動で作る w_〇〇_2） */
 window.BELT = window.BELT || {};
 BELT.ITEMS = {
   // 武器（殴る）
@@ -13,10 +15,20 @@ BELT.ITEMS = {
   chair:  { name: '椅子', kind: 'melee', move: 'w_chair', dur: 3, weight: 1.6, throwAs: 'arc', hit: 'chair', onBreak: 'crumble', snd: 'wood', look: { shape: 'box', w: .45, h: .8, d: .45, color: 0x6b4a2e } },
   pan:    { name: 'フライパン', kind: 'melee', move: 'w_pan', dur: 7, weight: .9, throwAs: 'straight', hit: 'pan', onBreak: 'crumble', snd: 'metal', look: { shape: 'disc', w: .3, h: .05, color: 0x2e2e30 } },
   mop:    { name: 'モップ', kind: 'melee', move: 'w_mop', dur: 6, weight: .8, throwAs: 'straight', hit: 'mop', onBreak: 'crumble', snd: 'wood', look: { shape: 'rod', w: .05, h: 1.3, color: 0xc8c2a0 } },
+  golf:   { name: 'ゴルフクラブ', kind: 'melee', move: 'w_golf', dur: 6, weight: .7, throwAs: 'straight', hit: 'golf', onBreak: 'crumble', snd: 'metal', look: { shape: 'rod', w: .04, h: 1.0, color: 0xb0b6c0 } },
+  umbrella: { name: '傘', kind: 'melee', move: 'w_umbrella', dur: 10, weight: .5, throwAs: 'straight', hit: 'umbrella', onBreak: 'crumble', snd: 'wood', look: { shape: 'rod', w: .06, h: .95, color: 0x1a2a5a } },
+  chain:  { name: '鎖', kind: 'melee', move: 'w_chain', dur: 8, weight: .9, throwAs: 'arc', hit: 'chain', onBreak: 'crumble', snd: 'metal', look: { shape: 'rod', w: .05, h: 1.3, color: 0x6a6a70 } },
+  // でかい物（両手でぶん回す）
+  bigChair: { name: 'でかい椅子', kind: 'heavy', move: 'h_swing', dur: 6, weight: 2.6, throwAs: 'arc', hit: 'bigChair', onBreak: 'crumble', snd: 'wood', look: { shape: 'box', w: .8, h: 1.15, d: .7, color: 0x8a2a2a } },
+  pillar: { name: '石の柱', kind: 'heavy', move: 'h_swing', dur: 8, weight: 3.2, throwAs: 'roll', hit: 'pillar', pierce: true, onBreak: 'crumble', snd: 'stone', look: { shape: 'cyl', w: .3, h: 1.9, color: 0xd2cabb, lay: true } },
+  bench:  { name: 'ベンチ', kind: 'heavy', move: 'h_swing', dur: 6, weight: 2.8, throwAs: 'straight', hit: 'bench', pierce: true, onBreak: 'crumble', snd: 'wood', look: { shape: 'box', w: 1.6, h: .45, d: .42, color: 0x8a5a32 } },
+  roadSign: { name: '道路標識', kind: 'heavy', move: 'h_swing', dur: 7, weight: 2.2, throwAs: 'straight', hit: 'roadSign', pierce: true, onBreak: 'crumble', snd: 'metalBig', look: { shape: 'rod', w: .07, h: 2.1, color: 0xd8d8d8 } },
+  locker: { name: 'ロッカー', kind: 'heavy', move: 'h_swing', dur: 6, weight: 3.0, throwAs: 'arc', hit: 'locker', onBreak: 'crumble', snd: 'metalBig', look: { shape: 'box', w: .6, h: 1.75, d: .5, color: 0x5a6a7a, lay: true } },
   // 武器（投げる）
   bottle: { name: 'ビン', kind: 'throw', dur: 1, weight: .5, throwAs: 'arc', hit: 'bottle', onBreak: 'shatter', breakOnHit: true, snd: 'glassS', look: { shape: 'bottle', w: .09, h: .3, color: 0x2f7a3a } },
   brick:  { name: 'レンガ', kind: 'throw', dur: 2, weight: 1.4, throwAs: 'arc', hit: 'brick', onBreak: 'crumble', snd: 'stone', look: { shape: 'box', w: .22, h: .08, d: .1, color: 0xa0462e } },
   tire:   { name: 'タイヤ', kind: 'throw', dur: 3, weight: 1.6, throwAs: 'roll', hit: 'tire', onBreak: 'crumble', snd: 'rubber', look: { shape: 'ring', w: .6, h: .2, color: 0x1a1a1a } },
+  pot:    { name: '植木鉢', kind: 'throw', dur: 1, weight: .9, throwAs: 'arc', hit: 'pot', onBreak: 'shatter', breakOnHit: true, snd: 'stone', look: { shape: 'cyl', w: .3, h: .3, color: 0xb0603a } },
   drum:   { name: 'ドラム缶', kind: 'throw', dur: 3, weight: 2.2, throwAs: 'roll', hit: 'drum', pierce: true, onBreak: 'crumble', snd: 'metalBig', look: { shape: 'cyl', w: .58, h: .88, color: 0x2f5aa0 } },
   box:    { name: '証拠品の箱', kind: 'throw', dur: 1, weight: 1.0, throwAs: 'arc', hit: 'box', onBreak: 'crumble', drop: 'badge', snd: 'wood', look: { shape: 'box', w: .45, h: .35, d: .35, color: 0xb8925a } },
   ext:    { name: '消火器', kind: 'throw', dur: 1, weight: 1.3, throwAs: 'arc', hit: 'ext', onBreak: 'smoke', breakOnHit: true, smoke: { r: 1.6, stopF: 45 }, snd: 'burst', look: { shape: 'cyl', w: .18, h: .5, color: 0xd0201a } },
@@ -44,5 +56,6 @@ BELT.PROPS = {
   mirror:       { name: '鏡', hp: 1, glass: true, size: 1.2, w: .8, y0: .6, y1: 1.9, look: 'mirror' },
   aquarium:     { name: '水槽', hp: 2, glass: true, size: 1.1, w: 1.0, y0: .6, y1: 1.3, look: 'aquarium' },
   fluorescent:  { name: '蛍光灯', hp: 1, glass: true, size: .6, w: 1.2, y0: 2.3, y1: 2.5, look: 'fluorescent', hitAll: true },
+  crate:        { name: '木箱', hp: 2, glass: false, size: .9, w: .7, y0: 0, y1: .75, look: 'crate', mat: 'wood' },
   bigWindow:    { name: '大きなガラス窓', hp: 3, glass: true, size: 1.5, w: 3.0, y0: .3, y1: 2.6, look: 'bigWindow', big: true },
 };

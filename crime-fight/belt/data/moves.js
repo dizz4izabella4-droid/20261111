@@ -8,12 +8,19 @@ BELT.makeMoves = function (C) {
   const H = (o) => Object.assign({ h: 'mid', hs: 18, bs: 12, push: .2, swing: null, arc: null }, o);
   const M = (name, pose, st, act, rec, hit, o) => { const d = Object.assign({ name, pose, total: st + act + rec, hits: [H(Object.assign({ st, act }, hit))] }, o || {}); if (!d.hits.length) d.anim = { st, act }; return d; }; // 当たりのない技（撃つ・投げる）も構えの時間は anim で持つ（格闘の姿勢の計算が使う）
   const lv = (d, lvl) => Object.assign(d, { lvl }); // ガトリングの段
-  return {
+  const o = {
     // トス：2HS（対空・浮かせ）の向き違い。浮いた敵を相方の方へ打ち上げる。↓＋必殺
     toss: Object.assign({}, G.dH, { name: 'トス', sp: true, hits: [Object.assign({}, G.dH.hits[0], { dmg: 6, launch: true, toss: true, reach: .85 })] }),
     // 全方位技：体力を払って周りを吹き飛ばす。全ラインに当たる
     allRange: M('全方位', 'burst', 5, 6, 24, { box: [-1.05, 1.05, -.2, 1.4], dmg: 8, launch: true, blow: 3.4, allLanes: true, hs: 30, bs: 20, prop: 2 }, { invuln: 22, allRange: true }),
 
+    // 覚醒必殺技（テンション100で RC）：踏み込んで5連撃、最後に打ち上げて吹き飛ばす。全ラインに当たる
+    over: Object.assign(M('覚醒必殺・紅蓮五連', 'cross', 6, 4, 30, { reach: 1, dmg: 6 }, { lunge: 2.2, slide: true }), { total: 64,
+      hits: [6, 14, 22, 30, 40].map((st, i) => H({ st, act: 4, box: [-.2, 1.35, 0, 1.4], dmg: i < 4 ? 7 : 16, allLanes: true, crush: true, hs: i < 4 ? 12 : 30, bs: 10, push: .15, prop: 3, launch: i === 4, blow: i === 4 ? 4.6 : 0, down: i === 4 })) }),
+    // デッドアングルアタック：ガードから割り込む。前の敵を吹き飛ばす
+    dead: M('デッドアングルアタック', 'hkick', 6, 6, 24, { box: [-.2, 1.25, 0, 1.3], dmg: 10, blow: 3.6, down: true, crush: true, hs: 22, bs: 14, push: .8, prop: 2 }),
+    // 一撃必殺の構え（当たりは sim.js の afterUpdate が直接出す）
+    ik: M('一撃必殺', 'cross', 40, 4, 40, { reach: 0, dmg: 0 }, { hits: [] }),
     // 2人の合体技の構え（当たりは sim.js の teamStep が直接出す）
     team: M('合体技', 'upper', 10, 1, 34, { reach: 0, dmg: 0 }, { hits: [] }),
 
@@ -28,6 +35,18 @@ BELT.makeMoves = function (C) {
     w_sign: lv(M('看板', 'hkick', 14, 7, 24, { box: [-.1, 1.5, 0, 1.2], dmg: 12, blow: 4.2, down: true, laneKnock: 0, prop: 3 }), 5), // 大振りで横一列（そのライン）
     w_gun: M('拳銃', 'cross', 5, 1, 14, { reach: 0, dmg: 0 }, { gun: true, hits: [] }),
 
+    w_golf: lv(M('ゴルフクラブ', 'upper', 10, 4, 18, { reach: 1.05, dmg: 11, launch: true, prop: 2 }), 3),
+    w_umbrella: lv(M('傘', 'jab', 5, 4, 10, { reach: 1.15, dmg: 6, push: .25, prop: 1 }), 2),
+    w_chain: lv(M('鎖', 'hkick', 11, 6, 18, { reach: 1.5, dmg: 10, push: .5, prop: 2 }), 3),
+
+    // でかい物：攻撃を続けて ぶん回し → 振り戻し（隣のラインへ飛ばす）→ 叩きつけ（衝撃が全ラインに走る）。必殺で大回転
+    h_swing: lv(M('ぶん回し', 'hkick', 13, 7, 22, { box: [-.3, 1.25, 0, 1.3], crush: true, dmg: 14, blow: 3.4, down: true, hs: 24, bs: 16, push: .7, prop: 4 }, { lunge: .4 }), 5),
+    h_back: lv(M('振り戻し', 'hkick', 11, 6, 22, { box: [-.3, 1.25, 0, 1.3], crush: true, dmg: 12, launch: true, laneKnock: 1, hs: 22, bs: 16, push: .5, prop: 4 }), 5),
+    h_slam: Object.assign(lv(M('叩きつけ', 'upper', 17, 5, 28, { box: [-.2, 1.15, -.1, 1.1], crush: true, dmg: 18, launch: true, hs: 28, bs: 18, prop: 6 }), 5),
+      { hits: [H({ st: 17, act: 5, box: [-.2, 1.15, -.1, 1.1], crush: true, dmg: 18, launch: true, hs: 28, bs: 18, prop: 6 }), H({ st: 19, act: 5, box: [-.6, 1.9, -.1, .35], crush: true, dmg: 8, down: true, allLanes: true, hs: 16, bs: 12, prop: 3 })] }),
+    h_spin: Object.assign(M('大回転', 'burst', 8, 5, 22, { box: [-1.05, 1.05, 0, 1.3], dmg: 7 }, { lunge: .9, slide: true }), { total: 58,
+      hits: [8, 16, 24, 32].map((st, i) => H({ st, act: 5, box: [-1.05, 1.05, 0, 1.3], crush: true, dmg: i < 3 ? 7 : 12, allLanes: true, hs: i < 3 ? 10 : 26, bs: 10, push: .3, prop: 3, launch: i === 1, blow: i === 3 ? 4.4 : 0, down: i === 3 })) }),
+
     // 投げる（↓＋攻撃、または投げる物を持って攻撃）
     t_throw: M('投げる', 'cross', 7, 1, 14, { reach: 0, dmg: 0 }, { throwItem: true, hits: [] }),
 
@@ -40,6 +59,8 @@ BELT.makeMoves = function (C) {
     e_heavy: M('力持ちの叩きつけ', 'cross', 38, 5, 34, { reach: 1.0, dmg: 15, hs: 20, bs: 14, push: .4, blow: 2.6, down: true }, { windup: 'over', strike: 'smash', lunge: .3 }),
     // 掴み：両手を広げて構える。当たり判定はなく、st のフレームで目の前の相手をつかむ（sim.js grabStep）
     e_grab: M('掴み', 'cross', 18, 4, 34, { reach: 0, dmg: 0 }, { hits: [], grab: true, windup: 'reach', strike: 'hold' }),
+    e_stab: M('ナイフ突き', 'jab', 14, 3, 22, { reach: .8, dmg: 9, push: .3, hs: 20, bs: 12 }, { windup: 'hook', lunge: 1.4 }),
+    e_charge: M('突進', 'cross', 20, 10, 30, { reach: .85, dmg: 12, blow: 3.2, down: true, prop: 3, hs: 22, bs: 14 }, { windup: 'reach', lunge: 4.2, slide: true }),
     e_bottle: M('ビンを投げる', 'cross', 13, 1, 22, { reach: 0, dmg: 0 }, { hits: [], proj: { at: 13, item: 'bottle' } }),
     b_rush: M('ボスの突進', 'cross', 16, 10, 26, { reach: .9, dmg: 16, blow: 3.8, down: true, allLanes: true, prop: 4 }, { lunge: 5.2, slide: true }),
     b_slam: M('ボスの叩きつけ', 'upper', 36, 5, 34, { reach: 1.1, dmg: 18, launch: true, allLanes: true, prop: 4 }, { windup: 'over', strike: 'smash' }),
@@ -47,6 +68,15 @@ BELT.makeMoves = function (C) {
     b_quake: M('ボスの地ならし', 'upper', 46, 6, 42, { box: [-2.2, 2.2, 0, .3], dmg: 16, blow: 2.4, down: true, h: 'mid', allLanes: true, prop: 2 }, { windup: 'over', strike: 'smash' }),
     b_hurl: M('ボスが物を投げる', 'upper', 20, 1, 26, { reach: 0, dmg: 0 }, { hits: [], proj: { at: 20, item: 'drum' } }),
   };
+  // 武器の2段目：当たったあと、もう一度攻撃で振り上げ（浮く）。sim.js の playerStep がつなぐ
+  for (const k of Object.keys(o)) if (/^w_/.test(k) && k !== 'w_gun' && !/_2$/.test(k)) {
+    const d = o[k], h = d.hits[0]; o[k + '_2'] = Object.assign({}, d, { name: d.name + '・振り上げ', pose: 'upper', hits: [Object.assign({}, h, { st: Math.max(4, h.st - 2), dmg: Math.round(h.dmg * 1.1), launch: true, blow: 0, down: false, push: .2 })] });
+  }
+  // 敵が武器を使うとき：同じ技を長く振りかぶってから（見てよけられるように）。名前は 〇〇_e
+  for (const k of Object.keys(o)) if (/^[wh]_/.test(k) && k !== 'w_gun' && !/_(2|e)$/.test(k)) {
+    const d = o[k], add = /^h_/.test(k) ? 16 : 12; o[k + '_e'] = Object.assign({}, d, { total: d.total + add, windup: /^h_/.test(k) ? 'over' : 'hook', strike: /^h_/.test(k) ? 'smash' : null, hits: d.hits.map(h => Object.assign({}, h, { st: h.st + add, crush: false })) });
+  }
+  return o;
 };
 // 敵の大振りの姿勢（構え stance からの差分。欄の意味は格闘の rig.js の PK）
 BELT.POSES = {
@@ -74,5 +104,14 @@ BELT.PROJ_HITS = {
   shard: { name: 'ガラス片', dmg: 12, h: 'mid', hs: 20, bs: 12, push: .3 },
   sign: { name: '看板', dmg: 14, h: 'mid', hs: 22, bs: 14, push: .6, down: true },
   gun: { name: '拳銃', dmg: 8, h: 'mid', hs: 18, bs: 10, push: .3 },
+  golf: { name: 'ゴルフクラブ', dmg: 10, h: 'mid', hs: 20, bs: 12, push: .4 },
+  umbrella: { name: '傘', dmg: 7, h: 'mid', hs: 18, bs: 10, push: .3 },
+  chain: { name: '鎖', dmg: 10, h: 'mid', hs: 20, bs: 12, push: .4 },
+  pot: { name: '植木鉢', dmg: 11, h: 'mid', hs: 20, bs: 12, push: .3 },
+  bigChair: { crush: true, name: 'でかい椅子', dmg: 18, h: 'mid', hs: 24, bs: 14, push: .7, down: true },
+  pillar: { crush: true, name: '石の柱', dmg: 16, h: 'low', hs: 24, bs: 14, push: .6, down: true },
+  bench: { crush: true, name: 'ベンチ', dmg: 16, h: 'mid', hs: 24, bs: 14, push: .7, down: true },
+  roadSign: { crush: true, name: '道路標識', dmg: 15, h: 'mid', hs: 22, bs: 14, push: .6, down: true },
+  locker: { crush: true, name: 'ロッカー', dmg: 20, h: 'mid', hs: 26, bs: 16, push: .8, down: true },
   fly: { name: '飛んできた敵', dmg: 6, h: 'mid', hs: 22, bs: 14, push: .6, down: true },
 };

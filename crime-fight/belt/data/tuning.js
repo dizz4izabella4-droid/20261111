@@ -32,6 +32,22 @@ BELT.TUNING = {
   relay: { pts: 200, heal: 2, maxN: 8 }, // 2人で交互に浮いた敵を叩く「リレー」：点は pts×回数、2回目から2人の体力が heal 回復（maxN 回まで）
   // ごほうび：コンボの締め（comboMin ヒット以上で 回数×回数×comboPts 点）、区切りのクリア（parF より早いほど1秒 secPts 点、被弾なしで noHitPts 点）
   bonus: { comboMin: 10, comboPts: 6, parF: 1800, secPts: 50, noHitPts: 3000 },
+  // 難しさ（0 やさしい・1 ふつう・2 むずかしい）：敵から受けるダメージ・敵の体力・同時に攻撃してくる数
+  diff: { names: ['やさしい', 'ふつう', 'むずかしい'], dmg: [.65, 1, 1.3], hp: [.85, 1, 1.2], tok: [-1, 0, 1] },
+  // ギルティらしさ：壁張り付き（画面ロック中に吹き飛んだ敵が画面の端に張り付く）→ 次の1発で WALL BREAK
+  wall: { stickF: 55, pts: 2000, tension: 25, posF: 600, posMul: 1.1 },
+  // 一撃必殺：テンション100で 必殺＋RC。目の前（全ライン）の一番近い敵を倒す（ボスは体力の ikBoss 割）
+  ik: { range: 2.4, ikBoss: .25, pts: 5000 },
+  // DANGER TIME：画面ロックが始まると chance の確率で、wait 後に len のあいだ。お互いのダメージ dmg 倍、カウンターは MORTAL COUNTER（mortal 倍）
+  danger: { chance: .3, wait: 240, len: 600, dmg: 1.3, mortal: 1.5 },
+  // フォルトレスディフェンス（ガード中に P＋K）：テンションを毎フレーム drain 使い、ガードした相手を push で押し返す
+  fd: { drain: .35, push: 3.2 },
+  // デッドアングルアタック（ガード中に 前＋HS）：テンション cost
+  dead: { cost: 50 },
+  // ネガティブペナルティ：敵がいるのに下がり続けると（negF フレーム）テンション0
+  neg: { negF: 200 },
+  // でかい物：続けて出す段・歩きの遅さ（倍率）・大回転の出だしの無敵
+  heavy: { chain: ['h_swing', 'h_back', 'h_slam'], walk: .72, spinInv: 12 },
   // ピンチ：体力が hp 以下のあいだ、与えるダメージが mul 倍
   pinch: { hp: 25, mul: 1.25 },
   // 2人の合体技：2人が windowF フレーム以内に必殺（↓なし）を押すと、画面の敵すべてを吹き飛ばす

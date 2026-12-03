@@ -4,6 +4,7 @@ window.BELT = window.BELT || {};
 BELT.ai = (function () {
   const R = BELT.rnd, T = () => BELT.TUNING;
   const blank = () => ({ l: 0, r: 0, u: 0, d: 0, uE: 0, dashF: 0, dashB: 0, P: 0, HP: 0, LK: 0, K: 0, D: 0, T: 0, Q: 0, RC: 0, S: 0, X: 0, A: 0, B: 0, C: 0, PRe: 0, SP: 0, PR: 0, AS: 0, move: null, lane: 0 });
+  const tokN = w => T().attackTokens + T().diff.tok[w.diff == null ? 1 : w.diff];
   const attackers = w => w.en.filter(e => e.alive && e.ai && e.ai.st === 'attack').length;
   function target(w, e) { // 生きているプレイヤーのうち近い方（同じラインを少し優先）
     let best = null, bd = 1e9;
@@ -31,27 +32,32 @@ BELT.ai = (function () {
       case 'approach': {
         if (D.ai === 'thrower') {
           const corner = dir > 0 ? f.x < BELT.sim.arena(w)[0] + .2 : f.x > BELT.sim.arena(w)[1] - .2; // 下がれない（画面の端）
-          if (same && adx < 1.0 && (corner || ai.t > 90) && ai.cool <= 0 && attackers(w) < T().attackTokens) { ai.st = 'attack'; ai.k = 0; ai.t = 0; ai.plan = 'jab'; break; } // 詰められたら大振りで追い払って離れる
+          if (same && adx < 1.0 && (corner || ai.t > 90) && ai.cool <= 0 && attackers(w) < tokN(w)) { ai.st = 'attack'; ai.k = 0; ai.t = 0; ai.plan = 'jab'; break; } // 詰められたら大振りで追い払って離れる
           if (adx < D.keep[0]) inp[bk] = 1; else if (adx > D.keep[1]) inp[fw] = 1;
-          if (same && adx >= D.keep[0] - .4 && adx <= D.range && ai.cool <= 0 && attackers(w) < T().attackTokens) { ai.st = 'attack'; ai.k = 0; ai.t = 0; ai.plan = null; }
+          if (same && adx >= D.keep[0] - .4 && adx <= D.range && ai.cool <= 0 && attackers(w) < tokN(w)) { ai.st = 'attack'; ai.k = 0; ai.t = 0; ai.plan = null; }
           break;
         }
-        const tok = attackers(w) < T().attackTokens;
-        const want = tok ? D.range : 1.7; // 攻撃の順番待ちは少し離れて待つ
+        // 落ちている武器を拾いに行く（相手が近くにいないとき）
+        if (D.pick && !e.hold && !busy && adx > 1.4 && e.slot % 2 === 0) { /* 拾うのは半分の敵だけ */ const it = w.items.find(i => i.lane === e.lane && D.pick.includes(BELT.ITEMS[i.kind].kind) && Math.abs(i.x - f.x) < 1.4);
+          if (it) { const d2 = it.x - f.x; if (Math.abs(d2) < .35) inp.pickId = it.id; else inp[d2 > 0 ? 'r' : 'l'] = 1; break; } }
+        const tok = attackers(w) < tokN(w);
+        const rng = e.hold ? Math.max(D.range, .95) : D.range, want = tok ? rng : 1.7; // 武器を持つと少し遠くから // 攻撃の順番待ちは少し離れて待つ
         if (adx > want + .1) inp[fw] = 1; else if (!tok && adx < want - .3) inp[bk] = 1;
+        if (D.ai === 'charger' && same && adx > 1.6 && adx < 4.5 && ai.cool <= 0 && tok && R(w) < .04) { ai.st = 'attack'; ai.k = 0; ai.t = 0; ai.plan = 'rush'; break; }
         if (D.ai === 'boss' && same && adx > 1.8 && adx < 4.2 && ai.cool <= 0 && tok && R(w) < .03) { ai.st = 'attack'; ai.k = 0; ai.t = 0; ai.plan = 'rush'; break; }
         if (D.ai === 'boss' && e.f.hp < e.hpMax * .5 && ai.cool <= 0 && tok && adx > 2.2 && (ai.hurlT || 0) <= 0) { ai.st = 'attack'; ai.k = 0; ai.t = 0; ai.plan = 'hurl'; break; }
         if (e.rage && adx < T().rage.quakeRange && ai.cool <= 0 && tok && R(w) < T().rage.quakeP) { ai.st = 'attack'; ai.k = 0; ai.t = 0; ai.plan = 'quake'; break; }
-        if (same && adx <= D.range + .05 && ai.cool <= 0 && tok) { ai.st = 'attack'; ai.k = 0; ai.t = 0; ai.plan = null; }
+        if (same && adx <= rng + (e.hold ? .12 : .05) && ai.cool <= 0 && tok) { ai.st = 'attack'; ai.k = 0; ai.t = 0; ai.plan = null; }
         break;
       }
       case 'attack': {
         if (ai.t === 1) {
-          if (D.grabRate && !ai.plan && adx < .95 * e.scale && !w.en.some(o => o !== e && o.alive && (o.grab || (o.f.atk && o.f.atk.def.grab))) && R(w) < D.grabRate) inp.move = MV.e_grab; // 掴み（同時に掴むのは1体だけ）
+          if (e.hold && BELT.ITEMS[e.hold.kind].move && (!ai.plan || ai.plan === 'small')) inp.move = MV[BELT.ITEMS[e.hold.kind].move + '_e']; // 拾った武器で殴る（長く振りかぶる）
+          else if (D.grabRate && !ai.plan && adx < .95 * e.scale && !w.en.some(o => o !== e && o.alive && (o.grab || (o.f.atk && o.f.atk.def.grab))) && R(w) < D.grabRate) inp.move = MV.e_grab; // 掴み（同時に掴むのは1体だけ）
           else if (D.small && (D.ai === 'thrower' ? ai.plan === 'jab' : !ai.plan) && R(w) < D.smallRate) { ai.plan = 'small'; inp.move = MV[D.small[0]]; } // たまに小技
           else if (ai.plan === 'jab') inp.move = MV.e_swing;
           else if (D.ai === 'thrower') inp.move = MV[D.moves[0]];
-          else if (ai.plan === 'rush') inp.move = MV.b_rush;
+          else if (ai.plan === 'rush') inp.move = D.ai === 'charger' ? MV.e_charge : MV.b_rush;
           else if (ai.plan === 'quake') inp.move = MV.b_quake;
           else if (ai.plan === 'hurl') { inp.move = MV[D.hurl]; ai.hurlT = 240; }
           else inp.move = MV[D.moves[D.ai === 'boss' ? BELT.rndInt(w, 2) + 1 : 0]];
