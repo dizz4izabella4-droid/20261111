@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "design/sample/schema.json",
+  "title": "English app episode (design v1)",
+  "description": "Format of one episode. design/sample/validate_episode.py checks the rules that JSON Schema cannot express (branch targets, paths to the end, learning order, asset names). Keep the two in step.",
+  "type": "object",
+  "required": ["episode_id", "title", "metric", "prior_known", "expressions", "start", "scenes", "assets"],
+  "additionalProperties": false,
+  "properties": {
+    "episode_id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+    "title": { "type": "string" },
+    "design_status": { "type": "string" },
+    "metric": {
+      "type": "object",
+      "required": ["name", "about", "min", "max", "start"],
+      "properties": {
+        "name": { "const": "仲良し度" },
+        "about": { "type": "string" },
+        "min": { "type": "integer" },
+        "max": { "type": "integer" },
+        "start": { "type": "integer" }
+      }
+    },
+    "prior_known": {
+      "type": "array",
+      "description": "Expressions learned before this episode. They count as introduced at the start of every path.",
+      "items": { "type": "string" }
+    },
+    "expressions": {
+      "type": "object",
+      "description": "Expression bank. Key = expression id used in expr and introduces.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["text", "kind"],
+        "properties": {
+          "text": { "type": "string" },
+          "kind": { "enum": ["word", "phrase", "pattern", "set"] }
+        },
+        "additionalProperties": false
+      }
+    },
+    "start": { "type": "string", "description": "Id of the first scene." },
+    "scenes": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/scene" }
+    },
+    "assets": {
+      "type": "object",
+      "required": ["images", "audio"],
+      "properties": {
+        "images": { "type": "array", "items": { "type": "string", "pattern": "^[A-Za-z0-9_\\-]+\\.png$" } },
+        "audio": { "type": "array", "items": { "type": "string", "pattern": "^audio/guitar/[A-Za-z0-9_\\-]+\\.mp3$" } }
+      }
+    }
+  },
+  "$defs": {
+    "line": {
+      "type": "object",
+      "description": "A spoken line. Also used for choice options and small-window reactions.",
+      "required": ["id", "speaker", "en", "ja", "tag", "expr", "audio"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9_\\-]+$" },
+        "speaker": { "enum": ["A", "B", "C", "T"], "description": "A = player, B = Mio (classmate friend), C = Sota (guitar club senior), T = teacher." },
+        "en": { "type": "string", "description": "English. Straight apostrophes only; 'play the guitar' with 'the'." },
+        "ja": { "type": "string", "description": "Japanese translation." },
+        "tag": { "enum": ["new", "known", "set"], "description": "new = introduces at least one expression; known = uses only introduced expressions; set = practises a set phrase." },
+        "expr": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "introduces": { "type": "array", "items": { "type": "string" }, "description": "Required (non-empty) for tag new; must be absent for tag known." },
+        "audio": {
+          "type": "object",
+          "required": ["segment_id", "file"],
+          "properties": {
+            "segment_id": { "type": "string" },
+            "file": { "type": "string", "description": "Must be listed in assets.audio." }
+          }
+        }
+      }
+    },
+    "option": {
+      "allOf": [
+        { "$ref": "#/$defs/line" },
+        {
+          "type": "object",
+          "required": ["next", "reaction"],
+          "properties": {
+            "speaker": { "const": "A" },
+            "effects": { "type": "object", "description": "Metric changes, e.g. {\"仲良し度\": 1}." },
+            "reaction": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/line" } },
+            "next": { "type": "string", "description": "Target: 'scene_id' or 'scene_id#line_id'." }
+          }
+        }
+      ]
+    },
+    "scene": {
+      "type": "object",
+      "required": ["id", "title", "image", "lines"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+        "title": { "type": "string" },
+        "image": { "type": "string", "description": "Must be listed in assets.images." },
+        "portraits": { "type": "array", "items": { "type": "string" } },
+        "lines": { "type": "array", "items": { "$ref": "#/$defs/line" } },
+        "choices": { "type": "array", "items": { "$ref": "#/$defs/option" } },
+        "next": { "type": "string", "description": "Target: 'scene_id' or 'scene_id#line_id'." },
+        "terminal": { "const": true }
+      },
+      "oneOf": [
+        { "required": ["choices"], "not": { "required": ["next"] } },
+        { "required": ["next"], "not": { "anyOf": [{ "required": ["choices"] }, { "required": ["terminal"] }] } },
+        { "required": ["terminal"], "not": { "anyOf": [{ "required": ["choices"] }, { "required": ["next"] }] } }
+      ]
+    }
+  }
+}
