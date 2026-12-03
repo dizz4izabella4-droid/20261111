@@ -14,18 +14,20 @@ DIA.world = (function () {
       pl: [], en: [], items: [], props: [], dg: null,
       st: { over: false, clear: false, endT: 0, boss: null, bossKO: false, descendT: 0, room: -1, msgRoom: -1, choose: null, clue: false, solved: false, bossKind: 'boss' },
       score: { kills: 0, maxCombo: 0, pts: 0, frames: 0, floors: 0, best: null, clues: 0 },
-      combo: { ent: -1 }, ev: [], quiet: !!o.quiet, hashes: [], log: [],
+      combo: { ent: -1 }, ev: [], quiet: !!o.quiet, hashes: [], log: [], pend: [],
     };
     o.players.forEach((f, i) => {
       resetFighter(f);
-      const p = { id: w.nextId++, team: 0, pi: i, f, px: 0, pz: 0, ang: -Math.PI / 2, scale: 1, alive: true, down: false, lock: -1, equip: null, I: DIA.newInState(), gone: false, sideT: 0, rv: 0, room: -1, spare: null, uw: 0, giveP: 0, hurtBy: -1, rescueCd: 0, hpMax: T().hpMax, pk: {} };
+      const p = { id: w.nextId++, team: 0, pi: i, f, px: 0, pz: 0, ang: -Math.PI / 2, scale: 1, alive: true, down: false, lock: -1, equip: null, I: DIA.newInState(), gone: false, sideT: 0, rv: 0, room: -1, spare: null, uw: 0, giveP: 0, hurtBy: -1, rescueCd: 0, hpMax: T().hpMax, pk: {}, lv: 1, xp: 0, gear: {}, bag: [], S: {}, secUsed: false };
+      const h = o.heroes && o.heroes[i]; if (h) { p.lv = h.lv || 1; p.xp = h.xp || 0; for (const s of DIA.SLOTS) if (h.gear && h.gear[s]) p.gear[s] = Object.assign({}, h.gear[s]); }
+      recalc(p); f.hp = p.hpMax;
       f.B = p; w.pl.push(p);
     });
     o.pool.forEach((slot, i) => {
       const e = { id: w.nextId++, team: 1, slot: i, f: slot.f, bossSlot: !!slot.boss, px: -99, pz: -99, ang: 0, scale: 1, alive: false, gone: true, kind: null, hpMax: 0, ai: null, koT: 0, room: -1, dmgMul: 1 };
       slot.f.B = e; resetFighter(slot.f); w.en.push(e);
     });
-    newFloor(w, 1);
+    newFloor(w, o.depth || 1);
     return w;
   }
   // 階を作る（最初の階・階段を下りたとき）。敵の入れ物は空に戻す
@@ -34,10 +36,45 @@ DIA.world = (function () {
     w.items = dg.items.map(it => Object.assign({ id: w.nextId++ }, it));
     w.props = dg.props.map(p => Object.assign({ id: w.nextId++, hp: p.kind === 'glass' ? 1 : 2, broken: false }, p));
     for (const e of w.en) { e.alive = false; e.gone = true; e.f.atk = null; e.px = e.pz = -99; }
-    for (const p of w.pl) { if (p.down) { resetFighter(p.f); p.f.hp = T().reviveHp; p.down = false; } p.rv = 0; p.room = -1; p.uw = 0; p.hurtBy = -1; p.px = dg.start.px + (w.np > 1 ? (p.pi ? .6 : -.6) : 0); p.pz = dg.start.pz; p.ang = -Math.PI / 2; p.lock = -1; const f = p.f; f.state = 'idle'; f.atk = null; f.vx = 0; f.vy = 0; f.y = 0; f.x = 0; f.stun = 0; f.endCombo(); }
+    for (const p of w.pl) { p.secUsed = false; if (p.down) { resetFighter(p.f); p.f.hp = Math.min(p.hpMax, T().reviveHp); p.down = false; } p.rv = 0; p.room = -1; p.uw = 0; p.hurtBy = -1; p.px = dg.start.px + (w.np > 1 ? (p.pi ? .6 : -.6) : 0); p.pz = dg.start.pz; p.ang = -Math.PI / 2; p.lock = -1; const f = p.f; f.state = 'idle'; f.atk = null; f.vx = 0; f.vy = 0; f.y = 0; f.x = 0; f.stun = 0; f.endCombo(); }
     w.st.boss = null; w.st.bossKO = false; w.st.room = -1; w.st.descendT = 0; w.st.clue = false;
     const B = DIA.CASE.floors[depth - 1]; w.st.bossKind = B ? B.boss : ['boss', 'boss2', 'boss3'][BELT.rndInt(w, 3)];
   }
+  /* ---------- ハクスラ：装備を1つ作る（種つき乱数）。ilvl＝落ちた階、bonus＝レア度の上乗せ、min＝最低のレア度 ---------- */
+  const R = w => BELT.rnd(w), RI = (w, n) => BELT.rndInt(w, n);
+  function gear(w, ilvl, bonus, px, pz, min) {
+    const t = T(), find = Math.max(0, ...w.pl.map(p => p.S.find || 0)), m = 1 + find / 100, b = bonus || 0, r = R(w);
+    const pl = t.rarLegend * m + b * .08, pr = t.rarRare * m + b * .6, pm = t.rarMagic * m + b;
+    let rar = r < pl ? 3 : r < pl + pr ? 2 : r < pl + pr + pm ? 1 : 0; if (min) rar = Math.max(rar, min);
+    let it;
+    if (rar === 3) { const k = RI(w, DIA.UNIQUES.length), U = DIA.UNIQUES[k], B = DIA.BASES[U.slot][U.base], g = 1 + ilvl * t.affScale * .5;
+      it = { slot: U.slot, base: U.base, rar, ilvl, uq: k, bv: B.v[1], aff: U.aff.map(([a, v]) => [a, a === 'drain' ? v : Math.round(v * g)]), fx: U.fx || null }; }
+    else {
+      const slot = DIA.SLOTS[RI(w, DIA.SLOTS.length)], L = DIA.BASES[slot].filter(q => q.from <= ilvl), base = Math.max(RI(w, L.length), RI(w, L.length)), B = DIA.BASES[slot][base];
+      it = { slot, base, rar, ilvl, bv: B.v[0] + RI(w, B.v[1] - B.v[0] + 1), aff: [], fx: null };
+      const n = rar === 1 ? 1 + RI(w, 2) : rar === 2 ? 3 + RI(w, 2) : 0, keys = DIA.AFFIX_KEYS.slice();
+      for (let i = 0; i < n; i++) { const k = keys.splice(RI(w, keys.length), 1)[0], A = DIA.AFFIX[k];
+        const v = A.slow ? 1 + RI(w, 1 + Math.floor(ilvl / 6)) : Math.round((A.v[0] + R(w) * (A.v[1] - A.v[0])) * (1 + ilvl * t.affScale)); it.aff.push([k, v]); }
+      if (slot === 'fist' && R(w) < [.08, .3, .5][rar]) it.fx = DIA.FX_KEYS[RI(w, DIA.FX_KEYS.length)];
+      if (rar === 2) it.word = RI(w, DIA.RARE_WORDS.length);
+    }
+    if (it.slot === 'fist') { it.tier = it.base; it.atk = it.bv; } // メリケンサックは前の形（tier・atk）も持つ（見た目・表示用）
+    return Object.assign(it, { id: w.nextId++, kind: 'gear', px, pz });
+  }
+  // 装備から能力の合計を出す（上限つき）。体力の上限も決め直す
+  function stats(p) {
+    const S = {}; for (const k of DIA.AFFIX_KEYS) S[k] = 0; S.fx = null; S.sp = {};
+    for (const s of DIA.SLOTS) { const it = p.gear[s]; if (!it) continue; S[DIA.BASES[s][it.base].stat] += it.bv; for (const [k, v] of it.aff) S[k] += v;
+      if (it.fx && s === 'fist') S.fx = it.fx; if (it.uq != null && DIA.UNIQUES[it.uq].sp) S.sp[DIA.UNIQUES[it.uq].sp] = 1; }
+    for (const k of DIA.AFFIX_KEYS) if (DIA.AFFIX[k].cap) S[k] = Math.min(S[k], DIA.AFFIX[k].cap);
+    return S;
+  }
+  function recalc(p) {
+    const t = T(), old = p.hpMax; p.S = stats(p); p.equip = p.gear.fist || null;
+    p.hpMax = t.hpMax + (p.pk.hp || 0) * t.perkHp + p.S.hp + (p.lv - 1) * t.lvHp;
+    if (p.f) { if (p.hpMax > old) p.f.hp += p.hpMax - old; p.f.hp = Math.min(p.f.hp, p.hpMax); }
+  }
+  const xpNeed = lv => Math.round(T().xpBase * Math.pow(lv, T().xpPow));
   // メリケンサックを1つ作る（段 tier・攻撃＋% は種つき乱数）
   function knuckles(w, tierMax, px, pz) {
     const K = DIA.KNUCKLES; let tier = Math.min(K.length - 1, BELT.rndInt(w, tierMax + 1));
@@ -54,7 +91,7 @@ DIA.world = (function () {
     H.n(w.frame).n(w.rng).n(w.hitstop).n(w.depth).n(w.st.over).n(w.st.clear).n(w.st.room).n(w.st.descendT).n(w.st.clue).n(w.st.solved).s(w.st.bossKind).s(w.st.choose ? w.st.choose.opts.join() + w.st.choose.pick.join() : '');
     for (const r of w.dg.rooms) H.n(r.active).n(r.cleared).n(r.timer || 0).n(r.wave || 0).n(r.failed ? 1 : 0);
     for (const e of w.pl.concat(w.en)) {
-      const f = e.f; H.n(e.down ? 1 : 0).n(e.rv || 0).n(e.uw || 0).n(e.spare ? e.spare.atk : -1).n(e.lastBy == null ? -1 : e.lastBy).n(e.tossN || 0).n(e.alive).n(e.px).n(e.pz).n(e.ang).n(e.koT || 0).n(e.lock == null ? -2 : e.lock).n(e.equip ? e.equip.atk : -1).s(e.equip && e.equip.fx || '').n(e.hpMax || 0).n(e.elite ? 1 : 0).n(e.bleed || 0).n(e.slam || 0).s(e.pk ? JSON.stringify(e.pk) : '');
+      const f = e.f; H.n(e.down ? 1 : 0).n(e.rv || 0).n(e.uw || 0).s(e.gear ? JSON.stringify([e.gear, e.bag.map(i => i.id), e.lv, e.xp, e.hpMax, e.secUsed]) : '').s(e.mod || '').n(e.lastBy == null ? -1 : e.lastBy).n(e.tossN || 0).n(e.alive).n(e.px).n(e.pz).n(e.ang).n(e.koT || 0).n(e.lock == null ? -2 : e.lock).n(e.equip ? e.equip.atk : -1).s(e.equip && e.equip.fx || '').n(e.hpMax || 0).n(e.elite ? 1 : 0).n(e.bleed || 0).n(e.slam || 0).s(e.pk ? JSON.stringify(e.pk) : '');
       if (!e.alive) continue;
       H.s(f.state); for (const k of FF) H.n(f[k]); for (const k of FB) H.n(f[k]);
       if (f.atk) H.s(f.atk.def.name).n(f.atk.f).n(f.atk.contact).n((f.atk.bh || []).length);
@@ -67,5 +104,5 @@ DIA.world = (function () {
     H.n(w.team).n(w.score.clues).n(w.score.kills).n(w.score.pts).n(w.score.maxCombo);
     return H.hex;
   }
-  return { create, newFloor, resetFighter, knuckles, hash };
+  return { create, newFloor, resetFighter, knuckles, gear, stats, recalc, xpNeed, hash };
 })();

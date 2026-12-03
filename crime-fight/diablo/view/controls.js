@@ -94,7 +94,8 @@ body.diablo #touch,body.diablo #hud,body.diablo #dev,body.diablo #trPanel,body.d
 #diaMenu>div{background:#141418;border:1px solid #444;border-radius:14px;padding:16px 18px;min-width:240px;max-width:90vw;color:#eee;font:14px/1.6 system-ui,sans-serif}
 #diaMenu h3{margin:0 0 8px;font-size:18px}#diaMenu table{border-collapse:collapse;margin:4px 0 10px}#diaMenu td{padding:1px 10px 1px 0}#diaMenu td+td{text-align:right;color:#ffd400}
 #diaMenu .row{display:flex;flex-wrap:wrap;gap:8px}#diaMenu button{padding:8px 12px;border-radius:10px;border:1px solid #555;background:#22222a;color:#eee;font-weight:bold}
-#diaMenu small{color:#aaa;display:block;margin-top:6px}`;
+#diaMenu small{color:#aaa;display:block;margin-top:6px}
+#diaMenu>div{max-height:88vh;overflow:auto;box-sizing:border-box}#diaMenu .inv{margin:6px 0}#diaMenu .it{display:block;width:100%;text-align:left;margin:3px 0;padding:6px 8px;font-weight:normal;font-size:13px}#diaMenu .it.sel{border-color:#ffd400;background:#2c2a1c}#diaMenu .det{font-size:12px;color:#ccc;margin:4px 0}#diaMenu .det.sel{background:#1e1e26;border:1px solid #444;border-radius:8px;padding:6px 8px}`;
   let styled = false;
   function start(n) {
     np = n || 1; on = true; latch = [0, 0]; for (const k in keys) keys[k] = null;
