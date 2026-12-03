@@ -59,7 +59,7 @@
   function stop() {
     if (!CF_BELT.active) return;
     BELT.sim.leave(); BELT.view.stop(); BELT.hud.stop(); BELT.controls.stop(); disposeCast();
-    menu.classList.remove('on'); document.body.classList.remove('belt'); C.setMode(prevMode);
+    menu.classList.remove('on'); document.body.classList.remove('belt', 'belt2'); C.setMode(prevMode);
     C.PIX.rot = false; CF_BELT.active = false; w = null; C.setGame('title'); C.resizeMain();
   }
   function back() { stop(); C.title(); }
@@ -79,7 +79,7 @@
   /* ---------- 画面の割り付け（縦画面。2人協力は向かい合う：上が 2P で180度回す） ---------- */
   function resize() {
     const W = innerWidth, H = innerHeight, b = document.body, ds = document.documentElement.style, px = v => Math.round(v) + 'px', touch = coarse();
-    b.classList.remove('vlay', 'cab', 'portrait', 'face'); b.classList.toggle('turn', touch && W > H && Math.min(W, H) < 600);
+    b.classList.remove('vlay', 'cab', 'portrait', 'face'); b.classList.toggle('turn', touch && W > H && Math.min(W, H) < 600); b.classList.toggle('belt2', np === 2);
     let mw = W, mh, top, bh, ctl, list;
     if (np === 1) {
       const head = 44, ctl0 = touch || H > W ? 170 : 0, avail = H - ctl0 - head; // モニターは上（戻るボタンの下）に寄せ、残りを操作の欄にする
