@@ -45,6 +45,16 @@
   <p class="row" style="justify-content:center"><input id="tok" placeholder="合言葉（adminToken）" size="30"><button id="tokb">入る</button></p>
 </div>
 <main id="ui" hidden>
+  <section id="howto" style="border:1px solid #3a5a7a;background:#0f1a24">
+    <h2>はじめかた</h2>
+    <ol style="margin:0;padding-left:1.4em;line-height:1.9">
+      <li>下の<b>「ルームを作る」</b>を押す</li>
+      <li>自分も遊ぶなら、できたルームの<b>「このMacで遊ぶ」</b>を押す（別の窓が開く。キーボードで操作）</li>
+      <li>相手には、ルームの<b>URLをコピー</b>して LINE などで送る<span id="howtoUrl" class="mu"></span></li>
+      <li>2人がキャラを選んで<b>「準備OK」</b>を押すと始まる</li>
+    </ol>
+    <p class="mu" style="margin-bottom:0">終わるときは右上の「サーバーを止める」。この画面は閉じても大丈夫（デスクトップの「格闘オンライン」で、いつでもまた開けます）。</p>
+  </section>
   <section>
     <h2>① 対戦ルームを作る</h2>
     <div class="row">
@@ -123,6 +133,7 @@ async function refresh() {
     lastConfig = st.config;
     $('pu').value = st.config.publicUrl || ''; $('nm').value = st.config.netMode; $('ih').value = st.config.inviteHours; $('rw').value = st.config.reconnectWaitSec || 120;
   }
+  $('howtoUrl').textContent = st.config.publicUrl ? '（家の Wi-Fi の人には「家の Wi-Fi の人用」、外の人には上の https のURL）' : '（いまは家の Wi-Fi の人だけ入れます。外の人と遊ぶには Mac に Tailscale を入れる）';
   if (st.lan) { $('lanNote').hidden = false; $('lanNote').textContent = '同じWi-Fiで試す設定で動いています。招待URLの頭：' + st.lan + '（スマホも同じWi-Fiにつないでください）'; }
   // ルーム
   $('rooms').innerHTML = st.rooms.map(r => {
