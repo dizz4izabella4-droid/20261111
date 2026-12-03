@@ -18,6 +18,8 @@ BELT.ITEMS = {
   golf:   { name: 'ゴルフクラブ', kind: 'melee', move: 'w_golf', dur: 6, weight: .7, throwAs: 'straight', hit: 'golf', onBreak: 'crumble', snd: 'metal', look: { shape: 'rod', w: .04, h: 1.0, color: 0xb0b6c0 } },
   umbrella: { name: '傘', kind: 'melee', move: 'w_umbrella', dur: 10, weight: .5, throwAs: 'straight', hit: 'umbrella', onBreak: 'crumble', snd: 'wood', look: { shape: 'rod', w: .06, h: .95, color: 0x1a2a5a } },
   chain:  { name: '鎖', kind: 'melee', move: 'w_chain', dur: 8, weight: .9, throwAs: 'arc', hit: 'chain', onBreak: 'crumble', snd: 'metal', look: { shape: 'rod', w: .05, h: 1.3, color: 0x6a6a70 } },
+  // 剣（kind: 'blade'）：始めから持っている。S・HS が剣の攻撃（moves.js の sword）、P・K・D は素手のまま。壊れない。P＋K で投げる、↓＋P で足元の武器と持ち替え。敵は拾わない
+  sword:  { name: '剣', kind: 'blade', unbreak: true, dur: 999, weight: .8, throwAs: 'straight', hit: 'sword', pierce: true, onBreak: 'crumble', snd: 'metal', look: { shape: 'rod', w: .06, h: 1.05, color: 0xc9d6e8 } },
   // でかい物（両手でぶん回す）
   bigChair: { name: 'でかい椅子', kind: 'heavy', move: 'h_swing', dur: 6, weight: 2.6, throwAs: 'arc', hit: 'bigChair', onBreak: 'crumble', snd: 'wood', look: { shape: 'box', w: .8, h: 1.15, d: .7, color: 0x8a2a2a } },
   pillar: { name: '石の柱', kind: 'heavy', move: 'h_swing', dur: 8, weight: 3.2, throwAs: 'roll', hit: 'pillar', pierce: true, onBreak: 'crumble', snd: 'stone', look: { shape: 'cyl', w: .3, h: 1.9, color: 0xd2cabb, lay: true } },

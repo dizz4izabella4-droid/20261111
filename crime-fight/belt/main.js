@@ -73,6 +73,7 @@
     const t = coarse();
     return [
       ['浮かせる', (t ? '↓を押しながら HS' : 'S＋I（下＋HS）') + ' → 当たったら ↑ で追いかける'],
+      ['剣', 'S・HS は剣。P＋K で投げる（素手になる）。↓＋P で足元の武器と持ち替え'],
       ['掴まれたら', 'ボタンを連打して耐える'],
       ['テンション', '50でRC（P＋K＋S）　100で 必殺＋RC＝一撃必殺'],
       cpu ? ['相棒', 'CPUが一緒に戦う。掴まれたら助けてくれる'] : np === 2 ? ['協力', '掴んだ敵は相方が殴る。浮いた敵を交互に叩くと得点と回復'] : ['つなぐ', '当てたら別のボタンへ。浮いた敵は何度も叩ける'],
@@ -161,7 +162,7 @@
     if (paused) { paused = false; menu.classList.remove('on'); return; }
     paused = true;
     const mc = Object.keys(loadMedals()).length; showMenu('<h3>ポーズ</h3><p style="margin:0 0 6px">メダル ' + mc + ' / ' + MEDAL_LIST.length + '</p><div class="row"><button data-a="go">続ける</button><button data-a="re">最初から</button><button data-a="df">難しさ ' + T().diff.names[loadDiff()] + '</button>' + (unlocked() > 0 ? '<button data-a="s2">ステージ2から</button>' : '') + '<button data-a="box">判定の箱 ' + (BELT.hud.boxes ? 'ON' : 'OFF') + '</button><button data-a="dev">開発表示 ' + (BELT.hud.dev ? 'ON' : 'OFF') + '</button><button data-a="ti">タイトルへ</button></div>' +
-      '<small>後ろ＋P＋K でフォルトレスディフェンス（ガードした相手を押し返す。テンションを使う）、ガード中に 前＋HS でデッドアングルアタック（テンション50）。下がり続けると NEGATIVE PENALTY。<br>テンション50でロマンキャンセル（RC）、100でRC＝覚醒必殺技、必殺＋RC＝一撃必殺。画面ロック中に吹き飛ばした敵は端に張り付き、叩くと WALL BREAK（ポジティブボーナス）。<br>難しさは「最初から」で変わります。武器は当てたあともう一度攻撃で2段目。でかい物（椅子・柱・ベンチ・標識・ロッカー）は攻撃を続けて3段、必殺で大回転、↓＋攻撃で投げる。<br>2人：同時に必殺で合体技。浮いた敵に当てたら↑でジャンプして追撃。掴まれたらボタン連打（2人なら相方が掴んだ敵を殴る）<br>キー：移動 矢印/WASD　P＝J K＝K S＝L HS＝I D＝O 必殺＝P RC＝Space 奥へ＝Q 手前へ＝E 全方位＝U　（F3 開発表示・F4 判定の箱）</small>',
+      '<small>始めは剣を持っている：S・HS（しゃがみ・空中も）は剣の攻撃で長く届く。P＋K で剣を投げて素手に、落ちた剣は攻撃で拾える。剣を持ったまま ↓＋P で足元の武器と持ち替え。回復と点の物は触れれば取れる。<br>後ろ＋P＋K でフォルトレスディフェンス（ガードした相手を押し返す。テンションを使う）、ガード中に 前＋HS でデッドアングルアタック（テンション50）。下がり続けると NEGATIVE PENALTY。<br>テンション50でロマンキャンセル（RC）、100でRC＝覚醒必殺技、必殺＋RC＝一撃必殺。画面ロック中に吹き飛ばした敵は端に張り付き、叩くと WALL BREAK（ポジティブボーナス）。<br>難しさは「最初から」で変わります。武器は当てたあともう一度攻撃で2段目。でかい物（椅子・柱・ベンチ・標識・ロッカー）は攻撃を続けて3段、必殺で大回転、↓＋攻撃で投げる。<br>2人：同時に必殺で合体技。浮いた敵に当てたら↑でジャンプして追撃。掴まれたらボタン連打（2人なら相方が掴んだ敵を殴る）<br>キー：移動 矢印/WASD　P＝J K＝K S＝L HS＝I D＝O 必殺＝P RC＝Space 奥へ＝Q 手前へ＝E 全方位＝U　（F3 開発表示・F4 判定の箱）</small>',
       { go: pause, re: () => begin(Date.now() & 0x7fffffff), s2: () => begin(Date.now() & 0x7fffffff, { stage: 1 }), df: () => { try { localStorage.setItem(DIFF, String((loadDiff() + 1) % 3)); } catch (e) { } paused = false; pause(); }, ti: quit, box: () => { BELT.hud.toggleBoxes(); paused = false; pause(); }, dev: () => { BELT.hud.toggleDev(); paused = false; pause(); } });
   }
   /* ---------- ランクと最高記録（1人と2人で別。localStorage crimeFight.beltBest） ----------

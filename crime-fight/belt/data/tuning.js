@@ -46,6 +46,7 @@ BELT.TUNING = {
   dead: { cost: 50 },
   // ネガティブペナルティ：敵がいるのに下がり続けると（negF フレーム）テンション0
   neg: { negF: 200 },
+  startSword: true,      // 始めから剣を持つ（確かめ用に切れる）
   // でかい物：続けて出す段・歩きの遅さ（倍率）・大回転の出だしの無敵
   heavy: { chain: ['h_swing', 'h_back', 'h_slam'], walk: .72, spinInv: 12 },
   // ピンチ：体力が hp 以下のあいだ、与えるダメージが mul 倍

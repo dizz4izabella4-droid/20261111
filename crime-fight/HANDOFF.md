@@ -231,7 +231,8 @@
 - ステージ2・新しい敵・難しさ・敵が武器を拾う（DESIGN 19章）。ステージを足すときは `data/stageN.js` を作り `BELT.STAGES` に足し、`_src/src/arcade.js` の `loadBelt` の一覧にも足して組み立て直す。
 - ギルティらしさ（テンション表示・口上・COUNTER・RC演出・WALL BREAK・一撃必殺。DESIGN 20章）。数値は `tuning.js` の `wall`・`ik`。
 - ファン向けの演出（覚醒必殺技とカットイン・フォルトレス・デッドアングル・DANGER TIME・PSYCH BURST・PERFECT・NEGATIVE PENALTY。DESIGN 21章）。数値は `tuning.js` の `danger`・`fd`・`dead`・`neg`。
-- 確認：`python3 crime-fight/belt/tests/check.py`（86件）。
+- 剣（DESIGN 22章）：S・HS は剣、P＋K で投げる、↓＋P で持ち替え。対戦の剣（`gg.js` の `ggWeapon`）は `GVS()` でベルトの間は出ないので、二重にはならない。対戦側の剣の箱を変えたら、`belt/data/moves.js` の `SWB` も合わせるか検討する。
+- 確認：`python3 crime-fight/belt/tests/check.py`（97件。前からの確かめは素手で、剣の確かめと再生は剣ありで走る）。
 - 次の候補：ステージ3、敵の種類をさらに増やす。
 
 ## ダンジョン（2026-12-03・`diablo/`、斜め見下ろし・1人／2人協力は上下分割。DESIGN 7章）

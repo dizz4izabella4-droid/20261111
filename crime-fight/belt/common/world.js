@@ -23,9 +23,10 @@ BELT.world = (function () {
     o.players.forEach((f, i) => {
       const lane = o.np === 2 ? (i === 0 ? 1 : 2) : 1;
       resetFighter(f, St.start + (i === 0 ? 0 : -.6), 1);
-      const p = { id: w.nextId++, team: 0, pi: i, f, lane, lm: null, scale: 1, big: false, alive: true, down: false, revive: 0, hold: null, held: -1, mash: 0, chain: [], airRefill: false, sync: 0, ikReq: 0, fd: false, negF: 0, daReq: 0, I: BELT.newInState(), gone: false };
+      const p = { id: w.nextId++, team: 0, pi: i, f, lane, lm: null, scale: 1, big: false, alive: true, down: false, revive: 0, hold: null, held: -1, mash: 0, chain: [], airRefill: false, sync: 0, ikReq: 0, fd: false, negF: 0, daReq: 0, throwReq: 0, I: BELT.newInState(), gone: false };
       f.B = p; w.pl.push(p);
     });
+    if (T().startSword) for (const p of w.pl) p.hold = newItem(w, 'sword', 0, p.lane); // 始めから剣
     if (o.carry) { w.score.pts = o.carry.pts || 0; w.pl.forEach((p, i) => { if (o.carry.hp && o.carry.hp[i] != null) p.f.hp = o.carry.hp[i]; }); } // 前のステージから持ち越す
     // 敵の入れ物（使い回す。alive が false の間は出ていない）
     o.pool.forEach((slot, i) => { const e = { id: w.nextId++, team: 1, slot: i, f: slot.f, boss: !!slot.boss, lane: 1, lm: null, scale: 1, big: false, alive: false, gone: true, kind: null, hpMax: 0, ai: null, koT: 0, stopT: 0, fly: null, launches: 0, relay: 0, lastBy: -1, entered: false, grab: null, rec: 0, rage: false, cmax: 0, wallT: 0, wallX: 0, wallY: 0 };
@@ -47,7 +48,7 @@ BELT.world = (function () {
     for (const e of w.pl.concat(w.en)) {
       const f = e.f; H.n(e.alive).n(e.lane).n(e.lm ? e.lm.t * 10 + e.lm.to : -1).n(e.down).n(e.revive).n(e.koT).n(e.stopT).n(e.launches).n(e.relay || 0).n(e.lastBy).n(e.hold ? e.hold.id * 100 + e.hold.dur : -1);
       if (!e.alive) continue;
-      H.n(e.team === 0 ? e.held : e.rec).n(e.team === 0 ? e.mash : e.grab ? e.grab.t * 1000000 + e.grab.age * 1000 + e.grab.presses : -1); if (e.team === 0) H.s(e.chain.join()).n(e.airRefill).n(e.sync).n(e.ikReq).n(e.fd).n(e.negF).n(e.daReq); else H.n(e.rage).n(e.cmax).n(e.wallT).n(e.wallX).n(e.wallY);
+      H.n(e.team === 0 ? e.held : e.rec).n(e.team === 0 ? e.mash : e.grab ? e.grab.t * 1000000 + e.grab.age * 1000 + e.grab.presses : -1); if (e.team === 0) H.s(e.chain.join()).n(e.airRefill).n(e.sync).n(e.ikReq).n(e.fd).n(e.negF).n(e.daReq).n(e.throwReq); else H.n(e.rage).n(e.cmax).n(e.wallT).n(e.wallX).n(e.wallY);
       H.s(f.state); for (const k of FF) H.n(f[k]); for (const k of FB) H.n(f[k]);
       if (f.atk) H.s(f.atk.def.name).n(f.atk.f).n(f.atk.contact).n(f.atk.hitConfirm).n(f.atk.self).n((f.atk.bh || []).length);
       if (f.thr) H.n(f.thr.f).n(f.thr.hold).n(f.thr.tgt ? f.thr.tgt.B.id : -1);

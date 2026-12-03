@@ -80,7 +80,7 @@ BELT.hud = (function () {
       const bw = W * .36, x = i === 0 ? 6 * u : W - 6 * u - bw, y = 5 * u, k = Math.max(0, p.f.hp) / 100;
       g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x - u, y - u, bw + 2 * u, 5 * u);
       g.fillStyle = p.down ? '#844' : k < .3 ? '#f44' : i === 0 ? '#ffd400' : '#5ad8ff'; g.fillRect(i === 0 ? x : x + bw * (1 - k), y, bw * k, 3 * u);
-      font(7, true); text((i === 0 ? '1P' : w.cpu ? 'CPU' : '2P') + (p.hold ? '　' + BELT.ITEMS[p.hold.kind].name + (BELT.ITEMS[p.hold.kind].dur > 1 ? '×' + p.hold.dur : '') + (p.hold.ammo ? ' 弾' + p.hold.ammo : '') : ''), i === 0 ? x : x + bw, y + 5 * u, '#ddd', i === 0 ? 'left' : 'right');
+      font(7, true); text((i === 0 ? '1P' : w.cpu ? 'CPU' : '2P') + (p.hold ? '　' + BELT.ITEMS[p.hold.kind].name + (BELT.ITEMS[p.hold.kind].dur > 1 && !BELT.ITEMS[p.hold.kind].unbreak ? '×' + p.hold.dur : '') + (p.hold.ammo ? ' 弾' + p.hold.ammo : '') : ''), i === 0 ? x : x + bw, y + 5 * u, '#ddd', i === 0 ? 'left' : 'right');
       { const tn = Math.max(0, Math.min(100, p.f.tension)), tw = bw * .62, tx = i === 0 ? x : x + bw - tw, ty = y + 14 * u; // テンションゲージ
         g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(tx - u, ty - u, tw + 2 * u, 4 * u);
         g.fillStyle = tn >= 100 ? ((w.frame >> 3) & 1 ? '#ffd400' : '#ff6a3a') : tn >= 50 ? '#ff6ad5' : '#7a6a9a'; g.fillRect(i === 0 ? tx : tx + tw * (1 - tn / 100), ty, tw * tn / 100, 2 * u);
