@@ -37,8 +37,8 @@ DIA.METHODS.top = (function () {
     const k = (minD - d) / 2, ux = d > 1e-6 ? dx / d : 1, uz = d > 1e-6 ? dz / d : 0; return [ux * k, uz * k];
   }
   // カメラ：斜め見下ろしで追う（見た目だけ）
-  function camera(cam, w, view) {
-    const t = T(), p = w.pl[0], pt = t.camPitch * Math.PI / 180, d = t.camDist;
+  function camera(cam, w, view, pi) {
+    const t = T(), p = w.pl[pi || 0], pt = t.camPitch * Math.PI / 180, d = t.camDist;
     const tx = p.px + Math.cos(p.ang) * t.camAhead, tz = p.pz + Math.sin(p.ang) * t.camAhead;
     if (view.cx == null) { view.cx = tx; view.cz = tz; } else { view.cx += (tx - view.cx) * t.camFollow; view.cz += (tz - view.cz) * t.camFollow; }
     cam.position.set(view.cx, .9 + Math.sin(pt) * d, view.cz + Math.cos(pt) * d);

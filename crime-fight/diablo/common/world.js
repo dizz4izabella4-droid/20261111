@@ -10,7 +10,7 @@ DIA.world = (function () {
   }
   function create(o) {
     const w = {
-      frame: 0, seed: o.seed >>> 0, rng: (o.seed >>> 0) || 1, hitstop: 0, np: 1, M: o.method, depth: 1, nextId: 1,
+      frame: 0, seed: o.seed >>> 0, rng: (o.seed >>> 0) || 1, hitstop: 0, np: o.players.length, M: o.method, depth: 1, nextId: 1,
       pl: [], en: [], items: [], props: [], dg: null,
       st: { over: false, clear: false, endT: 0, boss: null, bossKO: false, descendT: 0, room: -1, msgRoom: -1 },
       score: { kills: 0, maxCombo: 0, pts: 0, frames: 0, floors: 0, best: null },
@@ -18,7 +18,7 @@ DIA.world = (function () {
     };
     o.players.forEach((f, i) => {
       resetFighter(f);
-      const p = { id: w.nextId++, team: 0, pi: i, f, px: 0, pz: 0, ang: -Math.PI / 2, scale: 1, alive: true, down: false, lock: -1, equip: null, I: DIA.newInState(), gone: false, sideT: 0 };
+      const p = { id: w.nextId++, team: 0, pi: i, f, px: 0, pz: 0, ang: -Math.PI / 2, scale: 1, alive: true, down: false, lock: -1, equip: null, I: DIA.newInState(), gone: false, sideT: 0, rv: 0, room: -1 };
       f.B = p; w.pl.push(p);
     });
     o.pool.forEach((slot, i) => {
@@ -34,7 +34,7 @@ DIA.world = (function () {
     w.items = dg.items.map(it => Object.assign({ id: w.nextId++ }, it));
     w.props = dg.props.map(p => Object.assign({ id: w.nextId++, hp: 2, broken: false }, p));
     for (const e of w.en) { e.alive = false; e.gone = true; e.f.atk = null; e.px = e.pz = -99; }
-    for (const p of w.pl) { p.px = dg.start.px; p.pz = dg.start.pz; p.ang = -Math.PI / 2; p.lock = -1; const f = p.f; f.state = 'idle'; f.atk = null; f.vx = 0; f.vy = 0; f.y = 0; f.x = 0; f.stun = 0; f.endCombo(); }
+    for (const p of w.pl) { if (p.down) { resetFighter(p.f); p.f.hp = T().reviveHp; p.down = false; } p.rv = 0; p.room = -1; p.px = dg.start.px + (w.np > 1 ? (p.pi ? .6 : -.6) : 0); p.pz = dg.start.pz; p.ang = -Math.PI / 2; p.lock = -1; const f = p.f; f.state = 'idle'; f.atk = null; f.vx = 0; f.vy = 0; f.y = 0; f.x = 0; f.stun = 0; f.endCombo(); }
     w.st.boss = null; w.st.bossKO = false; w.st.room = -1; w.st.descendT = 0;
   }
   // メリケンサックを1つ作る（段 tier・攻撃＋% は種つき乱数）
@@ -52,7 +52,7 @@ DIA.world = (function () {
     H.n(w.frame).n(w.rng).n(w.hitstop).n(w.depth).n(w.st.over).n(w.st.clear).n(w.st.room).n(w.st.descendT);
     for (const r of w.dg.rooms) H.n(r.active).n(r.cleared);
     for (const e of w.pl.concat(w.en)) {
-      const f = e.f; H.n(e.alive).n(e.px).n(e.pz).n(e.ang).n(e.koT || 0).n(e.lock == null ? -2 : e.lock).n(e.equip ? e.equip.atk : -1);
+      const f = e.f; H.n(e.down ? 1 : 0).n(e.rv || 0).n(e.alive).n(e.px).n(e.pz).n(e.ang).n(e.koT || 0).n(e.lock == null ? -2 : e.lock).n(e.equip ? e.equip.atk : -1);
       if (!e.alive) continue;
       H.s(f.state); for (const k of FF) H.n(f[k]); for (const k of FB) H.n(f[k]);
       if (f.atk) H.s(f.atk.def.name).n(f.atk.f).n(f.atk.contact).n((f.atk.bh || []).length);

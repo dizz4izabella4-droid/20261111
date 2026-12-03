@@ -86,15 +86,15 @@ DIA.sim = (function () {
 
   /* ---------- 部屋：入ったら敵が出る。全滅で片付いた。ボスを倒すと階段が開く ---------- */
   function roomStep(w) {
-    const p = w.pl[0]; if (!p.alive) return;
-    const ri = DIA.dungeon.roomOf(w, p.px, p.pz); w.st.room = ri;
-    if (ri >= 0) { const r = w.dg.rooms[ri];
+    for (const p of w.pl) { if (!p.alive) continue;
+    const ri = DIA.dungeon.roomOf(w, p.px, p.pz); p.room = ri; if (p.pi === 0) w.st.room = ri;
+    if (ri >= 0 && !p.down) { const r = w.dg.rooms[ri];
       if (!r.active && !r.cleared) { r.active = true; r.queue = [];
         const D = DIA.ROOMS[r.kind], sp = w.dg.spawns.filter(s => s.room === ri), extra = Math.floor((w.depth - 1) / 2);
-        D.enemies.forEach(([kind, n], k) => { const m = kind === 'boss' ? 1 : n + (k === 0 ? extra : 0); for (let i = 0; i < m; i++) r.queue.push(kind); });
+        D.enemies.forEach(([kind, n], k) => { const m = kind === 'boss' ? 1 : Math.round((n + (k === 0 ? extra : 0)) * (w.np > 1 ? T().coopCount : 1)); for (let i = 0; i < m; i++) r.queue.push(kind); });
         r.spawnPts = sp; r.spawnI = 0;
         if (r.queue.length) ev({ t: r.boss ? 'boss' : 'room' }); else r.cleared = true;
-      } }
+      } } }
     for (const r of w.dg.rooms) {
       if (!r.active || r.cleared) continue;
       if (r.queue.length && (w.frame % 10 === 0)) { const k = r.queue[0], pt = r.spawnPts[r.spawnI % Math.max(1, r.spawnPts.length)] || { px: (r.cx + .5) * T().tile, pz: (r.cy + .5) * T().tile };
@@ -106,9 +106,9 @@ DIA.sim = (function () {
     const D = DIA.ENEMIES[kind], e = w.en.find(x => !x.alive && x.gone && (kind === 'boss' ? x.bossSlot : !x.bossSlot));
     if (!e) return false;
     DIA.world.resetFighter(e.f);
-    const p = w.pl[0];
+    const p = w.pl.find(q => !q.down) || w.pl[0];
     Object.assign(e, { kind, alive: true, gone: false, px, pz, ang: Math.atan2(p.pz - pz, p.px - px), koT: 0, room, scale: D.scale || 1, dropped: false });
-    e.hpMax = Math.round(D.hp * (1 + T().floorHp * (w.depth - 1))); e.f.hp = e.hpMax; e.dmgMul = 1 + T().floorDmg * (w.depth - 1);
+    e.hpMax = Math.round(D.hp * (1 + T().floorHp * (w.depth - 1)) * (w.np > 1 ? T().coopHp : 1)); e.f.hp = e.hpMax; e.dmgMul = 1 + T().floorDmg * (w.depth - 1);
     e.f.ST = Object.assign({}, C().STYLES[D.style] || C().STYLES.red);
     e.ai = { st: 'idle', t: 0, cool: 20 + BELT.rndInt(w, 40), k: 0, c: 0, guard: false, seen: false };
     if (D.boss) w.st.boss = e;
@@ -137,6 +137,7 @@ DIA.sim = (function () {
       if (st) { const a = wrap(Math.atan2(st[1], st[0]) - angTo(p, tg)), dead = t.sideDeadDeg * Math.PI / 180;
         if (Math.abs(a) < Math.PI / 2 - dead) fwd = 1; else if (Math.abs(a) > Math.PI / 2 + dead) back = 1; else side = a > 0 ? 1 : -1; }
     } else if (st) { if (free || f.state === 'dash') turn(p, Math.atan2(st[1], st[0]), t.turnRate); fwd = 1; }
+    const running = !tg && st && (b & DIA.BIT.RUN);
     const h = DIA.inRead(p.I, b, fwd, back);
     // 全方位技：体力を払う。立っている・食らっている・ガードしているときに出せる
     if (h.all && f.hp > t.allRangeCost + t.allRangeMinHp && (free || ['hit', 'block', 'attack', 'land', 'walk', 'walkB', 'crouch', 'dash'].includes(f.state))) {
@@ -144,7 +145,7 @@ DIA.sim = (function () {
       ev({ t: 'allRange', x: p.px, z: p.pz }); h.P = h.HP = h.LK = h.K = 0;
     }
     const thrown = f.thr && f.thr.tgt ? entOf(f.thr.tgt) : null, opp = thrown || tg;
-    const mul = !tg && f.state === 'walk' ? t.freeWalk / (1.55 * f.ST.spd) : !tg && f.state === 'dash' ? t.freeRun / 3.3 : 1;
+    const mul = !tg && f.state === 'walk' ? (running ? t.freeRun : t.freeWalk) / (1.55 * f.ST.spd) : !tg && f.state === 'dash' ? t.freeRun / 3.3 : 1;
     local(p, opp, () => f.update(h, opp ? opp.f : null, true), mul);
     // ロック中の横歩き（サイドステップ）：芯は立ち止まっているので、横へだけ動かす
     if (side && tg && f.free() && f.grounded && f.state !== 'crouch') {
@@ -158,10 +159,10 @@ DIA.sim = (function () {
     const t = T();
     for (let i = w.items.length - 1; i >= 0; i--) {
       const it = w.items[i]; if (Math.hypot(it.px - p.px, it.pz - p.pz) > t.pickR) continue;
-      if (it.kind === 'heal') { const H = DIA.HEALS[it.heal]; if (p.f.hp >= t.hpMax) continue; p.f.hp = Math.min(t.hpMax, p.f.hp + H.heal); w.items.splice(i, 1); ev({ t: 'pick', heal: H.heal, name: H.name }); }
+      if (it.kind === 'heal') { const H = DIA.HEALS[it.heal]; if (p.f.hp >= t.hpMax) continue; p.f.hp = Math.min(t.hpMax, p.f.hp + H.heal); w.items.splice(i, 1); ev({ t: 'pick', pi: p.pi, heal: H.heal, name: H.name }); }
       else if (it.kind === 'knuckles') {
-        if (p.equip && p.equip.atk >= it.atk) { if (!it.seen) { it.seen = 1; ev({ t: 'weaker', it }); } continue; } // 今のほうが強い：拾わない
-        const old = p.equip; p.equip = { tier: it.tier, atk: it.atk }; w.items.splice(i, 1); ev({ t: 'equip', it });
+        if (p.equip && p.equip.atk >= it.atk) { if (!it.seen) { it.seen = 1; ev({ t: 'weaker', pi: p.pi, it }); } continue; } // 今のほうが強い：拾わない
+        const old = p.equip; p.equip = { tier: it.tier, atk: it.atk }; w.items.splice(i, 1); ev({ t: 'equip', pi: p.pi, it });
         if (old) w.items.push({ id: w.nextId++, kind: 'knuckles', tier: old.tier, atk: old.atk, px: p.px - Math.cos(p.ang) * .9, pz: p.pz - Math.sin(p.ang) * .9, seen: 1 }); // 前のは足元に置く
       }
     }
@@ -171,7 +172,7 @@ DIA.sim = (function () {
   function enemyStep(w, e) {
     const f = e.f;
     if (f.state === 'ko') { local(e, null, () => f.update(DIA.ai.blank(), null, false)); return; }
-    const r = DIA.ai.think(w, e, MV), tg = r.tgt;
+    const r = DIA.ai.think(w, e, MV), tg = f.thr && f.thr.tgt ? entOf(f.thr.tgt) : r.tgt;
     if (r.turn != null && f.free() && f.grounded) turn(e, r.turn, .3);
     if (r.move && tg && ((f.free() && f.grounded) || (f.state === 'attack' && f.atk && f.atk.contact))) { e.ang = angTo(e, tg); local(e, null, () => { f.startAtk(r.move); }); }
     local(e, tg, () => f.update(r.inp, tg ? tg.f : null, true));
@@ -253,11 +254,14 @@ DIA.sim = (function () {
     for (const e of w.en) {
       if (!e.alive || e.f.state !== 'ko') continue;
       if (e.f.grounded) e.koT++;
-      if (e.koT === 1) { w.score.kills++; w.score.pts += DIA.ENEMIES[e.kind].score; drop(w, e.kind, e.px, e.pz); if (w.pl[0].lock === e.id) w.pl[0].lock = -1; }
+      if (e.koT === 1) { w.score.kills++; w.score.pts += DIA.ENEMIES[e.kind].score; drop(w, e.kind, e.px, e.pz); for (const q of w.pl) if (q.lock === e.id) q.lock = -1; }
       if (e.koT >= t.koRemoveF) { e.alive = false; e.gone = true; e.f.atk = null; ev({ t: 'gone', id: e.id }); }
     }
-    const p = w.pl[0];
-    if (p.alive && !p.down && p.f.state === 'ko') { p.down = true; ev({ t: 'down', id: p.id }); }
+    for (const p of w.pl) if (p.alive && !p.down && p.f.state === 'ko') { p.down = true; p.rv = 0; ev({ t: 'down', pi: p.pi, id: p.id }); }
+    // 倒れた相方のそばにいると起こせる
+    for (const p of w.pl) { if (!p.down || w.st.over) continue;
+      if (w.pl.some(q => q !== p && !q.down && dist(p, q) < t.reviveR)) { if (++p.rv >= t.reviveF) { DIA.world.resetFighter(p.f); p.f.hp = t.reviveHp; p.f.inv = 60; p.down = false; p.rv = 0; ev({ t: 'revive', pi: p.pi }); } }
+      else if (p.rv > 0) p.rv--; }
     if (!w.st.over && w.pl.every(q => !q.alive || q.down)) { w.st.over = true; ev({ t: 'over' }); }
     if (w.st.boss && w.st.boss.f.state === 'ko' && !w.st.bossKO) {
       w.st.bossKO = true; w.hitstop = Math.max(w.hitstop, 30); ev({ t: 'bossKO' });
@@ -267,9 +271,9 @@ DIA.sim = (function () {
     }
   }
   function stairsStep(w) {
-    const s = w.dg.stairs, p = w.pl[0]; if (!s || !s.open || !p.alive || p.down) return;
+    const s = w.dg.stairs; if (!s || !s.open || w.st.over) return;
     if (w.st.descendT > 0) { if (--w.st.descendT === 0) { w.score.floors++; DIA.world.newFloor(w, w.depth + 1); ev({ t: 'floor', depth: w.depth }); } return; }
-    if (Math.hypot(s.px - p.px, s.pz - p.pz) < .8 && p.f.free()) { w.st.descendT = 40; ev({ t: 'descend' }); }
+    if (w.pl.some(p => p.alive && !p.down && Math.hypot(s.px - p.px, s.pz - p.pz) < .8 && p.f.free())) { w.st.descendT = 40; ev({ t: 'descend' }); }
   }
 
   return { step, enter, leave, local, angTo, dist, wrap, spawn }; // spawn はテスト用にも出す

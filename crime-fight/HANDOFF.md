@@ -149,7 +149,7 @@
 - **つなぎ目（ここを変えるとベルトが壊れる）**：`window.CF_CORE` の中身、`HIT_OUT` の関数名、`FX` の関数名（`throwHit`・`tech`・`fire`・`hasProj`・`rc` ほか）、`Fighter.zView`、`PIX.rot`、`ROOM`、`screens.js` の `CF_BELT.active` の分かれ道。
 - 対戦が変わっていないことの確認：T・G・S の入力列を全フレーム書き出して比べる（直す前と後、ベルトで遊んでから戻った後、どれも同じ）。
 
-## ダンジョン（2026-12-03・`diablo/`、斜め見下ろし・1人）
+## ダンジョン（2026-12-03・`diablo/`、斜め見下ろし・1人／2人協力は上下分割。DESIGN 7章）
 
 - 設計と実装の記録：`diablo/DESIGN.md`（6章が実際の形）。タイトルの「ダンジョン」か `?mode=diablo`（`&seed=数字`）で始まる。確認は `node crime-fight/diablo/tests/check.js`。
 - ベルトとダンジョンは別々に直せる。`belt/` と `diablo/` はおたがいのフォルダを書き換えず、数値・敵・技・描画はそれぞれの `data/`・`view/` だけで変えられる。

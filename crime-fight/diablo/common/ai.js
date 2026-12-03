@@ -8,10 +8,11 @@ DIA.ai = (function () {
   const attackers = w => w.en.filter(e => e.alive && e.ai && e.ai.st === 'attack' && !['ko', 'down', 'hit', 'getup'].includes(e.f.state)).length; // 倒れた・食らっている敵は数えない
   function think(w, e, MV) {
     const out = { inp: blank(), move: null, turn: null, strafe: 0, away: 0, tgt: null }, inp = out.inp;
-    const D = DIA.ENEMIES[e.kind], f = e.f, ai = e.ai, p = w.pl[0]; ai.t++;
+    const D = DIA.ENEMIES[e.kind], f = e.f, ai = e.ai; ai.t++;
+    let p = null, near = 1e9; for (const q of w.pl) { if (!q.alive || q.down) continue; const v = Math.hypot(q.px - e.px, q.pz - e.pz); if (v < near) { near = v; p = q; } } // 近いほうのプレイヤーを狙う
     if (!p || !p.alive || p.down) { ai.st = 'idle'; return out; }
     const dx = p.px - e.px, dz = p.pz - e.pz, d = Math.hypot(dx, dz) - T().bodyR * ((e.scale || 1) - 1), toP = Math.atan2(dz, dx);
-    if (!ai.seen) { if (d < T().aggroR || w.st.room === e.room) ai.seen = true; else return out; }
+    if (!ai.seen) { if (d < T().aggroR || w.pl.some(q => q.room === e.room)) ai.seen = true; else return out; }
     out.tgt = p; out.turn = toP;
     const busy = !f.free() || !f.grounded, tf = p.f;
     if (ai.cool > 0) ai.cool--;
@@ -22,7 +23,7 @@ DIA.ai = (function () {
     switch (ai.st) {
       case 'idle': ai.st = 'approach'; break;
       case 'approach': {
-        const tok = attackers(w) < T().attackTokens, want = tok ? D.range : 1.8;
+        const tok = attackers(w) < (w.np > 1 ? T().coopTokens : T().attackTokens), want = tok ? D.range : 1.8;
         if (d > want + .1) { inp.r = 1; if (d > 4 && D.boss && (ai.t & 31) === 0) inp.dashF = 1; }
         else if (!tok && d < want - .4) out.away = 1; // 順番待ちはガードせずに下がる（殴れば当たる）
         if (!tok && d < 2.6) out.strafe = e.slot % 2 ? 1 : -1; // 順番待ちは回り込む

@@ -2,7 +2,7 @@
    裏の canvas に1回描いてモニターの位置へ写す（ベルトの hud と同じ作り） */
 window.DIA = window.DIA || {};
 DIA.hud = (function () {
-  let cv = null, cx = null, off = null, ox = null, rect = null, w = null, msgs = [], dev = false, boxes = false, fps = 60, fpsN = 0, fpsT = 0, dpr = 1, seen = null, seenDepth = -1;
+  let cv = null, cx = null, off = null, ox = null, rect = null, w = null, msgs = [], dev = false, boxes = false, fps = 60, fpsN = 0, fpsT = 0, dpr = 1, seen = null, seenDepth = -1, split = null;
   const T = () => DIA.TUNING;
   function init() {
     if (!cv) { cv = document.createElement('canvas'); cv.id = 'diaHud'; cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4'; document.body.appendChild(cv); cx = cv.getContext('2d'); off = document.createElement('canvas'); ox = off.getContext('2d'); }
@@ -11,10 +11,10 @@ DIA.hud = (function () {
   }
   function start(world) { w = world; msgs = []; seen = null; seenDepth = -1; }
   function stop() { if (cv) cv.style.display = 'none'; w = null; }
-  function layout(r) { rect = r; dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr); off.width = Math.round(r.w * dpr); off.height = Math.round(r.h * dpr); }
+  function layout(r, sp) { rect = r; split = sp || null; dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr); off.width = Math.round(r.w * dpr); off.height = Math.round(r.h * dpr); }
   function toggleDev() { dev = !dev; try { localStorage.setItem('crimeFight.diabloDev', dev ? '1' : '0'); } catch (e) { } }
   function toggleBoxes() { boxes = !boxes; try { localStorage.setItem('crimeFight.diabloBox', boxes ? '1' : '0'); } catch (e) { } }
-  function say(text, o) { o = o || {}; msgs.push(Object.assign({ text, t: 0, life: o.life || 1.4, size: o.size || 1, col: o.col || '#fff', y: o.y == null ? .36 : o.y }, o)); if (msgs.length > 6) msgs.shift(); }
+  function say(text, o) { o = o || {}; msgs.push(Object.assign({ text, t: 0, life: o.life || 1.4, size: o.size || 1, col: o.col || '#fff', y: o.y == null ? .36 : o.y }, o)); if (msgs.length > 10) msgs.shift(); }
   const kName = it => DIA.KNUCKLES[it.tier].name + ' 攻撃+' + it.atk + '%';
   function onEvent(e) {
     switch (e.t) {
@@ -26,55 +26,86 @@ DIA.hud = (function () {
       case 'descend': say('下の階へ…', { col: '#5ad8ff', size: .9, life: .8 }); break;
       case 'floor': say('地下 ' + e.depth + ' 階', { size: 1.4, col: '#fff', life: 1.8 }); break;
       case 'over': say('GAME OVER', { size: 1.6, col: '#f44', life: 99 }); break;
-      case 'pick': say('+' + e.heal + ' ' + e.name, { col: '#7f7', y: .5, size: .7, life: .9 }); break;
-      case 'equip': say('装備：' + kName(e.it), { col: '#ffd400', y: .52, size: .65, life: 1.8 }); break;
-      case 'weaker': say(kName(e.it) + '（今のほうが強い）', { col: '#aaa', y: .56, size: .55, life: 1.4 }); break;
+      case 'pick': say('+' + e.heal + ' ' + e.name, { pi: e.pi, col: '#7f7', y: .5, size: .7, life: .9 }); break;
+      case 'equip': say('装備：' + kName(e.it), { pi: e.pi, col: '#ffd400', y: .52, size: .65, life: 1.8 }); break;
+      case 'weaker': say(kName(e.it) + '（今のほうが強い）', { pi: e.pi, col: '#aaa', y: .56, size: .55, life: 1.4 }); break;
+      case 'down': if (w.np > 1) { say('倒れた！ 相方がそばに来ると起きる', { pi: e.pi, col: '#f66', size: .6, life: 3, y: .6 }); say('相方が倒れた！ そばへ', { pi: 1 - e.pi, col: '#f66', size: .7, life: 2.5, y: .6 }); } break;
+      case 'revive': say('復活！', { pi: e.pi, col: '#9f9', life: 1.2 }); break;
       case 'banner': if (e.cls === 'rc' || /投げ|抜け|カウンター/.test(e.text)) say(e.text, { y: .2, life: .7, size: .7, col: e.cls === 'rc' ? '#ff6ad5' : '#fff' }); break;
       case 'allRange': say('全方位！', { col: '#5ad8ff', y: .25, life: .6, size: .8 }); break;
     }
   }
   /* ---------- 1枚の画面 ---------- */
+  let g = null, u = 1;
+  const font = (px, b) => g.font = (b ? 'bold ' : '') + Math.round(px * u) + 'px system-ui,sans-serif';
+  const text = (s, x, y, col, al) => { g.textAlign = al || 'left'; g.lineWidth = 3 * u; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(s, x, y); g.fillStyle = col || '#fff'; g.fillText(s, x, y); };
+  const bar = (x, y, bw, h, k, col) => { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x - u, y - u, bw + 2 * u, h + 2 * u); g.fillStyle = col; g.fillRect(x, y, bw * Math.max(0, Math.min(1, k)), h); };
+  const target = p => w.en.find(e => e.id === p.lock && e.alive) || (w.st.boss && w.st.boss.alive && w.st.boss.f.state !== 'ko' ? w.st.boss : null);
+  const hpCol = p => p.f.hp / T().hpMax < .3 ? '#f44' : p.f.rage ? '#ff6ad5' : '#ffd400';
+  function tickMsgs(dt) { for (let i = msgs.length - 1; i >= 0; i--) { msgs[i].t += dt; if (msgs[i].t > msgs[i].life) msgs.splice(i, 1); } }
+  function drawMsgs(pi, W, H) { for (const m of msgs) { if (m.pi != null && m.pi !== pi) continue; g.globalAlpha = Math.max(0, Math.min(1, (m.life - m.t) / .25, m.t / .08)); font(14 * m.size, true); const tw = g.measureText(m.text).width; if (tw > W * .96) font(14 * m.size * W * .96 / tw, true); text(m.text, W / 2, H * m.y, m.col, 'center'); g.globalAlpha = 1; } }
+  function drawEnemy(p, x, y, bw) { const tg = target(p); if (!tg) return; bar(x, y, bw, 2 * u, tg.f.hp / tg.hpMax, DIA.ENEMIES[tg.kind].boss ? '#f44' : '#e0e0e0'); font(6, true); text(DIA.ENEMIES[tg.kind].name, x, y + 3 * u, '#ccc'); }
+  function drawCombo(p, W, H) { const ce = w.en.find(e => e.id === (w.np > 1 ? p.lock : w.combo.ent)); if (ce && ce.alive && ce.f.combo > 1) { font(16, true); text(ce.f.combo + ' HIT', W - 6 * u, H * .3, '#ffd400', 'right'); } }
   function paint(dt) {
-    const W = off.width, H = off.height, g = ox, u = H / 216, p = w.pl[0];
+    const W = off.width, H = off.height, p = w.pl[0]; g = ox; u = H / 216;
     g.clearRect(0, 0, W, H); g.textBaseline = 'top'; g.lineJoin = 'round';
-    const font = (px, b) => g.font = (b ? 'bold ' : '') + Math.round(px * u) + 'px system-ui,sans-serif';
-    const text = (s, x, y, col, al) => { g.textAlign = al || 'left'; g.lineWidth = 3 * u; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(s, x, y); g.fillStyle = col || '#fff'; g.fillText(s, x, y); };
-    // 体力
-    const bw = W * .4, x = 6 * u, y = 5 * u, k = Math.max(0, p.f.hp) / T().hpMax;
-    g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x - u, y - u, bw + 2 * u, 5 * u);
-    g.fillStyle = k < .3 ? '#f44' : p.f.rage ? '#ff6ad5' : '#ffd400'; g.fillRect(x, y, bw * k, 3 * u);
+    const bw = W * .4, x = 6 * u, y = 5 * u;
+    bar(x, y, bw, 3 * u, p.f.hp / T().hpMax, hpCol(p));
     font(7, true); text('地下' + w.depth + '階　' + (p.equip ? kName(p.equip) : '素手'), x, y + 5 * u, '#ddd');
-    // ロック中の敵
-    const tg = w.en.find(e => e.id === p.lock && e.alive) || (w.st.boss && w.st.boss.alive && w.st.boss.f.state !== 'ko' ? w.st.boss : null);
-    if (tg) { const y2 = 25 * u, k2 = Math.max(0, tg.f.hp) / tg.hpMax; g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x - u, y2 - u, bw + 2 * u, 4 * u); g.fillStyle = DIA.ENEMIES[tg.kind].boss ? '#f44' : '#e0e0e0'; g.fillRect(x, y2, bw * k2, 2 * u); font(6, true); text(DIA.ENEMIES[tg.kind].name, x, y2 + 3 * u, '#ccc'); }
-    // コンボ
-    const ce = w.en.find(e => e.id === w.combo.ent), combo = ce && ce.alive && ce.f.combo > 1 ? ce.f.combo : 0;
-    if (combo) { font(16, true); text(combo + ' HIT', W - 8 * u, H * .3, '#ffd400', 'right'); }
+    drawEnemy(p, x, 25 * u, bw); drawCombo(p, W, H);
     font(7, true); text(String(w.score.pts).padStart(7, '0'), W / 2, 4 * u, '#fff', 'center');
-    minimap(g, W, H, u);
-    for (let i = msgs.length - 1; i >= 0; i--) { const m = msgs[i]; m.t += dt; if (m.t > m.life) { msgs.splice(i, 1); continue; } const a = Math.min(1, (m.life - m.t) / .25, m.t / .08); g.globalAlpha = a; font(14 * m.size, true); text(m.text, W / 2, H * m.y, m.col, 'center'); g.globalAlpha = 1; }
-    if (boxes) drawBoxes(g, W, H, u);
-    if (boxes || dev) frameMeter(g, W, H, u);
-    if (dev) { font(6); g.textAlign = 'left'; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, H - 34 * u, 140 * u, 20 * u);
-      g.fillStyle = '#9f9'; g.fillText(fps.toFixed(0) + 'fps  敵 ' + w.en.filter(e => e.alive).length + '  破片 ' + BELT.shards.count + '  音 ' + BELT.sound.voices, 3 * u, H - 33 * u);
-      g.fillText('F' + w.frame + '  部屋 ' + w.st.room + '  ' + p.f.state + '  hash ' + (w.hashes[w.hashes.length - 1] || '-'), 3 * u, H - 25 * u); }
+    mapMark(); const s = mapScale(54 * u); minimap(g, W - w.dg.W * s - 5 * u, 14 * u, s, 0);
+    tickMsgs(dt); drawMsgs(0, W, H);
+    if (boxes) drawBoxes(g, W, H, u, 0);
+    if (boxes || dev) frameMeter(g, W, H, u, p);
+    if (dev) devText(H);
   }
-  // 地図：近くを通ったマスだけ（右上）
-  function minimap(g, W, H, u) {
-    const D = w.dg, p = w.pl[0], t = T().tile;
+  function devText(H) { const p = w.pl[0]; font(6); g.textAlign = 'left'; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, H - 34 * u, 140 * u, 20 * u);
+    g.fillStyle = '#9f9'; g.fillText(fps.toFixed(0) + 'fps  敵 ' + w.en.filter(e => e.alive).length + '  破片 ' + BELT.shards.count + '  音 ' + BELT.sound.voices, 3 * u, H - 33 * u);
+    g.fillText('F' + w.frame + '  部屋 ' + w.st.room + '  ' + p.f.state + '  hash ' + (w.hashes[w.hashes.length - 1] || '-'), 3 * u, H - 25 * u); }
+  /* ---------- 2人：1P の持ち場（下半分）の座標で描き、2P は画面ごと180度回して同じ座標に描く ---------- */
+  function paintSplit(dt) {
+    const L = split, v = L.view, sd = L.side;
+    cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height); g = cx; mapMark(); tickMsgs(dt);
+    w.pl.forEach((p, i) => {
+      g.setTransform(i ? -dpr : dpr, 0, 0, i ? -dpr : dpr, i ? L.W * dpr : 0, i ? L.H * dpr : 0); g.textBaseline = 'top'; g.lineJoin = 'round';
+      // 遊ぶ画面の上
+      g.save(); g.translate(v.x, v.y); g.beginPath(); g.rect(0, 0, v.w, v.h); g.clip(); u = v.h / 216;
+      DIA.view.aim(i); if (boxes) drawBoxes(g, v.w, v.h, u, i); if (boxes || dev) frameMeter(g, v.w, v.h, u, p);
+      drawEnemy(p, 6 * u, 6 * u, v.w * .42); drawCombo(p, v.w, v.h); drawMsgs(i, v.w, v.h); if (dev && !i) devText(v.h);
+      g.restore();
+      g.strokeStyle = i ? '#5ad8ff' : '#ffd400'; g.lineWidth = 1.5; g.strokeRect(v.x + .5, v.y + .5, v.w - 1, v.h - 1);
+      // 横の欄：体力・装備・階・得点・地図・相方
+      g.save(); g.translate(sd.x, sd.y); u = 1; const sw = sd.w - 8; let y = 6;
+      font(11, true); text((i ? '2P' : '1P') + '  ' + Math.max(0, Math.ceil(p.f.hp)), 4, y, i ? '#5ad8ff' : '#ffd400'); y += 15;
+      bar(4, y, sw, 8, p.f.hp / T().hpMax, hpCol(p)); y += 15;
+      font(10, true); text(p.equip ? DIA.KNUCKLES[p.equip.tier].name.slice(0, 7) : '素手', 4, y, '#ddd'); y += 13; if (p.equip) text('攻撃+' + p.equip.atk + '%', 4, y, '#ffd400'); y += 15;
+      text('地下' + w.depth + '階', 4, y, '#ccc'); y += 13; text(String(w.score.pts).padStart(7, '0'), 4, y, '#fff'); y += 17;
+      const s = mapScale(Math.min(sw, sd.h - y - 36)); minimap(g, 4, y, s, i); y += w.dg.H * s + 6;
+      const q = w.pl[1 - i]; font(9, true); text(q.down ? '相方ダウン ' + Math.round(q.rv / T().reviveF * 100) + '%' : '相方', 4, y, q.down ? '#f66' : '#999'); bar(4, y + 12, sw, 4, q.f.hp / T().hpMax, i ? '#ffd400' : '#5ad8ff');
+      g.restore();
+    });
+    DIA.view.aim(0); g.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  // 地図：近くを通ったマスだけ（2人で通った所を共有）
+  function mapMark() {
+    const D = w.dg, t = T().tile;
     if (!seen || seenDepth !== w.depth) { seen = new Uint8Array(D.W * D.H); seenDepth = w.depth; }
-    const pi = Math.floor(p.px / t), pj = Math.floor(p.pz / t), ri = D.roomAt[pj * D.W + pi];
-    for (let j = pj - 3; j <= pj + 3; j++) for (let i = pi - 3; i <= pi + 3; i++) if (i >= 0 && j >= 0 && i < D.W && j < D.H) seen[j * D.W + i] = 1;
-    if (ri >= 0) { const r = D.rooms[ri]; for (let j = r.y0 - 1; j <= r.y0 + r.h; j++) for (let i = r.x0 - 1; i <= r.x0 + r.w; i++) if (i >= 0 && j >= 0 && i < D.W && j < D.H) seen[j * D.W + i] = 1; }
-    const s = Math.max(1, Math.floor(54 * u / Math.max(D.W, D.H))), x0 = W - D.W * s - 5 * u, y0 = 14 * u;
+    for (const p of w.pl) { const pi = Math.floor(p.px / t), pj = Math.floor(p.pz / t), ri = D.roomAt[pj * D.W + pi];
+      for (let j = pj - 3; j <= pj + 3; j++) for (let i = pi - 3; i <= pi + 3; i++) if (i >= 0 && j >= 0 && i < D.W && j < D.H) seen[j * D.W + i] = 1;
+      if (ri >= 0) { const r = D.rooms[ri]; for (let j = r.y0 - 1; j <= r.y0 + r.h; j++) for (let i = r.x0 - 1; i <= r.x0 + r.w; i++) if (i >= 0 && j >= 0 && i < D.W && j < D.H) seen[j * D.W + i] = 1; } }
+  }
+  const mapScale = size => Math.max(1, Math.floor(size / Math.max(w.dg.W, w.dg.H) * 2) / 2);
+  function minimap(g, x0, y0, s, me) {
+    const D = w.dg, t = T().tile;
     g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(x0 - 2, y0 - 2, D.W * s + 4, D.H * s + 4);
     for (let j = 0; j < D.H; j++) for (let i = 0; i < D.W; i++) { const k = j * D.W + i; if (!seen[k] || D.tiles[k]) continue; const r = D.roomAt[k]; g.fillStyle = r >= 0 && D.rooms[r].boss ? 'rgba(220,80,80,.75)' : 'rgba(200,200,190,.6)'; g.fillRect(x0 + i * s, y0 + j * s, s, s); }
     if (D.stairs && D.stairs.open) { g.fillStyle = '#5ad8ff'; g.fillRect(x0 + D.stairs.px / t * s - s, y0 + D.stairs.pz / t * s - s, s * 2, s * 2); }
     for (const e of w.en) if (e.alive && e.f.state !== 'ko' && seen[Math.floor(e.pz / t) * D.W + Math.floor(e.px / t)]) { g.fillStyle = '#f55'; g.fillRect(x0 + e.px / t * s - 1, y0 + e.pz / t * s - 1, 2, 2); }
-    g.fillStyle = '#ffd400'; g.fillRect(x0 + p.px / t * s - 1.5, y0 + p.pz / t * s - 1.5, 3, 3);
+    for (const p of w.pl) { const r = p.pi === me ? 2.5 : 1.5; g.fillStyle = p.pi ? '#5ad8ff' : '#ffd400'; g.fillRect(x0 + p.px / t * s - r, y0 + p.pz / t * s - r, r * 2, r * 2); }
   }
   // 判定：やられ判定の円と、出ている攻撃の届く範囲（床の上）
-  function drawBoxes(g, W, H, u) {
+  function drawBoxes(g, W, H, u, pi) {
     const P = (x, z) => { const q = DIA.view.project(x, .05, z); return [q[0] * W, q[1] * H]; };
     const poly = (pts, col, fill) => { g.beginPath(); pts.forEach((p, i) => { const q = P(p[0], p[1]); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.closePath(); g.strokeStyle = col; g.lineWidth = Math.max(1, u * .6); g.stroke(); if (fill) { g.fillStyle = fill; g.fill(); } };
     const circ = (x, z, r) => Array.from({ length: 16 }, (_, i) => [x + Math.cos(i / 16 * 6.283) * r, z + Math.sin(i / 16 * 6.283) * r]);
@@ -85,8 +116,8 @@ DIA.hud = (function () {
         if (h.arc) { const n = 12, half = Math.min(Math.PI, h.arc / 2 * Math.PI / 180), pts = h.arc >= 360 ? [] : [[e.px, e.pz]]; for (let i = 0; i <= n; i++) { const t = -half + 2 * half * i / n; pts.push([e.px + Math.cos(e.ang + t) * reach, e.pz + Math.sin(e.ang + t) * reach]); } poly(pts, '#f33', 'rgba(255,40,40,.25)'); }
         else { const wd = T().defaultWidth * sc; poly([L(-.1, -wd), L(reach, -wd), L(reach, wd), L(-.1, wd)], '#f33', 'rgba(255,40,40,.25)'); } } }
   }
-  function frameMeter(g, W, H, u) {
-    const p = w.pl[0], a = p && p.f.atk; if (!a) return; const d = a.def, n = Math.min(60, d.total || 0); if (!n) return;
+  function frameMeter(g, W, H, u, p) {
+    const a = p && p.f.atk; if (!a) return; const d = a.def, n = Math.min(60, d.total || 0); if (!n) return;
     const cw = Math.min(4 * u, (W * .7) / n), x0 = (W - cw * n) / 2, y = H - 8 * u;
     for (let i = 0; i < n; i++) { const fr = i + 1; let col = '#2f6dd8'; for (const h of d.hits) { if (fr <= h.st) { col = '#2fbf5a'; break; } if (fr <= h.st + h.act) { col = '#e83434'; break; } }
       g.fillStyle = col; g.fillRect(x0 + i * cw, y, cw - Math.max(1, u * .3), 4 * u); if (fr === a.f) { g.fillStyle = '#fff'; g.fillRect(x0 + i * cw, y - 2 * u, cw, 1.5 * u); } }
@@ -94,6 +125,7 @@ DIA.hud = (function () {
   }
   function draw(dt) {
     if (!w || !cv || !rect) return; fpsN++; fpsT += dt; if (fpsT >= .5) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; }
+    if (split) { paintSplit(dt); return; }
     paint(dt); cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height);
     cx.drawImage(off, rect.x * dpr, rect.y * dpr, rect.w * dpr, rect.h * dpr);
   }
