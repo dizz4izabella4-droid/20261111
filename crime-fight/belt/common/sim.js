@@ -8,6 +8,7 @@ BELT.sim = (function () {
   const ev = (o) => { if (W && !W.quiet) { o.f = W.frame; W.ev.push(o); if (W.ev.length > 600) W.ev.splice(0, 200); } };
   const zOf = e => W.M.z(e);
   const entOf = f => f && f.B;
+  const isBlade = e => !!(e && e.hold && BELT.ITEMS[e.hold.kind].kind === 'blade');
   const isHeavy = e => !!(e && e.hold && BELT.ITEMS[e.hold.kind].kind === 'heavy');
 
   /* ---------- 格闘の芯へ差し込む出口（状態の変更は landHit の中。ここは記録と見た目のイベント） ---------- */
@@ -70,7 +71,8 @@ BELT.sim = (function () {
       { const B = BELT.BIT, on = bb & ~p.I.pb; if (((on & B.SP) && (bb & B.RC)) || ((on & B.RC) && (bb & B.SP))) p.ikReq = 4; } // 必殺＋RC：一撃必殺
       let eb = bb; { const B = BELT.BIT, f = p.f, back = f.facing > 0 ? B.L : B.R; // フォルトレスディフェンス：後ろ＋P＋K を押している間は攻撃せずに構える
         p.fd = !!((bb & B.P) && (bb & B.K) && (bb & back) && f.tension > 0 && (f.free() || f.state === 'block'));
-        if (p.fd) { eb = bb & ~(B.P | B.K); if (f.state === 'block') f.tension = Math.max(0, f.tension - T().fd.drain); } }
+        if (p.fd) { eb = bb & ~(B.P | B.K); if (f.state === 'block') f.tension = Math.max(0, f.tension - T().fd.drain); }
+        else if (isBlade(p) && (bb & B.P) && (bb & B.K) && !(bb & B.S) && !(bb & back) && ((bb & ~p.I.pb) & (B.P | B.K))) { p.throwReq = 8; eb = bb & ~(B.P | B.K); } } // 剣：P＋K で投げる
       { const B = BELT.BIT, fw = p.f.facing > 0 ? B.R : B.L; if ((eb & ~p.I.pb & B.HS) && (eb & fw) && p.f.state === 'block') p.daReq = 12; } // デッドアングル（ヒットストップをまたいで覚える）
       BELT.inEdges(p.I, eb);
       if (p.ikReq > 0 && p.f.tension >= 100) { p.I.buf.RC = 0; p.I.buf.Q = 0; }
@@ -197,7 +199,7 @@ BELT.sim = (function () {
     if (f.state !== 'attack' || !a) { if (p.chain.length) p.chain = []; return; }
     const d = a.def, NM = C().NORMALS.G;
     if (!p.chain.includes(d.name)) p.chain.push(d.name);
-    if (!a.hitConfirm || !d.hits[0] || a.f < d.hits[0].st || !Object.values(NM).includes(d)) return;
+    if (!a.hitConfirm || !d.hits[0] || a.f < d.hits[0].st || !(Object.values(NM).includes(d) || d.swordOf)) return;
     if (a.onAir && h.u && !d.jc && (f.grounded || f.jumps > 0)) { // jc の付いた技は格闘の芯がそのまま処理する
       const g = f.grounded; f.jumps = g ? 1 : f.jumps - 1; f.jump(f.facing > 0 ? h.r : h.l, f.facing > 0 ? h.l : h.r, g ? 5.8 : 5.0); return;
     }
@@ -340,6 +342,8 @@ BELT.sim = (function () {
     if (!opp && f.free() && f.grounded) { const l = b & B.L, r = b & B.R; if (r && !l) f.facing = 1; else if (l && !r) f.facing = -1; } // 近くに敵がいなければ進む向きを向く
     const h = BELT.inRead(p.I, b, f.facing);
     if (p.daReq > 0) p.daReq--;
+    // 回復・点のアイテムは触れれば取る（剣を持っていても）
+    { const it = w.items.find(i => i.lane === p.lane && Math.abs(i.x - f.x) < T().pickR && ['heal', 'score'].includes(BELT.ITEMS[i.kind].kind)); if (it) pick(w, p, it); }
     if (f.state === 'block' && p.daReq > 0 && f.tension >= T().dead.cost) { p.daReq = 0; // デッドアングルアタック：ガード中に 前＋HS
       f.tension -= T().dead.cost; f.state = 'idle'; f.stun = 0; f.atk = null; f.startAtk(MV.dead); f.inv = 18; clearAtk(h); ev({ t: 'deadAngle', id: p.id, x: f.x, z: zOf(p) });
     }
@@ -353,6 +357,7 @@ BELT.sim = (function () {
       f.hp -= T().allRangeCost; f.atk = null; f.state = 'idle'; f.stun = 0; f.vx = 0; f.combo = 0; f.startAtk(MV.allRange); f.inv = MV.allRange.invuln; h.allUsed = 1;
       ev({ t: 'allRange', id: p.id, x: f.x, z: zOf(p) }); clearAtk(h);
     }
+    if (p.throwReq > 0) { p.throwReq--; if (isBlade(p) && (free || (f.state === 'attack' && f.atk && f.atk.contact))) { p.throwReq = 0; f.atk = null; f.state = 'idle'; f.startAtk(MV.t_throw); clearAtk(h); } }
     // トス：↓＋必殺。通常技が当たったあとならキャンセルして出せる
     const contact = f.state === 'attack' && f.atk && f.atk.contact && f.atk.def.hits[0] && f.atk.f >= f.atk.def.hits[0].st;
     if (h.Q && h.d && (free || contact)) { f.startAtk(MV.toss); h.Q = 0; }
@@ -369,7 +374,10 @@ BELT.sim = (function () {
     }
     // アイテム：上で攻撃＝拾う、持っている間の攻撃＝使う、↓＋攻撃＝投げる
     if (free && atkPressed(h)) {
-      if (p.hold) {
+      if (isBlade(p)) { // 剣：↓＋P で足元の武器と持ち替え（剣はその場に置く）。ほかの攻撃は素手・剣の通常技（格闘の芯に任せる）
+        const it = h.d && h.P && w.items.find(i => i.lane === p.lane && Math.abs(i.x - f.x) < T().pickR && !['heal', 'score'].includes(BELT.ITEMS[i.kind].kind));
+        if (it) { const sw = p.hold; sw.x = f.x; sw.lane = p.lane; p.hold = null; pick(w, p, it); w.items.push(sw); clearAtk(h); ev({ t: 'swap', id: p.id }); }
+      } else if (p.hold) {
         const D = BELT.ITEMS[p.hold.kind];
         if (h.d || D.kind === 'throw') f.startAtk(MV.t_throw);
         else if (D.kind === 'shoot') f.startAtk(MV.w_gun);
@@ -388,6 +396,7 @@ BELT.sim = (function () {
     f.update(h, opp ? opp.f : null, true);
     const ne = w.en.find(e => e.alive && e.entered && e.f.state !== 'ko' && Math.abs(e.f.x - f.x) < 4); // 近くの敵から離れる向きに歩き続けると
     if (ne && w.st.lock && f.grounded && f.state !== 'attack' && Math.abs(f.x - x0) > .004 && Math.sign(f.x - x0) === Math.sign(f.x - ne.f.x)) { if (++p.negF >= T().neg.negF) { p.negF = 0; if (f.tension > 0) { f.tension = 0; ev({ t: 'negative', id: p.id }); } } } else if (p.negF > 0) p.negF = Math.max(0, p.negF - 2); // ネガティブペナルティ
+    if (isBlade(p) && f.state === 'attack' && f.atk && MV.swordMap.has(f.atk.def)) f.atk.def = MV.swordMap.get(f.atk.def); // 剣を持っていると S・HS は剣の技
     if (isHeavy(p) && f.grounded && ['walk', 'walkB', 'dash'].includes(f.state)) f.x = x0 + (f.x - x0) * T().heavy.walk; // でかい物を持つと遅い
     BELT.inAfter(p.I, h);
   }
@@ -554,7 +563,7 @@ BELT.sim = (function () {
     const it = BELT.world.newItem(w, p.hold.kind, Math.max(screenL(w), Math.min(screenR(w), p.f.x)), p.lane); it.dur = p.hold.dur; w.items.push(it); p.hold = null; ev({ t: 'drop', id: p.id });
   }
   function useDur(w, a) {
-    const it = a.hold; if (!it) return; const D = BELT.ITEMS[it.kind]; if (D.kind === 'shoot') return;
+    const it = a.hold; if (!it) return; const D = BELT.ITEMS[it.kind]; if (D.kind === 'shoot' || D.unbreak) return;
     if (a.f.atk) { if (a.f.atk.durUsed) return; a.f.atk.durUsed = true; }
     it.dur--; if (it.dur <= 0) { breakItem(w, it, a.f.x + a.f.facing * .5, 1.0, zOf(a)); a.hold = null; }
   }
@@ -598,13 +607,14 @@ BELT.sim = (function () {
       // 床
       if (!gone && q.kind === 'item' && q.mode !== 'roll' && q.y <= 0) { endItem(w, q, BELT.ITEMS[q.item].breakOnHit); gone = true; }
       if (!gone && q.kind === 'item' && q.mode === 'roll' && Math.abs(q.vx) < .7) { endItem(w, q, false); gone = true; }
+      if (gone && q.kind === 'item' && BELT.ITEMS[q.item].unbreak && !q.ended) endItem(w, q, false); // 剣などは画面の外へ飛んでも、端に落ちて残る
       if (gone) w.proj.splice(w.proj.indexOf(q), 1);
     }
     for (const s of w.smoke) s.t--; w.smoke = w.smoke.filter(s => s.t > 0);
   }
   // 投げた物の終わり：割れる・煙・床に落ちて（耐久が残れば）また拾える
   function endItem(w, q, broke) {
-    const D = BELT.ITEMS[q.item], z = w.M.z(q);
+    q.ended = true; const D = BELT.ITEMS[q.item], z = w.M.z(q);
     if (broke || q.dur <= 0) {
       ev({ t: 'itemBreak', kind: q.item, how: D.onBreak || 'crumble', x: q.x, y: Math.max(.2, q.y), z, size: (D.weight || 1) * .7 });
       if (D.onBreak === 'smoke' && D.smoke) { w.smoke.push({ x: q.x, lane: q.lane, r: D.smoke.r, t: 90 }); for (const e of w.en) if (e.alive && Math.abs(e.lane - q.lane) <= 1 && Math.abs(e.f.x - q.x) < D.smoke.r) e.stopT = Math.max(e.stopT, D.smoke.stopF); ev({ t: 'smoke', x: q.x, z, r: D.smoke.r }); }
@@ -658,7 +668,7 @@ BELT.sim = (function () {
     }
     for (const p of w.pl) {
       if (!p.alive) continue;
-      if (!p.down && p.f.state === 'ko') { p.down = true; w.score.downs++; p.revive = 0; p.f.atk = null; if (p.hold) { p.hold = null; } ev({ t: 'down', id: p.id }); }
+      if (!p.down && p.f.state === 'ko') { p.down = true; w.score.downs++; p.revive = 0; p.f.atk = null; if (p.hold && !isBlade(p)) { p.hold = null; } ev({ t: 'down', id: p.id }); }
       if (p.down && p.f.grounded) {
         const mate = w.pl.find(q => q !== p && q.alive && !q.down);
         if (mate && mate.lane === p.lane && Math.abs(mate.f.x - p.f.x) < t.reviveR && mate.f.state === 'crouch') { p.revive++; if (p.revive >= t.reviveF) { p.down = false; p.revive = 0; const f = p.f; f.state = 'getup'; f.stun = 20; f.inv = 80; f.hp = t.reviveHp; f.endCombo(); ev({ t: 'revive', id: p.id }); } }
@@ -671,5 +681,5 @@ BELT.sim = (function () {
       if (w.st.act) w.st.act.wave = w.st.act.tr.waves.length; w.st.queue.length = 0; for (const e of w.en) if (e.alive && e !== w.st.boss && e.f.state !== 'ko') { e.f.hp = 0; e.f.state = 'ko'; e.f.vy = 3; e.f.vx = Math.sign(e.f.x - w.st.boss.f.x) * 3; e.f.y = .02; } }
   }
 
-  return { step, enter, leave, spawn, nearestEnemy, isHeavy, arena: w => [screenL(w), screenR(w)] };
+  return { step, enter, leave, spawn, nearestEnemy, isHeavy, isBlade, arena: w => [screenL(w), screenR(w)] };
 })();

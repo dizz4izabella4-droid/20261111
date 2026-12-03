@@ -223,6 +223,27 @@ GG2 = r"""() => {
     ok('ガード中に 前＋HS でデッドアングルアタック（テンション50）', got.includes('deadAngle') && s.p.f.tension <= 20, { t: +s.p.f.tension.toFixed(1) }); }
   { const s = setup(); s.w.st.lock = { x: s.w.st.cx, f: s.w.frame }; s.p.f.x = BELT.sim.arena(s.w)[1] - 1; s.p.f.tension = 40; const got = evs(s, 230, () => { s.e.f.x = s.p.f.x + 1.5; return B.L; }); ok('下がり続けると NEGATIVE PENALTY（テンション0）', got.includes('negative') && s.p.f.tension === 0); }
   CF_BELT.restart(1); return out; }"""
+SWORD = r"""() => {
+  const out = [], ok = (n, c, i) => out.push((c ? 'PASS ' : 'FAIL ') + n + (i === undefined ? '' : '  ' + JSON.stringify(i)));
+  const B = BELT.BIT;
+  function setup(dx) { CF_BELT.restart(1); const w = CF_BELT.world; w.quiet = false; w.st.trig = 99; w.items.length = 0; BELT.sim.spawn(w, 'thug', 1); const e = w.en.find(x => x.alive), p = w.pl[0];
+    e.entered = true; e.lane = p.lane; e.f.x = p.f.x + (dx || 1.3); e.f.facing = -1; e.ai.st = 'retreat'; e.ai.t = -9999; e.f.hp = e.hpMax = 999; p.f.facing = 1; return { w, p, e }; }
+  const calm = s => { s.e.ai.st = 'retreat'; s.e.ai.t = -9999; };
+  const run = (s, n, fn) => { const names = []; for (let i = 0; i < n; i++) { calm(s); BELT.sim.step(s.w, [fn ? fn(i) : 0]); const a = s.p.f.atk; if (a && !names.includes(a.def.name + (a.def.wpn ? '(剣)' : ''))) names.push(a.def.name + (a.def.wpn ? '(剣)' : '')); } return names; };
+  { const s = setup(); ok('始めから剣を持っている', s.p.hold && s.p.hold.kind === 'sword'); }
+  { const s = setup(1.3); const n = run(s, 25, i => i === 0 ? B.S : 0); const d1 = 999 - s.e.f.hp;
+    const t = setup(1.3); t.p.hold = null; run(t, 25, i => i === 0 ? B.S : 0); const d0 = 999 - t.e.f.hp; ok('剣の S は素手より遠くまで届く', d1 > 0 && d0 === 0 && n.some(x => x.includes('(剣)')), { sword: d1, bare: d0, n }); }
+  { const s = setup(.6); const n = run(s, 20, i => i === 0 ? B.P : 0); ok('P は素手のまま', n.length && !n.some(x => x.includes('(剣)')), n); }
+  { const s = setup(.7); run(s, 1, () => B.D | B.HS); let up = false; for (let i = 0; i < 40; i++) { calm(s); BELT.sim.step(s.w, [B.D]); if (s.e.f.y > .3) up = true; } ok('剣の 2HS で浮かせられる', up); }
+  { const s = setup(.7); const n = run(s, 40, i => i === 0 ? B.S : i === 10 ? B.HS : 0); ok('剣の技どうしもつながる（S→HS）', n.filter(x => x.includes('(剣)')).length >= 2, n); }
+  { const s = setup(3); s.e.stopT = 9999; run(s, 1, () => B.P | B.K); run(s, 60); ok('P＋K で剣を投げて素手になる（当たる）', !s.p.hold && s.e.f.hp < 999, { dmg: 999 - s.e.f.hp });
+    run(s, 120); const it = s.w.items.find(i => i.kind === 'sword'); ok('投げた剣は床に落ちて残る', !!it);
+    if (it) { s.p.f.x = it.x; s.p.lane = it.lane; s.p.f.state = 'idle'; s.p.f.atk = null; run(s, 3, i => i === 0 ? B.P : 0); } ok('落ちた剣は攻撃で拾える', s.p.hold && s.p.hold.kind === 'sword'); }
+  { const s = setup(3); s.w.items.push(BELT.world.newItem(s.w, 'pipe', s.p.f.x, s.p.lane)); run(s, 3, i => i === 0 ? (B.D | B.P) : 0);
+    ok('↓＋P で足元の武器と持ち替え（剣はその場に置く）', s.p.hold && s.p.hold.kind === 'pipe' && s.w.items.some(i => i.kind === 'sword')); }
+  { const s = setup(3); s.p.f.hp = 50; s.w.items.push(BELT.world.newItem(s.w, 'donut', s.p.f.x + .2, s.p.lane)); run(s, 5); ok('剣を持っていても回復は触れれば取れる', s.p.f.hp > 50 && s.p.hold.kind === 'sword', s.p.f.hp); }
+  { const s = setup(.9); for (let i = 0; i < 60; i++) { calm(s); BELT.sim.step(s.w, [i % 6 === 0 ? B.S : 0]); } ok('剣は何度当てても壊れない', s.p.hold && s.p.hold.kind === 'sword'); }
+  CF_BELT.restart(1); return out; }"""
 REPLAY = """() => { CF_BELT.restart(2); const w = CF_BELT.world; CF_BELT.bot(true);
   for (let i = 0; i < 3600 && !w.st.clear && !w.st.over; i++) BELT.sim.step(w, BELT.controls.sample(w));
   CF_BELT.bot(false); return [(CF_BELT.verify().ok ? 'PASS ' : 'FAIL ') + '同じ入力で再生して一致']; }"""
@@ -238,13 +259,14 @@ def serve(route):
 results, errors = [], []
 with sync_playwright() as p:
     browser = p.chromium.launch(args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'])
-    for players, scripts in (('p=1', [JS, JS3, EXTRA1, EXTRA3, HEAVY, GG, GG2, REPLAY, JS5, JS6]), ('p=2', [JS2, JS4, EXTRA2, REPLAY, MUSIC]), ('cpu=1', [CPU, REPLAY]), ('p=1', [STAGE2])):
+    for players, scripts in (('p=1', [JS, JS3, EXTRA1, EXTRA3, HEAVY, GG, GG2, SWORD, REPLAY, JS5, JS6]), ('p=2', [JS2, JS4, EXTRA2, REPLAY, MUSIC]), ('cpu=1', [CPU, REPLAY]), ('p=1', [STAGE2])):
         ctx = browser.new_context(viewport={'width': 390, 'height': 780})
         for pattern in ('**/three.min.js', '**/GLTFLoader.js', 'http://localhost:8765/**'): ctx.route(pattern, serve)
         page = ctx.new_page(); page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto(f'http://localhost:8765/crime-fight/index.html?mode=belt&seed=1&{players}')
         page.wait_for_function('window.CF_BELT && CF_BELT.world', timeout=120000); page.evaluate('() => CF_BELT.pause()')
         for js in scripts:
+            page.evaluate('(on) => { BELT.TUNING.startSword = on; }', js in (SWORD, REPLAY)) # 剣：前からの確かめは素手で
             for line in page.evaluate(js): print(line, flush=True); results.append(line)
         ctx.close()
     browser.close()

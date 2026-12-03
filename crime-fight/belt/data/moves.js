@@ -68,6 +68,13 @@ BELT.makeMoves = function (C) {
     b_quake: M('ボスの地ならし', 'upper', 46, 6, 42, { box: [-2.2, 2.2, 0, .3], dmg: 16, blow: 2.4, down: true, h: 'mid', allLanes: true, prop: 2 }, { windup: 'over', strike: 'smash' }),
     b_hurl: M('ボスが物を投げる', 'upper', 20, 1, 26, { reach: 0, dmg: 0 }, { hits: [], proj: { at: 20, item: 'drum' } }),
   };
+  // 剣を持っているときの S・HS（しゃがみ・空中も）：対戦の G と同じ考え方で、判定が体から離れて長く届く（体格比の箱 [前の端, 先の端, 下, 上]）
+  // 名前・段（lvl）・ジャンプキャンセルは元の技のまま（ガトリングとコンボの手伝いがそのまま効く）。sim.js が技の出だしで差し替える
+  const SWB = { S: [[.10, .95, .40, 1.35], 'cross'], dS: [[.25, 1.05, .05, .40], 'cpunch'], H: [[.25, 1.20, .35, 1.25], 'cross'], dH: [[.00, .80, .55, 1.80], 'upper'], jS: [[.05, .95, -.20, .55], 'jpunch'], jH: [[.00, 1.00, -.45, .50], 'jpunch'] };
+  o.swordMap = new Map();
+  for (const k in SWB) { const d0 = G[k]; if (!d0) continue; const [b, pose] = SWB[k];
+    const d = Object.assign({}, d0, { pose, wpn: true, swordOf: d0, hits: d0.hits.map((h, i) => i ? Object.assign({}, h) : Object.assign({}, h, { box: b, reach: b[1] * C.BODY + .06, dmg: Math.round(h.dmg * 1.15) + 1, prop: Math.max(2, h.prop || 0) })) });
+    o.swordMap.set(d0, d); }
   // 武器の2段目：当たったあと、もう一度攻撃で振り上げ（浮く）。sim.js の playerStep がつなぐ
   for (const k of Object.keys(o)) if (/^w_/.test(k) && k !== 'w_gun' && !/_2$/.test(k)) {
     const d = o[k], h = d.hits[0]; o[k + '_2'] = Object.assign({}, d, { name: d.name + '・振り上げ', pose: 'upper', hits: [Object.assign({}, h, { st: Math.max(4, h.st - 2), dmg: Math.round(h.dmg * 1.1), launch: true, blow: 0, down: false, push: .2 })] });
@@ -104,6 +111,7 @@ BELT.PROJ_HITS = {
   shard: { name: 'ガラス片', dmg: 12, h: 'mid', hs: 20, bs: 12, push: .3 },
   sign: { name: '看板', dmg: 14, h: 'mid', hs: 22, bs: 14, push: .6, down: true },
   gun: { name: '拳銃', dmg: 8, h: 'mid', hs: 18, bs: 10, push: .3 },
+  sword: { name: '剣', dmg: 14, h: 'mid', hs: 22, bs: 14, push: .5, down: true },
   golf: { name: 'ゴルフクラブ', dmg: 10, h: 'mid', hs: 20, bs: 12, push: .4 },
   umbrella: { name: '傘', dmg: 7, h: 'mid', hs: 18, bs: 10, push: .3 },
   chain: { name: '鎖', dmg: 10, h: 'mid', hs: 20, bs: 12, push: .4 },

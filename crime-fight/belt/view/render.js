@@ -107,6 +107,7 @@ BELT.view = (function () {
       if (e.team === 0 && e.down) f.R.root.visible = true;
       f.render();
       if (e.team === 0 && (f.state === 'dash' || f.state === 'airdash' || (f.state === 'attack' && f.atk && f.atk.super)) && (w.frame % 3 === 0)) BELT.shards.spark(f.x - f.facing * .35, f.y + 1, M.z(e), false, f.atk && f.atk.super ? 0xffd400 : 0x5ad8ff); // 残像
+      if (f.state === 'attack' && f.atk && f.atk.def.wpn) { const h = f.atk.def.hits[0]; if (f.atk.f >= h.st && f.atk.f < h.st + h.act) { const b = h.box, B = C.BODY; for (let k = 0; k < 3; k++) { const u = (k + .5) / 3; BELT.shards.spark(f.x + f.facing * (b[0] + (b[1] - b[0]) * u) * B, f.y + (b[2] + (b[3] - b[2]) * (f.atk.f - h.st) / Math.max(1, h.act)) * B, M.z(e), false, 0xbfe6ff); } } } // 剣の光の筋
       if (e.team === 0 && e.fd && (w.frame % 4 === 0)) BELT.shards.spark(f.x + f.facing * .3, f.y + 1, M.z(e), false, 0x5aff8a, true); // フォルトレスのバリア
       if (f.state === 'attack' && f.atk && f.atk.def === BELT.MV.h_spin) f.R.root.rotation.y += Math.min(f.atk.f, 40) * .45; // 大回転は体ごと回す（見た目だけ）
       // 持っている物（右手）
@@ -179,6 +180,7 @@ BELT.view = (function () {
       case 'heavyHit': BELT.sound.thud(BELT.ITEMS[e.kind].snd || 'wood', 1.4, pan(e.x)); break;
       case 'spin': C.sfx('swing'); shake = Math.max(shake, .05); break;
       case 'drop': C.sfx('land'); break;
+      case 'swap': C.sfx('land'); break;
       case 'epick': C.sfx('land'); break;
       case 'comboEnd': C.sfx('land'); break;
       case 'team': {
