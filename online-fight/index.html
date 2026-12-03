@@ -48,10 +48,17 @@
   #knob { position:absolute; width:120px; height:120px; margin:-60px 0 0 -60px; border-radius:50%; border:2px solid #fff4; background:#fff1; display:none; }
   #knob i { position:absolute; left:50%; top:50%; width:54px; height:54px; margin:-27px; border-radius:50%; background:#fff5; }
   #stickHint { position:absolute; left:8%; bottom:16%; width:110px; height:110px; border-radius:50%; border:2px dashed #fff3; color:#fff6; font-size:12px; display:flex; align-items:center; justify-content:center; text-align:center; }
-  #btns { pointer-events:auto; position:absolute; right:max(14px, env(safe-area-inset-right)); bottom:max(14px, env(safe-area-inset-bottom)); display:grid; grid-template-columns:auto auto; gap:14px; touch-action:none; }
+  #btns { pointer-events:auto; position:absolute; right:max(14px, env(safe-area-inset-right)); bottom:max(14px, env(safe-area-inset-bottom)); display:grid; grid-template-columns:auto auto auto; gap:12px; touch-action:none; }
   .tb { width:84px; height:84px; border-radius:50%; border:3px solid #fff6; background:#ffffff1c; color:#fff; font:800 24px/1 inherit; display:flex; align-items:center; justify-content:center; }
   .tb.on { background:#ffb02e88; border-color:#ffb02e; }
   .tb.k { margin-top:34px; }
+  .tb.s { margin-top:68px; background:#ff6a4a26; border-color:#ff9a7a88; font-size:22px; }
+  @media (orientation:portrait) { #btns { grid-template-columns:auto auto; } .tb.s { grid-column:1; grid-row:2; margin-top:-6px; } }
+  @media (max-width:420px) and (orientation:portrait) { .tb { width:76px; height:76px; } }
+  .modes { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0 2px; }
+  .modes button { padding:11px; font:700 16px/1.2 inherit; border-radius:12px; border:2px solid var(--ln); background:var(--pn); color:var(--tx); }
+  .modes button.sel { border-color:var(--ac); background:#3a2a10; color:#ffd590; }
+  .modes button:disabled { opacity:.5; }
   #ov { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:#000a; padding:20px; }
   #ov.on { display:flex; }
   #ov .box { background:var(--pn); border:1px solid var(--ln); border-radius:16px; padding:18px; width:min(420px, 100%); text-align:center; }
@@ -83,12 +90,13 @@
 <!-- メニュー（招待URLなしで開いたとき） -->
 <section class="scr" id="scr-menu"><div class="wrap">
   <h1>格闘オンライン<small>FIGHT ONLINE（試作）</small></h1>
-  <p class="mu">友人とスマホで1対1。招待URLを開くと、そのまま対戦ルームに入ります。</p>
-  <button class="btn main" id="mPractice">練習する（CPUと）</button>
+  <p class="mu">友人とスマホで、1対1の対戦か2人協力。招待URLを開くと、そのままルームに入ります。</p>
+  <button class="btn main" id="mPractice">対戦の練習（CPUと）</button>
+  <button class="btn main" id="mCoop">協力の練習（CPUの相棒と）</button>
   <button class="btn" id="mSim">擬似回線で試す（遅延・欠落を再現）</button>
   <div class="pl" style="margin-top:14px">
     <b>遊び方</b>
-    <div class="mu">・左半分をなぞって移動（上でジャンプ・下でしゃがみ・後ろでガード）<br>・右の P（パンチ）と K（キック）。P が当たったら K でつながる<br>・キーボード：矢印/WASD、J＝P、K＝K</div>
+    <div class="mu">・左半分をなぞって移動（上でジャンプ・下でしゃがみ・後ろでガード）<br>・右の P（パンチ）と K（キック）。P が当たったら K でつながる<br>・必（必殺）：飛び道具。下＋必で対空技（出かかり無敵）。通常技が当たったら必でもつながる<br>・P と K を同時に押す：近くの相手を投げる（ガードできない。同時に投げ返すと抜けられる）<br>・協力：敵は4つの波で来て、最後はボス。倒れても仲間が生きていれば少しして復活（全体で3回まで）<br>・キーボード：矢印/WASD、J＝P、K＝K、L＝必</div>
   </div>
   <p class="mu" id="mNote"></p>
 </div></section>
@@ -96,6 +104,8 @@
 <!-- 対戦ルーム（招待URLで開いたとき） -->
 <section class="scr" id="scr-lobby"><div class="wrap">
   <h1>対戦ルーム<small id="lRoom">ROOM</small></h1>
+  <div class="modes" id="lModes"><button data-m="versus">対戦（1対1）</button><button data-m="coop">協力（2人で）</button></div>
+  <p class="mu" id="lModeNote"></p>
   <div class="status" id="lStatus">つないでいます…</div>
   <div class="bar" id="lBar"><i></i></div>
   <div class="players" id="lPlayers"></div>
@@ -114,7 +124,7 @@
   <div id="warn"></div>
   <div id="pad">
     <div id="stick"><div id="stickHint">ここを<br>なぞって移動</div><div id="knob"><i></i></div></div>
-    <div id="btns"><div class="tb" data-b="P">P</div><div class="tb k" data-b="K">K</div></div>
+    <div id="btns"><div class="tb" data-b="P">P</div><div class="tb k" data-b="K">K</div><div class="tb s" data-b="S">必</div></div>
   </div>
   <div id="sim">
     <b>擬似回線</b>

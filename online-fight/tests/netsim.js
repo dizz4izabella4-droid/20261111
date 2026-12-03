@@ -26,12 +26,13 @@ function gen(p, f) {
   if (((r >>> 6) & 7) === 0) v |= 8;
   if (((r >>> 9) & 7) === 0) v |= 16;
   if (((r >>> 12) & 7) === 0) v |= 32;
+  if (((r >>> 15) & 15) === 0) v |= 64; // 必殺ボタン
   return v;
 }
 
 function run(o) {
   const rnd = mulberry(o.seed || 1);
-  const cfg = core.makeConfig({ hp: 1100, atk: 110 }, { walk: 50, def: 90 }, !!o.stats);
+  const cfg = core.makeConfig({ hp: 1100, atk: 110 }, { walk: 50, def: 90 }, !!o.stats, o.mode);
   const seed = 987654;
   const queue = []; // {t, to, buf}
   const sessions = [];
@@ -85,12 +86,12 @@ function run(o) {
     desyncs: sessions.map(s => s.stats.desyncs), hashChecks: sessions.map(s => s.stats.hashChecks),
     maxRollback: sessions.map(s => s.stats.maxRollback), rollbacks: sessions.map(s => s.stats.rollbacks),
     stalls: results.stall, syncWaits: results.sync,
-    result: ref[core.G.RESULT], round: ref[core.G.ROUND]
+    result: ref[core.G.RESULT], round: ref[core.G.ROUND], wave: ref[core.G.WAVE]
   };
 }
 
-function determinism() {
-  const cfg = core.makeConfig(null, null, false);
+function determinism(mode) {
+  const cfg = core.makeConfig(null, null, false, mode);
   const a = core.create(cfg, 42), b = core.create(cfg, 42);
   let snap = null, snapF = 777, after = null;
   for (let f = 0; f < 4000; f++) {
@@ -116,18 +117,24 @@ const cases = [
   { name: 'RTT 60ms 5秒切断', rtt: 60, jitter: 10, loss: 0.01, cut: [20000, 25000] },
   { name: 'RTT 80ms 開始ずれ300ms・時計ずれ', rtt: 80, jitter: 15, loss: 0.02, offset: 300, speed: [1, 1.004] },
   { name: '性能あり RTT 60ms', rtt: 60, jitter: 10, loss: 0.02, stats: true },
-  { name: '長時間 RTT 60ms（約10分）', rtt: 60, jitter: 15, loss: 0.02, frames: 36000 }
+  { name: '長時間 RTT 60ms（約10分）', rtt: 60, jitter: 15, loss: 0.02, frames: 36000 },
+  { name: '協力 RTT 30ms', mode: 'coop', rtt: 30, jitter: 5, loss: 0 },
+  { name: '協力 RTT 150ms 揺らぎ30 欠落5%', mode: 'coop', rtt: 150, jitter: 30, loss: 0.05 },
+  { name: '協力 RTT 60ms 3秒切断', mode: 'coop', rtt: 60, jitter: 10, loss: 0.01, cut: [15000, 18000] },
+  { name: '協力 長時間 RTT 80ms（約5分）', mode: 'coop', rtt: 80, jitter: 15, loss: 0.02, frames: 18000 }
 ];
 
 let fail = 0;
-const det = determinism();
-console.log((det ? 'PASS' : 'FAIL') + '  決定論・保存復元');
-if (!det) fail++;
+for (const mode of ['versus', 'coop']) {
+  const det = determinism(mode);
+  console.log((det ? 'PASS' : 'FAIL') + '  決定論・保存復元（' + mode + '）');
+  if (!det) fail++;
+}
 for (const c of cases) {
   const r = run(Object.assign({ seed: 7 }, c));
   const ok = r.bad === 0 && r.checked > 10 && r.desyncs.every(d => d === 0) && r.frames.every(f => f >= (c.frames || 3000)) && r.maxRollback.every(m => m <= 9);
   if (!ok) fail++;
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${c.name}  遅延${r.delay}F  照合${r.checked}件(不一致${r.bad})  最大戻り${r.maxRollback.join('/')}F  戻り回数${r.rollbacks.join('/')}  相手待ち${r.stalls.join('/')}  時間合わせ${r.syncWaits.join('/')}  ラウンド${r.round} 結果${r.result}`);
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${c.name}  遅延${r.delay}F  照合${r.checked}件(不一致${r.bad})  最大戻り${r.maxRollback.join('/')}F  戻り回数${r.rollbacks.join('/')}  相手待ち${r.stalls.join('/')}  時間合わせ${r.syncWaits.join('/')}  ラウンド${r.round} 結果${r.result}${c.mode === 'coop' ? ' 波' + (r.wave + 1) : ''}`);
 }
 console.log(fail ? `FAIL ${fail}` : 'ALL PASS');
 process.exit(fail ? 1 : 0);

@@ -8,6 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { execFile } = require('child_process');
+const os = require('os');
 const WS = require('./ws.js');
 const pack = require('./pack.js');
 const core = require('../js/core.js');
@@ -37,6 +38,23 @@ function loadConfig() {
 }
 const config = loadConfig();
 if (process.env.OF_PORT) config.port = +process.env.OF_PORT;
+// 同じWi-Fiの中だけで試すとき（OF_LAN=1）：LAN に開き、招待URLの頭を Mac の LAN のアドレスにする（設定ファイルには書かない）
+const LAN = process.env.OF_LAN === '1';
+let lanUrl = '';
+function lanAddress() {
+  const ifs = os.networkInterfaces();
+  const cands = [];
+  for (const [name, list] of Object.entries(ifs)) for (const a of list || []) {
+    if (a.family !== 'IPv4' && a.family !== 4) continue;
+    if (a.internal || /^169\.254\./.test(a.address)) continue;
+    // Wi-Fi・有線（en0 など）を優先。VPN（utun・Tailscale の 100.x）は後回し
+    const score = (/^en\d/.test(name) ? 0 : 5) + (/^100\./.test(a.address) ? 10 : 0) + (/^(192\.168|10\.|172\.(1[6-9]|2\d|3[01]))\./.test(a.address) ? 0 : 3);
+    cands.push([score, a.address]);
+  }
+  cands.sort((x, y) => x[0] - y[0]);
+  return cands.length ? cands[0][1] : '';
+}
+if (LAN) { config.host = '0.0.0.0'; const ip = lanAddress(); if (ip) lanUrl = `http://${ip}:${config.port}`; }
 const store = new pack.CharStore(DATA);
 
 // ---------- ログ ----------
@@ -52,19 +70,19 @@ function log(type, data) {
 // ---------- 部屋 ----------
 const rooms = new Map();
 function rid(n) { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = ''; const b = crypto.randomBytes(n); for (let i = 0; i < n; i++) s += a[b[i] % a.length]; return s; }
-function newRoom(rule) {
+function newRoom(rule, mode) {
   const id = rid(6);
   const room = {
-    id, key: crypto.randomBytes(12).toString('base64url'), rule: rule === 'stats' ? 'stats' : 'look',
+    id, key: crypto.randomBytes(12).toString('base64url'), rule: rule === 'stats' ? 'stats' : 'look', mode: mode === 'coop' ? 'coop' : 'versus',
     created: Date.now(), expires: Date.now() + config.inviteHours * 3600e3,
     players: [null, null], phase: 'lobby', match: null, matches: 0, results: {}
   };
   rooms.set(id, room);
-  log('room-create', { room: id, rule: room.rule });
+  log('room-create', { room: id, rule: room.rule, msg: room.mode });
   return room;
 }
 function inviteUrl(room, req) {
-  let base = config.publicUrl;
+  let base = LAN && lanUrl ? lanUrl : config.publicUrl;
   if (!base && req) base = (req.headers['x-forwarded-proto'] || 'http') + '://' + req.headers.host;
   return base.replace(/\/$/, '') + '/?r=' + room.id + '&k=' + room.key;
 }
@@ -79,7 +97,7 @@ function publicPlayer(p) {
   return { name: p.name, char: p.char, ready: p.ready, loaded: !!p.loaded, connected: p.connected, path: p.path || null, quality: p.quality || null };
 }
 function roomState(room) {
-  return { id: room.id, rule: room.rule, phase: room.phase, players: room.players.map(publicPlayer), matches: room.matches, match: room.match ? { delay: room.match.delay, path: room.match.path, chars: room.match.chars } : null };
+  return { id: room.id, rule: room.rule, mode: room.mode, phase: room.phase, players: room.players.map(publicPlayer), matches: room.matches, match: room.match ? { delay: room.match.delay, path: room.match.path, chars: room.match.chars } : null };
 }
 function broadcast(room, msg) { for (const p of room.players) if (p && p.conn && p.conn.open) p.conn.sendJSON(msg); }
 function pushRoom(room) { broadcast(room, { t: 'room', room: roomState(room) }); }
@@ -115,12 +133,12 @@ function tryStart(room) {
   room.results = {};
   room.match = {
     no: room.matches, seed: crypto.randomBytes(4).readInt32LE(0) || 1, delay, path, maxPred: config.maxPred,
-    chars: exp, rule: room.rule, core: core.VERSION, startedAt: Date.now()
+    chars: exp, rule: room.rule, mode: room.mode, core: core.VERSION, startedAt: Date.now()
   };
   for (const p of room.players) { p.ready = false; p.stats = null; }
   broadcast(room, { t: 'start', match: room.match });
   pushRoom(room);
-  log('match-start', { room: room.id, no: room.matches, delay, path, rtt, jitter: jit, chars: exp.map(c => c.id + '@' + c.version) });
+  log('match-start', { room: room.id, no: room.matches, mode: room.mode, delay, path, rtt, jitter: jit, chars: exp.map(c => c.id + '@' + c.version) });
 }
 
 function finishMatch(room, reason) {
@@ -195,6 +213,14 @@ function onWs(req, socket) {
       case 'quality':
         if (typeof m.rtt === 'number') me.quality = { rtt: Math.round(m.rtt), jitter: Math.round(m.jitter || 0), loss: +(m.loss || 0).toFixed(3), path: m.path === 'direct' ? 'direct' : 'relay' };
         pushRoom(room); tryStart(room); break;
+      case 'mode':
+        // 対戦／協力の切り替え（ルームにいる人ならだれでも。切り替えたら準備OKはやり直し）
+        if (room.phase !== 'lobby' || (m.mode !== 'versus' && m.mode !== 'coop') || m.mode === room.mode) break;
+        room.mode = m.mode;
+        for (const pl of room.players) if (pl) pl.ready = false;
+        log('room-mode', { room: room.id, msg: room.mode });
+        pushRoom(room);
+        break;
       case 'ready': if (room.phase === 'lobby') { me.ready = !!m.ready; pushRoom(room); tryStart(room); } break;
       case 'signal': if (o && o.conn && o.conn.open) o.conn.sendJSON({ t: 'signal', data: m.data }); break;
       case 'stats': me.stats = m.stats && typeof m.stats === 'object' ? m.stats : null; break;
@@ -319,7 +345,7 @@ async function adminApi(req, res, u) {
   const m = req.method;
   if (p === '/state' && m === 'GET') {
     return json(res, 200, {
-      server: SERVER_VERSION, core: core.VERSION, config: { port: config.port, publicUrl: config.publicUrl, inviteHours: config.inviteHours, netMode: config.netMode, iceServers: config.iceServers },
+      server: SERVER_VERSION, core: core.VERSION, lan: LAN ? lanUrl || '（LANのアドレスが見つかりません）' : '', config: { port: config.port, publicUrl: config.publicUrl, inviteHours: config.inviteHours, netMode: config.netMode, iceServers: config.iceServers },
       rooms: [...rooms.values()].map(r => Object.assign(roomState(r), {
         invite: inviteUrl(r, req), expires: r.expires,
         live: r.players.map(pl => pl ? { stats: pl.stats || null, bytesIn: pl.conn ? pl.conn.bytesIn : 0, bytesOut: pl.conn ? pl.conn.bytesOut : 0 } : null)
@@ -329,7 +355,7 @@ async function adminApi(req, res, u) {
   }
   if (p === '/rooms' && m === 'POST') {
     const body = JSON.parse((await readBody(req, 4096)).toString() || '{}');
-    const r = newRoom(body.rule);
+    const r = newRoom(body.rule, body.mode);
     return json(res, 200, { id: r.id, invite: inviteUrl(r, req) });
   }
   let mm = /^\/rooms\/([a-z0-9]+)$/.exec(p);
@@ -417,14 +443,31 @@ if (require.main === module) {
     const local = `http://localhost:${config.port}/admin#token=${config.adminToken}`;
     console.log('\n=== オンライン対戦サーバー ===');
     console.log('管理画面（このMacのブラウザで開く）：\n  ' + local);
-    log('server-start', { msg: `${config.host}:${config.port}` });
-    if (!config.publicUrl && !process.env.OF_NO_TS) {
+    log('server-start', { msg: `${config.host}:${config.port}${LAN ? ' LAN ' + lanUrl : ''}` });
+    if (process.env.OF_SEED_SAMPLES === '1') seedSamples();
+    if (LAN) {
+      console.log(lanUrl ? `同じWi-Fiのスマホ向けの招待URLの頭：${lanUrl}` : '※ LAN のアドレスが見つかりません。Wi-Fi につながっているか確かめてください。');
+      if (process.platform === 'darwin' && process.env.OF_OPEN_ADMIN === '1') execFile('open', [local], () => {});
+    } else if (!config.publicUrl && !process.env.OF_NO_TS) {
       findTailscaleName((n) => {
         if (n) { config.publicUrl = 'https://' + n; console.log('招待URLの頭：' + config.publicUrl + '（Tailscale から自動）'); }
         else console.log('Tailscale の名前が見つかりません。管理画面で「公開URL」を入れてください。');
       });
     }
   });
+}
+
+// 試験用：キャラが1人もいなければ、見本の体（crime-fight の見本）で2人ぶん登録する
+function seedSamples() {
+  if (store.list().length) return;
+  const fp = path.join(ROOT, '..', 'crime-fight', 'assets', 'spare-body-sample.glb');
+  let glb; try { glb = fs.readFileSync(fp); } catch (e) { console.log('見本のキャラが見つかりません：' + fp); return; }
+  for (const [name, color] of [['見本・青', '#3fa0ff'], ['見本・赤', '#ff6a4a']]) {
+    const pkg = pack.buildPackage({ glb, name, combat: { format: 'online-fight-combat-v1', name, color, stats: {}, moves: [1, 2, 3, 4, 5, 6, 7, 8, 9] } });
+    if (!pkg.ok) { console.log('見本の登録に失敗：' + pkg.errors.join(' / ')); return; }
+    const saved = store.save(pkg, { data: glb, ext: '.glb' });
+    log('char-add', { msg: saved.name + ' ' + saved.id + '（見本）' });
+  }
 }
 
 module.exports = { server, config, rooms, newRoom, inviteUrl, store };

@@ -51,9 +51,13 @@
       <label>キャラの性能：
         <select id="rule"><option value="look">見た目だけ（全員同じ強さ）</option><option value="stats">性能も反映（combat.json）</option></select>
       </label>
+      <label>遊び方：
+        <select id="mode"><option value="versus">対戦（1対1）</option><option value="coop">協力（2人で）</option></select>
+      </label>
       <button class="main" id="mk">ルームを作る</button>
     </div>
-    <p class="mu">作った招待URLを友人に送ります（LINE など）。友人はURLを開いてキャラを選び「準備OK」を押すだけです。</p>
+    <p class="mu">作った招待URLを友人に送ります（LINE など）。友人はURLを開いてキャラを選び「準備OK」を押すだけです。遊び方（対戦／協力）はルームの中でも切り替えられます。</p>
+    <p class="mu" id="lanNote" hidden></p>
     <div id="rooms"></div>
   </section>
   <section>
@@ -118,6 +122,7 @@ async function refresh() {
     lastConfig = st.config;
     $('pu').value = st.config.publicUrl || ''; $('nm').value = st.config.netMode; $('ih').value = st.config.inviteHours;
   }
+  if (st.lan) { $('lanNote').hidden = false; $('lanNote').textContent = '同じWi-Fiで試す設定で動いています。招待URLの頭：' + st.lan + '（スマホも同じWi-Fiにつないでください）'; }
   // ルーム
   $('rooms').innerHTML = st.rooms.map(r => {
     const pl = r.players.map((p, i) => {
@@ -131,7 +136,7 @@ async function refresh() {
         <div class="mu">${fmtStats(live.stats)} 送受信 ${(live.bytesIn / 1024).toFixed(0)}/${(live.bytesOut / 1024).toFixed(0)}KB</div></div>`;
     }).join('');
     const exp = new Date(r.expires).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-    return `<div class="card"><div class="row"><b>ルーム ${esc(r.id)}</b><span class="chip">${r.rule === 'stats' ? '性能あり' : '見た目だけ'}</span>
+    return `<div class="card"><div class="row"><b>ルーム ${esc(r.id)}</b><span class="chip">${r.mode === 'coop' ? '協力' : '対戦'}</span><span class="chip">${r.rule === 'stats' ? '性能あり' : '見た目だけ'}</span>
       <span class="chip">${{ lobby: '待合', playing: '対戦中' }[r.phase] || r.phase}</span>${r.match ? `<span class="mu">ディレイ${r.match.delay}F・${r.match.path === 'direct' ? '直接' : '中継'}</span>` : ''}
       <span class="mu">試合${r.matches}・期限 ${exp}</span><span style="flex:1"></span>
       <button data-copy="${esc(r.invite)}">URLをコピー</button><button data-share="${esc(r.invite)}">共有</button><button class="ng" data-close="${esc(r.id)}">閉じる</button></div>
@@ -184,7 +189,7 @@ document.addEventListener('click', async (e) => {
     }
   } catch (er) { if (er.message !== 'forbidden') toast(er.message); }
 });
-$('mk').onclick = async () => { try { const r = await api('/rooms', { method: 'POST', body: JSON.stringify({ rule: $('rule').value }) }); try { await navigator.clipboard.writeText(r.invite); toast('作りました。招待URLをコピーしました'); } catch (e) { toast('作りました'); } refresh(); } catch (e) { toast(e.message); } };
+$('mk').onclick = async () => { try { const r = await api('/rooms', { method: 'POST', body: JSON.stringify({ rule: $('rule').value, mode: $('mode').value }) }); try { await navigator.clipboard.writeText(r.invite); toast('作りました。招待URLをコピーしました'); } catch (e) { toast('作りました'); } refresh(); } catch (e) { toast(e.message); } };
 $('cu').onclick = async () => {
   const f = $('cf').files[0]; if (!f) return toast('ファイルを選んでください');
   const q = new URLSearchParams(); if ($('cn').value) q.set('name', $('cn').value); if ($('ca').value) q.set('author', $('ca').value);

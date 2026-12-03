@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const OF = window.OF, core = OF.core, RB = OF.rollback;
-  const { L, R, U, D, P, K } = core.BTN;
+  const { L, R, U, D, P, K, S } = core.BTN;
   const $ = (id) => document.getElementById(id);
   const LS = {
     get(k, d) { try { const v = localStorage.getItem('onlineFight.' + k); return v == null ? d : v; } catch (e) { return d; } },
@@ -13,7 +13,7 @@
 
   // ================= 入力 =================
   const keys = new Set();
-  const KEYMAP = { ArrowLeft: L, KeyA: L, ArrowRight: R, KeyD: R, ArrowUp: U, KeyW: U, ArrowDown: D, KeyS: D, KeyJ: P, KeyZ: P, KeyK: K, KeyX: K };
+  const KEYMAP = { ArrowLeft: L, KeyA: L, ArrowRight: R, KeyD: R, ArrowUp: U, KeyW: U, ArrowDown: D, KeyS: D, KeyJ: P, KeyZ: P, KeyK: K, KeyX: K, KeyL: S, KeyC: S };
   addEventListener('keydown', (e) => { if (KEYMAP[e.code]) { keys.add(e.code); e.preventDefault(); } });
   addEventListener('keyup', (e) => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
@@ -44,7 +44,7 @@
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   })();
   document.querySelectorAll('.tb').forEach((b) => {
-    const bit = b.dataset.b === 'P' ? P : K;
+    const bit = b.dataset.b === 'P' ? P : b.dataset.b === 'S' ? S : K;
     const on = (e) => { e.preventDefault(); touchBtn |= bit; b.classList.add('on'); audio.unlock(); };
     const off = (e) => { e.preventDefault(); touchBtn &= ~bit; b.classList.remove('on'); };
     b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
@@ -56,7 +56,7 @@
       if (!g) continue;
       const ax = g.axes[0] || 0, ay = g.axes[1] || 0, b = (i) => g.buttons[i] && g.buttons[i].pressed;
       if (ax < -0.5 || b(14)) v |= L; if (ax > 0.5 || b(15)) v |= R; if (ay < -0.6 || b(12)) v |= U; if (ay > 0.6 || b(13)) v |= D;
-      if (b(2) || b(3)) v |= P; if (b(0) || b(1)) v |= K;
+      if (b(2) || b(3)) v |= P; if (b(0) || b(1)) v |= K; if (b(4) || b(5)) v |= S;
       break;
     }
     return v;
@@ -95,6 +95,12 @@
       else if (e.type === E.KO) { audio.beep(90, 0.6, 'sawtooth', 0.14); }
       else if (e.type === E.FIGHT) { audio.beep(660, 0.1, 'square', 0.07); setTimeout(() => audio.beep(880, 0.16, 'square', 0.07), 110); }
       else if (e.type === E.SWING) { audio.beep(320, 0.03, 'sine', 0.03); }
+      else if (e.type === E.THROW) { audio.beep(110, 0.25, 'square', 0.12); fx.push({ p: e.p, t: 0, kind: 'hit', val: e.val }); }
+      else if (e.type === E.TECH) { audio.beep(760, 0.08, 'triangle', 0.09); fx.push({ p: e.p, t: 0, kind: 'block' }); }
+      else if (e.type === E.SHOT) { audio.beep(420, 0.18, 'sawtooth', 0.05); }
+      else if (e.type === E.WAVE) { audio.beep(520, 0.12, 'square', 0.07); setTimeout(() => audio.beep(780, 0.2, 'square', 0.07), 140); }
+      else if (e.type === E.REVIVE) { audio.beep(660, 0.1, 'sine', 0.08); setTimeout(() => audio.beep(990, 0.18, 'sine', 0.08), 100); }
+      else if (e.type === E.CLEAR) { [523, 659, 784, 1046].forEach((fq, i) => setTimeout(() => audio.beep(fq, 0.2, 'square', 0.07), i * 150)); }
     }
     if (played.size > 400) { for (const [k, fr] of played) { if (fr < f - 240) played.delete(k); } }
   }
@@ -127,44 +133,101 @@
     const f = (v) => Math.min(255, Math.round(v + (255 - v) * k));
     return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
   }
+  const ENEMY_COL = [null, '#8a8f99', '#7a5f48', '#a646d6'];
+  const ENEMY_NAME = [null, '下っ端', '大柄', 'ボス'];
+  function colorOf(v, i, info) { return v.kind ? ENEMY_COL[v.kind] : info.colors[i]; }
   function drawFighter(g, s, p, info) {
-    const v = core.view(s, p), S = core.ST, col = info.colors[p];
+    const v = core.view(s, p), St = core.ST, col = colorOf(v, p, info);
+    if (!v.active) return;
     const x = wx(v.x), y = wy(v.y), f = v.face;
-    const w = 460 * SX;
-    let h = (v.crouch && (v.st === S.CROUCH || v.st === S.ATTACK || v.st === S.BLOCKSTUN || v.st === S.HITSTUN) ? 1100 : 1700) * SX;
+    const big = v.kind === core.KIND.BOSS ? 1.22 : v.kind === core.KIND.HEAVY ? 1.12 : 1;
+    const w = 460 * SX * big;
+    let h = (v.crouch && (v.st === St.CROUCH || v.st === St.ATTACK || v.st === St.BLOCKSTUN || v.st === St.HITSTUN) ? 1100 : 1700) * SX * big;
+    const hr = 17 * big;
     g.save();
     // 影
     g.fillStyle = '#0006'; g.beginPath(); g.ellipse(x, GROUND + 4, w * 0.8, 6, 0, 0, Math.PI * 2); g.fill();
-    if (v.st === S.KD || v.st === S.KO) {
+    if (v.st === St.KD || v.st === St.KO) {
+      if (v.st === St.KO && v.kind && v.downT > 30) g.globalAlpha = Math.max(0, 1 - (v.downT - 30) / 30);
       g.fillStyle = col; g.fillRect(x - h / 2, y - w * 0.9, h, w * 0.9);
-      g.fillStyle = lighten(col, 0.35); g.beginPath(); g.arc(x - f * (h / 2 + 14), y - w * 0.45, 15, 0, 7); g.fill();
+      g.fillStyle = lighten(col, 0.35); g.beginPath(); g.arc(x - f * (h / 2 + hr - 3), y - w * 0.45, hr - 2, 0, 7); g.fill();
+      g.globalAlpha = 1;
+      // 協力：倒れた仲間の復活までの残り
+      if (v.st === St.KO && !v.kind && s[core.G.MODE] === 1) {
+        g.textAlign = 'center'; g.font = '800 14px sans-serif'; g.fillStyle = '#fff';
+        const lives = s[core.G.LIVES];
+        g.fillText(lives > 0 ? `復活まで ${Math.ceil((core.REVIVE_FRAMES - v.downT) / 60)}` : '復活できません', x, y - 60);
+        g.textAlign = 'left';
+      }
       g.restore(); return;
     }
-    if (v.st === S.AIRHIT) { g.translate(x, y - h / 2); g.rotate(-f * 0.9); g.translate(-x, -(y - h / 2)); }
-    const flash = v.st === S.HITSTUN && (v.stun & 2);
+    if (v.inv > 0 && (v.inv & 4)) g.globalAlpha = 0.45;
+    if (v.st === St.AIRHIT) { g.translate(x, y - h / 2); g.rotate(-f * 0.9); g.translate(-x, -(y - h / 2)); }
+    const flash = v.st === St.HITSTUN && (v.stun & 2);
     g.fillStyle = flash ? '#fff' : col;
     const r = 10;
     g.beginPath(); g.roundRect ? g.roundRect(x - w / 2, y - h, w, h, r) : g.rect(x - w / 2, y - h, w, h); g.fill();
     // 頭・目
     g.fillStyle = flash ? '#fff' : lighten(col, 0.35);
-    g.beginPath(); g.arc(x, y - h - 17, 17, 0, 7); g.fill();
-    g.fillStyle = '#111'; g.fillRect(x + f * 6 - 2, y - h - 21, 5, 5);
+    g.beginPath(); g.arc(x, y - h - hr, hr, 0, 7); g.fill();
+    g.fillStyle = v.kind ? '#ff3030' : '#111'; g.fillRect(x + f * 6 * big - 2, y - h - hr - 4, 5, 5);
     // 攻撃（当たりの出ている間は手足を伸ばす）
     if (v.move) {
       const mv = core.MOVES[v.move];
       const fr = v.moveF;
       const ext = fr < mv.st ? fr / mv.st * 0.35 : fr < mv.st + mv.act ? 1 : Math.max(0, 1 - (fr - mv.st - mv.act) / mv.rec);
-      const len = mv.rng * SX * ext;
-      const isK = v.move === 2 || v.move === 4 || v.move === 6;
-      const ay = v.move === 4 || v.move === 3 ? y - h * 0.18 : isK ? y - h * 0.45 : y - h * 0.75;
-      g.fillStyle = (fr >= mv.st && fr < mv.st + mv.act) ? '#ffe08a' : lighten(col, 0.2);
-      g.fillRect(f > 0 ? x : x - len, ay - (isK ? 9 : 7), len, isK ? 18 : 14);
+      const live = fr >= mv.st && fr < mv.st + mv.act;
+      g.fillStyle = live ? '#ffe08a' : lighten(col, 0.2);
+      if (v.move === 8) {
+        // 対空：真上へ突き上げる
+        const len = 900 * SX * ext;
+        g.fillRect(x + f * w * 0.25 - 8, y - h - len, 16, len + h * 0.3);
+        if (live) { g.strokeStyle = '#fff8'; g.lineWidth = 3; g.beginPath(); g.arc(x + f * w * 0.25, y - h - len, 16, 0, 7); g.stroke(); }
+      } else if (v.move === 9) {
+        // 投げ：両手でつかむ
+        const len = mv.rng * SX * ext;
+        g.fillRect(f > 0 ? x : x - len, y - h * 0.7 - 6, len, 10);
+        g.fillRect(f > 0 ? x : x - len, y - h * 0.5 - 6, len, 10);
+      } else if (v.move === 7) {
+        // 飛び道具の構え
+        g.fillRect(f > 0 ? x : x - w * 0.9, y - h * 0.6 - 10, w * 0.9 * Math.max(0.3, ext), 20);
+      } else {
+        const len = mv.rng * SX * ext;
+        const isK = v.move === 2 || v.move === 4 || v.move === 6;
+        const ay = v.move === 4 || v.move === 3 ? y - h * 0.18 : isK ? y - h * 0.45 : y - h * 0.75;
+        g.fillRect(f > 0 ? x : x - len, ay - (isK ? 9 : 7), len, isK ? 18 : 14);
+      }
     }
-    if (v.st === S.BLOCKSTUN) {
+    if (v.st === St.BLOCKSTUN) {
       g.strokeStyle = '#8fd4ff'; g.lineWidth = 4; g.beginPath();
       g.arc(x + f * w * 0.2, y - h / 2, h * 0.55, f > 0 ? -0.9 : Math.PI - 0.9, f > 0 ? 0.9 : Math.PI + 0.9); g.stroke();
     }
     g.restore();
+    // 協力：敵の小さな体力と、プレイヤーの番号
+    if (s[core.G.MODE] === 1) {
+      g.textAlign = 'center';
+      if (v.kind && v.kind !== core.KIND.BOSS && v.hp < v.maxHp) {
+        g.fillStyle = '#000a'; g.fillRect(x - 32, y - h - hr * 2 - 16, 64, 7);
+        g.fillStyle = '#ff7a4a'; g.fillRect(x - 31, y - h - hr * 2 - 15, 62 * v.hp / v.maxHp, 5);
+      } else if (!v.kind) {
+        g.font = '800 13px sans-serif'; g.fillStyle = col;
+        g.fillText((p + 1) + 'P' + (info.you === p ? '（あなた）' : ''), x, y - h - hr * 2 - 8);
+      }
+      g.textAlign = 'left';
+    }
+  }
+  function drawShots(g, s, info) {
+    for (let i = 0; i < core.NF; i++) {
+      const v = core.view(s, i);
+      if (!v.shot) continue;
+      const x = wx(v.shot.x), y = wy(v.shot.y), col = colorOf(v, i, info);
+      g.save();
+      const gr = g.createRadialGradient(x, y, 2, x, y, 22);
+      gr.addColorStop(0, '#fff'); gr.addColorStop(0.45, lighten(col, 0.5)); gr.addColorStop(1, col + '00');
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, 22, 0, 7); g.fill();
+      g.fillStyle = col + '66'; g.beginPath(); g.ellipse(x - Math.sign(v.shot.vx) * 22, y, 18, 8, 0, 0, 7); g.fill();
+      g.restore();
+    }
   }
   function drawFx(g, s) {
     for (let i = fx.length - 1; i >= 0; i--) {
@@ -179,16 +242,58 @@
       g.restore();
     }
   }
+  function bigText(g, big) {
+    if (!big) return;
+    g.textAlign = 'center';
+    g.font = '900 64px sans-serif'; g.lineWidth = 8; g.strokeStyle = '#000'; g.strokeText(big, W / 2, 250);
+    g.fillStyle = '#ffb02e'; g.fillText(big, W / 2, 250);
+    g.textAlign = 'left';
+  }
+  function hpBar(g, bx, by, bw, bh, hp, max, right) {
+    g.fillStyle = '#000a'; g.fillRect(bx - 3, by - 3, bw + 6, bh + 6);
+    g.fillStyle = '#5a1a1a'; g.fillRect(bx, by, bw, bh);
+    const ww = bw * Math.max(0, hp) / max;
+    g.fillStyle = hp / max < 0.25 ? '#ff5a3a' : '#ffd23a';
+    if (right) g.fillRect(bx + bw - ww, by, ww, bh); else g.fillRect(bx, by, ww, bh);
+  }
+  function drawHudCoop(g, s, info) {
+    const G = core.G;
+    for (let p = 0; p < 2; p++) {
+      const v = core.view(s, p), by = 18 + p * 34;
+      hpBar(g, 30, by, 300, 14, v.hp, v.maxHp, false);
+      g.fillStyle = info.colors[p]; g.fillRect(30, by + 17, 10, 10);
+      g.fillStyle = '#fff'; g.font = '700 13px sans-serif';
+      g.fillText((p + 1) + 'P ' + info.names[p] + (info.you === p ? '（あなた）' : '') + (v.ko ? '　ダウン' : ''), 46, by + 27);
+    }
+    g.textAlign = 'center'; g.fillStyle = '#fff';
+    const t = Math.floor(s[G.TIMER] / 60);
+    g.font = '900 26px sans-serif'; g.fillText(Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'), W / 2, 40);
+    g.font = '700 14px sans-serif'; g.fillText('WAVE ' + Math.min(core.WAVES.length, s[G.WAVE] + 1) + ' / ' + core.WAVES.length, W / 2, 62);
+    g.textAlign = 'right';
+    g.font = '800 16px sans-serif'; g.fillText('SCORE ' + s[G.SCORE], W - 30, 34);
+    g.fillStyle = '#ff7a8a'; g.fillText('復活 ' + '♥'.repeat(s[G.LIVES]) + '♡'.repeat(Math.max(0, core.COOP_LIVES - s[G.LIVES])), W - 30, 58);
+    g.textAlign = 'left';
+    // ボスの体力
+    for (let i = 2; i < core.NF; i++) {
+      const v = core.view(s, i);
+      if (!v.active || v.kind !== core.KIND.BOSS) continue;
+      hpBar(g, W / 2 - 260, Hh - 34, 520, 14, v.hp, v.maxHp, false);
+      g.fillStyle = '#e6b6ff'; g.font = '800 13px sans-serif'; g.fillText('BOSS', W / 2 - 260, Hh - 40);
+    }
+    const ph = s[G.PHASE], pt = s[G.PT];
+    let big = '';
+    if (ph === core.PH.INTRO) big = pt < 45 ? 'MISSION START' : 'FIGHT!';
+    else if (ph === core.PH.FIGHT && s[G.WAVE] > 0 && s[G.SPAWNLEFT] === core.WAVES[s[G.WAVE]].length) big = s[G.WAVE] + 1 >= core.WAVES.length ? 'BOSS WAVE' : 'WAVE ' + (s[G.WAVE] + 1);
+    else if (ph === core.PH.END || ph === core.PH.MATCH) big = s[G.RESULT] === 0 ? 'MISSION CLEAR' : 'GAME OVER';
+    bigText(g, big);
+  }
   function drawHud(g, s, info) {
+    if (s[core.G.MODE] === 1) return drawHudCoop(g, s, info);
     const G = core.G;
     for (let p = 0; p < 2; p++) {
       const v = core.view(s, p), max = info.maxHp[p];
       const bw = 380, bx = p === 0 ? 30 : W - 30 - bw, by = 24;
-      g.fillStyle = '#000a'; g.fillRect(bx - 3, by - 3, bw + 6, 24);
-      g.fillStyle = '#5a1a1a'; g.fillRect(bx, by, bw, 18);
-      const ww = bw * v.hp / max;
-      g.fillStyle = v.hp / max < 0.25 ? '#ff5a3a' : '#ffd23a';
-      if (p === 0) g.fillRect(bx + bw - ww, by, ww, 18); else g.fillRect(bx, by, ww, 18);
+      hpBar(g, bx, by, bw, 18, v.hp, max, p === 0);
       g.fillStyle = '#fff'; g.font = '700 15px sans-serif'; g.textAlign = p === 0 ? 'left' : 'right';
       g.fillText(info.names[p] + (info.you === p ? '（あなた）' : ''), p === 0 ? bx : bx + bw, by + 40);
       const wins = s[p === 0 ? G.W0 : G.W1];
@@ -201,24 +306,24 @@
     g.textAlign = 'center';
     g.fillStyle = '#fff'; g.font = '900 34px sans-serif';
     g.fillText(Math.ceil(s[G.TIMER] / 60), W / 2, 50);
+    g.textAlign = 'left';
     const ph = s[G.PHASE], pt = s[G.PT];
     let big = '';
     if (ph === core.PH.INTRO) big = pt < 45 ? 'ROUND ' + s[G.ROUND] : 'FIGHT!';
     else if (ph === core.PH.END) big = s[G.RWIN] === 2 ? 'DRAW' : (core.view(s, 0).hp === 0 || core.view(s, 1).hp === 0 ? 'K.O.' : 'TIME');
     else if (ph === core.PH.MATCH) { const r = s[G.RESULT]; big = r === -1 ? 'DRAW' : (info.you == null ? (r === 0 ? '1P WIN' : '2P WIN') : (r === info.you ? 'YOU WIN' : 'YOU LOSE')); }
-    if (big) {
-      g.font = '900 64px sans-serif'; g.lineWidth = 8; g.strokeStyle = '#000'; g.strokeText(big, W / 2, 250);
-      g.fillStyle = '#ffb02e'; g.fillText(big, W / 2, 250);
-    }
-    g.textAlign = 'left';
+    bigText(g, big);
   }
   function draw(canvas, s, info, withFx) {
     const g = canvas.getContext('2d');
     g.setTransform(canvas.width / W, 0, 0, canvas.height / Hh, 0, 0);
     drawStage(g);
-    // 手前に来る方を後で描く（攻撃中の方を手前に）
-    const order = core.view(s, 0).move ? [1, 0] : [0, 1];
-    for (const p of order) drawFighter(g, s, p, info);
+    // 倒れている者を奥に、攻撃中の者を手前に
+    const order = [];
+    for (let i = 0; i < core.NF; i++) { const v = core.view(s, i); if (v.active) order.push([i, (v.st === core.ST.KO || v.st === core.ST.KD ? 0 : 1) + (v.move ? 2 : 0) + (i < 2 ? 0.5 : 0)]); }
+    order.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+    for (const [i] of order) drawFighter(g, s, i, info);
+    drawShots(g, s, info);
     if (withFx) drawFx(g, s);
     drawHud(g, s, info);
   }
@@ -232,19 +337,8 @@
   addEventListener('resize', sizeCanvas);
 
   // ================= CPU =================
-  function cpuInput(s, me, f) {
-    const a = core.view(s, me), o = core.view(s, 1 - me);
-    const dist = Math.abs(o.x - a.x), fwd = a.face > 0 ? R : L, back = a.face > 0 ? L : R;
-    let h = Math.imul((f >> 3) ^ (me * 7919), 2654435761) >>> 0; h ^= h >>> 15;
-    const r = h % 100;
-    if (o.move && dist < 1500 && r < 55) return back | ((o.move === 3 || o.move === 4) ? D : 0);
-    if (dist > 1150) return r < 6 ? (U | fwd) : fwd;
-    if (r < 22) return (f & 4) ? P : 0;
-    if (r < 40) return (f & 4) ? K : 0;
-    if (r < 52) return D | ((f & 4) ? K : 0);
-    if (r < 60) return U | fwd;
-    return r < 80 ? back : 0;
-  }
+  // 敵・練習相手・協力の相棒は、対戦ロジックの中の同じCPUを使う
+  function cpuInput(s, me, f) { return core.aiInput(s, me, f); }
 
   // ================= 進行（共通の60Hzループ） =================
   let mode = null; // 'sim' | 'online'
@@ -282,13 +376,14 @@
   function warn(t) { const w = $('warn'); w.textContent = t || ''; w.style.display = t ? 'block' : 'none'; }
 
   // ================= 練習・擬似回線（1台で2端末ぶん動かす） =================
-  function startSim(showPanel) {
+  function startSim(showPanel, gameMode) {
     mode = 'sim';
+    const coop = gameMode === 'coop';
     show('game'); overlay(); warn(''); sizeCanvas();
     $('sim').classList.toggle('on', showPanel);
     $('netinfo').textContent = '';
-    const cfg = core.makeConfig(null, null, false);
-    const info = { names: ['あなた', 'CPU'], colors: ['#3fa0ff', '#ff6a4a'], maxHp: [cfg.players[0].hp, cfg.players[1].hp], you: 0 };
+    const cfg = core.makeConfig(null, null, false, coop ? 'coop' : 'versus');
+    const info = { names: ['プレイヤー', coop ? 'CPU（相棒）' : 'CPU'], colors: ['#3fa0ff', coop ? '#4fd88a' : '#ff6a4a'], maxHp: [cfg.players[0].hp, cfg.players[1].hp], you: 0 };
     let link = { rtt: 0, jit: 0, loss: 0, cutUntil: 0 };
     const read = () => {
       link.rtt = +$('sRtt').value; link.jit = +$('sJit').value; link.loss = +$('sLoss').value / 100;
@@ -328,7 +423,8 @@
       if (s[core.G.PHASE] === core.PH.MATCH && s[core.G.PT] > 120 && !endT) {
         endT = now;
         const r = s[core.G.RESULT];
-        overlay(r === 0 ? 'YOU WIN' : r === 1 ? 'YOU LOSE' : 'DRAW', '', [
+        const big = coop ? (r === 0 ? 'MISSION CLEAR' : 'GAME OVER') : (r === 0 ? 'YOU WIN' : r === 1 ? 'YOU LOSE' : 'DRAW');
+        overlay(big, coop ? coopText(s) : '', [
           { label: 'もう一度', main: true, fn: () => { overlay(); endT = 0; delay = make(); } },
           { label: 'メニューへ', fn: () => quitToMenu() }
         ]);
@@ -349,7 +445,12 @@
     if (online) { location.href = location.pathname + location.search; return; }
     show('scr-menu');
   }
+  function coopText(s) {
+    const G = core.G, t = Math.floor((s[G.FRAME] - s[G.PT]) / 60);
+    return `スコア ${s[G.SCORE]}・倒した敵 ${s[G.KILLS]}・時間 ${Math.floor(t / 60)}分${t % 60}秒`;
+  }
   $('mPractice').onclick = () => { audio.unlock(); startSim(false); };
+  $('mCoop').onclick = () => { audio.unlock(); startSim(false, 'coop'); };
   $('mSim').onclick = () => { audio.unlock(); startSim(true); };
   $('back').onclick = () => {
     if (mode === 'online' && onl.session && !onl.ended) {
@@ -377,7 +478,10 @@
   }
   function renderLobby() {
     const room = onl.room; if (!room) return;
-    $('lRoom').textContent = 'ROOM ' + room.id + (room.rule === 'stats' ? '・性能あり' : '');
+    const coop = room.mode === 'coop';
+    $('lRoom').textContent = 'ROOM ' + room.id + (coop ? '・協力' : '・対戦') + (room.rule === 'stats' ? '・性能あり' : '');
+    document.querySelectorAll('#lModes button').forEach(b => { b.classList.toggle('sel', b.dataset.m === (room.mode || 'versus')); b.disabled = room.phase !== 'lobby'; });
+    $('lModeNote').textContent = coop ? '2人で力を合わせて、押し寄せる敵とボスを倒します。' : '1対1で戦います（2ラウンド先取）。';
     $('lName').textContent = onl.myName || 'プレイヤー' + (onl.slot + 1);
     $('lPlayers').innerHTML = room.players.map((p, i) => {
       if (!p) return `<div class="pl"><b>${i + 1}P</b><div class="mu">まだ来ていません</div></div>`;
@@ -421,6 +525,11 @@
     audio.unlock();
     LS.set('lastChar', el.dataset.c);
     online.send({ t: 'select', char: el.dataset.c });
+  });
+  document.querySelectorAll('#lModes button').forEach(b => b.onclick = () => {
+    audio.unlock();
+    if (!online || !onl.room || onl.room.mode === b.dataset.m) return;
+    online.send({ t: 'mode', mode: b.dataset.m });
   });
   $('lReady').onclick = () => {
     audio.unlock();
@@ -564,7 +673,7 @@
     const mans = match.chars.map(c => onl.chars.find(x => x.id === c.id));
     const as = mans.map(m => m && onl.assets[m.id + '@' + m.version]);
     if (!as[0] || !as[1]) { online.send({ t: 'abort', reason: 'no-assets' }); return; }
-    const cfg = core.makeConfig(as[0].combat && as[0].combat.stats, as[1].combat && as[1].combat.stats, match.rule === 'stats');
+    const cfg = core.makeConfig(as[0].combat && as[0].combat.stats, as[1].combat && as[1].combat.stats, match.rule === 'stats', match.mode);
     const info = {
       names: room.players.map((p, i) => (p && p.name) || (i + 1) + 'P'),
       colors: as.map((a, i) => (a.combat && a.combat.color) || (i ? '#ff6a4a' : '#3fa0ff')),
@@ -602,7 +711,7 @@
       if (!onl.resultSent && st[G.PHASE] === core.PH.MATCH && s.confirmedFrame() >= s.frame - 1) {
         onl.resultSent = true;
         const endFrame = st[G.FRAME] - st[G.PT];
-        const sum = [st[G.RESULT], st[G.W0], st[G.W1], core.view(st, 0).hp, core.view(st, 1).hp, endFrame].join(',');
+        const sum = core.summary(st);
         online.send({ t: 'result', no: match.no, result: st[G.RESULT], frames: endFrame, hash: OF.sha.sha256js(new TextEncoder().encode(sum)).slice(0, 16) });
         sendStats(true);
       }
@@ -628,9 +737,10 @@
     const res = m.results && m.results[onl.slot];
     const r = res && res.result;
     let big = '終了', text = '';
+    const coop = onl.match && onl.match.mode === 'coop';
     if (m.reason === 'finished') {
-      big = r === -1 ? 'DRAW' : (r === onl.slot ? 'YOU WIN' : 'YOU LOSE');
-      text = m.agree ? '両方の結果が一致しました。' : '結果の照合が合いませんでした（ログに記録）。';
+      big = coop ? (r === 0 ? 'MISSION CLEAR' : 'GAME OVER') : (r === -1 ? 'DRAW' : (r === onl.slot ? 'YOU WIN' : 'YOU LOSE'));
+      text = (coop && onl.session ? coopText(onl.session.state) + '<br>' : '') + (m.agree ? '両方の結果が一致しました。' : '結果の照合が合いませんでした（ログに記録）。');
     } else if (/quit/.test(m.reason)) text = '相手が対戦をやめました。';
     else if (/desync/.test(m.reason)) { big = '同期ずれ'; text = '結果がずれたため中断しました。'; }
     else text = '対戦が中断されました（' + esc(m.reason) + '）';

@@ -82,7 +82,7 @@
       // 自分の入力を（遅延後のフレームに）積む。待ち中も入力は積まず、同じフレーム番号を保つ
       const target = this.frame + this.delay;
       if (target > this.localTop && target - this.frame <= this.delay) {
-        this._set(this.local, target, localInput & 63);
+        this._set(this.local, target, localInput & 127);
         this.localTop = target;
       }
       this._applyRollback();
@@ -177,7 +177,7 @@
         const f = start + i;
         if (f <= this.lastRemote || f < this.frame - this.H + 1) continue;
         if (this._has(this.remote, f)) continue;
-        const v = dv.getUint8(24 + i) & 63;
+        const v = dv.getUint8(24 + i) & 127;
         this._set(this.remote, f, v);
         if (this._maxRemote == null || f > this._maxRemote) { this._maxRemote = f; this.lastRemoteVal = v; }
         if (f < this.frame && this.predTag[f % this.H] === f && this.predVal[f % this.H] !== v) {

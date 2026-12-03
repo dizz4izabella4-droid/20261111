@@ -125,6 +125,51 @@ def main():
                     ok(reused, '[relay] 2回目のルームでは素材を取り直さない（端末に保存済み）')
                 for pg in pages:
                     pg.close()
+            # 協力：ルームの中で「協力」に切り替え → 準備OK → 最後まで → 結果一致
+            api('POST', '/api/admin/config', token, json.dumps({'netMode': 'auto', 'publicUrl': f'http://127.0.0.1:{PORT}'}).encode())
+            room = api('POST', '/api/admin/rooms', token, json.dumps({'rule': 'look', 'mode': 'versus'}).encode())
+            pages, errs = [], []
+            for i, c in enumerate(ctxs):
+                pg = c.new_page()
+                pg.on('pageerror', lambda e, i=i: errs.append(f'{i}: {e}'))
+                pg.on('console', lambda m, i=i: errs.append(f'{i}: {m.text}') if m.type == 'error' else None)
+                pg.goto(room['invite'])
+                pages.append(pg)
+            for i, pg in enumerate(pages):
+                pg.wait_for_selector('#lChars .ch', timeout=8000)
+                pg.locator('#lChars .ch').nth(i).tap()
+            pages[0].locator('#lModes button[data-m="coop"]').tap()
+            for pg in pages:
+                pg.wait_for_function("OF_DEBUG.onl.room && OF_DEBUG.onl.room.mode === 'coop'", timeout=5000)
+            ok(all('協力' in pg.inner_text('#lRoom') for pg in pages), '[協力] ルームの中で協力に切り替わり、2台に伝わる')
+            for pg in pages:
+                pg.wait_for_function("!document.getElementById('lReady').disabled", timeout=20000)
+            for pg in pages:
+                pg.locator('#lReady').tap()
+            for pg in pages:
+                pg.wait_for_selector('#game.on', timeout=8000)
+            ok(all(pg.evaluate("OF_DEBUG.onl.match.mode") == 'coop' for pg in pages), '[協力] 協力の試合が始まる')
+            time.sleep(4)
+            for pg in pages:
+                pg.evaluate('OF_DEBUG.autoplay = true')
+            time.sleep(8)
+            if SHOTS:
+                pages[0].screenshot(path=os.path.join(SHOTS, 'coop_portrait.png'))
+                pages[1].screenshot(path=os.path.join(SHOTS, 'coop_landscape.png'))
+            st = [pg.evaluate('''(() => { const s = OF_DEBUG.onl.session; return { frame: s.frame, stats: s.stats, hashes: s.confirmedHashes.slice(-40), enemies: [2,3,4,5,6,7].filter(i => OF.core.view(s.state,i).active).length }; })()''') for pg in pages]
+            h0 = {f: h for f, h in st[0]['hashes']}
+            common = [(f, h) for f, h in st[1]['hashes'] if f in h0]
+            ok(len(common) >= 5 and all(h0[f] == h for f, h in common) and all(x['stats']['desyncs'] == 0 for x in st),
+               f'[協力] 敵がいる状態でも両者の確定状態が一致（照合{len(common)}件・敵{st[0]["enemies"]}体・戻り最大{st[0]["stats"]["maxRollback"]}/{st[1]["stats"]["maxRollback"]}F）')
+            if os.environ.get('FULL', '1') == '1':
+                for pg in pages:
+                    pg.wait_for_selector('#ov.on', timeout=420000)
+                txt = [pg.inner_text('#ovBig') + ' ' + pg.inner_text('#ovText') for pg in pages]
+                same = txt[0].split(' ')[0] == txt[1].split(' ')[0]
+                ok(all('一致しました' in t for t in txt) and same and ('MISSION CLEAR' in txt[0] or 'GAME OVER' in txt[0]), f'[協力] 最後まで進み、結果が一致：{txt}')
+            ok(not [e for e in errs if 'favicon' not in e], '[協力] 画面のエラーなし' + (f'：{errs[:3]}' if errs else ''))
+            for pg in pages:
+                pg.close()
             for c in ctxs:
                 c.close()
             # 練習・擬似回線
@@ -142,6 +187,22 @@ def main():
             if SHOTS:
                 pg.screenshot(path=os.path.join(SHOTS, 'sim.png'))
             ok('ズレ0' in txt and not errs, f'擬似回線（往復150ms・欠落3%）でズレなし：{txt}')
+            c.close()
+            # 協力の練習（CPUの相棒と）：必殺・投げも押してみる
+            c = br.new_context(viewport={'width': 844, 'height': 390}, has_touch=True, is_mobile=True)
+            pg = c.new_page(); errs = []
+            pg.on('pageerror', lambda e: errs.append(str(e)))
+            pg.goto(f'http://localhost:{PORT}/')
+            pg.click('#mCoop')
+            t0 = time.time()
+            while time.time() - t0 < 10:
+                pg.keyboard.down('ArrowRight'); time.sleep(0.15); pg.keyboard.up('ArrowRight')
+                pg.keyboard.press('KeyL'); pg.keyboard.press('KeyJ')
+                pg.dispatch_event('.tb[data-b="S"]', 'pointerdown'); time.sleep(0.05); pg.dispatch_event('.tb[data-b="S"]', 'pointerup')
+            info = pg.evaluate("(() => { const st = OF_DEBUG.readInput; return true; })()")
+            if SHOTS:
+                pg.screenshot(path=os.path.join(SHOTS, 'coop_practice.png'))
+            ok(not errs, '協力の練習が動き、画面のエラーなし' + (f'：{errs[:3]}' if errs else ''))
             c.close()
             br.close()
     finally:
