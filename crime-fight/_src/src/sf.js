@@ -13,7 +13,7 @@ function RN(pose, F, act, rec, advH, advB, dmg, h, box, limb, pushH, pushB, o) {
 }
 NORMALS.S = {
   //            ポーズ      発生 持続 硬直 ヒット ガード ダメージ 段      攻撃判定 x0,x1,y0,y1        手足の食らい  押し戻し
-  L:   RN('jab',    4, 3, 8,  4,  -1, 300, 'high', [.15, .55, .70, .85], [.15, .45], .10, .12, { name: '5弱', rapid: true }),
+  L:   RN('jab',    4, 3, 8,  4,  -1, 300, 'high', [.15, .55, .62, .85], [.15, .45], .10, .12, { name: '5弱', rapid: true }), // y の下端は表の 0.70 → 0.62（元ネタ準拠：しゃがみ y0.65 に当たる。2中の y0.60 はくぐれる）
   dL:  RN('cpunch', 5, 2, 10, 2,  -2, 200, 'low',  [.15, .55, .00, .20], [.15, .45], .10, .12, { name: '2弱', crouch: true, rapid: true }),
   M:   RN('cross',  6, 3, 13, 6,  -1, 600, 'high', [.15, .70, .60, .85], [.15, .60], .14, .16, { name: '5中' }),
   dM:  RN('ckick',  7, 3, 17, 2,  -5, 500, 'low',  [.15, .85, .00, .20], [.15, .75], .16, .20, { name: '2中', crouch: true, lowBody: .60, startPr: .8 }),
@@ -26,8 +26,10 @@ NORMALS.S = {
   jH:  RN('jkick',  9, 4, 4, 14, 10, 800, 'over', [.10, .55, -.25, .05], null, .14, .16, { name: 'j強', air: true, nocancel: true }),
   // 超必殺技（SP＋強・ゲージ3本）：発生7・1〜10F 無敵・持続5・硬直40・ダウン・ガード-30・4000
   sa3: RN('cross',  7, 5, 40, 'down', -30, 4000, 'high', [.15, .75, .30, 1.20], null, .30, .30, { name: '超必殺技 紅蓮', sp: true, sa: 3, invuln: 10, lunge: 1.2 }),
-  di: N('cross', 26, 4, 35, { name: 'ドライブインパクト', armor: 2, lunge: 2.4, slide: true, drive: true, hit: { dmg: 9, reach: .85, h: 'mid', hs: 26, bs: 30, push: .9, di: true, ddmg: .5 } }),
-  rev: N('hkick', 18, 4, 26, { name: 'ドライブリバーサル', invuln: 22, drive: true, hit: { dmg: 4, reach: .95, h: 'mid', hs: 26, bs: 16, push: .9, down: true, nokill: true } }),
+  // ドライブインパクト（元ネタの共通値）：発生26(27)・持続2・硬直35・ガード−3・800・当たるとダウン。アーマー2発は出だし〜持続だけ。画面端はヒット・ガードとも壁やられ（クラッシュ）
+  di: N('cross', 26, 2, 35, { name: 'ドライブインパクト', armor: 2, lunge: 2.4, slide: true, drive: true, hit: { dmg: 8, reach: .85, h: 'mid', hs: 26, bs: -3 + 2 + 35, push: .9, di: true, ddmg: .5, down: true } }),
+  // ドライブリバーサル（元ネタの共通値）：発生20・持続3・硬直26・ガード−8・500（白いダメージ＝回復できる）・ダウン・K.O. しない
+  rev: N('hkick', 19, 3, 26, { name: 'ドライブリバーサル', invuln: 22, drive: true, hit: { dmg: 5, reach: .95, h: 'mid', hs: 26, bs: -8 + 3 + 26, push: .9, down: true, nokill: true, white: true } }),
 };
 NORMALS.S.ca = NORMALS.S.sa3; // クリティカルアーツは今は超必殺技と同じ
 /* アシスト（モダン）：Shift を押しながら P／K を連打すると、この順に自動でつなぐ。威力は8割 */
@@ -67,6 +69,7 @@ Object.assign(Fighter.prototype, {
     else if (this.state !== 'parry' && this.state !== 'drush') this.drive = Math.min(SF_DRIVE, this.drive + .004);
     // ドライブパリィ（押している間。押した直後2Fはパーフェクトパリィ）
     if (this.state === 'parry') {
+      if (this.pst > 0) { this.pst--; this.vx *= .82; if (this.pst <= 0 && !inp.PR) { this.state = 'idle'; this.sf = 0; } return true; } // パリィの硬直（ガード硬直と同じ。抜けられない・ラッシュも出せない）
       this.vx = 0; this.hurtDrive(.012);
       if (inp.dashF && this.spendDrive(1)) { this.startRush(); return true; }
       if ((!inp.PR && this.sf >= 6) || this.burnout) { this.state = 'idle'; this.sf = 0; }
