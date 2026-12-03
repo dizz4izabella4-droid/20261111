@@ -27,14 +27,14 @@ async def main():
       print(('PASS ' if cond else 'FAIL ') + label + (' ' + str(info) if info else ''), flush=True)
     pg = await open_mode(b, 'G', errs)
     print('== G：5ボタン（P・K・S・HS・D）')
-    for btn, want in [('P', '5P'), ('HP', '5K'), ('LK', '5S'), ('K', '5HS'), ('D', '5D（中段・浮かせ）')]:
+    for btn, want in [('P', '5P'), ('HP', '5K'), ('LK', '近S'), ('K', '5HS'), ('D', '5D（中段・浮かせ）')]:
       r = await pg.evaluate("(b)=>__F.measure(b,'',.6,'stand')", btn); chk(f'{btn} → {want}', r['name'] == want, r)
     r = await pg.evaluate("__F.measure('P','',.6,'stand')"); chk('最速の技（5P）の発生 5F', r['startup'] == 5, r)
     print('== G：ガトリング P→K→S→HS→D（当たったときだけ）')
     r = await pg.evaluate("""(()=>{__F.setup(.6,'stand');const D=CF_DEBUG,P2=D.P2,seq=['P','HP','LK','K','D'],names=[];let k=0,mc=0;__F.press(seq[0],'');
       for(let i=0;i<120&&k<seq.length;i++){D.step();if(i===0)__F.clear();const a=D.P1.atk;if(a&&D.P1.state==='attack'&&names[names.length-1]!==a.def.name)names.push(a.def.name);if(a&&a.contact&&names.length===k+1){k++;if(k<seq.length)D.IN.buf[seq[k]]=8}mc=Math.max(mc,P2.combo)}
       __F.clear();return{names,combo:mc}})()""")
-    chk('5P→5K→5S→5HS→5D と5つつながる', len(r['names']) == 5 and r['combo'] >= 4, r)
+    chk('5P→5K→近S→5HS→5D と5つつながる', len(r['names']) == 5 and r['combo'] >= 4, r)
     r = await pg.evaluate("""(()=>{__F.setup(.6,'stand');const D=CF_DEBUG;__F.press('K','');let names=[];for(let i=0;i<40;i++){D.step();if(i===0)__F.clear();if(i===14)D.IN.buf.P=8;const a=D.P1.atk;if(a&&D.P1.state==='attack'&&names[names.length-1]!==a.def.name)names.push(a.def.name)}__F.clear();return names})()""")
     chk('5HS→5P（逆向き）はつながらない', r == ['5HS'], r)
     print('== G：投げ（前＋D）・RC（P＋K＋S 同時）')

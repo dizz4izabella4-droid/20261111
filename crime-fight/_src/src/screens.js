@@ -379,7 +379,7 @@ function sMoveList(row) {
   return h;
 }
 function openMoves() {
-  const NMs = NORMALS[MODE], SP = SPECIALS[MODE], e = ENT.p1 || {}, row = (a, b, c) => '<tr><th>' + esc(a) + '</th><td>' + esc(b) + '</td><td>' + esc(c || '') + '</td></tr>';
+  const NMs = NORMALS[MODE === 'G' && GVS() ? 'GV' : MODE], SP = SPECIALS[MODE], e = ENT.p1 || {}, row = (a, b, c) => '<tr><th>' + esc(a) + '</th><td>' + esc(b) + '</td><td>' + esc(c || '') + '</td></tr>';
   let h = '<h2>' + { T: 'T 重撃', G: 'G 空中', S: 'S ドライブ' }[MODE] + '</h2>';
   h += '<h3>基本</h3><table>' + row('移動・ジャンプ・しゃがみ', '←→ ↑ ↓（WASD）', '下がるとガード、↙でしゃがみガード') + row('ダッシュ', '→→', MODE === 'T' ? '' : '←←でバックステップ') + row('投げ', 'P＋K同時（U）', '←を押しながらで後ろ投げ。つかまれたら投げで投げ抜け') + row('ジャストガード', '当たる直前に ←', 'ガードの硬直が短くなる') + '</table>';
   if (MODE !== 'S') h += '<h3>通常技</h3><table>' + Object.keys(NM_KEY).filter(k => NMs[k] && NMs[k].hits[0]).map(k => { const d = NMs[k], h0 = d.hits[0]; return row(d.name, NM_KEY[k], '発生' + (h0.st + 1) + 'F・' + (LV[h0.h] || '') + (h0.down ? '・ダウン' : h0.launch ? '・浮かせ' : '')); }).join('') + '</table>';
