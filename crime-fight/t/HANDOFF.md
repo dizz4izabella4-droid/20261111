@@ -36,3 +36,15 @@ THREE_DIR=... python3 crime-fight/t/_src/tests/modes.py   # G と T の入力（
 THREE_DIR=... THREE160_DIR=...(three 0.160) node crime-fight/t/diablo/tests/check.js   # ダンジョン（PASS 81）
 ```
 - `_src/tests/` のほかのテストは分ける前からの物。動かない物があるのは分ける前から（`../HANDOFF.md` の「基本の攻防の改良」）
+
+## 対戦用の見本キャラ（2026-12-05）
+
+`_src/src/t-sample.js` で見本キャラの対戦・トレーニング用の技を定義する。取り込みキャラとダンジョンは従来の技を使う。見本の立ち・しゃがみ・立ち途中の打撃、連係と踏み込み技は公開技表の発生、持続、硬直、段、硬直差を参照。リーチと押し戻しは本作のフィールドに合わせる。ヒット時・ガード時の硬直短縮がある技は空振りの全体フレームと分けて扱う。
+
+[参照した技表](https://wavu.wiki/w/index.php?title=Jin_movelist&oldid=62015)
+
+```
+THREE_DIR=... node crime-fight/t/_src/tests/t-sample.cjs
+```
+
+このテストは実際の入力処理・フレーム進行・当たり処理を Node.js で実行する。ブラウザ描画はテストに含まない。

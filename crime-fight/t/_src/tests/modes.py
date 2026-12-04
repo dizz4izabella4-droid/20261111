@@ -5,7 +5,7 @@ NM = os.environ.get('THREE_DIR', 'node_modules/three/')
 CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
 THREE = open(NM + 'build/three.min.js', 'rb').read(); GL = open(NM + 'examples/js/loaders/GLTFLoader.js', 'rb').read()
 JS = re.search(r'JS = r"""(.*?)"""', open(os.path.join(os.path.dirname(__file__), 'frames.py'), encoding='utf-8').read(), re.S).group(1)
-async def open_mode(b, mode, errs):
+async def open_mode(b, mode, errs, legacy_t=False):
     pg = await (await b.new_context(viewport={'width': 960, 'height': 540})).new_page()
     pg.on('pageerror', lambda e: errs.append('PE ' + str(e)))
     await pg.add_init_script("try{localStorage.setItem('crimeFight.hideHello','1')}catch(e){}")
@@ -14,6 +14,9 @@ async def open_mode(b, mode, errs):
     await pg.goto('http://localhost:8765/crime-fight/t/'); await pg.wait_for_function("document.getElementById('c2card').textContent.indexOf('読み込み中')<0", timeout=180000)
     await pg.evaluate(f"document.querySelector('#modes button[data-m={mode}]').click();document.getElementById('train').click()")
     await pg.wait_for_function('CF_DEBUG.P1 && CF_DEBUG.game.mode=="training"', timeout=90000); await pg.wait_for_timeout(500)
+    if legacy_t:
+        # The existing T tests cover the legacy moves used by imported fighters.
+        await pg.evaluate("CF_DEBUG.P1.tSample = CF_DEBUG.P2.tSample = false")
     await pg.evaluate("window.NORMALS_S = () => CF_DEBUG.P1.normals(); window.__press = CF_DEBUG.press; 0"); await pg.evaluate(JS)
     return pg
 async def main():
@@ -54,7 +57,7 @@ async def main():
     r = await pg.evaluate("""(()=>{__F.setup(.6,'stand');const D=CF_DEBUG,P2=D.P2;__F.press('K','');let n=[],mc=0;for(let i=0;i<70;i++){D.step();if(i===0)__F.clear();if(i===12)D.IN.buf.Q=8;const a=D.P1.atk;if(D.P1.state==='attack'&&a&&n[n.length-1]!==a.def.name)n.push(a.def.name);mc=Math.max(mc,P2.combo)}__F.clear();return{n,mc}})()""")
     chk('5HS→地走り炎はキャンセルでつながる', r['n'] == ['5HS', '地走り炎'] and r['mc'] >= 2, r)
     await pg.close()
-    pg = await open_mode(b, 'T', errs)
+    pg = await open_mode(b, 'T', errs, legacy_t=True)
     print('== T：4ボタン（左P・右P・左K・右K）・投げ（左P＋左K／右P＋右K）')
     for btn, want in [('P', 'ジャブ（1）'), ('HP', 'ストレート（2）'), ('LK', '前蹴り（3）'), ('K', '上段回し蹴り（4）')]:
       r = await pg.evaluate("(b)=>__F.measure(b,'',.6,'stand')", btn); chk(f'{btn} → {want}', r['name'] == want, r)
@@ -74,4 +77,5 @@ async def main():
     r = await pg.evaluate("""(()=>{__F.setup(.6,'stand');const D=CF_DEBUG;__F.press('P','');let n=[];for(let i=0;i<40;i++){D.step();if(i===0)__F.clear();if(i===9)D.IN.buf.Q=8;const a=D.P1.atk;if(D.P1.state==='attack'&&a&&n[n.length-1]!==a.def.name)n.push(a.def.name)}__F.clear();return n})()""")
     chk('ジャブが当たっても必殺技へキャンセルできない（鉄拳どおり）', r == ['ジャブ（1）'], r)
     print(f'結果: PASS {ok} / FAIL {ng}', 'エラー:', errs[:5] or 'なし'); await b.close()
-if __name__ == "__main__": asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())

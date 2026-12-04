@@ -45,7 +45,7 @@ async def main():
       if cond: ok += 1
       else: ng += 1
       print(('PASS ' if cond else 'FAIL ') + label + (' ' + str(info) if info else ''), flush=True)
-    pg = await modes.open_mode(b, 'T', errs); await pg.evaluate(JS)
+    pg = await modes.open_mode(b, 'T', errs, legacy_t=True); await pg.evaluate(JS)
     print('== 技表（発生・ヒット時・ガード時）')
     for nm, btn, d, st, hit, blk, gd in EXPECT:
       r = await pg.evaluate("([b,d])=>__F.measure(b,d,.6,'stand')", [btn, d]); chk(f'{nm} 発生{st}・ヒット{hit:+d}', r['name'] == nm and r['startup'] == st and r['adv'] == hit and r['res'] == 'hit', r)

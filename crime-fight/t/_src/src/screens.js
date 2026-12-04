@@ -406,13 +406,32 @@ function sMoveList(row) {
   return h;
 }
 function openMoves() {
-  const NMs = NORMALS[MODE === 'G' && GVS() ? 'GV' : MODE], SP = SPECIALS[MODE], e = ENT.p1 || {}, row = (a, b, c) => '<tr><th>' + esc(a) + '</th><td>' + esc(b) + '</td><td>' + esc(c || '') + '</td></tr>';
+  const e = ENT.p1 || {}, preset = MODE === 'T' && (game.mode === 'paused' && P1 ? P1.tSample : e.sample);
+  const NMs = preset ? T_SAMPLE_NORMALS : NORMALS[MODE === 'G' && GVS() ? 'GV' : MODE], SP = preset ? T_SAMPLE_SPECIALS : SPECIALS[MODE], row = (a, b, c) => '<tr><th>' + esc(a) + '</th><td>' + esc(b) + '</td><td>' + esc(c || '') + '</td></tr>';
   let h = '<h2>' + { T: 'T 重撃', G: 'G 空中', S: 'S ドライブ' }[MODE] + '</h2>';
-  if (MODE === 'T') h += '<h3>基本</h3><table>' + row('ガード', '前に入れない（立ち・←）', '立っているだけで上段・中段をガード。↓（↙）で下段をガード、上段はしゃがみでかわす') + row('ダッシュ・バックダッシュ', '→→ ／ ←←', '') + row('投げ', '1＋3 ／ 2＋4（U）', '←を押しながらで後ろ投げ。しゃがみでかわせる') + row('投げ抜け', '1＋3の投げは1、2＋4の投げは2', 'つかまれてから20F以内。1＋2ならどちらでも抜ける') + row('確定反撃', 'ガード時 -10F 以下', '10Fのジャブが確定で入る（トレーニングに表示）') + row('カウンターヒット', '相手の技の出だし〜持続に当てる', 'ダメージ1.2倍。上段回し蹴り・足払いはダウン') + '</table>';
+  if (MODE === 'T') h += '<h3>基本</h3><table>' + row('ガード', '前に入れない（立ち・←）', '立っているだけで上段・中段をガード。↓（↙）で下段をガード、上段はしゃがみでかわす') + row('ダッシュ・バックダッシュ', '→→ ／ ←←', '') + row('投げ', '1＋3 ／ 2＋4（U）', preset ? '右投げで位置を入れ替える。しゃがみでかわせる' : '←を押しながらで後ろ投げ。しゃがみでかわせる') + row('投げ抜け', preset ? '1 または 2' : '1＋3の投げは1、2＋4の投げは2', 'つかまれてから20F以内') + row('確定反撃', 'ガード時 -10F 以下', '距離と姿勢が合う10F技で反撃できる') + row('カウンターヒット', '相手の技の出だし〜持続に当てる', preset ? '前押し蹴りで浮く。深い下段突きでダウン' : 'ダメージ1.2倍。上段回し蹴り・足払いはダウン') + '</table>';
   else h += '<h3>基本</h3><table>' + row('移動・ジャンプ・しゃがみ', '←→ ↑ ↓（WASD）', '下がるとガード、↙でしゃがみガード') + row('ダッシュ', '→→', MODE === 'T' ? '' : '←←でバックステップ') + row('投げ', 'P＋K同時（U）', '←を押しながらで後ろ投げ。つかまれたら投げで投げ抜け') + row('ジャストガード', '当たる直前に ←', 'ガードの硬直が短くなる') + '</table>';
-  const NK = MODE === 'T' ? NM_KEY_T : NM_KEY, fa = v => (v > 0 ? '+' : '') + v;
-  if (MODE !== 'S') h += '<h3>通常技</h3><table>' + Object.keys(NK).filter(k => NMs[k] && NMs[k].hits[0]).map(k => { const d = NMs[k], h0 = d.hits[0], rr = d.total - h0.st; return row(d.name, NK[k], '発生' + (h0.st + 1) + 'F・' + (LV[h0.h] || '') + (MODE === 'T' && !d.air && !d.slide ? '・ガード' + fa(h0.bs - rr) + (h0.launch ? '' : '・ヒット' + fa(h0.hs - rr)) + (h0.ch && h0.ch.down ? '・カウンターでダウン' : '') : '') + (h0.down ? '・ダウン' : h0.launch ? '・浮かせ' : '')); }).join('') + '</table>';
+  const NK = preset ? Object.fromEntries(Object.entries(NMs).map(([k, d]) => [k, d.input || NM_KEY_T[k]])) : MODE === 'T' ? NM_KEY_T : NM_KEY, fa = v => (v > 0 ? '+' : '') + v;
+  if (MODE !== 'S') {
+    const rows = Object.entries(NK).filter(([k, input]) => input && NMs[k]?.hits[0]).map(([k, input]) => {
+      const d = NMs[k], hit = d.hits[0], remaining = d.total - hit.st;
+      let details = '発生' + (hit.st + 1) + 'F・' + (LV[hit.h] || '');
+      if (MODE === 'T' && !d.air && (!d.slide || preset)) {
+        const blockRemain = d.tRecovery?.block == null ? remaining : hit.act + d.tRecovery.block - 1;
+        const hitRemain = d.tRecovery?.hit == null ? remaining : hit.act + d.tRecovery.hit - 1;
+        details += '・ガード' + fa(hit.bs - blockRemain);
+        if (!hit.launch && !hit.down) details += '・ヒット' + fa(hit.hs - hitRemain) + (hit.guardOnly ? '（ガード可）' : '');
+        if (hit.ch?.down) details += '・カウンターでダウン';
+        if (hit.ch?.launch) details += '・カウンターで浮く';
+      }
+      if (hit.down) details += '・ダウン';
+      if (hit.launch) details += '・浮かせ';
+      return row(d.name, input, details);
+    });
+    h += '<h3>通常技</h3><table>' + rows.join('') + '</table>';
+  }
   if (MODE === 'S') h += sMoveList(row);
+  else if (preset) h += '<h3>コマンド技</h3><table>' + row(SP.wgf.name, SP.wgf.input, '技の発生11F・上段・浮かせ・ガード−10。必殺ボタンは威力8割') + row(SP.ewgf.name, SP.ewgf.input, '技の発生11F・上段・浮かせ・ガード+5') + row(SP.parry.name, SP.parry.input, '3〜9Fに来た上段・中段の打撃を受け流す') + row(SP.rageArt.name, SP.rageArt.input, '発生20F・中段・ガード−18') + '</table>';
   else if (MODE === 'T') h += '<h3>必殺技（サンプル）</h3><table>' + row('風神拳', '→ N ↓↘＋右P ／ 必殺ボタン（0.8倍）', '発生15・上段・浮かせ・ガード-10') + row('雷神拳', '↘と右Pを同じフレームに', '発生11・ガード+5（最速入力）') + '</table><p class="how">鉄拳と同じく、通常技から必殺技へのキャンセルはできない。</p>';
   else if (MODE === 'G') h += '<h3>必殺技（サンプル）</h3><table>' + row('地走り炎', '↓↘→＋P ／ 必殺ボタン（0.8倍）', '地面を走る炎・発生14。通常技から必殺技キャンセルできる') + '</table>';
   else if (!basicOnly()) h += '<h3>必殺技</h3><table>' + SP_KEYS.map((k, i) => { const own = (e.specials || [])[i]; return row(own ? own.name + '（自分の技）' : SP[k].name, ['I ／ ↓↘→J', 'O ／ →↓↘J', 'P ／ ↓↙←K'][i], own ? SP_SLOT_NAMES[i] + 'の枠' : ['飛び道具', '出だし無敵の対空', '前進2段・ダウン'][i]); }).join('') + '</table>';
