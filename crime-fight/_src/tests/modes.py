@@ -56,7 +56,7 @@ async def main():
     await pg.close()
     pg = await open_mode(b, 'T', errs)
     print('== T：4ボタン（左P・右P・左K・右K）・投げ（左P＋左K／右P＋右K）')
-    for btn, want in [('P', 'ジャブ'), ('HP', 'ストレート'), ('LK', '前蹴り'), ('K', '上段回し蹴り')]:
+    for btn, want in [('P', 'ジャブ（1）'), ('HP', 'ストレート（2）'), ('LK', '前蹴り（3）'), ('K', '上段回し蹴り（4）')]:
       r = await pg.evaluate("(b)=>__F.measure(b,'',.6,'stand')", btn); chk(f'{btn} → {want}', r['name'] == want, r)
     for pair in [('P', 'LK'), ('HP', 'K')]:
       r = await pg.evaluate("""([a,b])=>{__F.setup(.6,'stand');const D=CF_DEBUG,I=D.IN;window.__press(I,a);window.__press(I,b);let s=false;for(let i=0;i<30;i++){D.step();if(D.P2.state==='thrown'){s=true;break}}__F.clear();return s}""", list(pair))
@@ -72,6 +72,6 @@ async def main():
     r = await pg.evaluate("""(()=>{__F.setup(.6,'stand');const D=CF_DEBUG;D.IN.buf.Q=8;let n='';for(let i=0;i<20;i++){D.step();if(i===0)__F.clear();if(D.P1.state==='attack'&&D.P1.atk)n=D.P1.atk.def.name}__F.clear();return n})()""")
     chk('必殺ボタン → 風神拳', r == '風神拳', r)
     r = await pg.evaluate("""(()=>{__F.setup(.6,'stand');const D=CF_DEBUG;__F.press('P','');let n=[];for(let i=0;i<40;i++){D.step();if(i===0)__F.clear();if(i===9)D.IN.buf.Q=8;const a=D.P1.atk;if(D.P1.state==='attack'&&a&&n[n.length-1]!==a.def.name)n.push(a.def.name)}__F.clear();return n})()""")
-    chk('ジャブが当たっても必殺技へキャンセルできない（鉄拳どおり）', r == ['ジャブ'], r)
+    chk('ジャブが当たっても必殺技へキャンセルできない（鉄拳どおり）', r == ['ジャブ（1）'], r)
     print(f'結果: PASS {ok} / FAIL {ng}', 'エラー:', errs[:5] or 'なし'); await b.close()
-asyncio.run(main())
+if __name__ == "__main__": asyncio.run(main())

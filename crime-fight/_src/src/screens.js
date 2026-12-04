@@ -370,7 +370,9 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape') { e.preventDefault(); if ($('ov-moves').classList.contains('on')) $('ov-moves').classList.remove('on'); else if (pauseOpen()) closePause(); else openPause(); }
   else if (e.code === 'Backspace' && game.mode === 'training') { e.preventDefault(); resetPos(); }
 });
-const LV = { high: '上段', mid: '中段', low: '下段', over: '中段（立ちガード）' };
+const LV = { high: '上段', mid: '中段', low: '下段', over: '中段（立ちガード）', smid: '特殊中段（立ち・しゃがみどちらでもガード）' };
+// T：元ネタの表記（1＝左P 2＝右P 3＝左K 4＝右K、↘＝斜め前下、立ち途中＝しゃがみから↓を離した直後）
+const NM_KEY_T = { jab: '1', p12: '1,2', cross: '2', fkick: '3', hkick: '4', cpunch: '↓1（↓2）', d4: '↓4', sweep: '↓3', df1: '↘1', df2: '↘2', ws1: '立ち途中1', ws2: '立ち途中2', ws4: '立ち途中3（4）', jpunch: '空中でP', jkick: '空中でK', dashP: '→→ P', dashK: '→→ K' };
 const NM_KEY = { jab: '弱P', cross: '強P（弱P→Pでも）', fkick: '弱K（弱P→Kでも）', hkick: '強K（弱P→弱P→Kでも）', cpunch: '↓弱P', sweep: '↓強K', jpunch: '空中で弱P', jkick: '空中で強K', dashP: '→→ P', dashK: '→→ K',
   P: '弱P', HP: '強P', LK: '弱K', K: '強K', dP: '↓弱P', dHP: '↓強P', dLK: '↓弱K', dK: '↓強K', jP: '空中で弱P', jHP: '空中で強P', jLK: '空中で弱K', jK: '空中で強K' };
 const SYS = {
@@ -391,8 +393,10 @@ function sMoveList(row) {
 function openMoves() {
   const NMs = NORMALS[MODE === 'G' && GVS() ? 'GV' : MODE], SP = SPECIALS[MODE], e = ENT.p1 || {}, row = (a, b, c) => '<tr><th>' + esc(a) + '</th><td>' + esc(b) + '</td><td>' + esc(c || '') + '</td></tr>';
   let h = '<h2>' + { T: 'T 重撃', G: 'G 空中', S: 'S ドライブ' }[MODE] + '</h2>';
-  h += '<h3>基本</h3><table>' + row('移動・ジャンプ・しゃがみ', '←→ ↑ ↓（WASD）', '下がるとガード、↙でしゃがみガード') + row('ダッシュ', '→→', MODE === 'T' ? '' : '←←でバックステップ') + row('投げ', 'P＋K同時（U）', '←を押しながらで後ろ投げ。つかまれたら投げで投げ抜け') + row('ジャストガード', '当たる直前に ←', 'ガードの硬直が短くなる') + '</table>';
-  if (MODE !== 'S') h += '<h3>通常技</h3><table>' + Object.keys(NM_KEY).filter(k => NMs[k] && NMs[k].hits[0]).map(k => { const d = NMs[k], h0 = d.hits[0]; return row(d.name, NM_KEY[k], '発生' + (h0.st + 1) + 'F・' + (LV[h0.h] || '') + (h0.down ? '・ダウン' : h0.launch ? '・浮かせ' : '')); }).join('') + '</table>';
+  if (MODE === 'T') h += '<h3>基本</h3><table>' + row('ガード', '前に入れない（立ち・←）', '立っているだけで上段・中段をガード。↓（↙）で下段をガード、上段はしゃがみでかわす') + row('ダッシュ・バックダッシュ', '→→ ／ ←←', '') + row('投げ', '1＋3 ／ 2＋4（U）', '←を押しながらで後ろ投げ。しゃがみでかわせる') + row('投げ抜け', '1＋3の投げは1、2＋4の投げは2', 'つかまれてから20F以内。1＋2ならどちらでも抜ける') + row('確定反撃', 'ガード時 -10F 以下', '10Fのジャブが確定で入る（トレーニングに表示）') + row('カウンターヒット', '相手の技の出だし〜持続に当てる', 'ダメージ1.2倍。上段回し蹴り・足払いはダウン') + '</table>';
+  else h += '<h3>基本</h3><table>' + row('移動・ジャンプ・しゃがみ', '←→ ↑ ↓（WASD）', '下がるとガード、↙でしゃがみガード') + row('ダッシュ', '→→', MODE === 'T' ? '' : '←←でバックステップ') + row('投げ', 'P＋K同時（U）', '←を押しながらで後ろ投げ。つかまれたら投げで投げ抜け') + row('ジャストガード', '当たる直前に ←', 'ガードの硬直が短くなる') + '</table>';
+  const NK = MODE === 'T' ? NM_KEY_T : NM_KEY, fa = v => (v > 0 ? '+' : '') + v;
+  if (MODE !== 'S') h += '<h3>通常技</h3><table>' + Object.keys(NK).filter(k => NMs[k] && NMs[k].hits[0]).map(k => { const d = NMs[k], h0 = d.hits[0], rr = d.total - h0.st; return row(d.name, NK[k], '発生' + (h0.st + 1) + 'F・' + (LV[h0.h] || '') + (MODE === 'T' && !d.air && !d.slide ? '・ガード' + fa(h0.bs - rr) + (h0.launch ? '' : '・ヒット' + fa(h0.hs - rr)) + (h0.ch && h0.ch.down ? '・カウンターでダウン' : '') : '') + (h0.down ? '・ダウン' : h0.launch ? '・浮かせ' : '')); }).join('') + '</table>';
   if (MODE === 'S') h += sMoveList(row);
   else if (MODE === 'T') h += '<h3>必殺技（サンプル）</h3><table>' + row('風神拳', '→ N ↓↘＋右P ／ 必殺ボタン（0.8倍）', '発生15・上段・浮かせ・ガード-10') + row('雷神拳', '↘と右Pを同じフレームに', '発生11・ガード+5（最速入力）') + '</table><p class="how">鉄拳と同じく、通常技から必殺技へのキャンセルはできない。</p>';
   else if (MODE === 'G') h += '<h3>必殺技（サンプル）</h3><table>' + row('地走り炎', '↓↘→＋P ／ 必殺ボタン（0.8倍）', '地面を走る炎・発生14。通常技から必殺技キャンセルできる') + '</table>';
