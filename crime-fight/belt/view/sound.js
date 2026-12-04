@@ -70,5 +70,8 @@ BELT.sound = (function () {
     for (let i = 0; i < 2; i++) tn(t + .09 + i * .13, 880, .09, { type: 'square', f2: 1180, g: .11, a: .004 }); }
   // ピンチの心音（ドクン、ドクン）
   function beat() { init(); if (!slot(1, .4)) return; const t = AC.currentTime + .005; tn(t, 62, .13, { f2: 40, g: .45 }); tn(t + .17, 56, .12, { f2: 36, g: .32 }); }
-  return { init, glass, crack, thud, gun, grab, beat, get voices() { return active.length; } };
+  // コンボの打撃に重ねる「キン」：ヒット数が増えるほど半音ずつ高くなる（24ヒットで2オクターブ上で止まる）
+  function combo(n, pan) { init(); if (!AC || nodes > 40) return; const t = AC.currentTime + .003, f = 520 * Math.pow(2, Math.min(24, Math.max(0, n - 2)) / 12);
+    tn(t, f, .07, { type: 'triangle', g: .07, a: .001 }); ping(t, f * 2.1, .06, .03, pan); }
+  return { init, glass, crack, thud, gun, grab, beat, combo, get voices() { return active.length; } };
 })();
