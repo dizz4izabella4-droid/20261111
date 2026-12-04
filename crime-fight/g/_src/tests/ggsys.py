@@ -45,19 +45,19 @@ async def main():
       print(('PASS ' if cond else 'FAIL ') + label + (' ' + str(info) if info is not None and info != '' else ''), flush=True)
     E = pg.evaluate
     print('== 近S／遠S（距離で切り替わる）')
-    for dist, want in [(.6, '近S'), (1.4, '遠S')]:
+    for dist, want in [(.6, '近距離立ちS'), (1.4, '遠距離立ちS')]:  # 技の名前はソルの資料（2026-12-05）
       r = await E("""(d)=>{const S=__G,D=CF_DEBUG;S.setup(d,'stand');S.pressB('LK');D.step();S.clear();return D.P1.atk?D.P1.atk.def.name:''}""", dist)
       chk(f'{dist}m で S → {want}', r == want, r)
     print('== ガトリング（技ごとのつながる先）')
     seq = """(seq)=>{const S=__G,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(.6,'stand');const names=[];let k=0,mc=0;S.pressB(seq[0]);
       for(let i=0;i<160&&k<seq.length;i++){D.step();const a=P1.atk;if(a&&P1.state==='attack'&&names[names.length-1]!==a.def.name+'#'+a.self)names.push(a.def.name+'#'+a.self);if(a&&a.contact&&names.length===k+1&&D.hitstop===0){k++;if(k<seq.length)D.IN.buf[seq[k]]=8}mc=Math.max(mc,P2.combo)}
       S.clear();return{names:names.map(n=>n.split('#')[0]),combo:mc}}"""
-    r = await E(seq, ['P', 'P', 'P', 'P']); chk('5P は自分に2回まで（5P×3）', r['names'] == ['5P', '5P', '5P'], r)
-    r = await E(seq, ['LK', 'K']); chk('近S → 5HS', r['names'] == ['近S', '5HS'] and r['combo'] >= 2, r)
-    r = await E(seq, ['K', 'LK']); chk('5HS → S はつながらない', r['names'] == ['5HS'], r)
+    r = await E(seq, ['P', 'P', 'P', 'P']); chk('5P は自分に何度でもつながる（ソルの資料のガトリング）', r['names'] == ['立ちP'] * 4, r)
+    r = await E(seq, ['LK', 'K']); chk('近S → 5HS', r['names'] == ['近距離立ちS', '立ちHS'] and r['combo'] >= 2, r)
+    r = await E(seq, ['K', 'LK']); chk('5HS → S はつながらない', r['names'] == ['立ちHS'], r)
     print('== ロマンキャンセル（4種類・テンション50%）')
     r = await E("""(()=>{const S=__G,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(.6,'stand');S.pressB('HP');S.until(()=>P2.state==='hit',20);S.noStop();D.IN.buf.RC=8;D.step();S.clear();return{st:P1.state,ten:Math.round(P1.tension),mul:P2.comboMul,pen:P1.tenPen}})()""")
-    chk('赤：当ててから RC → 技が消え、相手の補正80%', r['st'] != 'attack' and 49 <= r['ten'] <= 52 and abs(r['mul'] - .8) < 1e-6 and r['pen'] > 0, r)
+    chk('赤：当ててから RC → 技が消え、相手の補正80%（5K の始動補正60% と掛け合わせ）', r['st'] != 'attack' and 49 <= r['ten'] <= 52 and abs(r['mul'] - .8 * .6) < 1e-6 and r['pen'] > 0, r)
     r = await E("""(()=>{const S=__G,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(3,'stand');S.pressB('K');D.step();D.step();D.IN.buf.RC=8;D.step();S.clear();return{st:P1.state,ten:Math.round(P1.tension),rcMul:P1.rcMul}})()""")
     chk('紫：空振りの途中で RC → 次のコンボ80%', r['st'] != 'attack' and 49 <= r['ten'] <= 52 and abs(r['rcMul'] - .8) < 1e-6, r)
     r = await E("""(()=>{const S=__G,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(1.2,'stand');D.IN.buf.RC=8;D.step();S.clear();const ten=Math.round(P1.tension);let f0=P2.sf;for(let i=0;i<20;i++)D.step();return{ten,p2frames:P2.sf-f0}})()""")

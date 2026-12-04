@@ -411,10 +411,11 @@ function openMoves() {
   if (MODE === 'T') h += '<h3>基本</h3><table>' + row('ガード', '前に入れない（立ち・←）', '立っているだけで上段・中段をガード。↓（↙）で下段をガード、上段はしゃがみでかわす') + row('ダッシュ・バックダッシュ', '→→ ／ ←←', '') + row('投げ', '1＋3 ／ 2＋4（U）', '←を押しながらで後ろ投げ。しゃがみでかわせる') + row('投げ抜け', '1＋3の投げは1、2＋4の投げは2', 'つかまれてから20F以内。1＋2ならどちらでも抜ける') + row('確定反撃', 'ガード時 -10F 以下', '10Fのジャブが確定で入る（トレーニングに表示）') + row('カウンターヒット', '相手の技の出だし〜持続に当てる', 'ダメージ1.2倍。上段回し蹴り・足払いはダウン') + '</table>';
   else h += '<h3>基本</h3><table>' + row('移動・ジャンプ・しゃがみ', '←→ ↑ ↓（WASD）', '下がるとガード、↙でしゃがみガード') + row('ダッシュ', '→→', MODE === 'T' ? '' : '←←でバックステップ') + row('投げ', 'P＋K同時（U）', '←を押しながらで後ろ投げ。つかまれたら投げで投げ抜け') + row('ジャストガード', '当たる直前に ←', 'ガードの硬直が短くなる') + '</table>';
   const NK = MODE === 'T' ? NM_KEY_T : NM_KEY, fa = v => (v > 0 ? '+' : '') + v;
-  if (MODE !== 'S') h += '<h3>通常技</h3><table>' + Object.keys(NK).filter(k => NMs[k] && NMs[k].hits[0]).map(k => { const d = NMs[k], h0 = d.hits[0], rr = d.total - h0.st; return row(d.name, NK[k], '発生' + (h0.st + 1) + 'F・' + (LV[h0.h] || '') + (MODE === 'T' && !d.air && !d.slide ? '・ガード' + fa(h0.bs - rr) + (h0.launch ? '' : '・ヒット' + fa(h0.hs - rr)) + (h0.ch && h0.ch.down ? '・カウンターでダウン' : '') : '') + (h0.down ? '・ダウン' : h0.launch ? '・浮かせ' : '')); }).join('') + '</table>';
+  if (MODE === 'G' && GVS()) h += solMoveList(row); // ソル：資料のフレームデータ（sol.js）
+  else if (MODE !== 'S') h += '<h3>通常技</h3><table>' + Object.keys(NK).filter(k => NMs[k] && NMs[k].hits[0]).map(k => { const d = NMs[k], h0 = d.hits[0], rr = d.total - h0.st; return row(d.name, NK[k], '発生' + (h0.st + 1) + 'F・' + (LV[h0.h] || '') + (MODE === 'T' && !d.air && !d.slide ? '・ガード' + fa(h0.bs - rr) + (h0.launch ? '' : '・ヒット' + fa(h0.hs - rr)) + (h0.ch && h0.ch.down ? '・カウンターでダウン' : '') : '') + (h0.down ? '・ダウン' : h0.launch ? '・浮かせ' : '')); }).join('') + '</table>';
   if (MODE === 'S') h += sMoveList(row);
   else if (MODE === 'T') h += '<h3>必殺技（サンプル）</h3><table>' + row('風神拳', '→ N ↓↘＋右P ／ 必殺ボタン（0.8倍）', '発生15・上段・浮かせ・ガード-10') + row('雷神拳', '↘と右Pを同じフレームに', '発生11・ガード+5（最速入力）') + '</table><p class="how">鉄拳と同じく、通常技から必殺技へのキャンセルはできない。</p>';
-  else if (MODE === 'G') h += '<h3>必殺技（サンプル）</h3><table>' + row('地走り炎', '↓↘→＋P ／ 必殺ボタン（0.8倍）', '地面を走る炎・発生14。通常技から必殺技キャンセルできる') + '</table>';
+  else if (MODE === 'G' && !GVS()) h += '<h3>必殺技（サンプル）</h3><table>' + row('地走り炎', '↓↘→＋P ／ 必殺ボタン（0.8倍）', '地面を走る炎・発生14。通常技から必殺技キャンセルできる') + '</table>';
   else if (!basicOnly()) h += '<h3>必殺技</h3><table>' + SP_KEYS.map((k, i) => { const own = (e.specials || [])[i]; return row(own ? own.name + '（自分の技）' : SP[k].name, ['I ／ ↓↘→J', 'O ／ →↓↘J', 'P ／ ↓↙←K'][i], own ? SP_SLOT_NAMES[i] + 'の枠' : ['飛び道具', '出だし無敵の対空', '前進2段・ダウン'][i]); }).join('') + '</table>';
   if (!BASIC_ONLY) h += '<h3>技1〜3（自分の技）</h3><table>' + [0, 1, 2].map(i => row((e.moves || [])[i] ? e.moves[i].name : '空き', ['L', '→＋L', '↓＋L'][i], '')).join('') + '</table>';
   h += '<h3>キー</h3><table>' + row('弱P・強P', 'J ／ I', 'スマホは右上の2つ') + row('弱K・強K', 'K ／ O', 'スマホは右下の2つ') + '</table>';
@@ -538,7 +539,7 @@ requestAnimationFrame(frame);
   if (game.mode === 'title') drawTitle();
 })();
 // 確認用（テストスクリプトから状態を読む）
-window.CF_DEBUG = { BODY, PERF, PIX, SFM, STAGE: [STAGE_L, STAGE_R], press, get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, get slowMo() { return slowMoT; }, get hitstop() { return hitstop; }, get projs() { return PROJ; }, hurt: p => hurtBoxes(p), get bgm() { return BGM.el ? (BGM.el.paused ? '' : BGM.el.getAttribute('src')) : null; }, IN, INS, step: () => { if (hitstop > 0) { hitstop--; holdStep(); } else step(); }, setDummy: m => dummyMode = m };
+window.CF_DEBUG = { BODY, PERF, PIX, SFM, STAGE: [STAGE_L, STAGE_R], press, get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, get slowMo() { return slowMoT; }, get hitstop() { return hitstop; }, get superT() { return superT; }, get projs() { return PROJ; }, hurt: p => hurtBoxes(p), get bgm() { return BGM.el ? (BGM.el.paused ? '' : BGM.el.getAttribute('src')) : null; }, IN, INS, step: () => { if (hitstop > 0) { hitstop--; holdStep(); } else step(); }, setDummy: m => dummyMode = m };
 
 /* ===== 最初の案内：横画面・ホーム画面に追加（全画面）===== */
 (function () {

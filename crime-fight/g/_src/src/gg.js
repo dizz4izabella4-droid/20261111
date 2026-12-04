@@ -4,43 +4,7 @@
    直前ガード（2F・押し戻しなし・テンション2倍）、空中ガードの着地硬直19F（直前ガードなら5F）、投げ（発生2F・食らい／ガード／起き上がりのあと5Fは投げられない・投げ抜け10F・空振りはカウンター）、
    デフレクトシールド（バースト50%・29F）、バースト（D＋S か D＋HS。食らい中＝青、ニュートラル＝金）、ダストのガード−15、壁割り→ポジティブボーナス。数値のうち確かめられなかったものはオリジナル（コメントに「仮」）。 */
 const GVS = () => MODE === 'G' && !(window.CF_BELT && CF_BELT.active);
-// 対戦用の通常技：G の表を写し、近S／遠S と技ごとのガトリング（gat：つながる先の技）を足す
-NORMALS.GV = (() => {
-  const T = {}; for (const k in NORMALS.G) T[k] = Object.assign({}, NORMALS.G[k], { k, hits: NORMALS.G[k].hits.map(h => Object.assign({}, h)) });
-  T.cS = Object.assign(N('cross', 6, 3, 10, { name: '近S', lvl: 3, jc: true, lunge: .3, hit: { dmg: 8, reach: .72, hs: 17, bs: 12, push: .15 } }), { k: 'cS' }); // 発生7（仮）
-  T.fS = Object.assign(N('cross', 9, 3, 15, { name: '遠S', lvl: 3, lunge: .3, hit: { dmg: 8, reach: 1.05, hs: 17, bs: 11, push: .2 } }), { k: 'fS' }); // 発生10・リーチ長め（仮）
-  T.D.hits[0].bs = -15 + 3 + 21; // ダスト：ガードされて −15（元ネタ）
-  const G = {
-    P: ['P', 'K', 'cS', 'fS', 'dP', 'dK', 'dS'], dP: ['P', 'dP', 'K', 'dK', 'cS', 'fS', 'dS'],
-    K: ['cS', 'fS', 'dS', 'H', 'dH', 'D', 'dD'], dK: ['cS', 'fS', 'dS', 'H', 'dH', 'D', 'dD'],
-    cS: ['fS', 'dS', 'H', 'dH', 'D', 'dD'], fS: ['dS', 'H', 'dH', 'D', 'dD'], dS: ['H', 'dH', 'D', 'dD'],
-    H: ['D'], dH: [], D: [], dD: [],
-    jP: ['jP', 'jK', 'jS', 'jH', 'jD'], jK: ['jS', 'jH', 'jD'], jS: ['jH', 'jD'], jH: [], jD: [],
-    dashP: ['K', 'cS', 'fS', 'dS', 'H', 'dH', 'D', 'dD'], dashK: ['cS', 'fS', 'dS', 'H', 'dH', 'D', 'dD'],
-  };
-  for (const k in G) T[k].gat = G[k];
-  T.P.selfMax = 2; T.dP.selfMax = 2; T.jP.selfMax = 1; // P は自分に2回まで（連打）
-  /* 当たり判定の箱（2026-12-04。S と同じ形：体格比、[前の端, 先の端, 下, 上]）。元ネタどおり S・HS は武器の攻撃（wpn）：判定が体から離れて届き、武器には食らい判定がない（腕だけ）。
-     P・K・D は素手：手足に食らい判定が伸びる（limb）。大きさは元ネタの傾向に合わせたオリジナル値（元ネタの正確な判定は公開されていない） */
-  const BX = { //    箱                       手足の食らい   武器   ポーズ（武器の技は腕を振る）
-    P:     [[.15, .50, .70, .90],  [.15, .45]],
-    K:     [[.15, .62, .35, .70],  [.15, .58]],
-    D:     [[.15, .60, .55, 1.00], [.15, .55]],
-    dP:    [[.15, .48, .35, .60],  [.15, .45]],
-    dK:    [[.15, .62, .00, .20],  [.15, .58]],
-    dD:    [[.15, .85, .00, .15],  [.15, .80]],
-    jP:    [[.05, .45, -.05, .30], null], jK: [[.05, .55, -.25, .15], null], jD: [[.05, .60, -.30, .10], null],
-    dashP: [[.15, .55, .60, .90],  [.15, .50]], dashK: [[.15, .85, .00, .15], [.15, .80]],
-    cS:    [[.10, .80, .40, 1.45], [.15, .40], 1, 'upper'],   // 近S：縦に振る。跳んできた相手にも当たる
-    fS:    [[.30, 1.15, .55, .95], [.15, .40], 1, 'cross'],   // 遠S：長い突き
-    H:     [[.25, 1.20, .35, 1.25], [.15, .40], 1, 'cross'],  // 5HS：大きく振る
-    dS:    [[.25, 1.05, .05, .40], [.15, .40], 1, 'cpunch'],  // 2S：低く長い
-    dH:    [[.00, .75, .60, 1.80], [.15, .40], 1, 'upper'],   // 2HS：対空
-    jS:    [[.05, .95, -.20, .55], null, 1, 'jpunch'], jH: [[.00, 1.00, -.45, .50], null, 1, 'jpunch'], // 空中の斬り（大きな弧）
-  };
-  for (const k in BX) { const [b, limb, w, pose] = BX[k], d = T[k], h = d.hits[0]; h.box = b; h.reach = b[1] * BODY + .06; d.limb = limb; if (w) { d.wpn = true; d.pose = pose; } } // reach は CPU の目安だけに使う
-  return T;
-})();
+// 対戦用の通常技（NORMALS.GV）は sol.js（ソルの資料から作る）。2026-12-05 までの表（近S／遠S・ガトリング・判定の箱）はそこへ移した
 const GG = { rcCost: 50, penRC: 240, penY: 480, pbF: 600, pbAtk: 1.1, wallBreak: 20, riscBlock: 5, riscDmg: .8, riscDecay: .04, riscHit: 20, negNeed: 150, negF: 480 };
 
 Object.assign(Fighter.prototype, {
@@ -69,9 +33,10 @@ Object.assign(Fighter.prototype, {
     // ロマンキャンセル（3ボタン同時・テンション50%）：状況で4種類
     if (inp.RC && this.tension >= GG.rcCost && this.hp > 0) {
       const st = this.state; let ok = true;
-      if (st === 'attack' && this.atk && !this.atk.super) {
-        const red = this.atk.contact && opp && ['hit', 'block', 'down'].includes(opp.state);
-        this.atk = null; this.state = this.grounded ? 'idle' : 'jump'; this.sf = 10; this.vx = 0; this.tenPen = GG.penRC;
+      const thrRC = st === 'throw' && this.thr && this.thr.done; // ソル：投げを当てたあと（資料のコンボ「投げ > RRC」）
+      if ((st === 'attack' && this.atk && !this.atk.super && !this.atk.def.noRC) || thrRC) {
+        const red = (thrRC || this.atk.contact) && opp && ['hit', 'block', 'down'].includes(opp.state);
+        this.atk = null; this.thr = null; this.state = this.grounded ? 'idle' : 'jump'; this.sf = 10; this.vx = 0; this.tenPen = GG.penRC;
         if (red) { if (opp.state !== 'block') opp.comboMul = (opp.comboMul || 1) * .8; FX && FX.rc(this, 'red', opp.state === 'block' ? 20 : 40); } // 赤：当てた・ガードさせた。相手が 40F（ガードは 20F）スロー、補正80%
         else { this.rcMul = .8; FX && FX.rc(this, 'purple', near ? 20 : 0); } // 紫：技の途中（当たっていない）。20F スロー、次のコンボは80%
       } else if (st === 'block' && this.grounded) { // 黄：ガード中。相手を押し返してガードクラッシュ（＋有利）、次のコンボは50%
