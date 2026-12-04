@@ -59,7 +59,7 @@ const T_SAMPLE_NORMALS = {
     reach: .73, level: 'high',
   }),
   hkick: tMove('上段回し蹴り', '4', 'hkick', 13, 2, 32, -9, 10, 15, {
-    reach: .90, level: 'high', guardOnly: true, counter: { adv: 13, guardOnly: false, forceCrouch: true },
+    reach: .90, level: 'high', tHoming: true, guardOnly: true, counter: { adv: 13, guardOnly: false, forceCrouch: true },
   }),
   f4: tMove('前押し蹴り', '→4', 'fkick', 16, 2, 32, -8, 4, 21, {
     reach: 1.12, push: .23, counter: { launch: true, airStun: 42 },
@@ -118,7 +118,7 @@ const T_SAMPLE_NORMALS = {
     reach: .72, push: .09, launch: true, airStun: 39,
   }),
   ws3: tMove('立ち途中の回し蹴り', '立ち途中3', 'hkick', 16, 3, 31, -9, 10, 20, {
-    reach: .89, guardOnly: true, counter: { launch: true, guardOnly: false, airStun: 30 },
+    reach: .89, tHoming: true, guardOnly: true, counter: { launch: true, guardOnly: false, airStun: 30 },
   }),
   ws4: tMove('立ち途中キック', '立ち途中4', 'fkick', 11, 2, 21, -3, 8, 13, {
     reach: .79, push: .09, tString: { K: ['ws44', 5] },

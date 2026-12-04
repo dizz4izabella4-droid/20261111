@@ -37,7 +37,7 @@ const context = vm.createContext(sandbox);
 const src = path.resolve(__dirname, '../src');
 function run(code, filename = 'test') { return vm.runInContext(code, context, { filename }); }
 run('const S = new THREE.Scene();');
-for (const file of ['rig', 'fighter', 't-sample', 'sf', 'gg', 'game', 'reads']) {
+for (const file of ['rig', 't-axis', 'fighter', 't-sample', 'sf', 'gg', 'game', 'reads']) {
   run(fs.readFileSync(path.join(src, file + '.js'), 'utf8'), file);
 }
 run(`
@@ -175,5 +175,51 @@ MODE = 'S';
 check(P2.normals() === NORMALS.S, 'S preset unchanged');
 MODE = 'G';
 check(P2.normals() !== T_SAMPLE_NORMALS, 'G preset unchanged');
+function sideVs(move, depthKey) {
+  setup('stand', .52);
+  P2.startAtk(T_SAMPLE_NORMALS[move]);
+  IN.buf[depthKey] = 8; sim();
+  check(P1.state === 'sidestep' && P1.inv === 0, 'step begins without invulnerability');
+  clear(); runSteps(25);
+  return { hp: P1.hp, z: P1.z, tracked: P2.atk?.tAim.z };
+}
+for (const depthKey of ['ZAway', 'ZNear']) {
+  const step = sideVs('f4', depthKey);
+  check(step.hp === 100 && Math.abs(step.z - LANE_Z) > T_STRIKE_WIDTH, 'linear kick whiffs after stepping');
+  const tracked = sideVs('hkick', depthKey);
+  check(tracked.hp < 100 && Math.abs(tracked.tracked ?? 0) > .1, 'homing kick catches step');
+}
+setup('stand', .52); P2.startAtk(T_SAMPLE_NORMALS.jab); P2.atk.f = 7;
+IN.buf.ZAway = 8; sim(); clear(); runSteps(4);
+check(P1.hp < 100, 'late step does not avoid a jab');
+setup('stand', .52); P2.startThrow(false, 1);
+IN.buf.ZAway = 8; sim(); clear(); runSteps(16);
+check(P1.hp === 100 && P1.state !== 'thrown', 'throw can miss across the axis');
+setup('stand', .48); P2.startAtk(T_SAMPLE_NORMALS.f4);
+IN.buf.ZNear = 8; sim(); clear(); runSteps(16);
+check(P1.free() && P2.hp === 100, 'step ends before the linear kick recovers');
+IN.touch.r = 1; IN.buf.K = 8; sim(); clear(); runSteps(20);
+check(game.lastHit?.by === P1 && game.lastHit.whiffPunish, 'realigned long-range strike punishes the missed kick');
+setup('stepAway', .55); IN.buf.K = 8; IN.touch.r = 1;
+sim(); clear(); runSteps(30);
+check(P2.z < LANE_Z && game.lastHit?.by !== P1, 'training dummy can dodge linear attacks');
+P1.reset(); P2.reset();
+check(P1.z === LANE_Z && P2.z === LANE_Z, 'position reset restores the center lane');
+setup('stand', .55, false);
+IN.buf.ZNear = 8; sim();
+check(P1.tArena && P1.state === 'sidestep', 'imported fighter can use T sidestep');
+check(!new Fighter(mkEntry(true), -1).tArena, 'dungeon fighters keep their own depth handling');
+setup('stand', 1.35);
+P2.startAtk(T_SAMPLE_NORMALS.hkick);
+IN.buf.ZNear = 8; sim(); clear(); runSteps(29);
+check(P1.hp === 100, 'homing still has finite reach');
+check(keyOf('KeyH')[1] === 'ZAway' && keyOf('KeyL')[1] === 'ZNear', 'single-player keyboard step mapping');
+VS2 = true;
+check(keyOf('KeyE')[0] === 0 && keyOf('Period')[0] === 1 && keyOf('Period')[1] === 'ZNear',
+  'two-player keyboard step mapping');
+VS2 = false;
+setup();
+P1.z = LANE_Z + T_DEPTH - .01; IN.buf.ZNear = 8; sim(); clear(); runSteps(18);
+check(P1.z === LANE_Z + T_DEPTH && P1.free(), 'sidestep stops at the depth boundary');
 console.log(checks + ' combat checks passed');
 `);

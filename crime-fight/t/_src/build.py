@@ -4,7 +4,7 @@
 import os, re
 D = os.path.dirname(os.path.abspath(__file__))
 src = lambda n: open(os.path.join(D, 'src', n), encoding='utf-8').read()
-JS = ['prelude.js', 'stage.js', 'glbtools.js', 'rig.js', 'fighter.js', 't-sample.js', 'sf.js', 'gg.js', 'game.js', 'reads.js', 'screens.js', 'arcade.js']
+JS = ['prelude.js', 'stage.js', 'glbtools.js', 'rig.js', 't-axis.js', 'fighter.js', 't-sample.js', 'sf.js', 'gg.js', 'game.js', 'reads.js', 'screens.js', 'arcade.js']
 body = '\n'.join('/* ---- ' + n + ' ---- */\n' + src(n) for n in JS)
 body = body.replace("if (typeof module !== 'undefined') module.exports", "if (false) module.exports")
 html = src('head.html').replace('/*__SCRIPT__*/', "(function(){\n'use strict';\n" + body + "\n})();")

@@ -298,7 +298,7 @@ SCREENS.training = async () => {
   clearPlay(); screen('play'); startTraining(e1, e2); document.body.classList.add('training'); drawDummy(); drawSlots(); $('trInfo').textContent = '技を当てると、ここにダメージが出ます';
 };
 function drawRev() { $('dummyRev').innerHTML = 'ガード後・起き上がりに：' + Object.entries(DUMMY_REV).filter(([k]) => k !== 'parry' || MODE === 'S').map(([k, v]) => '<button data-k="' + k + '" class="' + (k === dummyRev ? 'sel' : '') + '">' + v + '</button>').join(''); $('dummyRev').querySelectorAll('button').forEach(b => b.onclick = () => { dummyRev = b.dataset.k; drawRev(); }); }
-function drawDummy() { drawRev(); drawRec(); $('dummy').innerHTML = '相手：' + Object.entries(DUMMY).filter(([k]) => k !== 'parry' || MODE === 'S').map(([k, v]) => '<button data-k="' + k + '" class="' + (k === dummyMode ? 'sel' : '') + '">' + v + '</button>').join(''); $('dummy').querySelectorAll('button').forEach(b => b.onclick = () => { dummyMode = b.dataset.k; drawDummy(); }); }
+function drawDummy() { drawRev(); drawRec(); $('dummy').innerHTML = '相手：' + Object.entries(DUMMY).filter(([k]) => (k !== 'parry' || MODE === 'S') && (!k.startsWith('step') || MODE === 'T')).map(([k, v]) => '<button data-k="' + k + '" class="' + (k === dummyMode ? 'sel' : '') + '">' + v + '</button>').join(''); $('dummy').querySelectorAll('button').forEach(b => b.onclick = () => { dummyMode = b.dataset.k; drawDummy(); }); }
 function drawSlots() {
   const e = ENT.p1;
   $('slots').innerHTML = [0, 1, 2, 3, 4, 5].map(i => { const m = slotMove(e, i), d = P1 && (i < 3 ? P1.moves[i] : P1.spMoves[i - 3]);
@@ -409,7 +409,7 @@ function openMoves() {
   const e = ENT.p1 || {}, preset = MODE === 'T' && (game.mode === 'paused' && P1 ? P1.tSample : e.sample);
   const NMs = preset ? T_SAMPLE_NORMALS : NORMALS[MODE === 'G' && GVS() ? 'GV' : MODE], SP = preset ? T_SAMPLE_SPECIALS : SPECIALS[MODE], row = (a, b, c) => '<tr><th>' + esc(a) + '</th><td>' + esc(b) + '</td><td>' + esc(c || '') + '</td></tr>';
   let h = '<h2>' + { T: 'T 重撃', G: 'G 空中', S: 'S ドライブ' }[MODE] + '</h2>';
-  if (MODE === 'T') h += '<h3>基本</h3><table>' + row('ガード', '前に入れない（立ち・←）', '立っているだけで上段・中段をガード。↓（↙）で下段をガード、上段はしゃがみでかわす') + row('ダッシュ・バックダッシュ', '→→ ／ ←←', '') + row('投げ', '1＋3 ／ 2＋4（U）', preset ? '右投げで位置を入れ替える。しゃがみでかわせる' : '←を押しながらで後ろ投げ。しゃがみでかわせる') + row('投げ抜け', preset ? '1 または 2' : '1＋3の投げは1、2＋4の投げは2', 'つかまれてから20F以内') + row('確定反撃', 'ガード時 -10F 以下', '距離と姿勢が合う10F技で反撃できる') + row('カウンターヒット', '相手の技の出だし〜持続に当てる', preset ? '前押し蹴りで浮く。深い下段突きでダウン' : 'ダメージ1.2倍。上段回し蹴り・足払いはダウン') + '</table>';
+  if (MODE === 'T') h += '<h3>基本</h3><table>' + row('ガード', '前に入れない（立ち・←）', '立っているだけで上段・中段をガード。↓（↙）で下段をガード、上段はしゃがみでかわす') + row('ダッシュ・バックダッシュ', '→→ ／ ←←', '') + row('横移動', 'H・L（2人では1P E・Q／2P U・.）／ L3・R3 ／ 奥・手前', '技の軸から外れて直線技をかわす。追尾する技には当たる') + row('投げ', '1＋3 ／ 2＋4（U）', preset ? '右投げで位置を入れ替える。しゃがみでかわせる' : '←を押しながらで後ろ投げ。しゃがみでかわせる') + row('投げ抜け', preset ? '1 または 2' : '1＋3の投げは1、2＋4の投げは2', 'つかまれてから20F以内') + row('確定反撃', 'ガード時 -10F 以下', '距離と姿勢が合う10F技で反撃できる') + row('カウンターヒット', '相手の技の出だし〜持続に当てる', preset ? '前押し蹴りで浮く。深い下段突きでダウン' : 'ダメージ1.2倍。上段回し蹴り・足払いはダウン') + '</table>';
   else h += '<h3>基本</h3><table>' + row('移動・ジャンプ・しゃがみ', '←→ ↑ ↓（WASD）', '下がるとガード、↙でしゃがみガード') + row('ダッシュ', '→→', MODE === 'T' ? '' : '←←でバックステップ') + row('投げ', 'P＋K同時（U）', '←を押しながらで後ろ投げ。つかまれたら投げで投げ抜け') + row('ジャストガード', '当たる直前に ←', 'ガードの硬直が短くなる') + '</table>';
   const NK = preset ? Object.fromEntries(Object.entries(NMs).map(([k, d]) => [k, d.input || NM_KEY_T[k]])) : MODE === 'T' ? NM_KEY_T : NM_KEY, fa = v => (v > 0 ? '+' : '') + v;
   if (MODE !== 'S') {
@@ -424,6 +424,7 @@ function openMoves() {
         if (hit.ch?.down) details += '・カウンターでダウン';
         if (hit.ch?.launch) details += '・カウンターで浮く';
       }
+      if (MODE === 'T' && d.tHoming) details += '・横移動を追尾';
       if (hit.down) details += '・ダウン';
       if (hit.launch) details += '・浮かせ';
       return row(d.name, input, details);

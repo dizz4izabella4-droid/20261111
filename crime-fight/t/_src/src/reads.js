@@ -46,7 +46,7 @@ let dummyRev = 'none';
 const DUMMY_REV = { none: 'なし', tech: '投げ抜け', dp: '天衝拳', parry: 'ドライブパリィ（S）', mash: '暴れ（小P）' };
 function recFrame(h) {
   if (!REC.on) return; const f = P1.facing;
-  REC.buf.push({ f: f > 0 ? h.r : h.l, b: f > 0 ? h.l : h.r, u: h.u, d: h.d, uE: h.uE, dashF: h.dashF, dashB: h.dashB, P: h.P, K: h.K, S: h.S, T: h.T, RC: h.RC, SP: h.SP, X: h.X, PR: h.PR, PRe: h.PRe, AS: h.AS });
+  REC.buf.push({ f: f > 0 ? h.r : h.l, b: f > 0 ? h.l : h.r, u: h.u, d: h.d, uE: h.uE, dashF: h.dashF, dashB: h.dashB, P: h.P, K: h.K, S: h.S, T: h.T, RC: h.RC, SP: h.SP, X: h.X, PR: h.PR, PRe: h.PRe, AS: h.AS, ZAway: h.ZAway, ZNear: h.ZNear });
   if (REC.buf.length >= REC_MAX) recStop();
   drawRec();
 }
@@ -57,7 +57,7 @@ $('trRec').onclick = () => { if (REC.on) recStop(); else recStart(); };
 function replayInput(me) {
   const inp = { l: 0, r: 0, u: 0, d: 0 }; if (!REC.buf.length || REC.on) return inp;
   const e = REC.buf[REC.i++ % REC.buf.length], FW = me.facing > 0 ? 'r' : 'l', BK = me.facing > 0 ? 'l' : 'r';
-  inp[FW] = e.f; inp[BK] = e.b; for (const k of ['u', 'd', 'uE', 'dashF', 'dashB', 'P', 'K', 'S', 'T', 'RC', 'SP', 'X', 'PR', 'PRe', 'AS']) inp[k] = e[k]; return inp;
+  inp[FW] = e.f; inp[BK] = e.b; for (const k of ['u', 'd', 'uE', 'dashF', 'dashB', 'P', 'K', 'S', 'T', 'RC', 'SP', 'X', 'PR', 'PRe', 'AS', 'ZAway', 'ZNear']) inp[k] = e[k]; return inp;
 }
 /* ガードの終わり・起き上がりの終わりに、決めた行動をする */
 function revInput(me, inp) {
