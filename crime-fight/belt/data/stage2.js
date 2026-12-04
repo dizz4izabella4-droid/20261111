@@ -10,7 +10,7 @@ BELT.STAGE2 = {
         { kind: 'policeWindow', x: 16.5, lane: 0, drop: 'coffee' }, { kind: 'crate', x: 20.0, lane: 0, drop: 'brick' }, { kind: 'streetLight', x: 21.5, lane: 0 },
       ],
       items: [{ kind: 'drum', x: 3.5, lane: 1 }, { kind: 'chain', x: 6.5, lane: 2 }, { kind: 'bench', x: 9.5, lane: 0 }, { kind: 'bottle', x: 11.0, lane: 1 },
-        { kind: 'tire', x: 14.5, lane: 1 }, { kind: 'roadSign', x: 17.5, lane: 2 }, { kind: 'shell', x: 18.5, lane: 1 }, { kind: 'bat', x: 22.0, lane: 2 }],
+        { kind: 'tire', x: 14.5, lane: 1 }, { kind: 'roadSign', x: 17.5, lane: 2 }, { kind: 'shell', x: 18.5, lane: 1 }, { kind: 'bat', x: 22.0, lane: 2 }, { kind: 'lumber', x: 12.0, lane: 2 }],
       triggers: [
         { at: 5.0, lock: false, waves: [{ e: 'knife', n: 1, from: 'R' }, { e: 'm_wolf', n: 1, from: 'R' }] },
         { at: 11.0, lock: true, waves: [{ e: 'thug', n: 2, from: 'R' }, { e: 'knife', n: 1, from: 'L', after: 1 }, { e: 'thrower', n: 1, from: 'R', after: 1 }] },
@@ -23,7 +23,7 @@ BELT.STAGE2 = {
         { kind: 'crate', x: 44.0, lane: 2, drop: 'ext' }, { kind: 'fluorescent', x: 46.0, lane: 1 }, { kind: 'bigWindow', x: 50.5, lane: 0 },
       ],
       items: [{ kind: 'locker', x: 26.0, lane: 1 }, { kind: 'pot', x: 28.5, lane: 2 }, { kind: 'pillar', x: 33.5, lane: 1 }, { kind: 'box', x: 37.0, lane: 1 },
-        { kind: 'bigChair', x: 40.0, lane: 2 }, { kind: 'umbrella', x: 42.5, lane: 1 }, { kind: 'print', x: 47.0, lane: 2 }, { kind: 'coffee', x: 48.5, lane: 1 }],
+        { kind: 'bigChair', x: 40.0, lane: 2 }, { kind: 'umbrella', x: 42.5, lane: 1 }, { kind: 'print', x: 47.0, lane: 2 }, { kind: 'coffee', x: 48.5, lane: 1 }, { kind: 'lumber', x: 30.5, lane: 2 }, { kind: 'drum', x: 39.0, lane: 1 }],
       triggers: [
         { at: 31.0, lock: true, waves: [{ e: 'knife', n: 2, from: 'R' }, { e: 'charger', n: 1, from: 'L', after: 1 }, { e: 'thug', n: 2, from: 'R', after: 2 }, { e: 'thrower', n: 1, from: 'R', after: 1 }, { e: 'm_ogre', n: 2, from: 'R', after: 1 }] },
         { at: 45.0, lock: true, waves: [{ e: 'strong', n: 1, from: 'R' }, { e: 'knife', n: 2, from: 'L' }, { e: 'charger', n: 1, from: 'R', after: 2 }, { e: 'thrower', n: 2, from: 'R', after: 2 }, { e: 'strong', n: 1, from: 'L', after: 1 }, { e: 'm_drake', n: 1, from: 'R', after: 0 }] },

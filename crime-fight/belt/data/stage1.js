@@ -16,7 +16,7 @@ BELT.STAGE1 = {
         { kind: 'trashCan', x: 16.0, lane: 0, drop: 'bottle' },
         { kind: 'streetLight', x: 18.0, lane: 0 },
       ],
-      items: [{ kind: 'bench', x: 2.2, lane: 0 }, { kind: 'umbrella', x: 6.0, lane: 2 }, { kind: 'roadSign', x: 11.5, lane: 0 }, { kind: 'pot', x: 13.2, lane: 2 }, { kind: 'bat', x: 3.5, lane: 2 }, { kind: 'bottle', x: 7.5, lane: 1 }, { kind: 'brick', x: 10.5, lane: 2 }, { kind: 'tire', x: 14.0, lane: 1 }, { kind: 'shell', x: 15.0, lane: 2 }],
+      items: [{ kind: 'bench', x: 2.2, lane: 0 }, { kind: 'umbrella', x: 6.0, lane: 2 }, { kind: 'roadSign', x: 11.5, lane: 0 }, { kind: 'pot', x: 13.2, lane: 2 }, { kind: 'bat', x: 3.5, lane: 2 }, { kind: 'bottle', x: 7.5, lane: 1 }, { kind: 'brick', x: 10.5, lane: 2 }, { kind: 'tire', x: 14.0, lane: 1 }, { kind: 'lumber', x: 8.5, lane: 2 }, { kind: 'drum', x: 17.0, lane: 2 }, { kind: 'shell', x: 15.0, lane: 2 }],
       triggers: [
         { at: 5.5, lock: false, waves: [{ e: 'thug', n: 1, from: 'R' }, { e: 'm_bug', n: 1, from: 'R' }] },
         { at: 12.0, lock: true, waves: [{ e: 'thug', n: 2, from: 'R' }, { e: 'thug', n: 1, from: 'L', after: 1 }, { e: 'thrower', n: 1, from: 'R', after: 1 }, { e: 'm_wolf', n: 2, from: 'R', after: 1 }] },
@@ -29,7 +29,7 @@ BELT.STAGE1 = {
         { kind: 'window', x: 39.0, lane: 0 }, { kind: 'showcase', x: 42.0, lane: 0, drop: 'gun' }, { kind: 'fluorescent', x: 41.0, lane: 1 },
         { kind: 'mirror', x: 45.0, lane: 0, drop: 'burger' }, { kind: 'window', x: 47.5, lane: 0 },
       ],
-      items: [{ kind: 'bigChair', x: 26.5, lane: 1 }, { kind: 'golf', x: 30.0, lane: 1 }, { kind: 'locker', x: 36.5, lane: 0 }, { kind: 'chain', x: 41.0, lane: 2 }, { kind: 'pot', x: 33.0, lane: 2 }, { kind: 'chair', x: 25.0, lane: 2 }, { kind: 'pan', x: 28.5, lane: 1 }, { kind: 'mop', x: 31.0, lane: 2 }, { kind: 'box', x: 34.0, lane: 1 },
+      items: [{ kind: 'bigChair', x: 26.5, lane: 1 }, { kind: 'golf', x: 30.0, lane: 1 }, { kind: 'locker', x: 36.5, lane: 0 }, { kind: 'chain', x: 41.0, lane: 2 }, { kind: 'pot', x: 33.0, lane: 2 }, { kind: 'chair', x: 25.0, lane: 2 }, { kind: 'pan', x: 28.5, lane: 1 }, { kind: 'mop', x: 31.0, lane: 2 }, { kind: 'box', x: 34.0, lane: 1 }, { kind: 'lumber', x: 29.0, lane: 2 },
         { kind: 'ext', x: 37.5, lane: 2 }, { kind: 'coffee', x: 38.5, lane: 1 }, { kind: 'drum', x: 43.5, lane: 2 }, { kind: 'print', x: 44.0, lane: 1 }, { kind: 'sign', x: 46.0, lane: 2 }],
       triggers: [
         { at: 29.0, lock: true, waves: [{ e: 'thug', n: 3, from: 'R' }, { e: 'thrower', n: 1, from: 'R', after: 2 }, { e: 'strong', n: 1, from: 'L', after: 2 }, { e: 'thug', n: 2, from: 'R', after: 2 }, { e: 'm_beast', n: 1, from: 'R', after: 1 }, { e: 'm_bug', n: 2, from: 'L', after: 1 }] },

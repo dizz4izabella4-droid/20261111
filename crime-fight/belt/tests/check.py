@@ -156,8 +156,9 @@ HEAVY = r"""() => {
     return { w, p, es }; }
   const calm = s => s.es.forEach(e => { e.ai.st = 'retreat'; e.ai.t = -9999; });
   const run = (s, n, fn) => { for (let i = 0; i < n; i++) { calm(s); BELT.sim.step(s.w, [fn ? fn(i) : 0]); } };
-  const kinds = ['bigChair', 'pillar', 'bench', 'roadSign', 'locker'];
-  { const got = kinds.map(k => { const s = setup(k); return s.p.hold && s.p.hold.kind === k; }); ok('でかい物を5種類とも拾える', got.every(Boolean), got); }
+  const kinds = ['bigChair', 'pillar', 'bench', 'roadSign', 'locker', 'drum', 'lumber'];
+  { const got = kinds.map(k => { const s = setup(k); return s.p.hold && s.p.hold.kind === k; }); ok('でかい物を7種類とも拾える', got.every(Boolean), got); }
+  for (const k of ['drum', 'lumber']) { const s = setup(k); const e = s.es[0]; run(s, 1, () => B.P); run(s, 70); const hit = 999 - e.f.hp >= 10 && s.p.hold && s.w.proj.length === 0; let n = 0; while (s.p.hold && n < 20) { e.f.x = s.p.f.x + .8; e.lane = s.p.lane; e.f.state = 'idle'; run(s, 1, () => B.P); run(s, 70); n++; } ok(BELT.ITEMS[k].name + '：投げずに殴り、何回か当てると壊れる', hit && !s.p.hold, { swings: n + 1 }); }
   { const s = setup('bench'); const e = s.es[0]; const x0 = e.f.x; run(s, 1, () => B.P); run(s, 70); ok('ぶん回しで敵が吹き飛ぶ（ガードも崩す）', 999 - e.f.hp >= 14 && Math.abs(e.f.x - x0) > .8, { dmg: 999 - e.f.hp, dx: +(e.f.x - x0).toFixed(2) }); }
   { const s = setup('pillar'); const e = s.es[0]; const seen = []; for (let i = 0; i < 120; i++) { calm(s); e.f.x = s.p.f.x + .8; e.f.y = Math.min(e.f.y, .6); BELT.sim.step(s.w, [i % 6 === 0 ? B.P : 0]); const a = s.p.f.atk; if (a && !seen.includes(a.def.name)) seen.push(a.def.name); }
     ok('攻撃を続けて3段（ぶん回し→振り戻し→叩きつけ）', ['ぶん回し', '振り戻し', '叩きつけ'].every(n => seen.includes(n)), seen); }
@@ -177,7 +178,7 @@ STAGE2 = r"""() => {
     ok('クリア後に次のステージへ（点と体力を持ち越す）', CF_BELT.stageNo === 1 && v.stage.name === '港の倉庫' && v.score.pts === 7777 && v.pl[0].f.hp === 40, { st: CF_BELT.stageNo, pts: v.score.pts, hp: v.pl[0].f.hp }); }
   const one = (kind) => { CF_BELT.goStage(1, 2); const w = CF_BELT.world; w.quiet = false; w.st.trig = 99; BELT.sim.spawn(w, kind, 1); const e = w.en.find(x => x.alive); e.entered = true; e.lane = w.pl[0].lane; return { w, e, p: w.pl[0] }; };
   { const ks = ['knife', 'charger', 'boss2'].map(k => { const s = one(k); return s.e.kind === k && s.e.alive && (k !== 'boss2' || s.w.st.boss === s.e); }); ok('新しい敵（ナイフ使い・突進男・組長）が出る', ks.every(Boolean), ks); }
-  { const s = one('charger'); s.e.f.x = s.p.f.x + 3; s.e.f.facing = -1; let rush = false; for (let i = 0; i < 900 && !rush; i++) { BELT.sim.step(s.w, [0]); if (s.e.f.atk && s.e.f.atk.def.name === '突進') rush = true; } ok('突進男が遠くから突進してくる', rush); }
+  { const s = one('charger'); s.w.items.length = 0; /* 近くの角材を拾いに行かないように */ s.e.f.x = s.p.f.x + 3; s.e.f.facing = -1; let rush = false; for (let i = 0; i < 900 && !rush; i++) { BELT.sim.step(s.w, [0]); if (s.e.f.atk && s.e.f.atk.def.name === '突進') rush = true; } ok('突進男が遠くから突進してくる', rush); }
   { const s = one('thug'); s.e.f.x = s.p.f.x + 3.6; s.p.f.x -= 0; s.w.items.push(BELT.world.newItem(s.w, 'pipe', s.p.f.x + 2.8, s.e.lane)); let got = false;
     for (let i = 0; i < 300 && !got; i++) { BELT.sim.step(s.w, [0]); if (s.e.hold) got = true; } ok('敵が落ちている武器を拾う', got);
     let used = false; for (let i = 0; i < 900 && !used; i++) { BELT.sim.step(s.w, [0]); if (s.e.f.atk && s.e.f.atk.def.name.startsWith('鉄パイプ')) used = true; } ok('拾った武器で殴ってくる', used);

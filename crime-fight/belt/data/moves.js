@@ -99,6 +99,7 @@ BELT.PROJ_HITS = {
   brick: { name: 'レンガ', dmg: 12, h: 'mid', hs: 22, bs: 14, push: .4, down: true },
   tire: { name: 'タイヤ', dmg: 10, h: 'mid', hs: 20, bs: 12, push: .5, down: true },
   drum: { name: 'ドラム缶', dmg: 14, h: 'low', hs: 22, bs: 14, push: .5, down: true },
+  lumber: { name: '角材', dmg: 12, h: 'mid', hs: 22, bs: 14, push: .5, down: true },
   box: { name: '証拠品の箱', dmg: 9, h: 'mid', hs: 20, bs: 12, push: .35 },
   ext: { name: '消火器', dmg: 8, h: 'mid', hs: 20, bs: 12, push: .3 },
   bullet: { name: '弾', dmg: 14, h: 'mid', hs: 22, bs: 12, push: .3, down: true },

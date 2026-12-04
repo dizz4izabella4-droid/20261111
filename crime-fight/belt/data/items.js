@@ -4,7 +4,7 @@
    throwAs: 投げたときの挙動（arc＝放物線、straight＝まっすぐ、roll＝転がる）。hit: 当たり（moves.js の PROJ_HITS）
    dur: 耐久（殴った・当てた回数。0 で壊れる）。onBreak: 壊れたときの演出（shatter＝割れる、crumble＝砕ける、smoke＝煙）
    weight: 重さ（投げる速さが変わる）。snd: 音の種類（view/sound.js）
-   heavy（でかい物）：両手でぶん回す。攻撃を続けて3段（tuning.js の heavy.chain）、必殺（↓なし）で大回転、↓＋攻撃で投げる。持つと歩きが遅い。倒されると落とす
+   heavy（でかい物）：両手でぶん回す（ドラム缶・角材もここ。投げずに殴る。dur 回当てると壊れる）。攻撃を続けて3段（tuning.js の heavy.chain）、必殺（↓なし）で大回転、↓＋攻撃で投げる。持つと歩きが遅い。倒されると落とす
    melee は、当てたあともう一度攻撃で2段目（振り上げ。moves.js が自動で作る w_〇〇_2） */
 window.BELT = window.BELT || {};
 BELT.ITEMS = {
@@ -25,13 +25,14 @@ BELT.ITEMS = {
   pillar: { name: '石の柱', kind: 'heavy', move: 'h_swing', dur: 8, weight: 3.2, throwAs: 'roll', hit: 'pillar', pierce: true, onBreak: 'crumble', snd: 'stone', look: { shape: 'cyl', w: .3, h: 1.9, color: 0xd2cabb, lay: true } },
   bench:  { name: 'ベンチ', kind: 'heavy', move: 'h_swing', dur: 6, weight: 2.8, throwAs: 'straight', hit: 'bench', pierce: true, onBreak: 'crumble', snd: 'wood', look: { shape: 'box', w: 1.6, h: .45, d: .42, color: 0x8a5a32 } },
   roadSign: { name: '道路標識', kind: 'heavy', move: 'h_swing', dur: 7, weight: 2.2, throwAs: 'straight', hit: 'roadSign', pierce: true, onBreak: 'crumble', snd: 'metalBig', look: { shape: 'rod', w: .07, h: 2.1, color: 0xd8d8d8 } },
+  drum:   { name: 'ドラム缶', kind: 'heavy', move: 'h_swing', dur: 5, weight: 2.2, throwAs: 'roll', hit: 'drum', pierce: true, onBreak: 'crumble', snd: 'metalBig', look: { shape: 'cyl', w: .58, h: .88, color: 0x2f5aa0 } },
+  lumber: { name: '角材', kind: 'heavy', move: 'h_swing', dur: 5, weight: 1.8, throwAs: 'straight', hit: 'lumber', pierce: true, onBreak: 'crumble', snd: 'wood', look: { shape: 'box', w: .11, h: 1.6, d: .11, color: 0xc89a5a, lay: true } },
   locker: { name: 'ロッカー', kind: 'heavy', move: 'h_swing', dur: 6, weight: 3.0, throwAs: 'arc', hit: 'locker', onBreak: 'crumble', snd: 'metalBig', look: { shape: 'box', w: .6, h: 1.75, d: .5, color: 0x5a6a7a, lay: true } },
   // 武器（投げる）
   bottle: { name: 'ビン', kind: 'throw', dur: 1, weight: .5, throwAs: 'arc', hit: 'bottle', onBreak: 'shatter', breakOnHit: true, snd: 'glassS', look: { shape: 'bottle', w: .09, h: .3, color: 0x2f7a3a } },
   brick:  { name: 'レンガ', kind: 'throw', dur: 2, weight: 1.4, throwAs: 'arc', hit: 'brick', onBreak: 'crumble', snd: 'stone', look: { shape: 'box', w: .22, h: .08, d: .1, color: 0xa0462e } },
   tire:   { name: 'タイヤ', kind: 'throw', dur: 3, weight: 1.6, throwAs: 'roll', hit: 'tire', onBreak: 'crumble', snd: 'rubber', look: { shape: 'ring', w: .6, h: .2, color: 0x1a1a1a } },
   pot:    { name: '植木鉢', kind: 'throw', dur: 1, weight: .9, throwAs: 'arc', hit: 'pot', onBreak: 'shatter', breakOnHit: true, snd: 'stone', look: { shape: 'cyl', w: .3, h: .3, color: 0xb0603a } },
-  drum:   { name: 'ドラム缶', kind: 'throw', dur: 3, weight: 2.2, throwAs: 'roll', hit: 'drum', pierce: true, onBreak: 'crumble', snd: 'metalBig', look: { shape: 'cyl', w: .58, h: .88, color: 0x2f5aa0 } },
   box:    { name: '証拠品の箱', kind: 'throw', dur: 1, weight: 1.0, throwAs: 'arc', hit: 'box', onBreak: 'crumble', drop: 'badge', snd: 'wood', look: { shape: 'box', w: .45, h: .35, d: .35, color: 0xb8925a } },
   ext:    { name: '消火器', kind: 'throw', dur: 1, weight: 1.3, throwAs: 'arc', hit: 'ext', onBreak: 'smoke', breakOnHit: true, smoke: { r: 1.6, stopF: 45 }, snd: 'burst', look: { shape: 'cyl', w: .18, h: .5, color: 0xd0201a } },
   // 特殊
