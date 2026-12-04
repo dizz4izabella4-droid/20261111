@@ -106,14 +106,27 @@ DIA.view = (function () {
   }
   const MCLIP = { attack: 'Attack', hit: 'Hit', block: 'Hit', thrown: 'Hit', ko: 'Die', down: 'Die', getup: 'Idle', walk: 'Walk', walkB: 'Walk', dash: 'Run' };
   function monster(e, f, dt) {
-    let m = monM.get(e.id); if (!m || m.mon !== e.mon) { if (m && m.obj) S.remove(m.obj); m = { mon: e.mon, obj: null }; monM.set(e.id, m);
+    let m = monM.get(e.id); if (!m || m.mon !== e.mon || (m.boom && f.state !== 'ko')) { if (m && m.obj) S.remove(m.obj); m = { mon: e.mon, obj: null }; monM.set(e.id, m);
       monGlb(e.mon).then(buf => new THREE.GLTFLoader().parse(buf, '', g => { if (monM.get(e.id) !== m) return; const o = g.scene, box = new THREE.Box3().setFromObject(o), sz = box.getSize(new THREE.Vector3());
-        m.k = 1.35 / Math.max(.5, sz.z, sz.x * .8); m.obj = o; m.mixer = new THREE.AnimationMixer(o); m.act = {}; for (const c of g.animations) m.act[c.name] = m.mixer.clipAction(c);
+        m.k = 1.35 / Math.max(.5, sz.z, sz.x * .8); m.obj = o; m.mixer = new THREE.AnimationMixer(o); m.act = {}; o.traverse(q => { if (q.isSkinnedMesh && !m.bones) { m.bones = q.skeleton.bones; m.col = q.material.color ? q.material.color.getHex() : 0x88aa66; } }); for (const c of g.animations) m.act[c.name] = m.mixer.clipAction(c);
         o.traverse(q => { if (!q.isMesh) return; q.frustumCulled = false; const M = q.material; if (M.color) M.color.multiplyScalar(.75); if ('roughness' in M) { M.roughness = 1; M.metalness = 0; } }); /* 少し暗く・つや消し */ S.add(o); }), () => { }).catch(() => { }); }
     if (!m.obj) return; // 読み込み中・失敗：人の形のまま
-    f.R.root.visible = false; const o = m.obj; o.visible = e.alive && !e.gone; o.position.set(e.px, Math.max(0, f.y), e.pz); o.rotation.y = Math.PI / 2 - e.ang; o.scale.setScalar(m.k * (e.scale || 1));
+    f.R.root.visible = false; const o = m.obj;
+    if (f.state === 'ko' || m.boom) return monBoom(e, f, m, dt); o.visible = e.alive && !e.gone; o.position.set(e.px, Math.max(0, f.y), e.pz); o.rotation.y = Math.PI / 2 - e.ang; o.scale.setScalar(m.k * (e.scale || 1));
     const want = MCLIP[f.state] || 'Idle'; if (want !== m.cur && m.act[want]) { const a = m.act[want]; a.reset(); if (want === 'Die') { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } a.play(); if (m.cur && m.act[m.cur]) m.act[m.cur].crossFadeTo(a, .12, false); m.cur = want; }
     m.mixer.update(dt || 0);
+  }
+
+  // 倒したら派手に散る：骨を1本ずつ別の向きへ回しながら飛ばす（頭・脚・尻尾・翼がちぎれて見える）＋体の色の破片と光。見た目だけ（遊びには関係しない）
+  function monBoom(e, f, m, dt) {
+    const o = m.obj;
+    if (!m.boom) { m.boom = { t: 0, v: (m.bones || []).map(() => [(Math.random() - .5) * 6, 2 + Math.random() * 4, (Math.random() - .5) * 6, (Math.random() - .5) * 18, (Math.random() - .5) * 18]) };
+      const big = !!e.slam, x = e.px, z = e.pz; m.mixer.stopAllAction();
+      BELT.shards.burst(x, .6, z, big ? 26 : 16, { color: m.col, size: 1.4, power: big ? 1.4 : 1 }); BELT.shards.spark(x, .8, z, true, 0xffffff); shake = Math.max(shake, big ? .12 : .06); }
+    const B = m.boom, d = Math.min(dt || 0, .05); B.t += d;
+    (m.bones || []).forEach((b, i) => { const v = B.v[i]; if (!b.parent || !b.parent.isBone) { b.position.y += v[1] * d * .3; return; } // 根元は少し浮くだけ
+      b.position.x += v[0] * d * .25; b.position.y += v[1] * d * .25; b.position.z += v[2] * d * .25; v[1] -= 9 * d; b.rotation.x += v[3] * d; b.rotation.z += v[4] * d; });
+    const k = Math.max(0, 1 - Math.max(0, B.t - .35) / .3); o.scale.setScalar(m.k * (e.scale || 1) * k); o.visible = k > 0;
   }
 
   /* ---------- 1フレームの描画 ---------- */
