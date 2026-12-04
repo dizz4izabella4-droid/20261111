@@ -82,7 +82,7 @@ body.diablo #backBtn{display:block!important;left:50%!important;top:var(--dback)
 .dctl .dGRD,.dctl .dCR{color:#9f9!important;background:#16241a;border-color:#3a6a46}.dctl .dGRD.on,.dctl .dCR.on{background:#9f9;color:#000!important}
 .dover{position:fixed;z-index:6;pointer-events:none;display:flex;align-items:flex-end;justify-content:space-between;padding:6px;box-sizing:border-box;user-select:none;-webkit-user-select:none}
 .dover button{pointer-events:auto;touch-action:none;width:56px;height:56px;border-radius:50%;border:2px solid;background:rgba(10,10,14,.5);font-weight:bold;font-size:13px;padding:0;white-space:nowrap}
-.dover .oSP{color:#ff8a8a}.dover .oALL{color:#5ad8ff}.dover button.dim{opacity:.35}.dover button.on{background:#ffd400;color:#000}
+.dover .oSP{color:#ff8a8a}.dover .oALL{color:#5ad8ff;background:linear-gradient(to top,rgba(90,216,255,.35) var(--g,0%),rgba(0,0,0,.35) var(--g,0%))}.dover button.dim{opacity:.35}.dover button.on{background:#ffd400;color:#000}
 .dover .oRC{width:104px;height:46px;border-radius:23px;color:#fff;background:rgba(190,30,130,.75);visibility:hidden}.dover .oRC small{display:block;font-size:9px}
 .dover .oALL.unite{background:rgba(255,212,0,.85);color:#000;border-color:#fff;animation:uglow .35s infinite alternate}@keyframes uglow{to{box-shadow:0 0 16px #ffd400}}
 .dover .oGIVE{position:absolute;left:6px;bottom:70px;width:56px;height:34px;border-radius:17px;color:#ffd400;visibility:hidden}.dover .oGIVE.ready{visibility:visible}
@@ -109,7 +109,7 @@ body.diablo #touch,body.diablo #hud,body.diablo #dev,body.diablo #trPanel,body.d
   function update(w) { const t = DIA.TUNING; panels.forEach((p, i) => { const q = w.pl[i]; if (!q) return; const f = q.f;
     p.ov.querySelector('.oRC').classList.toggle('ready', !!(f.rage && !f.rageUsed && !q.down)); p.ov.style.visibility = w.st.choose ? 'hidden' : ''; // 強化を選んでいる間は隠す
     const u = DIA.sim.uniteReady(w), a = p.ov.querySelector('.oALL'); a.classList.toggle('unite', u); if (a.textContent !== (u ? '合体' : '全方位')) a.textContent = u ? '合体' : '全方位';
-    a.classList.toggle('dim', !u && (q.down || f.hp <= DIA.sim.allCost(q) + t.allRangeMinHp)); p.ov.querySelector('.oGIVE').classList.toggle('ready', DIA.sim.canGive(w, q)); p.ov.querySelector('.oSP').classList.toggle('dim', q.down); }); }
+    a.classList.toggle('dim', !u && (q.down || q.rage < DIA.sim.allCost(q))); a.style.setProperty('--g', Math.min(100, q.rage / DIA.sim.allCost(q) * 100) + '%'); p.ov.querySelector('.oGIVE').classList.toggle('ready', DIA.sim.canGive(w, q)); p.ov.querySelector('.oSP').classList.toggle('dim', q.down); }); }
   function sample(w) {
     readPad(); const out = [];
     for (let i = 0; i < np; i++) {

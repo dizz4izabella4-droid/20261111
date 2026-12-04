@@ -7,7 +7,13 @@ DIA.world = (function () {
     f.reset(0); f.facing = 1; f.hist.length = 0; f.burst = 0; f.tension = 0; f.sa = 0; f.st = C().newStats();
     f.recF = 0; f.thrInv = 0; f.endComboNext = false; f.lastSpBtn = false; f.airAtkUsed = false; f.punishThrow = false; f.crouchBlock = false;
     f.pj = 0; f.hitTier = 0; f.lastPr = 1; f.readT = 0; f.cpu = false; f.zView = null; f.walkPh = 0;
+    // 格闘の芯に新しい項目が増えても前の挑戦の値が残らないように：1回目に整えたときの値（数・真偽・文字・null）に全部戻し、あとから増えた項目は消す（再生が一致するため）
+    let b = BASE.get(f); const prim = v => v === null || (typeof v !== 'object' && typeof v !== 'function');
+    f.pushBy = null; // 押している相手（別の挑戦の敵を指したまま残らないように）
+    if (!b) { b = { v: {}, keys: new Set(Object.keys(f)) }; for (const k of b.keys) if (prim(f[k])) b.v[k] = f[k]; BASE.set(f, b); }
+    else { for (const k of Object.keys(f)) if (!b.keys.has(k)) delete f[k]; Object.assign(f, b.v); }
   }
+  const BASE = new WeakMap();
   function create(o) {
     const w = {
       frame: 0, seed: o.seed >>> 0, rng: (o.seed >>> 0) || 1, hitstop: 0, np: o.players.length, team: 0, together: false, M: o.method, depth: 1, nextId: 1,
@@ -18,7 +24,7 @@ DIA.world = (function () {
     };
     o.players.forEach((f, i) => {
       resetFighter(f);
-      const p = { id: w.nextId++, team: 0, pi: i, f, px: 0, pz: 0, ang: -Math.PI / 2, scale: 1, alive: true, down: false, lock: -1, equip: null, I: DIA.newInState(), gone: false, sideT: 0, rv: 0, room: -1, spare: null, uw: 0, giveP: 0, hurtBy: -1, rescueCd: 0, hpMax: T().hpMax, pk: {}, lv: 1, xp: 0, gear: {}, bag: [], S: {}, secUsed: false };
+      const p = { id: w.nextId++, team: 0, pi: i, f, px: 0, pz: 0, ang: -Math.PI / 2, scale: 1, alive: true, down: false, lock: -1, equip: null, I: DIA.newInState(), gone: false, sideT: 0, rv: 0, room: -1, spare: null, uw: 0, giveP: 0, hurtBy: -1, rescueCd: 0, hpMax: T().hpMax, pk: {}, lv: 1, xp: 0, gear: {}, bag: [], S: {}, secUsed: false, rage: 0, wasHit: false };
       const h = o.heroes && o.heroes[i]; if (h) { p.lv = h.lv || 1; p.xp = h.xp || 0; for (const s of DIA.SLOTS) if (h.gear && h.gear[s]) p.gear[s] = Object.assign({}, h.gear[s]); }
       recalc(p); f.hp = p.hpMax;
       f.B = p; w.pl.push(p);
@@ -91,7 +97,7 @@ DIA.world = (function () {
     H.n(w.frame).n(w.rng).n(w.hitstop).n(w.depth).n(w.st.over).n(w.st.clear).n(w.st.room).n(w.st.descendT).n(w.st.clue).n(w.st.solved).s(w.st.bossKind).s(w.st.choose ? w.st.choose.opts.join() + w.st.choose.pick.join() : '');
     for (const r of w.dg.rooms) H.n(r.active).n(r.cleared).n(r.timer || 0).n(r.wave || 0).n(r.failed ? 1 : 0);
     for (const e of w.pl.concat(w.en)) {
-      const f = e.f; H.n(e.down ? 1 : 0).n(e.rv || 0).n(e.uw || 0).s(e.gear ? JSON.stringify([e.gear, e.bag.map(i => i.id), e.lv, e.xp, e.hpMax, e.secUsed]) : '').s(e.mod || '').n(e.lastBy == null ? -1 : e.lastBy).n(e.tossN || 0).n(e.alive).n(e.px).n(e.pz).n(e.ang).n(e.koT || 0).n(e.lock == null ? -2 : e.lock).n(e.equip ? e.equip.atk : -1).s(e.equip && e.equip.fx || '').n(e.hpMax || 0).n(e.elite ? 1 : 0).n(e.bleed || 0).n(e.slam || 0).s(e.pk ? JSON.stringify(e.pk) : '');
+      const f = e.f; H.n(e.down ? 1 : 0).n(e.rv || 0).n(e.uw || 0).s(e.gear ? JSON.stringify([e.gear, e.bag.map(i => i.id), e.lv, e.xp, e.hpMax, e.secUsed]) : '').s(e.mod || '').n(e.rage || 0).n(e.wasHit ? 1 : 0).n(e.lastBy == null ? -1 : e.lastBy).n(e.tossN || 0).n(e.alive).n(e.px).n(e.pz).n(e.ang).n(e.koT || 0).n(e.lock == null ? -2 : e.lock).n(e.equip ? e.equip.atk : -1).s(e.equip && e.equip.fx || '').n(e.hpMax || 0).n(e.elite ? 1 : 0).n(e.bleed || 0).n(e.slam || 0).s(e.pk ? JSON.stringify(e.pk) : '');
       if (!e.alive) continue;
       H.s(f.state); for (const k of FF) H.n(f[k]); for (const k of FB) H.n(f[k]);
       if (f.atk) H.s(f.atk.def.name).n(f.atk.f).n(f.atk.contact).n((f.atk.bh || []).length);

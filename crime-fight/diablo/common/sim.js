@@ -65,7 +65,13 @@ DIA.sim = (function () {
   }
 
   /* ---------- 1フレーム ---------- */
+  // 格闘の芯は投げで Math.random を使う（2026-12-04〜）。ダンジョンは同じ入力で同じ結果にしたいので、1フレームの間だけ種つきの数に置き換える
   function step(w, bits) {
+    const mr = Math.random, base = (w.rng ^ Math.imul(w.frame + 1, 2654435761)) >>> 0; let c = 0;
+    Math.random = () => { let t = (base + Math.imul(++c, 0x6D2B79F5)) >>> 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    try { return stepCore(w, bits); } finally { Math.random = mr; }
+  }
+  function stepCore(w, bits) {
     w.frame++;
     // 持ち物の操作（ポーズ中の装備など）：画面から act で行ったものは w.pend に入っている。再生のときは bits の後ろに付いてくる
     const b0 = bits.slice(0, w.np), cm = bits.slice(w.np); for (const c of cm) command(w, c); w.log.push(b0.concat(w.pend, cm)); w.pend.length = 0;
@@ -238,6 +244,7 @@ DIA.sim = (function () {
     for (const e of w.en) { if (!liveEnemy(e)) continue; const d = dist(p, e) - (e.scale - 1); if (d < bd) { bd = d; best = e; } }
     p.lock = best ? best.id : -1; return best;
   }
+  const TN = k => C().NORMALS.T[k].name; // 格闘の芯の技の名前（芯で名前が変わっても追える）
   const turn = (e, to, k) => { e.ang = wrap(e.ang + wrap(to - e.ang) * k); };
   function playerStep(w, p, b) {
     const f = p.f, t = T();
@@ -257,15 +264,19 @@ DIA.sim = (function () {
     const guard = !act && (b & (DIA.BIT.GRD | DIA.BIT.CR)), low = guard && (b & DIA.BIT.CR) ? 1 : 0;
     h.d = low; if (guard) { h.l = 1; h.r = 0; h.dashF = h.dashB = 0; side = 0; if (f.state === 'block') f.crouchBlock = !!low; }
     // 左K → 左K：前蹴りから足払い
-    if (h.LK && f.state === 'attack' && f.atk && f.atk.def.name === '前蹴り') { const a = f.atk, q = a.def.hits[0]; if (a.contact || a.f >= q.st + q.act) { local(p, null, () => f.startAtk(MV.p_sweep)); h.LK = 0; p.I.buf.LK = 0; } }
+    if (h.LK && f.state === 'attack' && f.atk && f.atk.def.name === TN('fkick')) { const a = f.atk, q = a.def.hits[0]; if (a.contact || a.f >= q.st + q.act) { local(p, null, () => f.startAtk(MV.p_sweep)); h.LK = 0; p.I.buf.LK = 0; } }
     // 強化で覚えた技：右P→右P アッパー、右K→右K 旋風二段脚
-    for (const [btn, from, mv, k] of [['HP', 'ストレート', 'p_upper', 'upper'], ['K', '上段回し蹴り', 'p_tatsu', 'tatsu']]) {
+    for (const [btn, from, mv, k] of [['HP', TN('cross'), 'p_upper', 'upper'], ['K', TN('hkick'), 'p_tatsu', 'tatsu']]) {
       if (!h[btn] || !p.pk[k] || f.state !== 'attack' || !f.atk || f.atk.def.name !== from) continue; const a = f.atk, q = a.def.hits[0];
       if (a.contact || a.f >= q.st + q.act) { local(p, null, () => f.startAtk(MV[mv])); h[btn] = 0; p.I.buf[btn] = 0; } }
-    // 全方位技：体力を払う。立っている・食らっている・ガードしているときに出せる
+    // 攻撃を押したら、近くの一番近い敵へすぐ向く（囲まれても狙いやすく）
+    if ((h.P || h.HP || h.LK || h.K) && free) { let n = null, nd = t.autoFaceR; for (const e of w.en) { if (!liveEnemy(e)) continue; const d = dist(p, e) - (e.scale - 1); if (d < nd) { nd = d; n = e; } } if (n) { p.lock = n.id; p.ang = angTo(p, n); } }
+    // 食らい終わったら少しだけ無敵（袋叩き防止）
+    if (p.wasHit && f.state !== 'hit' && f.state !== 'thrown') f.inv = Math.max(f.inv, t.invAfterHit); p.wasHit = f.state === 'hit' || f.state === 'thrown';
+    // 全方位技：ゲージで出す（当てる・食らうと溜まる）。立っている・食らっている・ガードしているときに出せる
     const cost = allCost(p);
-    if (h.all && f.hp > cost + t.allRangeMinHp && (free || ['hit', 'block', 'attack', 'land', 'walk', 'walkB', 'crouch', 'dash'].includes(f.state))) {
-      f.hp -= cost; f.atk = null; f.state = 'idle'; f.stun = 0; f.vx = 0; f.combo = 0; f.startAtk(MV.allRange); f.inv = MV.allRange.invuln; h.allUsed = 1;
+    if (h.all && p.rage >= cost && (free || ['hit', 'block', 'attack', 'land', 'walk', 'walkB', 'crouch', 'dash'].includes(f.state))) {
+      p.rage -= cost; f.atk = null; f.state = 'idle'; f.stun = 0; f.vx = 0; f.combo = 0; f.startAtk(MV.allRange); f.inv = MV.allRange.invuln; h.allUsed = 1;
       ev({ t: 'allRange', x: p.px, z: p.pz }); h.P = h.HP = h.LK = h.K = 0;
     }
     const thrown = f.thr && f.thr.tgt ? entOf(f.thr.tgt) : null, opp = thrown || tg;
@@ -321,7 +332,7 @@ DIA.sim = (function () {
   function dmgMulOf(a, def) {
     if (!a) return 1;
     if (a.team === 1) return T().enemyDmg * (a.dmgMul || 1);
-    const t = T(), pk = a.pk || {}, S = a.S || {}; let k = 1 + ((a.lv || 1) - 1) * t.lvDmg; // レベル
+    const t = T(), pk = a.pk || {}, S = a.S || {}; let k = t.playerDmg * (1 + ((a.lv || 1) - 1) * t.lvDmg); // ダンジョンの倍率・レベル
     if (def && DIA.FIST_POSES.includes(def.pose)) k *= (1 + (S.atk || 0) / 100) * (1 + (pk.fist || 0) * t.perkFist); // メリケンサック・パンチの能力：拳の技だけ
     else if (def && def.name !== '全方位') k *= (1 + (S.kick || 0) / 100) * (1 + (pk.kick || 0) * t.perkKick);
     return k;
@@ -352,6 +363,7 @@ DIA.sim = (function () {
     const V = [Math.cos(d.ang) * D.vx, Math.sin(d.ang) * D.vx];
     d.ang = angTo(d, a); const vxD = V[0] * Math.cos(d.ang) + V[1] * Math.sin(d.ang);
     if (!faced) D.back = false;
+    if (d.team === 1 && !d.elite && !DIA.ENEMIES[d.kind].boss) { D.ng = false; D.back = false; } // 雑魚は立っているだけではガードしない（格闘の芯の「立ちガード」を切る）
     const co = w.np > 1, mine = co && a.team === 0;
     const toss = mine && d.lastBy >= 0 && d.lastBy !== a.pi && D.y > .08;
     let victim = null; if (mine && a.rescueCd <= 0) { const q = w.pl[1 - a.pi]; if (up(q) && ((D.thr && D.thr.tgt === q.f) || (q.hurtBy === d.id && q.f.state === 'hit'))) victim = q; }
@@ -366,13 +378,15 @@ DIA.sim = (function () {
     if (r === 'hit' && d.team === 0 && D.hp <= 0 && d.S.sp.second && !d.secUsed) { d.secUsed = true; D.hp = 1; if (D.state === 'ko') D.state = 'down'; ev({ t: 'second', pi: d.pi }); } // 踏ん張り
     collectStop(w);
     const fx = a.team === 0 && a.equip && DIA.FIST_POSES.includes(def.pose) ? a.equip.fx : null;
-    const bl = h.blow || (r === 'hit' && a.team === 0 ? (D.hp <= 0 ? T().koBlow : def.name === '上段回し蹴り' ? T().kickBlow : 0) : 0); // とどめ・上段回し蹴りは吹き飛ばす
+    const bl = h.blow || (r === 'hit' && a.team === 0 ? (D.hp <= 0 ? T().koBlow : def.name === TN('hkick') ? T().kickBlow : 0) : 0); // とどめ・上段回し蹴りは吹き飛ばす
     if (r === 'hit' && fx === 'heavy') D.vx *= T().heavyPush;
     if (r === 'hit' && bl) { D.vx = bl * (fx === 'heavy' ? T().heavyPush : 1); D.vy = Math.max(D.vy, 3.0); D.y = Math.max(D.y, .02); D.air = true; if (D.state === 'hit' || D.state === 'idle') { D.state = 'down'; D.stun = Math.max(D.stun, 30); } }
     D.vx = -D.vx; D.x = 0; D.facing = 1; A.x = 0; // 攻撃の線 → 受ける側の線（向かい合っているので符号だけ）
     if (r !== 'miss' && A.atk) { A.atk.contact = true; if (r === 'hit') A.atk.hitConfirm = true; }
     if (r === 'hit' && a.team === 0) { a.lock = d.id; w.combo.ent = d.id; if (D.combo > w.score.maxCombo) w.score.maxCombo = D.combo; }
-    if (r === 'hit' && d.team === 0) { ev({ t: 'hurt' }); d.hurtBy = a.id; }
+    if (r === 'hit' && d.team === 0) { ev({ t: 'hurt' }); d.hurtBy = a.id; d.rage = Math.min(T().gaugeMax, d.rage + (hp0 - D.hp) * T().gaugeHurt); }
+    if (r === 'hit' && a.team === 0) { const t = T(); a.rage = Math.min(t.gaugeMax, a.rage + t.gaugeHitP); const boss = DIA.ENEMIES[d.kind].boss;
+      if (!boss && !d.elite && !bl) D.vx *= t.mobPush; w.hitstop = Math.max(w.hitstop, D.hp <= 0 ? t.hitStopKO : t.hitStopP); if (D.hp <= 0) ev({ t: 'shake', v: t.shakeKO }); }
     if (r === 'hit' && a.team === 0) {
       if (fx === 'bleed') d.bleed = T().bleedF;
       if (fx === 'shock' && D.state === 'hit') D.stun += T().shockStun;
@@ -448,6 +462,6 @@ DIA.sim = (function () {
     if (w.pl.some(p => p.alive && !p.down && Math.hypot(s.px - p.px, s.pz - p.pz) < .8 && p.f.free())) { w.st.descendT = 40; ev({ t: 'descend' }); }
   }
 
-  function allCost(p) { return T().allRangeCost * (p.pk && p.pk.all ? .5 : 1) * (1 - ((p.S && p.S.allc) || 0) / 100); }
+  function allCost(p) { return Math.round(T().allGauge * (p.pk && p.pk.all ? .5 : 1) * (1 - ((p.S && p.S.allc) || 0) / 100)); }
   return { step, enter, leave, local, angTo, dist, wrap, spawn, canGive, uniteReady, offerPerks, allCost, command, act, equip, gainXp }; // spawn はテスト用にも出す
 })();

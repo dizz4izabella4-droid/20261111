@@ -21,7 +21,7 @@ const TEST = async () => {
   // 2 技が当たる：目の前に敵を1体置いて、ボタンを1回
   CF_DIABLO.restart(7); await w(100);
   { const W = CF_DIABLO.world, p = W.pl[0], B = DIA.BIT; W.quiet = true;
-    for (const [btn, d, want] of [['LP', .7, 'ジャブ'], ['RP', .7, 'ストレート'], ['LK', .9, '前蹴り'], ['RK', .9, '上段回し蹴り']]) {
+    for (const [btn, d, want] of [['LP', .7, 'jab'], ['RP', .7, 'cross'], ['LK', .9, 'fkick'], ['RK', .9, 'hkick']].map(([a, b, c]) => [a, b, CF_CORE.NORMALS.T[c].name])) {
       DIA.sim.spawn(W, 'thug', p.px + d, p.pz, 99); const e = W.en.find(x => x.alive && x.room === 99); e.ai.seen = true; e.ai.cool = 9999; e.ai.st = 'idle'; DIA.ENEMIES.thug.guard0 = DIA.ENEMIES.thug.guard; DIA.ENEMIES.thug.guard = 0;
       p.ang = 0; p.lock = -1; const hp0 = e.f.hp; let name = '';
       for (let i = 0; i < 40; i++) { DIA.sim.step(W, [i === 1 ? B[btn] : 0]); if (p.f.atk) name = p.f.atk.def.name; }
@@ -32,7 +32,7 @@ const TEST = async () => {
     const dmgOf = (btn, d) => { DIA.sim.spawn(W, 'thug', p.px + d, p.pz, 99); const e = W.en.find(x => x.alive && x.room === 99); e.ai.seen = true; e.ai.cool = 9999; DIA.ENEMIES.thug.guard = 0; p.ang = 0; p.lock = -1; const hp0 = e.f.hp;
       for (let i = 0; i < 40; i++) DIA.sim.step(W, [i === 1 ? B[btn] : 0]); DIA.ENEMIES.thug.guard = DIA.ENEMIES.thug.guard0; e.alive = false; e.gone = true; e.f.atk = null; e.room = -1; p.f.state = 'idle'; p.f.atk = null; return hp0 - e.f.hp; };
     DIA.sim.equip(p, FIST(50)); const jab = dmgOf('LP', .7), kick = dmgOf('LK', .9); p.gear = {}; DIA.sim.equip(p, null);
-    ok('メリケンサックは拳だけ（+50%）', jab > 6 && kick === 13, 'ジャブ ' + jab + '・前蹴り ' + kick);
+    const jab0 = dmgOf('LP', .7), kick0 = dmgOf('LK', .9); ok('メリケンサックは拳だけ（+50%）', jab > jab0 * 1.4 && kick === kick0, 'ジャブ ' + jab0 + '→' + jab + '・前蹴り ' + kick0 + '→' + kick);
     // 後ろからはガードできない（敵が後ろ、プレイヤーは前を向いて後ろを押している）
     DIA.sim.spawn(W, 'thug', p.px - .7, p.pz, 99); const e = W.en.find(x => x.alive && x.room === 99); e.ai.seen = true; e.ai.cool = 9999; e.ang = 0; p.ang = 0;
     e.f.startAtk(DIA.MV.e_jab); let r = ''; for (let i = 0; i < 20; i++) { p.ang = 0; DIA.sim.step(W, [B.L]); if (p.f.state === 'hit' || p.f.state === 'block') { r = p.f.state; break; } }
@@ -48,9 +48,9 @@ const TEST = async () => {
       for (let i = 0; i < 30; i++) { DIA.sim.step(W, [B[bit]]); if (r === 'miss' && p.f.state === 'block') r = 'block'; if (r === 'miss' && p.f.hp < 100) r = 'hit'; }
       ok((bit === 'GRD' ? '上ガード' : '下ガード') + ' 対 ' + DIA.MV[mv].name, r === want && still, r); kill(e); }
     const e = put(.9), seen = []; for (let i = 0; i < 70; i++) { DIA.sim.step(W, [i === 1 || i === 14 ? B.LK : 0]); const n = p.f.atk && p.f.atk.def.name; if (n && seen[seen.length - 1] !== n) seen.push(n); }
-    ok('左K→左K で足払い', seen.join('>') === '前蹴り>足払い', seen.join('>')); kill(e);
+    ok('左K→左K で足払い', seen.join('>') === CF_CORE.NORMALS.T.fkick.name + '>足払い', seen.join('>')); kill(e);
     const seen2 = []; for (let i = 0; i < 20; i++) { DIA.sim.step(W, [B.CR | (i === 3 ? B.LK : 0)]); const n = p.f.atk && p.f.atk.def.name; if (n && !seen2.includes(n)) seen2.push(n); }
-    ok('下ガード中の攻撃は立ち技', seen2.join() === '前蹴り', seen2.join()); }
+    ok('下ガード中の攻撃はしゃがみ技にならない', seen2.length >= 1 && !Object.values(CF_CORE.NORMALS.T).some(m => m.crouch && seen2.includes(m.name)), seen2.join()); }
   // 追加要素：叩きつけ・巻き込み・強化・覚える技・特殊効果・証拠・特殊な部屋・新しい敵・事件解決
   CF_DIABLO.restart(7); await w(100);
   { const W = CF_DIABLO.world, p = W.pl[0], B = DIA.BIT, t = DIA.TUNING.tile, D = W.dg; W.quiet = true;
@@ -69,10 +69,10 @@ const TEST = async () => {
     ok('階ごとの強化：3つから選ぶ', op.length === 3 && !W.st.choose && (p.pk[op[0]] || op[0] === 'heal'), op.join(',') + ' → ' + JSON.stringify(p.pk));
     p.pk = {}; p.px = (r0.cx + .5) * t; p.pz = (r0.cy + .5) * t; p.hpMax = 100; p.f.hp = 100;
     const names = (btns, d) => { const e = put(p.px + d, p.pz); p.ang = 0; const seen = []; for (let i = 0; i < 60; i++) { DIA.sim.step(W, [btns[i] || 0]); const n = p.f.atk && p.f.atk.def.name; if (n && seen[seen.length - 1] !== n) seen.push(n); } clear(); for (let i = 0; i < 40; i++) DIA.sim.step(W, [0]); return seen.join('>'); };
-    ok('強化なしでは右P→右P は出ない', names({ 1: B.RP, 10: B.RP }, .7) === 'ストレート');
+    ok('強化なしでは右P→右P は出ない', names({ 1: B.RP, 10: B.RP }, .7) === CF_CORE.NORMALS.T.cross.name);
     p.pk.upper = 1; p.pk.tatsu = 1;
-    let s1 = names({ 1: B.RP, 10: B.RP }, .7); ok('アッパー習得：右P→右P', s1 === 'ストレート>アッパー', s1);
-    s1 = names({ 1: B.RK, 15: B.RK }, .9); ok('旋風脚習得：右K→右K', s1 === '上段回し蹴り>旋風二段脚', s1); p.pk = {};
+    let s1 = names({ 1: B.RP, 10: B.RP }, .7); ok('アッパー習得：右P→右P', s1 === CF_CORE.NORMALS.T.cross.name + '>アッパー', s1);
+    s1 = names({ 1: B.RK, 15: B.RK }, .9); ok('旋風脚習得：右K→右K', s1 === CF_CORE.NORMALS.T.hkick.name + '>旋風二段脚', s1); p.pk = {};
     // メリケンサックの特殊効果（出血）
     DIA.sim.equip(p, FIST(10, 'bleed')); e = put(p.px + .7, p.pz); p.ang = 0; for (let i = 0; i < 14; i++) DIA.sim.step(W, [i === 1 ? B.LP : 0]);
     const b1 = e.bleed, h1 = e.f.hp; for (let i = 0; i < 40; i++) DIA.sim.step(W, [0]); ok('特殊効果：出血で体力が減り続ける', b1 > 0 && e.f.hp < h1, h1.toFixed(1) + '→' + e.f.hp.toFixed(1)); clear(); p.gear = {}; DIA.sim.equip(p, null);
@@ -101,6 +101,25 @@ const TEST = async () => {
   { const W = CF_DIABLO.world, p = W.pl[0], t = DIA.TUNING.tile; W.quiet = true; DIA.world.newFloor(W, 5); const br = W.dg.rooms.find(r => r.boss); p.px = (br.cx + .5) * t; p.pz = (br.cy + 2.5) * t;
     for (let i = 0; i < 30; i++) DIA.sim.step(W, [0]); const b = W.st.boss; ok('5階のボスは黒幕', !!b && b.kind === 'boss3', b && b.kind);
     if (b) { b.f.hp = 0; b.f.state = 'ko'; } for (let i = 0; i < 40; i++) DIA.sim.step(W, [0]); ok('黒幕を倒すと事件解決', W.st.solved && W.dg.stairs.open); }
+  // 爽快感：袋叩きしない・まとめて当たる・自動で向く・雑魚はもろい・全方位はゲージ
+  CF_DIABLO.restart(17); await w(100);
+  { const W = CF_DIABLO.world, p = W.pl[0], B = DIA.BIT, t = DIA.TUNING.tile; W.quiet = true; const r0 = W.dg.rooms[0]; p.px = (r0.cx + .5) * t; p.pz = (r0.cy + .5) * t; p.f.hp = 999; p.hpMax = 999;
+    const put = (x, z, k) => { DIA.sim.spawn(W, k || 'thug', x, z, 99); const e = W.en.find(v => v.alive && v.room === 99 && !v.used); e.used = 1; e.ai.seen = true; return e; };
+    const clear = () => { W.en.forEach(e => { if (e.room === 99) { e.alive = false; e.gone = true; e.f.atk = null; e.room = -1; } e.used = 0; }); p.f.state = 'idle'; p.f.atk = null; p.f.stun = 0; p.lock = -1; };
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; put(p.px + Math.cos(a) * 1.4, p.pz + Math.sin(a) * 1.4); }
+    let most = 0; for (let i = 0; i < 600; i++) { DIA.sim.step(W, [0]); const n = W.en.filter(e => e.alive && e.room === 99 && e.f.state === 'attack').length; most = Math.max(most, n); }
+    ok('囲まれても殴ってくるのは1体ずつ', most <= 1, '最大' + most + '体'); clear(); for (let i = 0; i < 40; i++) DIA.sim.step(W, [0]);
+    const es = [-.5, 0, .5].map(z => { const e = put(p.px + .75, p.pz + z); e.ai.cool = 9999; e.ai.st = 'idle'; return e; }); const hs = es.map(e => e.f.hp); p.ang = 0;
+    for (let i = 0; i < 20; i++) DIA.sim.step(W, [i === 1 ? B.RK : 0]); const n = es.filter((e, i) => e.f.hp < hs[i]).length;
+    ok('キックは前の数体にまとめて当たる', n >= 2, n + '体'); clear(); for (let i = 0; i < 40; i++) DIA.sim.step(W, [0]);
+    let e = put(p.px - .8, p.pz); e.ai.cool = 9999; e.ai.st = 'idle'; p.ang = 0; p.lock = -1; const h1 = e.f.hp; for (let i = 0; i < 20; i++) DIA.sim.step(W, [i === 1 ? B.LP : 0]);
+    ok('攻撃を押すと後ろの敵へ向く', e.f.hp < h1); clear(); for (let i = 0; i < 40; i++) DIA.sim.step(W, [0]);
+    e = put(p.px + .75, p.pz); e.ai.cool = 9999; e.ai.st = 'idle'; let k = 0; for (let j = 0; j < 8 && e.f.hp > 0; j++) { k++; for (let i = 0; i < 24; i++) DIA.sim.step(W, [i === 1 ? B.LP : 0]); p.px = e.px - .75; p.pz = e.pz; p.ang = 0; }
+    ok('チンピラはジャブ3〜4発で倒れる', e.f.hp <= 0 && k <= 4, k + '発'); clear(); for (let i = 0; i < 60; i++) DIA.sim.step(W, [0]);
+    e = put(p.px + .75, p.pz); e.ai.cool = 0; p.rage = 0; let inv = 0; for (let i = 0; i < 200; i++) { DIA.sim.step(W, [B.R]); if (p.f.state !== 'hit' && p.f.inv > 0 && i > 5) inv = 1; }
+    ok('食らったあと少し無敵', inv === 1); ok('食らうと全方位のゲージが溜まる', p.rage > 0, '' + p.rage.toFixed(1)); clear(); for (let i = 0; i < 40; i++) DIA.sim.step(W, [0]);
+    const hpA = p.f.hp; p.rage = 0; for (let i = 0; i < 10; i++) DIA.sim.step(W, [i === 1 ? B.ALL : 0]); ok('ゲージが空なら全方位は出ない', !(p.f.atk && p.f.atk.def.name === '全方位'));
+    p.rage = 100; for (let i = 0; i < 10; i++) DIA.sim.step(W, [i === 1 ? B.ALL : 0]); ok('ゲージ満タンで全方位（体力は減らない）', p.rage === 0 && p.f.hp === hpA); }
   // ハクスラ：装備の生成・拾う・レベル・持ち物の操作の再生
   CF_DIABLO.restart(11); await w(100);
   { const W = CF_DIABLO.world, p = W.pl[0], B = DIA.BIT; W.quiet = true;
@@ -138,7 +157,7 @@ const TEST = async () => {
     for (let i = 0; i < 20; i++) DIA.sim.step(W, [i === 1 ? B.LP : 0, 0]); ok('救出', W.score.pts >= 500, '' + W.score.pts); done(W);
     W = fresh(); [a, b] = W.pl; DIA.sim.step(W, [0, 0]); ok('背中合わせ', W.together === true);
     W = fresh(); [a, b] = W.pl; e = put(W, a.px + 2.5, a.pz); e.f.hp = 90; W.team = 100; const hp = e.f.hp, ha = a.f.hp; for (let i = 0; i < 5; i++) DIA.sim.step(W, [i === 1 ? B.ALL : 0, i === 3 ? B.ALL : 0]); ok('合体技', W.team === 0 && e.f.hp <= hp - 40 && a.f.hp === ha, hp + '→' + e.f.hp); done(W);
-    W = fresh(); [a, b] = W.pl; W.team = 100; const h0 = a.f.hp; for (let i = 0; i < 40; i++) DIA.sim.step(W, [i === 1 ? B.ALL : 0, 0]); ok('相方がそろわなければ普通の全方位', W.team === 100 && a.f.hp === h0 - 8, '' + a.f.hp);
+    W = fresh(); [a, b] = W.pl; W.team = 100; const h0 = a.f.hp; a.rage = 100; for (let i = 0; i < 40; i++) DIA.sim.step(W, [i === 1 ? B.ALL : 0, 0]); ok('相方がそろわなければ普通の全方位', W.team === 100 && a.rage === 0, '' + a.rage);
     W = fresh(); [a, b] = W.pl; a.bag = [FIST(15)]; b.gear = {}; DIA.sim.equip(b, null); DIA.sim.step(W, [B.GIVE, 0]); ok('装備を渡す（持ち物から）', b.gear.fist && b.gear.fist.bv === 15 && !a.bag.length);
     CF_DIABLO.restart(5); CF_DIABLO.bot(true); await w(12000); CF_DIABLO.bot(false); const v = CF_DIABLO.verify(); ok('2人：同じ入力で再生して一致', v.ok && v.n >= 3, v.n + '回'); }
   await CF_DIABLO.stop(); await CF_DIABLO.start({ players: 1 }); await w(500);

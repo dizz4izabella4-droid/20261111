@@ -11,9 +11,9 @@ DIA.METHODS.top = (function () {
   // 攻撃が床の上で届くか（高さは格闘の heightOk と、空中の差で別に見る）
   function reachOk(att, h, px, pz, r) {
     const t = T(), sc = att.scale || 1, dx = px - att.px, dz = pz - att.pz, c = Math.cos(att.ang), s = Math.sin(att.ang), fw = dx * c + dz * s, sd = -dx * s + dz * c;
-    const reach = ((h.reach != null ? h.reach : (h.box ? h.box[1] * C().BODY : .8)) + .18 + t.reachAdj) * sc;
+    const pl = att.team === 0, reach = ((h.reach != null ? h.reach : (h.box ? h.box[1] * C().BODY : .8)) + .18 + t.reachAdj + (pl ? t.playerReach : 0)) * sc;
     if (h.arc) { const d = Math.hypot(dx, dz) - r; if (d > reach) return false; if (h.arc >= 360) return true; return Math.abs(Math.atan2(sd, fw)) <= h.arc / 2 * Math.PI / 180 + Math.atan2(r, Math.max(.1, Math.hypot(dx, dz))); }
-    return fw >= -.1 && fw - r * .5 <= reach && Math.abs(sd) <= t.defaultWidth * sc + r;
+    return fw >= -.1 && fw - r * .5 <= reach && Math.abs(sd) <= (pl ? t.playerWidth : t.defaultWidth) * sc + r;
   }
   function canHit(att, h, def) {
     if (!reachOk(att, h, def.px, def.pz, T().hurtR * (def.scale || 1))) return false;

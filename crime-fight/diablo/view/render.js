@@ -2,7 +2,7 @@
    状態（world）は読むだけ。姿勢は格闘の Fighter.render をそのまま使い、位置と向きだけ床の2次元に置き直す */
 window.DIA = window.DIA || {};
 DIA.view = (function () {
-  let C, THREE, S, bg0 = null, w = null, root = null, floorDepth = -1, view = { cx: null }, shake = 0, views = [], lockMs = [], feet = [];
+  let C, THREE, S, bg0 = null, w = null, root = null, floorDepth = -1, view = { cx: null }, shake = 0, views = [], lockMs = [], feet = [], warns = [];
   const itemM = new Map(), propM = new Map(), fistM = new Map();
   let stairsM = null, wallM = null, wallList = [], cutRow = -1;
   const T = () => DIA.TUNING, PCOL = [0xffd400, 0x5ad8ff];
@@ -20,7 +20,7 @@ DIA.view = (function () {
     for (const e of w.pl.concat(w.en)) e.f.R.root.visible = false;
   }
   function stop() { clearFloor(); BELT.shards.dispose(); for (const [, m] of fistM) m.forEach(o => o.parent && o.parent.remove(o)); fistM.clear(); if (C) { C.ROOM.visible = true; if (bg0 !== null) S.background = bg0; bg0 = null; } w = null; }
-  function clearFloor() { wallM = null; wallList = []; if (root) { S.remove(root); root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } root = null; itemM.clear(); propM.clear(); stairsM = null; lockMs = []; feet = []; }
+  function clearFloor() { wallM = null; wallList = []; if (root) { S.remove(root); root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } root = null; itemM.clear(); propM.clear(); stairsM = null; warns = []; lockMs = []; feet = []; }
 
   /* ---------- 階の床と壁（InstancedMesh：床・壁とも、部屋の見た目の種類ごとに1回の描画） ---------- */
   function buildFloor() {
@@ -44,6 +44,7 @@ DIA.view = (function () {
     const ring = (a, b, col, o) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 20), BSC(col, { transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .02; root.add(m); return m; };
     lockMs = w.pl.map((p, i) => ring(.38 + i * .09, .45 + i * .09, PCOL[i], .7));
     feet = w.np > 1 ? w.pl.map((p, i) => ring(.27, .35, PCOL[i], .95)) : [];
+    warns = w.en.map(() => ring(.3, .46, 0xff2a2a, .85)); // 攻撃の予告（出だしの間、足元が赤い）
   }
   /* ---------- 拾う物・箱 ---------- */
   function itemMesh(it) {
@@ -100,6 +101,8 @@ DIA.view = (function () {
       if (e.team === 0) fists(e);
     }
     C.hitstop = 0;
+    w.en.forEach((e, i) => { const m = warns[i]; if (!m) return; const a = e.f.atk, on = e.alive && e.f.state === 'attack' && a && a.def.hits[0] && a.f < a.def.hits[0].st;
+      m.visible = !!on; if (on) { const k = a.f / a.def.hits[0].st; m.position.x = e.px; m.position.z = e.pz; m.scale.setScalar((e.scale || 1) * (1.5 - k * .5)); m.material.opacity = .4 + k * .55; } });
     w.pl.forEach((p, i) => {
       const lk = w.en.find(e => e.id === p.lock && e.alive), m = lockMs[i];
       if (m) { m.visible = !!lk && !p.down; if (lk) { m.position.x = lk.px; m.position.z = lk.pz; m.scale.setScalar(lk.scale || 1); } }
