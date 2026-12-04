@@ -251,6 +251,12 @@
 - `.tcard` の `data-step`（head.html の CSS）と `screens.js` の `tStep`・`setStep`。既存のボタンの id と動きは変えていない。左上の「戻る」でモード選びへ。対戦から「タイトルへ」で戻ると、直前のモードの画面。
 - テストで `page.click` を使うときは、先に `[data-go="free"]` などで段を開く（隠れたボタンは押せない）。
 
+## 打撃の効果音（2026-12-04）
+
+- `assets/se/impact_sharp.wav`・`impact_heavy.wav`・`impact_critical.wav`（利用者提供、48kHz モノラル）。割り当てと音量は `game.js` の `SE_HIT`。弱・中＝sharp、強・投げ・壁＝heavy、必殺・超必殺・カウンター＝critical。
+- カウンター・パニッシュは段の音に重ねず、critical だけを鳴らす。ガード・空振り・K.O.・着地などは合成音のまま。
+- 通常の対戦・トレーニング・ベルト・ダンジョンで共通（`CF_CORE.sfx`）。
+
 ## ベルトスクロール（2026-12-03・ブランチ `belt-scroll`、ステージ1）
 
 - 設計と実装の記録：`belt/DESIGN.md`（12章が実際の形）。モンスター（「モンスターの巣」の GLB を敵の見た目に使う）は 23章。タイトルの「ベルト 1人／2人協力」か `?mode=belt`（`&p=2`、`&seed=数字`）で始まる。

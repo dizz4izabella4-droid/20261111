@@ -2225,19 +2225,27 @@ const $ = id => document.getElementById(id);
 
 /* ---------- 効果音 ---------- */
 let AC = null;
-function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
+/* 打撃音は録音素材（2026-12-04、利用者提供）。弱・中＝sharp、強・投げ・壁＝heavy、必殺・超必殺・カウンター＝critical。[ファイル, 音量]。
+   ベルト・ダンジョンも CF_CORE.sfx でここを使う。読み込みが終わる前・読めなかったときは下の合成音で鳴らす */
+const SE_HIT = { hit0: ['sharp', .5], hit1: ['sharp', .7], hit2: ['heavy', .75], hit: ['heavy', .65], heavy: ['heavy', .75], hit3: ['critical', .75], hit4: ['critical', .95], hitC: ['critical', .85] };
+const SE_BUF = {};
+function loadSe(a) { for (const n of ['sharp', 'heavy', 'critical']) fetch('assets/se/impact_' + n + '.wav').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(ab => a.decodeAudioData(ab, b => { SE_BUF[n] = b; }, () => { })).catch(() => { }); }
+function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); loadSe(AC); } catch (e) { } } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
 function sfx(kind) {
-  const a = AC; if (!a || a.state !== 'running') return; const t = a.currentTime, g = a.createGain(); g.gain.value = .5; g.connect(a.destination);
+  const a = AC; if (!a || a.state !== 'running') return;
+  const se = SE_HIT[kind];
+  if (se && SE_BUF[se[0]]) { const src = a.createBufferSource(), v = a.createGain(); src.buffer = SE_BUF[se[0]]; v.gain.value = se[1]; src.connect(v); v.connect(a.destination); src.start(); return; }
+  const t = a.currentTime, g = a.createGain(); g.gain.value = .5; g.connect(a.destination);
   const noise = (dur, f, q, vol) => { const b = a.createBuffer(1, a.sampleRate * dur | 0, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
     const s = a.createBufferSource(); s.buffer = b; const fl = a.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = f; fl.Q.value = q; const gg = a.createGain(); gg.gain.value = vol; s.connect(fl); fl.connect(gg); gg.connect(g); s.start(t); };
   const tone = (f1, f2, dur, vol, type) => { const o = a.createOscillator(); o.type = type || 'sine'; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur); const gg = a.createGain(); gg.gain.setValueAtTime(vol, t); gg.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(gg); gg.connect(g); o.start(t); o.stop(t + dur); };
-  // 打撃音は強さの段（hit0＝弱 … hit4＝超必殺）。強いほど低音が重く長い。カウンターは金属的な高音を重ねる（hitC）
+  // 打撃音の段は hit0＝弱 … hit4＝超必殺。カウンター・パニッシュは hitC。打撃の合成音は録音素材が読めないときの代わり
   if (kind === 'hit0') { noise(.06, 2600, 1, .7); tone(240, 120, .07, .45); }
   else if (kind === 'hit1') { noise(.1, 1400, .9, .9); tone(170, 70, .14, .8); }
   else if (kind === 'hit2') { noise(.18, 800, .7, 1.1); tone(120, 38, .28, 1.1); tone(70, 30, .35, .8); }
   else if (kind === 'hit3') { noise(.2, 700, .6, 1.1); tone(130, 40, .3, 1); tone(400, 120, .2, .3, 'triangle'); }
   else if (kind === 'hit4') { noise(.4, 500, .5, 1.2); tone(100, 28, .55, 1.2); tone(60, 25, .6, .9); }
-  else if (kind === 'hitC') { tone(1900, 1300, .12, .22, 'square'); noise(.08, 4200, 2, .4); }
+  else if (kind === 'hitC') { noise(.18, 800, .7, 1.1); tone(120, 38, .28, 1.1); tone(1900, 1300, .12, .22, 'square'); noise(.08, 4200, 2, .4); }
   else if (kind === 'hit') { noise(.12, 900, .8, .9); tone(160, 50, .16, .8); }
   else if (kind === 'heavy') { noise(.18, 600, .7, 1); tone(120, 35, .25, 1); }
   else if (kind === 'block') { noise(.06, 2600, 2, .5); tone(700, 400, .05, .15, 'square'); }
@@ -2608,7 +2616,7 @@ function landHit(a, d, h, name, dir, hx, o) {
     shake = Math.max(shake, SHAKE[tier] * (counter || punish ? 1.6 : 1));
     if (tier >= 2 || counter || punish) camKick = Math.max(camKick, punish && tier >= 2 ? .16 : counter || punish ? .09 : tier >= 4 ? .14 : .06);
     if (punish && tier >= 2 && !slowMoT) slowMoT = 16; // 強攻撃のパニッシュカウンターは短いスロー
-    HIT_OUT.sfx('hit' + tier); if (counter || punish) HIT_OUT.sfx('hitC');
+    HIT_OUT.sfx(counter || punish ? 'hitC' : 'hit' + tier);
     HIT_OUT.spark(hx, hy, false, counter || tier >= 2, 0, dir < 0, SPARK_S[tier] * (counter || punish ? 1.2 : 1));
     if (tier >= 2) HIT_OUT.spark(hx, hy, false, true, 0xfff2c0, dir > 0, SPARK_S[tier] * 1.6); // 強い技は衝撃の輪を重ねる
   }
