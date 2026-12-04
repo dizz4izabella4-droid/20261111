@@ -398,6 +398,7 @@ function landHit(a, d, h, name, dir, hx, o) {
   let counter = (d.state === 'attack' && d.atk && (d.atk.def.chAll || (SF || MODE === 'T' ? dHs.length && d.atk.f < dEnd : d.atk.f < (d.atk.def.hits[0] ? d.atk.def.hits[0].st : 99)))) || (SF && d.state === 'throw' && d.thr && !d.thr.tgt && d.thr.f < 5)
     || (GV && (riscCt || d.state === 'shieldR' || (d.state === 'throw' && d.thr && !d.thr.tgt && d.thr.f > 4))); // 対戦の G：空振りした投げ・シールドの戻りもカウンター
   if (SOLH && !h.ch) counter = false; // ソル：カウンターの段が None の技（S ヴォルカニックヴァイパー）
+  if (GV && counter && a.atk && a.state === 'attack') a.atk.ch = true; // カウンターブリッツの条件
   const punish = SF && !counter && ((d.state === 'attack' && d.atk && dHs.length && d.atk.f >= dEnd) || (d.state === 'throw' && d.thr && !d.thr.tgt && d.thr.f > 7)); // 空振りした投げも PUNISH
   if (MODE === 'T' && counter && h.ch) h = Object.assign({}, h, h.ch); // T：カウンターヒットだけで変わる性質（上段回し蹴り・足払いはダウン など）
   const inCombo = d.state === 'hit' || d.state === 'down' || (d.air && d.state !== 'jump') || (SF && d.recF > 0);
@@ -451,6 +452,7 @@ function landHit(a, d, h, name, dir, hx, o) {
     if (SOLH) { d.state = 'hit'; d.air = false; d.stun = h.hs + (d.crouch ? 1 : 0) + (counter && h.ch ? h.ch[0] : 0); d.vx = dir * (h.push * 3.2 + .5); hitstop = counter ? 8 : 5; shake = .03; } else { // ソル：のけぞりは資料から（しゃがみは +1）
     d.state = 'hit'; d.air = false; d.stun = Math.max(8, (h.hs || 16) + (counter ? (SF ? 2 : GV ? [2, 6, 12, 12, 12][hitTier(a, h, o)] : MODE === 'T' ? 0 : 6) : 0) + (punish ? 4 : 0) + (a.atk && a.atk.dr ? a.atk.dr : 0) + (SF && o && o.late > 0 ? Math.min(o.late, 6) : 0) - (G ? d.combo : 0)); d.vx = h.pushH != null ? dir * h.pushH * BR * PUSH_K : dir * (h.push * 3.2 + .5); hitstop = counter ? 8 : 5; shake = .03; }
   }
+  if (SOLH && h.wallBreak && nearWall(d.x, dir, 1.6) && d.hp > 0) d.wallStuck = true; // カウンターブリッツ：画面端の近くなら壁割り（公式）
   if (GV && ggWall(a, d, dmg, dir, atWall && !proj)) { } // 壁貼りつき・壁割り
   if (GV && counter && hitTier(a, h, o) >= 2 && !slowMoT) slowMoT = 20; // 重い技のカウンターはスロー
   if ((DEV || game.mode === 'training') && SOLH && d.kdLeft != null) game.lastHit.adv = 'ダウン（' + (h.kd >= 0 ? '+' : '') + h.kd + 'F）'; else if (DEV || game.mode === 'training') game.lastHit.adv = d.state === 'down' ? 'ダウン（起き上がりまで ' + (d.stun + 20 - remain >= 0 ? '+' : '') + (d.stun + 20 - remain) + 'F）' : d.air ? '浮き' : d.stun - remain;

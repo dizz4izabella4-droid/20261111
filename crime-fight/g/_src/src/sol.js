@@ -143,6 +143,17 @@ const SOL_SP = (() => {
   { const m = SM['214214H'], fr = m.frame, s = fr.startup_f.pre_flash_f + fr.startup_f.post_flash_f, a = fr.active_f, dt = s - 1 + a + fr.recovery_f, w = m.states_by_frame[0];
     S.hmc = { name: m.name_ja, sol: '214214H', key: 'hmc', k: 'hmc', sp: true, od: true, cost: 100, pose: 'grab', total: dt - 1, dt, hits: [],
       cthrow: { name: m.name_ja, w: [s - 1, s - 1 + a - 1], end: dt - 1, range: 2.0, lunge: 3.2, dmg: sdmg(m.damage.hits.reduce((p, q) => p + q, 0)), kd: sNum(m.advantage.on_hit), pr: 1, noTech: true, flash: fr.startup_f.pre_flash_f, gp: [w.start_f, w.end_f], tinv: [w.start_f, w.end_f], hold: [30, 46], kdAir: 22 } }; }
+  // フィニッシュブロー（ホーミングジャンプ中の j.D のあと、もう一度 D：資料のコンボの「j.DD」）。発生11F・HKD+23・80 は資料。持続3F・叩きつけの弧・着地の硬直10F は仮
+  { const m = SM['j.XX (Homing Jump)'], st = m.frame.startup_f - 1, L = SLV['4'], dt = st + 6 + 10;
+    S.fin = { name: m.name_ja, sol: 'j.XX (Homing Jump)', key: 'fin', k: 'fin', sp: true, pose: 'jkick', total: dt - 1, dt, startup: st + 1, arc: { s: st + 1, e: st + 6, h: .1, fromY: true },
+      hits: [{ st, act: 3, h: 'over', dmg: sdmg(m.damage), hs: L.standing_hitstun_f, bs: L.ground_blockstun_f, push: .3, box: [.00, .95, -.60, .60], reach: .95 * BODY + .06, sol: 'j.XX (Homing Jump)', alv: 4, stop: L.hitstop_f, ch: chOf(null),
+        riscG: 0, riscL: m.risc.loss / 128, kd: sNum(m.advantage.on_hit), kdAir: 14, kdVx: 1.6 }] }; }
+  // カウンターブリッツ（2.00 の共通システム）：カウンターヒットさせた技の最中に →＋D。バーストゲージ50%。全身無敵、3段（20・20・60）、HKD+65。画面端の近くなら壁割り。
+  // 公式：P・K のような小技や、キャンセルできない技のカウンターからは出せない。最中は相手がサイクバーストを使えない。発生・持続・硬直は資料にないので仮
+  { const m = SM['CH後 6D'], dm = m.damage.hits, L = SLV['3'], sts = [4, 12, 22], dt = 22 + 3 + 22;
+    S.blitz = { name: m.name_ja, sol: 'CH後 6D', key: 'blitz', k: 'blitz', sp: true, wpn: true, pose: 'cross', total: dt - 1, dt, startup: 5, invuln: dt + 2, noRC: true, noBurst: true, move: [1.0, 1, 10],
+      hits: sts.map((st, i) => ({ st, act: 3, h: 'mid', dmg: sdmg(dm[i]), hs: i < 2 ? 26 : L.standing_hitstun_f, bs: L.ground_blockstun_f, push: i < 2 ? .02 : .4, box: [.10, 1.10, .20, 1.40], reach: 1.1 * BODY + .06, sol: 'CH後 6D', alv: i < 2 ? 3 : 4, stop: L.hitstop_f, ch: null,
+        riscG: 0, riscL: 0, kd: i === 2 ? sNum(m.advantage.on_hit) : null, kdAir: 30, wallBreak: i === 2 })) }; }
   // 空中版
   sp('jvvS', 'j.623S', { wpn: 'upper', box: [.00, .70, .30, 1.70], limb: [.15, .40], air: true, kdAir: 30, extra: { hop: 5.2, noRC: true } });
   sp('jvvH', 'j.623H', { wpn: 'upper', box: [[.05, .75, .30, 1.40], [.00, .70, .60, 1.90]], limb: [.15, .40], air: true, kdAir: 36, hit: [{ launch: true }], extra: { hop: 5.6, fu: { k: 'sw', btn: 'H', fwd: true, from: 18, to: 40 } } });
@@ -200,6 +211,9 @@ Object.assign(Fighter.prototype, {
     const fw = f > 0 ? inp.r : inp.l;
     if (d.kara && df <= d.kara && (inp.P || inp.K)) { const sp = this.special(inp); if (sp) { this.startAtk(sp); inp.P = inp.K = 0; return true; } } // 6S の出だしを必殺技で空キャンセル（資料の kara_cancel_to_special。受付は仮）
     if (d.fu && df >= d.fu.from && df <= d.fu.to && inp.btn === d.fu.btn && (!d.fu.fwd || fw)) { const y = this.y; this.startAtk(SOL_SP[d.fu.k]); this.atk.y0 = y; inp.P = inp.K = 0; return true; }
+    if (this.homing && d.k === 'jD' && a.contact && inp.btn === 'D') { const y = this.y; this.startAtk(SOL_SP.fin); this.atk.y0 = y; this.homing = false; return true; } // フィニッシュブロー（j.DD）
+    if (a.ch && a.contact && inp.btn === 'D' && fw && this.grounded && this.burst >= 50 && !d.sp && !['P', 'dP', 'K', 'dK'].includes(d.k) && (d.cSp || d.cOD || (d.gat && d.gat.length))) { // カウンターブリッツ
+      this.burst -= 50; this.startAtk(SOL_SP.blitz); FX && FX.pop(this, 'COUNTER BLITZ'); return true; }
     if (d.homing && a.hitConfirm && inp.u) { const o = this._opp; this.atk = null; this.jump(0, 0, SJ.vyH * 1.05); this.vx = o ? Math.max(-6, Math.min(6, (o.x - this.x) / .55)) : 2 * f; this.jumps = 1; this.homing = true; FX && FX.pop(this, 'HOMING JUMP'); return true; }
     if (d.dc && a.contact && inp.dashF && this.grounded) { this.atk = null; this.state = 'dash'; this.sf = 0; return true; } // ダッシュキャンセル（資料の forward_dash）
     if (d.adc && a.contact && inp.dashF && !this.grounded && this.airDash > 0) { this.atk = null; this.airDash--; this.state = 'airdash'; this.sf = 0; this.vy = 0; this.adB = false; this.vx = SJ.adV * f; return true; }
@@ -231,6 +245,7 @@ function solMoveList(row) {
     const v = x => x == null ? '' : typeof x === 'number' ? (x >= 0 ? '+' : '') + x : x.as_listed || (sNum(x) >= 0 ? '+' : '') + sNum(x);
     return row(m.name_ja, key, (s !== '' ? '発生' + s + 'F' : '全体' + (fr.recovery_f && fr.recovery_f.total_move_f) + 'F') + (a.on_block != null ? '・ガード' + v(a.on_block) : '') + (a.on_hit != null ? '・ヒット' + v(a.on_hit) : '') + (m.damage != null ? '・' + (typeof m.damage === 'number' ? m.damage : m.damage.as_listed) : '')); };
   const N = [['5P', 'P'], ['5K', 'K'], ['c.S', 'S（近い）'], ['f.S', 'S（遠い）'], ['5H', 'HS'], ['6P', '→P'], ['6S', '→S'], ['6H', '→HS'], ['5D', 'D'], ['5[D]', 'D 押し続け'], ['2P', '↓P'], ['2K', '↓K'], ['2S', '↓S'], ['2H', '↓HS'], ['2D', '↓D'], ['j.P', '空中P'], ['j.K', '空中K'], ['j.S', '空中S'], ['j.H', '空中HS'], ['j.D', '空中D'], ['6D / 4D', '→D／←D（投げ）']];
+  const X = [['j.XX (Homing Jump)', 'ホーミングジャンプ中 jD のあと D'], ['CH後 6D', 'カウンターヒットさせた技の最中に →D（バースト50%）']];
   const S = [['236P', '↓↘→P（必殺ボタンは0.8倍）'], ['214P', '↓↙←P'], ['623S', '→↓↘S（空中でも）'], ['623H', '→↓↘HS（空中でも）'], ['623H~6H', 'HSヴァイパー中に →HS'], ['236K', '↓↘→K（空中でも）'], ['236KK', 'そのあと K'], ['214K', '↓↙←K（空中でも）'], ['623K', '→↓↘K'], ['214S', '↓↙←S（押し続けると溜め）'], ['41236H', '←↙↓↘→HS'], ['632146H', '→↘↓↙←→HS（テンション50%）'], ['214214H', '↓↙←↓↙←HS（テンション100%）']];
-  return '<h3>通常技（ソル。数値は元ネタの表：ダメージは体力420のとき）</h3><table>' + N.map(([i, k]) => L(i, k)).join('') + '</table><h3>必殺技・覚醒必殺技</h3><table>' + S.map(([i, k]) => L(i, k)).join('') + '</table>';
+  return '<h3>通常技（ソル。数値は元ネタの表：ダメージは体力420のとき）</h3><table>' + N.map(([i, k]) => L(i, k)).join('') + '</table><h3>必殺技・覚醒必殺技</h3><table>' + S.map(([i, k]) => L(i, k)).join('') + '</table><h3>共通の技</h3><table>' + X.map(([i, k]) => L(i, k)).join('') + '</table>';
 }

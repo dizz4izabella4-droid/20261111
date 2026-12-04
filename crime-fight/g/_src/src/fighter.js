@@ -234,7 +234,7 @@ class Fighter {
     if (TK && !this.rage && this.hp > 0 && this.hp <= 25 && canAct) { this.rage = true; FX && FX.rage(this); }
     if (this.thr && this.state !== 'throw') { const t = this.thr.tgt; if (t && t.state === 'thrown') { t.state = 'idle'; t.thrownBy = null; } this.thr = null; }
     if (G && this.state !== 'ko' && this.burst < 100 && canAct) this.burst = Math.min(100, this.burst + .05);
-    if (G && canAct && (GV ? (inp.BU || (this.state === 'hit' && inp.RC)) : inp.RC) && this.burst >= 100 && (this.state === 'hit' || this.state === 'block') && !this.wallStuck && this.hp > 0) { // 対戦の G は D＋S／D＋HS（食らい中は RC ボタンでも） // バースト（食らい中・ガード中だけ）
+    if (G && canAct && (GV ? (inp.BU || (this.state === 'hit' && inp.RC)) : inp.RC) && this.burst >= 100 && (this.state === 'hit' || this.state === 'block') && !this.wallStuck && this.hp > 0 && !(opp && opp.state === 'attack' && opp.atk && opp.atk.def.noBurst)) { // 対戦の G は D＋S／D＋HS（食らい中は RC ボタンでも） // バースト（食らい中・ガード中だけ）
       this.burst = 0; this.state = 'burst'; this.sf = 0; this.inv = 40; this.atk = null; inp.BU = 0; this.vx = 0; this.vy = Math.max(this.vy, 0); this.endCombo(); inp.RC = 0; FX && FX.burst(this);
     }
     if (!canAct && this.free()) { this.state = 'idle'; this.vx = 0; }

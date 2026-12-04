@@ -150,6 +150,21 @@ async def main():
       ('C027 近S > 遠S > 5H > 41236H（コマンドはヒットストップの間に）', [[0, [], [], 'LK'], ['c', [], [], 'LK'], ['c', [], [], 'K'], ['h', [], [4, 1, 2, 3] + [6] * 12, 'K']], 4)]
     for label, sq, want in COMBOS:
       r = await E(CJS, sq); chk(f'{label}：{want} ヒット', r['mc'] >= want, r)
+    print('== 追加の技：フィニッシュブロー・カウンターブリッツ')
+    r = await E("""(()=>{const S=__S,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(.6,'stand');D.IN.touch.btn={D:1};D.press(D.IN,'D');D.step();S.until(()=>P1.atk&&P1.atk.contact&&D.hitstop===0,60);D.IN.touch.btn={};S.dir('u',1);D.step();S.clear();const hj=P1.homing;
+      const n=[];let mc=0;const look=()=>{const a=P1.atk;if(a&&n[n.length-1]!==a.def.name)n.push(a.def.name);mc=Math.max(mc,P2.combo)};
+      for(let i=0;i<40&&!(P1.atk&&P1.atk.def.k==='jD'&&P1.atk.contact);i++){if(!P1.atk&&Math.abs(P2.y-P1.y)<.9){D.press(D.IN,'D')}look();D.step()}
+      S.until(()=>{look();return D.hitstop===0},30);D.press(D.IN,'D');for(let i=0;i<120;i++){look();D.step()}return{hj,n,mc,p2:P2.state}})()""")
+    chk(f"5[D] → ↑ホーミングジャンプ → jD → D でフィニッシュブロー（{nm('j.XX (Homing Jump)')}）", r['hj'] and nm('j.XX (Homing Jump)') in r['n'] and r['mc'] >= 3, r)
+    BL = """(o)=>{const S=__S,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(.7,'stand');P1.burst=o.burst;P2.facing=-P1.facing;P2.startAtk(P2.normals().H);D.step();D.press(D.IN,o.btn);D.step();S.clear();
+      S.until(()=>P1.atk&&P1.atk.contact&&D.hitstop===0,40);const ch=!!(P1.atk&&P1.atk.ch);S.dir('f',1);D.press(D.IN,'D');D.step();S.clear();const b0=P1.burst;const n=[];let mc=0;
+      for(let i=0;i<160;i++){const a=P1.atk;if(a&&n[n.length-1]!==a.def.name)n.push(a.def.name);mc=Math.max(mc,P2.combo);D.step()}return{ch,n,mc,burst:Math.round(b0),p2:P2.state}}"""
+    r = await E(BL, {'burst': 100, 'btn': 'LK'})
+    chk(f"近S をカウンターで当てて →D でカウンターブリッツ（3段・バースト50%）", r['ch'] and nm('CH後 6D') in r['n'] and r['mc'] >= 4 and r['burst'] <= 52, r)
+    r = await E(BL, {'burst': 100, 'btn': 'P'})
+    chk('5P のカウンターからはカウンターブリッツが出ない（公式：小技からは不可）', nm('CH後 6D') not in r['n'], r)
+    r = await E(BL, {'burst': 40, 'btn': 'LK'})
+    chk('バーストが50%ないと出ない', nm('CH後 6D') not in r['n'], r)
     print('== 無敵・低姿勢・ガードポイント')
     r = await E("""(()=>{const S=__S,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(.7,'stand');P2.facing=-P1.facing;P2.startAtk(P2.normals().H);S.cmd([6,2,3],'LK');const inv=[1];for(let i=0;i<60&&inv.length<15;i++){const hs=D.hitstop>0;D.step();if(!hs)inv.push(P1.inv>0?1:0)}for(let i=0;i<40;i++)D.step();return{inv:inv.indexOf(0),hp:P1.hp,p2:P2.hp}})()""")
     chk('S ヴォルカニックヴァイパー：1〜11F 完全無敵（5H の出だしに勝つ）', r['inv'] == 11 and r['hp'] == 100 and r['p2'] < 100, r)
