@@ -2,7 +2,7 @@
    状態（world）は読むだけ。姿勢は格闘の Fighter.render をそのまま使い、位置と向きだけ床の2次元に置き直す */
 window.DIA = window.DIA || {};
 DIA.view = (function () {
-  let C, THREE, S, bg0 = null, w = null, root = null, floorDepth = -1, view = { cx: null }, shake = 0, views = [], lockMs = [], feet = [];
+  let C, THREE, S, bg0 = null, w = null, root = null, floorDepth = -1, view = { cx: null }, shake = 0, views = [], lockMs = [], feet = [], warns = [];
   const itemM = new Map(), propM = new Map(), fistM = new Map();
   let stairsM = null, wallM = null, wallList = [], cutRow = -1;
   const T = () => DIA.TUNING, PCOL = [0xffd400, 0x5ad8ff];
@@ -19,8 +19,8 @@ DIA.view = (function () {
     BELT.shards.init(C);
     for (const e of w.pl.concat(w.en)) e.f.R.root.visible = false;
   }
-  function stop() { clearFloor(); BELT.shards.dispose(); for (const [, m] of fistM) m.forEach(o => o.parent && o.parent.remove(o)); fistM.clear(); if (C) { C.ROOM.visible = true; if (bg0 !== null) S.background = bg0; bg0 = null; } w = null; }
-  function clearFloor() { wallM = null; wallList = []; if (root) { S.remove(root); root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } root = null; itemM.clear(); propM.clear(); stairsM = null; lockMs = []; feet = []; }
+  function stop() { for (const [, m] of monM) m.obj && S.remove(m.obj); monM.clear(); clearFloor(); BELT.shards.dispose(); for (const [, m] of fistM) m.forEach(o => o.parent && o.parent.remove(o)); fistM.clear(); if (C) { C.ROOM.visible = true; if (bg0 !== null) S.background = bg0; bg0 = null; } w = null; }
+  function clearFloor() { wallM = null; wallList = []; if (root) { S.remove(root); root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } root = null; itemM.clear(); propM.clear(); stairsM = null; warns = []; lockMs = []; feet = []; }
 
   /* ---------- 階の床と壁（InstancedMesh：床・壁とも、部屋の見た目の種類ごとに1回の描画） ---------- */
   function buildFloor() {
@@ -44,6 +44,7 @@ DIA.view = (function () {
     const ring = (a, b, col, o) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 20), BSC(col, { transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .02; root.add(m); return m; };
     lockMs = w.pl.map((p, i) => ring(.38 + i * .09, .45 + i * .09, PCOL[i], .7));
     feet = w.np > 1 ? w.pl.map((p, i) => ring(.27, .35, PCOL[i], .95)) : [];
+    warns = w.en.map(() => ring(.3, .46, 0xff2a2a, .85)); // 攻撃の予告（出だしの間、足元が赤い）
   }
   /* ---------- 拾う物・箱 ---------- */
   function itemMesh(it) {
@@ -85,6 +86,36 @@ DIA.view = (function () {
     list.tier = eq.tier; fistM.set(e.id, list);
   }
 
+  /* ---------- モンスターの巣（monster-smith/）のモンスター：見た目だけ差し替える ----------
+     monster-smith は three r160 の ES モジュール。ここ（r128）とは混ぜられないので、r160 で作って GLB に書き出し、r128 の GLTFLoader で読み直す。
+     読み込みに失敗したら、人の形のまま出る（遊びには影響しない） */
+  const MCDN = 'https://cdn.jsdelivr.net/npm/three@0.160.0/', monM = new Map(), monBuf = new Map(); let monMod = null;
+  function monKit() {
+    if (monMod) return monMod;
+    const fix = s => s.replace(/from\s*'three\/addons\/([^']+)'/g, (m, p) => "from '" + MCDN + 'examples/jsm/' + p + "/+esm'").replace(/from\s*'three'/g, "from '" + MCDN + "+esm'");
+    monMod = (async () => { const src = await (await fetch(new URL('../monster-smith/monster-core.js', location.href))).text();
+      const core = await import(URL.createObjectURL(new Blob([fix(src)], { type: 'text/javascript' }))), ex = await import(MCDN + 'examples/jsm/exporters/GLTFExporter.js/+esm');
+      return { core, ex }; })();
+    monMod.catch(e => console.warn('モンスターの巣を読めなかった', e)); return monMod;
+  }
+  function monGlb(i) {
+    if (monBuf.has(i)) return monBuf.get(i); const d = DIA.MONSTERS[i];
+    const p = monKit().then(async ({ core, ex }) => { const sp = core.makeSpec(d.seed, d.genre, d.tier, { detail: 'low' }), m = core.buildMonster(sp);
+      return new ex.GLTFExporter().parseAsync(m.group, { binary: true, animations: core.buildClips(m) }); });
+    monBuf.set(i, p); return p;
+  }
+  const MCLIP = { attack: 'Attack', hit: 'Hit', block: 'Hit', thrown: 'Hit', ko: 'Die', down: 'Die', getup: 'Idle', walk: 'Walk', walkB: 'Walk', dash: 'Run' };
+  function monster(e, f, dt) {
+    let m = monM.get(e.id); if (!m || m.mon !== e.mon) { if (m && m.obj) S.remove(m.obj); m = { mon: e.mon, obj: null }; monM.set(e.id, m);
+      monGlb(e.mon).then(buf => new THREE.GLTFLoader().parse(buf, '', g => { if (monM.get(e.id) !== m) return; const o = g.scene, box = new THREE.Box3().setFromObject(o), sz = box.getSize(new THREE.Vector3());
+        m.k = 1.35 / Math.max(.5, sz.z, sz.x * .8); m.obj = o; m.mixer = new THREE.AnimationMixer(o); m.act = {}; for (const c of g.animations) m.act[c.name] = m.mixer.clipAction(c);
+        o.traverse(q => { if (!q.isMesh) return; q.frustumCulled = false; const M = q.material; if (M.color) M.color.multiplyScalar(.75); if ('roughness' in M) { M.roughness = 1; M.metalness = 0; } }); /* 少し暗く・つや消し */ S.add(o); }), () => { }).catch(() => { }); }
+    if (!m.obj) return; // 読み込み中・失敗：人の形のまま
+    f.R.root.visible = false; const o = m.obj; o.visible = e.alive && !e.gone; o.position.set(e.px, Math.max(0, f.y), e.pz); o.rotation.y = Math.PI / 2 - e.ang; o.scale.setScalar(m.k * (e.scale || 1));
+    const want = MCLIP[f.state] || 'Idle'; if (want !== m.cur && m.act[want]) { const a = m.act[want]; a.reset(); if (want === 'Die') { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } a.play(); if (m.cur && m.act[m.cur]) m.act[m.cur].crossFadeTo(a, .12, false); m.cur = want; }
+    m.mixer.update(dt || 0);
+  }
+
   /* ---------- 1フレームの描画 ---------- */
   function frame(dt) {
     if (!w) return; const t = T();
@@ -98,8 +129,12 @@ DIA.view = (function () {
       f.render(); f.x = x0; f.facing = fc; // f.x は進行の局所座標なので戻す
       f.R.root.rotation.y = Math.PI / 2 - e.ang;
       if (e.team === 0) fists(e);
+      if (e.team === 1 && DIA.ENEMIES[e.kind].monster) monster(e, f, dt);
     }
+    for (const [id, m] of monM) if (!w.en.some(e => e.id === id && e.alive && !e.gone && DIA.ENEMIES[e.kind].monster)) m.obj && (m.obj.visible = false);
     C.hitstop = 0;
+    w.en.forEach((e, i) => { const m = warns[i]; if (!m) return; const a = e.f.atk, on = e.alive && e.f.state === 'attack' && a && a.def.hits[0] && a.f < a.def.hits[0].st;
+      m.visible = !!on; if (on) { const k = a.f / a.def.hits[0].st; m.position.x = e.px; m.position.z = e.pz; m.scale.setScalar((e.scale || 1) * (1.5 - k * .5)); m.material.opacity = .4 + k * .55; } });
     w.pl.forEach((p, i) => {
       const lk = w.en.find(e => e.id === p.lock && e.alive), m = lockMs[i];
       if (m) { m.visible = !!lk && !p.down; if (lk) { m.position.x = lk.px; m.position.z = lk.pz; m.scale.setScalar(lk.scale || 1); } }
@@ -166,5 +201,6 @@ DIA.view = (function () {
   function recolor(f, col) { const c = new THREE.Color(col).multiplyScalar(.6); f.entry.scene.traverse(o => { if (!o.isMesh || o.userData.facePlate) return; (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.color && m.color.copy(c)); }); }
   let v1 = null;
   function project(x, y, z) { v1 = v1 || new THREE.Vector3(); v1.set(x, y, z).project(C.cam); return [(v1.x + 1) / 2, (1 - v1.y) / 2, v1.z]; }
-  return { start, stop, frame, aim, renderSplit, project, get view() { return view; } };
+  const monLoaded = () => [...monM.values()].filter(m => m.obj && m.obj.visible).length; // 確かめ用
+  return { monLoaded, start, stop, frame, aim, renderSplit, project, get view() { return view; } };
 })();

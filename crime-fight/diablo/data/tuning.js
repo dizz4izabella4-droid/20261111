@@ -29,11 +29,12 @@ DIA.TUNING = {
   // 当たり（2次元に広げる。DESIGN 3 章）
   hurtR: .26,            // やられ判定の円の半径（床の上）
   defaultWidth: .30,     // 技の左右の幅（m、片側）。技データに arc（度）があれば扇形
+  playerWidth: .62, playerReach: .12, // プレイヤーの技は横に広く・少し遠くまで（近くの数体にまとめて当たる）
   reachAdj: .0,          // 技のリーチ（相手の中心まで）への足し引き
 
   // 敵
   enemyMax: 8,           // 同時に出ている敵の上限（入れ物の数）
-  attackTokens: 2,       // 同時に攻撃してくる敵の数
+  attackTokens: 1,       // 同時に攻撃してくる敵の数（ほかは周りで構えて待つ）
   aggroR: 7.5,           // プレイヤーに気づく距離
   koRemoveF: 80,         // 倒れてから消えるまで
   enemyDmg: .65,         // 敵の技のダメージ倍率（多対1 なので弱める）
@@ -43,7 +44,7 @@ DIA.TUNING = {
   // 2人協力（画面を上下に分けた対戦台方式）
   coopCount: 1.5,        // 部屋の敵の数の倍率
   coopHp: 1.15,          // 敵の体力の倍率
-  coopTokens: 3,         // 同時に攻撃してくる敵の数
+  coopTokens: 2,         // 同時に攻撃してくる敵の数
   reviveR: 1.5, reviveF: 120, reviveHp: 40, // 倒れた相方のそばにいると起こせる（距離・時間・戻る体力）
 
   // 助け合い（2人協力だけ）
@@ -60,8 +61,8 @@ DIA.TUNING = {
   slamDmg: 8, slamPts: 200,  // 壁に叩きつける
   bowlDmg: 6, bowlPts: 150,  // 飛んだ敵がほかの敵を巻き込む
   glassDmg: 10,              // 飛んだ敵がガラスケースを割る
-  koBlow: 3.2,               // とどめの1発は吹き飛ばす
-  kickBlow: 2.4,             // 上段回し蹴りも吹き飛ばす
+  koBlow: 4.4,               // とどめの1発は吹き飛ばす
+  kickBlow: 3.2,             // 上段回し蹴りも吹き飛ばす
 
   // 特殊な部屋
   specialRate: .7,       // 脇の部屋が特殊な部屋（保管庫・挑戦・闘技場・休憩室）になる割合
@@ -72,7 +73,7 @@ DIA.TUNING = {
 
   // 敵が増える
   mixRate: .35,          // 2階から、新しい敵（enemies.js の from）が混ざる割合
-  eliteRate: .12, eliteHp: 1.7, eliteDmg: 1.25, eliteScale: 1.12, // 強敵（金色）。2階から
+  eliteGuard: .35, eliteRate: .12, eliteHp: 1.7, eliteDmg: 1.25, eliteScale: 1.12, // 強敵（金色）。2階から
 
   // 事件（rooms.js の CASE）
   cluePts: 1000, clueBoss: .75, // 証拠：1階に1つ（ガラスケースの中）。ボスの前に拾うとボスの体力がこの倍率
@@ -92,10 +93,18 @@ DIA.TUNING = {
   lvMax: 60, lvHp: 4, lvDmg: .02,   // レベル1つで体力+4・与えるダメージ+2%
   xpBase: 60, xpPow: 1.6, xpDepth: .25, xpElite: 3, // 次のレベルまで xpBase×Lv^xpPow。経験値は敵の得点÷10×（1＋深さ×xpDepth）
   checkEvery: 5,                    // 5階ごとに、次からそこから始められる（1・6・11…）
-  packAdd: 1,                       // 部屋の敵を1体増やす
+  packAdd: 2,                       // 部屋の敵を増やす（1階は1体）
   critMul: 1.6,
   boomDmg: 14, boomR: 1.8, thornsDmg: 4,
   eliteMod: { fastSpd: 1.35, toughHp: 1.4, strongDmg: 1.3, vampHeal: .5 },
+
+  // 爽快感（2026-12-04 利用者「囲まれてボコボコにされる」）
+  playerDmg: 1.8,        // プレイヤーの技のダメージ倍率（格闘の芯の数値は対戦用。ダンジョンはこれで合わせる）
+  invAfterHit: 24,       // 食らい終わったあとの無敵（袋叩きを防ぐ）
+  mobPush: 1.35,         // 雑魚は当てると大きく下がる
+  hitStopP: 3, hitStopKO: 7, shakeKO: .07, // 当てたとき・倒したときの止まりと揺れ
+  gaugeMax: 100, gaugeHitP: 9, gaugeHurt: 1.2, allGauge: 100, // 全方位はゲージで出す（当てると・食らうと溜まる）
+  autoFaceR: 2.6,        // 攻撃を押したら、この距離までの一番近い敵へ向く
 
   // 全方位技（囲まれたとき）
   allRangeCost: 8, allRangeMinHp: 1,

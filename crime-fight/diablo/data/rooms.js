@@ -89,8 +89,15 @@ Object.assign(DIA.ROOMS, {
     '..g..',
     '.....'] },
 });
-DIA.SPECIAL_POOL = ['vault', 'challenge', 'arena', 'rest']; // 脇の部屋の候補（tuning.specialRate）
-DIA.SPECIAL_NAMES = { vault: '証拠保管庫', challenge: '挑戦部屋', arena: '闘技場', rest: '休憩室' };
+DIA.ROOMS.nest = { look: 'storage', special: 'nest', enemies: [['monster', 3]], map: [
+    '.......',
+    '.e...e.',
+    '...#...',
+    '.e.c.e.',
+    '...#...',
+    '.......'] };
+DIA.SPECIAL_POOL = ['vault', 'challenge', 'arena', 'rest', 'nest']; // 脇の部屋の候補（tuning.specialRate）
+DIA.SPECIAL_NAMES = { vault: '証拠保管庫', challenge: '挑戦部屋', arena: '闘技場', rest: '休憩室', nest: 'モンスターの巣' };
 /* 事件の筋書き：階ごとの名前・ボス・証拠。5階の黒幕を倒すと事件解決。6階からは「残党のアジト」が続く */
 DIA.CASE = {
   title: '雑居ビル地下 連続暴行事件',

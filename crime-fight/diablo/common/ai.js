@@ -17,13 +17,14 @@ DIA.ai = (function () {
     const busy = !f.free() || !f.grounded, tf = p.f;
     if (ai.cool > 0) ai.cool--;
     // 相手の攻撃を見たら、一度だけガードするか決める
-    if (tf.state === 'attack' && tf.atk && tf.atk.f === 1) ai.guard = R(w) < D.guard && d < 1.8;
+    if (tf.state === 'attack' && tf.atk && tf.atk.f === 1) ai.guard = R(w) < (e.elite ? Math.max(D.guard, T().eliteGuard) : D.guard) && d < 1.8;
     if (tf.state !== 'attack') ai.guard = false;
     if (ai.guard && ai.st !== 'attack') { inp.l = 1; if (tf.atk && tf.atk.def.hits[0] && tf.atk.def.hits[0].h === 'low') inp.d = 1; return out; }
     switch (ai.st) {
       case 'idle': ai.st = 'approach'; break;
       case 'approach': {
-        const tok = attackers(w) < (w.np > 1 ? T().coopTokens : T().attackTokens), want = tok ? D.range : 1.8;
+        const piled = (tf.state === 'hit' || tf.state === 'down' || tf.state === 'getup' || tf.inv > 0) && p.hurtBy !== e.id; // ほかの敵に殴られている相手には重ねない
+        const tok = !piled && attackers(w) < (w.np > 1 ? T().coopTokens : T().attackTokens), want = tok ? D.range : 1.8;
         const rush = D.rush || (D.boss ? 'b_rush' : null), ri = rush ? D.moves.findIndex(m => m[0] === rush) : -1; // 離れた所から突っ込む技
         if (d > want + .1) { inp.r = 1; if (d > 4 && D.boss && (ai.t & 31) === 0) inp.dashF = 1; }
         else if (!tok && d < want - .4) out.away = 1; // 順番待ちはガードせずに下がる（殴れば当たる）

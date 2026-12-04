@@ -39,6 +39,7 @@ DIA.hud = (function () {
       case 'wave': say('第' + e.n + '波！', { col: '#ff9a3c', size: 1, life: 1.2 }); break;
       case 'arenaOK': say('闘技場を制した！ ごほうび', { col: '#ffd400', size: .9, life: 2 }); break;
       case 'rest': say('休憩室：体力が戻った', { col: '#7f7', size: .7, life: 1.8 }); break;
+      case 'nest': say('モンスターの巣だ！', { col: '#9f6', size: .8, life: 1.8 }); break;
       case 'vault': say('証拠保管庫：ガラスケースを割れ', { col: '#5ad8ff', size: .7, life: 1.8 }); break;
       case 'spawn': if (e.elite) say('強敵（' + DIA.ELITE_MODS[e.mod] + '）！', { col: '#ffd060', size: .7, life: .9, y: .2 }); break;
       case 'dmg': nums.push({ x: e.x, z: e.z, v: e.v, crit: e.crit, team: e.team, t: 0, dx: (Math.random() - .5) * .4 }); if (nums.length > 40) nums.shift(); break;
@@ -113,7 +114,7 @@ DIA.hud = (function () {
     g.clearRect(0, 0, W, H); g.textBaseline = 'top'; g.lineJoin = 'round';
     const bw = W * .4, x = 6 * u, y = 5 * u;
     bar(x, y, bw * Math.min(1.5, p.hpMax / T().hpMax), 3 * u, p.f.hp / p.hpMax, hpCol(p));
-    bar(x, y + 3.6 * u, bw, 1 * u, p.xp / DIA.world.xpNeed(p.lv), '#6aa8ff');
+    bar(x, y + 3.6 * u, bw, 1 * u, p.xp / DIA.world.xpNeed(p.lv), '#6aa8ff'); bar(x + bw * .62, y + 5.2 * u, bw * .38, 1.4 * u, p.rage / DIA.sim.allCost(p), p.rage >= DIA.sim.allCost(p) ? '#5ad8ff' : '#2a7a96');
     font(7, true); text('Lv' + p.lv + '　地下' + w.depth + '階' + (w.score.clues ? '　証拠' + w.score.clues : ''), x, y + 5 * u, '#ddd');
     drawEnemy(p, x, 25 * u, bw); drawCombo(p, W, H);
     font(7, true); text(String(w.score.pts).padStart(7, '0'), W / 2, 4 * u, '#fff', 'center');
@@ -142,7 +143,7 @@ DIA.hud = (function () {
       g.save(); g.translate(sd.x, sd.y); u = 1; const sw = sd.w - 8; let y = 6;
       font(11, true); text((i ? '2P' : '1P') + '  ' + Math.max(0, Math.ceil(p.f.hp)), 4, y, i ? '#5ad8ff' : '#ffd400'); y += 15;
       bar(4, y, sw, 8, p.f.hp / p.hpMax, hpCol(p)); y += 15;
-      font(10, true); text('Lv' + p.lv, 4, y, '#9cf'); bar(4, y + 12, sw, 3, p.xp / DIA.world.xpNeed(p.lv), '#6aa8ff'); y += 18;
+      font(10, true); text('Lv' + p.lv, 4, y, '#9cf'); bar(4, y + 12, sw, 3, p.xp / DIA.world.xpNeed(p.lv), '#6aa8ff'); y += 18; text('全方位', 4, y, p.rage >= DIA.sim.allCost(p) ? '#5ad8ff' : '#777'); bar(4, y + 12, sw, 4, p.rage / DIA.sim.allCost(p), p.rage >= DIA.sim.allCost(p) ? '#5ad8ff' : '#2a7a96'); y += 19;
       text(p.equip ? DIA.gearName(p.equip).slice(0, 8) : '素手', 4, y, rc(p.equip)); y += 13; text('持ち物 ' + p.bag.length + '/' + T().bagMax, 4, y, p.bag.length >= T().bagMax ? '#f99' : '#999'); y += 15;
       text('合体' + (w.team >= 100 ? ' OK!' : ''), 4, y, w.team >= 100 ? '#ffd400' : '#ccc'); bar(4, y + 12, sw, 5, w.team / 100, w.team >= 100 && (w.frame >> 3 & 1) ? '#fff' : '#ff9a3c'); y += 21;
       if (w.together) { text('背中合わせ', 4, y, '#9f9'); } y += 12;

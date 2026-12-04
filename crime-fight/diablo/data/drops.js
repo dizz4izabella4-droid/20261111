@@ -20,6 +20,7 @@ DIA.DROPS = { // gear：装備（値はレア度の上乗せ。0＝普通の運�
   boxer:  [{ w: 45, none: true }, { w: 20, heal: 'donut' }, { w: 35, gear: 0 }],
   rusher: [{ w: 45, none: true }, { w: 20, heal: 'donut' }, { w: 35, gear: 0 }],
   grappler: [{ w: 35, none: true }, { w: 25, heal: 'donut' }, { w: 10, heal: 'medkit' }, { w: 30, gear: .05 }],
+  monster: [{ w: 45, none: true }, { w: 20, heal: 'donut' }, { w: 35, gear: .05 }],
   boss:   [{ w: 100, gear: 1, gear2: .3, heal2: 'medkit' }], // ボス：1つは必ずレア以上
   boss2:  [{ w: 100, gear: 1, gear2: .3, heal2: 'medkit' }],
   boss3:  [{ w: 100, gear: 1.2, gear2: .5, heal2: 'medkit' }],
