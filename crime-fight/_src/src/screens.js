@@ -133,7 +133,22 @@ function drawTitle() {
     fr.querySelector('img').src = pk.face || ''; fr.querySelector('img').style.display = pk.face ? '' : 'none'; fr.querySelector('[data-f="del"]').style.display = pk.face ? '' : 'none'; }
   card(ENT.p1, $('c1card')); card(ENT.p2, $('c2card'));
   $('howT').style.display = MODE === 'T' ? '' : 'none'; $('howG').style.display = MODE === 'G' ? '' : 'none'; $('howS').style.display = MODE === 'S' ? '' : 'none';
+  drawStep();
 }
+/* ---------- タイトルの段階表示（2026-12-04）。'top' はモード選び、ほかはそのモードの設定（'set' は設定・操作） ---------- */
+let tStep = 'top';
+const STEP_NAME = { arcade: 'アーケード', free: 'フリー対戦', train: 'トレーニング', belt: 'ベルト', diablo: 'ダンジョン', set: '設定・操作' };
+function drawStep() {
+  const card = document.querySelector('.tcard'); card.dataset.step = tStep; $('tHead').textContent = STEP_NAME[tStep] || '';
+  let n = 0; ['secModes', 'secVs', 'secChar'].forEach(id => { const s = $(id); if (getComputedStyle(s).display !== 'none') s.querySelector('.sh i').textContent = ++n; });
+  $('p2lbl').textContent = tStep === 'free' ? (VS2 ? '2P（人）' : '2P（CPU）') : tStep === 'arcade' ? '相手（読み込むと途中で登場）' : tStep === 'train' ? '相手' : '2P（2人協力のとき）';
+  $('how2').style.display = VS2 ? '' : 'none';
+  const line = (label, e) => '<span><b>' + label + '</b>　' + (e ? esc(e.name) + '・' + STYLES[e.style || 'red'].label : '読み込み中…') + '</span>';
+  $('charSum').innerHTML = line('1P', ENT.p1) + line(tStep === 'belt' || tStep === 'diablo' ? '2P' : '相手', ENT.p2);
+}
+function setStep(s) { tStep = s; $('charBtn').setAttribute('aria-expanded', 'false'); drawTitle(); $('ov-title').scrollTop = 0; }
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => setStep(b.dataset.go));
+$('charBtn').onclick = () => $('charBtn').setAttribute('aria-expanded', String($('charBtn').getAttribute('aria-expanded') !== 'true'));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 document.querySelectorAll('#modes button').forEach(b => b.onclick = () => { MODE = b.dataset.m; try { localStorage.setItem('crimeFight.mode', MODE); } catch (e) { } drawTitle(); });
 document.querySelectorAll('#vs button').forEach(b => b.onclick = () => { VS2 = b.dataset.v !== '1'; FACE = b.dataset.v === 'f'; try { localStorage.setItem('crimeFight.vs', b.dataset.v); } catch (e) { } drawTitle(); });
@@ -491,7 +506,8 @@ function backTarget() {
   if (on('ov-weigh')) return () => $('wCancel').click();
   if (on('ov-entry')) return () => SCREENS.title();
   if (b.classList.contains('scr-play') && b.classList.contains('training')) return () => $('trExit').click();
-  return null; // タイトル・対戦中（ポーズから戻る）・アーケードの演出中は出さない
+  if (on('ov-title') && tStep !== 'top') return () => setStep('top'); // タイトルの2段目 → モード選びへ
+  return null; // タイトルの最初の画面・対戦中（ポーズから戻る）・アーケードの演出中は出さない
 }
 $('backBtn').onclick = () => { audio(); const f = backTarget(); if (f) f(); };
 let backN = 0; function backTick() { if (++backN % 6) return; $('backBtn').classList.toggle('on', !!backTarget()); }

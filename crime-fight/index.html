@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -304,6 +304,34 @@ body.touch #inLog{top:200px;font-size:11px}
 .help summary::before{content:"▸";display:inline-block;width:1.1em;color:var(--gold);transition:transform .15s}
 .help[open] summary::before{transform:rotate(90deg)}
 .help .how{margin:8px 0 0;font-size:12px;line-height:1.8}
+/* タイトルは段階表示（2026-12-04）：最初は遊ぶモードだけ。選ぶと data-step が変わり、そのモードで使う項目だけ出す */
+#tTop{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+#tTop button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:14px 6px;background:var(--gold);color:#1e1608;white-space:nowrap}
+#tTop button b{font-size:18px;font-weight:900}#tTop button small{font-size:11px;font-weight:700}
+#tTop .red{grid-column:1/-1;background:linear-gradient(#ff6a4a,#d8432a);color:#fff;border:1px solid #ff9a7a}
+#tHead{margin:10px 0 0;text-align:center;font-size:20px;letter-spacing:.1em;color:var(--gold)}
+#charBtn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin:0;padding:8px 10px;text-align:left;font-size:12px;line-height:1.6}
+#charBtn em{flex:none;font-style:normal;font-weight:800;color:var(--gold)}#charBtn em::after{content:"変更 ▸"}#charBtn[aria-expanded="true"] em::after{content:"閉じる ▾"}
+#charSum span{display:block}
+#charBtn[aria-expanded="false"]~.slots2{display:none}
+#charBtn[aria-expanded="true"]{margin-bottom:8px}
+.tcard .go2 .big{width:100%}
+.tcard[data-step="top"] :is(#tHead,.sec,.go,.opts,.help,#tMoves),
+.tcard:not([data-step="top"]) :is(#tTop,.coin,.hi,.trow,#tManual,#tRank,.sub [data-go]),
+.tcard[data-step="set"] :is(.sec,.go,.sub),
+.tcard:not([data-step="set"]) :is(.opts,.help),
+.tcard:is([data-step="belt"],[data-step="diablo"]) :is(#secModes,.sub),
+.tcard:not([data-step="free"]) :is(#secVs,#start),
+.tcard:not([data-step="arcade"]) #arcade,
+.tcard:not([data-step="train"]) #train,
+.tcard:not([data-step="free"],[data-step="train"]) #goFree,
+.tcard:not([data-step="belt"]) #goBelt,
+.tcard:not([data-step="diablo"]) #goDia{display:none}
+.tcard[data-step="free"] #goFree,.tcard[data-step="train"] #goFree{grid-template-columns:1fr}
+.tcard[data-step="train"] #train{font-size:17px;padding:12px 6px;background:var(--gold);color:#1e1608}
+.tcard:not([data-step="top"]) .logo{max-width:55%;margin-inline:auto}
+.tcard:not([data-step="top"]){padding-top:44px}
+.tcard:not([data-step="top"]) #tMoves{grid-column:1/-1}
 @media (max-width:480px){
  .trow{padding-right:40px}
  #ov-title{padding:8px 6px}
@@ -677,21 +705,31 @@ input,textarea{-webkit-user-select:text;user-select:text}
  <div class="btnrow"><button id="rTry">試す</button><button id="rOk" style="background:var(--gold);color:#1e1608;font-weight:800">登録</button><button id="rCancel">やめる</button></div>
 </div>
 
-<div id="ov-title" class="ov on"><div class="card tcard">
+<div id="ov-title" class="ov on"><div class="card tcard" data-step="top">
  <div class="row trow"><a class="back" href="../">← おもちゃ箱</a><span class="tbeta">試作</span></div>
  <h1 class="logo"><img src="assets/ui/title_logo.png" alt="CRIME SCENE FIGHT 事件現場ファイト"></h1>
  <div class="coin blink">INSERT COIN ・ FREE PLAY</div><div class="hi" id="tHi"></div>
 
- <section class="sec"><h2 class="sh"><i>1</i>戦い方</h2>
+ <div id="tTop">
+  <button data-go="arcade" class="red"><b>アーケード</b><small>CPUと勝ち抜き</small></button>
+  <button data-go="free"><b>フリー対戦</b><small>1人／2人</small></button>
+  <button data-go="train"><b>トレーニング</b><small>技の練習・登録</small></button>
+  <button data-go="belt"><b>ベルト</b><small>横スクロール</small></button>
+  <button data-go="diablo"><b>ダンジョン</b><small>見下ろし</small></button>
+ </div>
+ <h2 id="tHead"></h2>
+
+ <section class="sec" id="secModes"><h2 class="sh"><i>1</i>戦い方</h2>
   <div id="modes"><button data-m="T"><b>T</b><small><span>一撃が重い</span><span>上段・中段・下段</span></small></button><button data-m="G"><b>G</b><small><span>ダッシュ</span><span>空中コンボ</span><span>ロマンキャンセル</span></small></button><button data-m="S"><b>S</b><small><span>ドライブゲージ</span><span>インパクト・パリィ</span><span>スーパーアーツ</span></small></button></div>
  </section>
 
- <section class="sec"><h2 class="sh"><i>2</i>対戦のしかた</h2>
+ <section class="sec" id="secVs"><h2 class="sh"><i>2</i>対戦のしかた</h2>
   <div id="vs"><button data-v="1">1人<small>CPUと<br>対戦</small></button><button data-v="2">2人・同じ端末<small>コントローラー<br>必須</small></button><button data-v="f">2人・対面<small>机に置いて<br>対戦台方式</small></button></div>
   <div id="diff"><span class="dl">CPUの強さ</span><button>やさしい</button><button>ふつう</button><button>つよい</button></div>
  </section>
 
- <section class="sec"><h2 class="sh"><i>3</i>キャラクター</h2>
+ <section class="sec" id="secChar"><h2 class="sh"><i>3</i>キャラクター</h2>
+ <button id="charBtn" aria-expanded="false"><span id="charSum"></span><em></em></button>
  <div class="slots2">
   <div class="fc"><b>1P（あなた）</b><div class="pk" data-p="p1"><span>キャラ</span><button data-k="file">キャラを読み込む</button><button data-k="nohead">見本：首なし</button><button data-k="male">見本：男性素体</button></div><div class="pk pkf" data-p="p1"><span>顔写真（男性素体）</span><button data-f="pick">写真を選ぶ</button><button data-f="del">外す</button><img alt=""></div><div class="pk" data-p="p1"><span>動き（系統）</span><button data-s="red">赤<small>標準</small></button><button data-s="blue">青<small>速い</small></button><button data-s="green">緑<small>重い</small></button></div><div id="c1card"></div><button id="save1">ファイルに書き出す</button><input type="file" id="f1" accept=".glb" hidden><input type="file" id="ff1" accept="image/*" hidden></div>
   <div class="fc"><b id="p2lbl">2P（CPU）</b><div class="pk" data-p="p2"><span>キャラ</span><button data-k="file">キャラを読み込む</button><button data-k="nohead">見本：首なし</button><button data-k="male">見本：男性素体</button></div><div class="pk pkf" data-p="p2"><span>顔写真（男性素体）</span><button data-f="pick">写真を選ぶ</button><button data-f="del">外す</button><img alt=""></div><div class="pk" data-p="p2"><span>動き（系統）</span><button data-s="red">赤<small>標準</small></button><button data-s="blue">青<small>速い</small></button><button data-s="green">緑<small>重い</small></button></div><div id="c2card"></div><input type="file" id="f2" accept=".glb" hidden><input type="file" id="ff2" accept="image/*" hidden></div>
@@ -701,13 +739,13 @@ input,textarea{-webkit-user-select:text;user-select:text}
  <div id="st"></div>
  <div class="go">
   <button class="big" id="arcade">アーケード<small>CPUと勝ち抜き</small></button>
-  <div class="go2"><button class="big" id="start">フリー対戦</button><button id="train">トレーニング</button></div>
-  <div class="go2"><button class="big" id="belt1">ベルト<small>1人</small></button><button class="big" id="belt2">ベルト<small>2人協力（向かい合う）</small></button><button class="big" id="belt3" style="grid-column:1/-1">ベルト<small>1人＋CPUの相棒</small></button></div>
-  <div class="go2"><button class="big" id="diablo1">ダンジョン<small>1人・見下ろし（T）</small></button><button class="big" id="diablo2">ダンジョン<small>2人協力（対戦台方式）</small></button></div>
+  <div class="go2" id="goFree"><button class="big" id="start">フリー対戦</button><button id="train">トレーニング</button></div>
+  <div class="go2" id="goBelt"><button class="big" id="belt1">ベルト<small>1人</small></button><button class="big" id="belt2">ベルト<small>2人協力（向かい合う）</small></button><button class="big" id="belt3" style="grid-column:1/-1">ベルト<small>1人＋CPUの相棒</small></button></div>
+  <div class="go2" id="goDia"><button class="big" id="diablo1">ダンジョン<small>1人・見下ろし（T）</small></button><button class="big" id="diablo2">ダンジョン<small>2人協力（対戦台方式）</small></button></div>
  </div>
 
  <div class="sub">
-  <button id="tManual" onclick="location.href='manual.html'">説明書</button><button id="tMoves">技表</button><button id="tRank">ランキング</button>
+  <button id="tManual" onclick="location.href='manual.html'">説明書</button><button id="tMoves">技表</button><button id="tRank">ランキング</button><button data-go="set">設定・操作</button>
  </div>
  <div class="opts"><span class="ol">設定</span><button id="crtBtn">ブラウン管</button><button id="cabBtn">筐体</button><button id="boxBtn">判定</button><button id="bgmBtn">BGM</button></div>
 
@@ -3065,7 +3103,22 @@ function drawTitle() {
     fr.querySelector('img').src = pk.face || ''; fr.querySelector('img').style.display = pk.face ? '' : 'none'; fr.querySelector('[data-f="del"]').style.display = pk.face ? '' : 'none'; }
   card(ENT.p1, $('c1card')); card(ENT.p2, $('c2card'));
   $('howT').style.display = MODE === 'T' ? '' : 'none'; $('howG').style.display = MODE === 'G' ? '' : 'none'; $('howS').style.display = MODE === 'S' ? '' : 'none';
+  drawStep();
 }
+/* ---------- タイトルの段階表示（2026-12-04）。'top' はモード選び、ほかはそのモードの設定（'set' は設定・操作） ---------- */
+let tStep = 'top';
+const STEP_NAME = { arcade: 'アーケード', free: 'フリー対戦', train: 'トレーニング', belt: 'ベルト', diablo: 'ダンジョン', set: '設定・操作' };
+function drawStep() {
+  const card = document.querySelector('.tcard'); card.dataset.step = tStep; $('tHead').textContent = STEP_NAME[tStep] || '';
+  let n = 0; ['secModes', 'secVs', 'secChar'].forEach(id => { const s = $(id); if (getComputedStyle(s).display !== 'none') s.querySelector('.sh i').textContent = ++n; });
+  $('p2lbl').textContent = tStep === 'free' ? (VS2 ? '2P（人）' : '2P（CPU）') : tStep === 'arcade' ? '相手（読み込むと途中で登場）' : tStep === 'train' ? '相手' : '2P（2人協力のとき）';
+  $('how2').style.display = VS2 ? '' : 'none';
+  const line = (label, e) => '<span><b>' + label + '</b>　' + (e ? esc(e.name) + '・' + STYLES[e.style || 'red'].label : '読み込み中…') + '</span>';
+  $('charSum').innerHTML = line('1P', ENT.p1) + line(tStep === 'belt' || tStep === 'diablo' ? '2P' : '相手', ENT.p2);
+}
+function setStep(s) { tStep = s; $('charBtn').setAttribute('aria-expanded', 'false'); drawTitle(); $('ov-title').scrollTop = 0; }
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => setStep(b.dataset.go));
+$('charBtn').onclick = () => $('charBtn').setAttribute('aria-expanded', String($('charBtn').getAttribute('aria-expanded') !== 'true'));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 document.querySelectorAll('#modes button').forEach(b => b.onclick = () => { MODE = b.dataset.m; try { localStorage.setItem('crimeFight.mode', MODE); } catch (e) { } drawTitle(); });
 document.querySelectorAll('#vs button').forEach(b => b.onclick = () => { VS2 = b.dataset.v !== '1'; FACE = b.dataset.v === 'f'; try { localStorage.setItem('crimeFight.vs', b.dataset.v); } catch (e) { } drawTitle(); });
@@ -3423,7 +3476,8 @@ function backTarget() {
   if (on('ov-weigh')) return () => $('wCancel').click();
   if (on('ov-entry')) return () => SCREENS.title();
   if (b.classList.contains('scr-play') && b.classList.contains('training')) return () => $('trExit').click();
-  return null; // タイトル・対戦中（ポーズから戻る）・アーケードの演出中は出さない
+  if (on('ov-title') && tStep !== 'top') return () => setStep('top'); // タイトルの2段目 → モード選びへ
+  return null; // タイトルの最初の画面・対戦中（ポーズから戻る）・アーケードの演出中は出さない
 }
 $('backBtn').onclick = () => { audio(); const f = backTarget(); if (f) f(); };
 let backN = 0; function backTick() { if (++backN % 6) return; $('backBtn').classList.toggle('on', !!backTarget()); }
