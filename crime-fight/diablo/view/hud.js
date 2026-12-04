@@ -39,6 +39,7 @@ DIA.hud = (function () {
       case 'wave': say('第' + e.n + '波！', { col: '#ff9a3c', size: 1, life: 1.2 }); break;
       case 'arenaOK': say('闘技場を制した！ ごほうび', { col: '#ffd400', size: .9, life: 2 }); break;
       case 'rest': say('休憩室：体力が戻った', { col: '#7f7', size: .7, life: 1.8 }); break;
+      case 'nest': say('モンスターの巣だ！', { col: '#9f6', size: .8, life: 1.8 }); break;
       case 'vault': say('証拠保管庫：ガラスケースを割れ', { col: '#5ad8ff', size: .7, life: 1.8 }); break;
       case 'spawn': if (e.elite) say('強敵（' + DIA.ELITE_MODS[e.mod] + '）！', { col: '#ffd060', size: .7, life: .9, y: .2 }); break;
       case 'dmg': nums.push({ x: e.x, z: e.z, v: e.v, crit: e.crit, team: e.team, t: 0, dx: (Math.random() - .5) * .4 }); if (nums.length > 40) nums.shift(); break;

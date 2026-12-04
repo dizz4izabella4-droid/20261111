@@ -106,6 +106,7 @@ DIA.sim = (function () {
         else if (sp === 'arena') { r.wave = 1; ev({ t: 'arena', n: t.arenaWaves }); }
         else if (sp === 'rest') { for (const q of w.pl) if (up(q)) q.f.hp = Math.min(q.hpMax, q.f.hp + t.restHeal); ev({ t: 'rest' }); }
         else if (sp === 'vault') ev({ t: 'vault' });
+        else if (sp === 'nest') ev({ t: 'nest' });
         if (r.queue.length) { if (!sp) ev({ t: r.boss ? 'boss' : 'room' }); } else r.cleared = true;
       } } }
     for (const r of w.dg.rooms) {
@@ -134,8 +135,9 @@ DIA.sim = (function () {
     if (!e) return false;
     DIA.world.resetFighter(e.f);
     const p = w.pl.find(q => !q.down) || w.pl[0];
-    Object.assign(e, { kind, alive: true, gone: false, px, pz, ang: Math.atan2(p.pz - pz, p.px - px), koT: 0, room, scale: D.scale || 1, dropped: false, lastBy: -1, tossN: 0, elite: false, mod: null, hitBy: -1, bleed: 0, slam: 0, title: D.boss ? DIA.floorInfo(w.depth).bossName : null });
+    Object.assign(e, { kind, alive: true, gone: false, px, pz, ang: Math.atan2(p.pz - pz, p.px - px), koT: 0, room, scale: D.scale || 1, dropped: false, lastBy: -1, tossN: 0, elite: false, mod: null, mon: -1, hitBy: -1, bleed: 0, slam: 0, title: D.boss ? DIA.floorInfo(w.depth).bossName : null });
     e.hpMax = Math.round(D.hp * (1 + T().floorHp * (w.depth - 1)) * (w.np > 1 ? T().coopHp : 1)); e.dmgMul = 1 + T().floorDmg * (w.depth - 1);
+    if (D.monster) { e.mon = BELT.rndInt(w, DIA.MONSTERS.length); e.title = DIA.MONSTERS[e.mon].name; } // モンスターの巣の個体
     if (!D.boss && w.depth >= 2 && R(w) < T().eliteRate) { e.elite = true; e.hpMax = Math.round(e.hpMax * T().eliteHp); e.dmgMul *= T().eliteDmg; e.scale *= T().eliteScale; // 強敵。性質を1つ
       e.mod = DIA.ELITE_KEYS[BELT.rndInt(w, DIA.ELITE_KEYS.length)]; const m = T().eliteMod; if (e.mod === 'tough') e.hpMax = Math.round(e.hpMax * m.toughHp); if (e.mod === 'strong') e.dmgMul *= m.strongDmg; }
     if (D.boss && w.st.clue) { e.hpMax = Math.round(e.hpMax * T().clueBoss); ev({ t: 'clueBoss' }); } // 証拠を突きつけた

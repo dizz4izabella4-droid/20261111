@@ -120,6 +120,13 @@ const TEST = async () => {
     ok('食らったあと少し無敵', inv === 1); ok('食らうと全方位のゲージが溜まる', p.rage > 0, '' + p.rage.toFixed(1)); clear(); for (let i = 0; i < 40; i++) DIA.sim.step(W, [0]);
     const hpA = p.f.hp; p.rage = 0; for (let i = 0; i < 10; i++) DIA.sim.step(W, [i === 1 ? B.ALL : 0]); ok('ゲージが空なら全方位は出ない', !(p.f.atk && p.f.atk.def.name === '全方位'));
     p.rage = 100; for (let i = 0; i < 10; i++) DIA.sim.step(W, [i === 1 ? B.ALL : 0]); ok('ゲージ満タンで全方位（体力は減らない）', p.rage === 0 && p.f.hp === hpA); }
+  // モンスターの巣のモンスター：出て、見た目が差し替わる（読み込みは画面側で、遊びは人の形と同じ動き）
+  CF_DIABLO.restart(19); await w(100);
+  { const W = CF_DIABLO.world, p = W.pl[0]; W.quiet = true; DIA.sim.spawn(W, 'monster', p.px + 2, p.pz, 99); const e = W.en.find(v => v.alive && v.room === 99);
+    ok('モンスターが出る（名前つき）', e && e.kind === 'monster' && DIA.MONSTERS[e.mon] && e.title === DIA.MONSTERS[e.mon].name, e && e.title);
+    let n = 0; for (let i = 0; i < 60 && !n; i++) { await w(250); n = DIA.view.monLoaded(); }
+    ok('モンスターの巣の見た目に差し替わる', n >= 1, n + '体'); e.alive = false; e.gone = true; e.room = -1;
+    const kinds = new Set(); for (let sd = 1; sd < 80; sd++) DIA.dungeon.generate({ rng: sd }, 1).rooms.forEach(r => kinds.add(r.kind)); ok('モンスターの巣の部屋が出る', kinds.has('nest')); }
   // ハクスラ：装備の生成・拾う・レベル・持ち物の操作の再生
   CF_DIABLO.restart(11); await w(100);
   { const W = CF_DIABLO.world, p = W.pl[0], B = DIA.BIT; W.quiet = true;
@@ -179,6 +186,12 @@ const TEST = async () => {
   pg.on('pageerror', e => errs.push(String(e)));
   await pg.route('**/three.min.js', r => r.fulfill({ body: fs.readFileSync(NM + 'build/three.min.js'), contentType: TYPES.js }));
   await pg.route('**/GLTFLoader.js', r => r.fulfill({ body: fs.readFileSync(NM + 'examples/js/loaders/GLTFLoader.js'), contentType: TYPES.js }));
+  // モンスターの巣：three r160（jsDelivr の +esm）。CDN に出られない環境では THREE160_DIR から返す
+  const N160 = process.env.THREE160_DIR || path.join(ROOT, 'node_modules/three160/');
+  await pg.route('https://cdn.jsdelivr.net/npm/three@0.160.0/**', r => { const u = new URL(r.request().url()).pathname.replace('/npm/three@0.160.0/', ''); try {
+    let f = u === '+esm' ? 'build/three.module.js' : u.replace(/\/\+esm$/, ''), src = fs.readFileSync(N160 + f, 'utf8');
+    src = src.replace(/from\s*['"]three['"]/g, "from 'https://cdn.jsdelivr.net/npm/three@0.160.0/+esm'").replace(/from\s*['"](\.\.?\/[^'"]+)['"]/g, (m, q) => "from '" + new URL(q, 'https://cdn.jsdelivr.net/npm/three@0.160.0/' + f).href + "/+esm'"); // +esm と同じく相対の読み込みも絶対に
+    r.fulfill({ body: src, contentType: TYPES.js }); } catch (e) { r.fulfill({ status: 404, body: '' }); } });
   await pg.route('http://repo.test/**', r => { let p = decodeURIComponent(new URL(r.request().url()).pathname); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p);
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: 'nf' }); r.fulfill({ body: fs.readFileSync(f), contentType: TYPES[p.split('.').pop()] || 'application/octet-stream' }); });
   await pg.goto('http://repo.test/crime-fight/?mode=diablo&seed=7');

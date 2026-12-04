@@ -97,7 +97,7 @@ DIA.world = (function () {
     H.n(w.frame).n(w.rng).n(w.hitstop).n(w.depth).n(w.st.over).n(w.st.clear).n(w.st.room).n(w.st.descendT).n(w.st.clue).n(w.st.solved).s(w.st.bossKind).s(w.st.choose ? w.st.choose.opts.join() + w.st.choose.pick.join() : '');
     for (const r of w.dg.rooms) H.n(r.active).n(r.cleared).n(r.timer || 0).n(r.wave || 0).n(r.failed ? 1 : 0);
     for (const e of w.pl.concat(w.en)) {
-      const f = e.f; H.n(e.down ? 1 : 0).n(e.rv || 0).n(e.uw || 0).s(e.gear ? JSON.stringify([e.gear, e.bag.map(i => i.id), e.lv, e.xp, e.hpMax, e.secUsed]) : '').s(e.mod || '').n(e.rage || 0).n(e.wasHit ? 1 : 0).n(e.lastBy == null ? -1 : e.lastBy).n(e.tossN || 0).n(e.alive).n(e.px).n(e.pz).n(e.ang).n(e.koT || 0).n(e.lock == null ? -2 : e.lock).n(e.equip ? e.equip.atk : -1).s(e.equip && e.equip.fx || '').n(e.hpMax || 0).n(e.elite ? 1 : 0).n(e.bleed || 0).n(e.slam || 0).s(e.pk ? JSON.stringify(e.pk) : '');
+      const f = e.f; H.n(e.down ? 1 : 0).n(e.rv || 0).n(e.uw || 0).s(e.gear ? JSON.stringify([e.gear, e.bag.map(i => i.id), e.lv, e.xp, e.hpMax, e.secUsed]) : '').s(e.mod || '').n(e.mon == null ? -1 : e.mon).n(e.rage || 0).n(e.wasHit ? 1 : 0).n(e.lastBy == null ? -1 : e.lastBy).n(e.tossN || 0).n(e.alive).n(e.px).n(e.pz).n(e.ang).n(e.koT || 0).n(e.lock == null ? -2 : e.lock).n(e.equip ? e.equip.atk : -1).s(e.equip && e.equip.fx || '').n(e.hpMax || 0).n(e.elite ? 1 : 0).n(e.bleed || 0).n(e.slam || 0).s(e.pk ? JSON.stringify(e.pk) : '');
       if (!e.alive) continue;
       H.s(f.state); for (const k of FF) H.n(f[k]); for (const k of FB) H.n(f[k]);
       if (f.atk) H.s(f.atk.def.name).n(f.atk.f).n(f.atk.contact).n((f.atk.bh || []).length);
