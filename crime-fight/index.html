@@ -709,6 +709,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 #ov-title .tcard:not([data-step="top"]){margin-top:0}#ov-title .help{border-top-color:#342d23}
 @media (max-width:480px){#ov-title{padding:46px 8px 62px}#ov-title .tcard{padding:12px 12px 14px}}
 @media (max-height:700px){#ov-title #tTop{margin-top:10px;gap:6px}#ov-title #tTop button{padding-block:10px}#ov-title #tTop .red{padding-block:12px}#ov-title .sub{margin-top:10px;padding-top:10px}}
+.tcard[data-step="chara"] :is(#secModes,#secVs,.go,.sub){display:none}
+#ov-title #tTop .door b i{display:inline-block;width:1.6em;margin-right:.4em;font-style:normal;color:var(--gold)}
+#ov-title #tTop .door{border-color:var(--gold)}
 </style>
 <div id="hello"><div class="box"><h2>はじめに</h2><p>スマホは<b>縦向き</b>で遊びます（上が試合、下がボタン）。PC・タブレットは横画面です。</p><p><b>iPhone</b>は、Safariの共有ボタン →「<b>ホーム画面に追加</b>」から開くと、アドレスバーのない<b>全画面</b>で遊べます（アプリのように起動します）。</p><p id="helloRot" style="display:none;color:#ff9a8a">いまは横向きです。縦向きにしてください。</p><div class="row"><label><input type="checkbox" id="helloOff"> 次から表示しない</label><button id="helloOk">OK</button></div></div></div>
 <div id="cabDeco"><div id="marq"><span>CRIME SCENE FIGHT</span></div><div id="bez"></div></div>
@@ -751,11 +754,10 @@ input,textarea{-webkit-user-select:text;user-select:text}
  <div class="coin blink">INSERT COIN ・ FREE PLAY</div><div class="hi" id="tHi"></div>
 
  <div id="tTop">
-  <button data-go="arcade" class="red"><b>アーケード</b><small>CPUと勝ち抜き</small></button>
-  <button data-go="free"><b>フリー対戦</b><small>1人／2人</small></button>
-  <button data-go="train"><b>トレーニング</b><small>技の練習・登録</small></button>
-  <button data-go="belt"><b>ベルト</b><small>横スクロール</small></button>
-  <button data-go="diablo"><b>ダンジョン</b><small>見下ろし</small></button>
+  <button data-door="s" class="door"><b><i>S</i>ドライブ</b><small>対戦</small></button>
+  <button data-door="g" class="door"><b><i>G</i>空中</b><small>対戦・ベルト</small></button>
+  <button data-door="t" class="door"><b><i>T</i>重撃</b><small>対戦・ダンジョン</small></button>
+  <button data-go="chara"><b>キャラクター</b><small>読み込み・計量・顔写真</small></button>
  </div>
  <h2 id="tHead"></h2>
 
@@ -780,8 +782,6 @@ input,textarea{-webkit-user-select:text;user-select:text}
  <div class="go">
   <button class="big" id="arcade">はじめる</button>
   <div class="go2" id="goFree"><button class="big" id="start">はじめる</button><button id="train">はじめる</button></div>
-  <div class="go2" id="goBelt"><button class="big" id="belt1">1人<small>ひとりで進む</small></button><button class="big" id="belt2">2人協力<small>向かい合う</small></button><button class="big" id="belt3" style="grid-column:1/-1">1人＋CPU<small>相棒と進む</small></button></div>
-  <div class="go2" id="goDia"><button class="big" id="diablo1">1人<small>見下ろし（T）</small></button><button class="big" id="diablo2">2人協力<small>対戦台方式</small></button></div>
  </div>
 
  <div class="sub">
@@ -3210,16 +3210,16 @@ function drawTitle() {
 }
 /* ---------- タイトルの段階表示（2026-12-04）。'top' はモード選び、ほかはそのモードの設定（'set' は設定・操作） ---------- */
 let tStep = 'top';
-const STEP_NAME = { arcade: 'アーケード', free: 'フリー対戦', train: 'トレーニング', belt: 'ベルト', diablo: 'ダンジョン', set: '設定・操作' };
+const STEP_NAME = { arcade: 'アーケード', free: 'フリー対戦', train: 'トレーニング', belt: 'ベルト', diablo: 'ダンジョン', set: '設定・操作', chara: 'キャラクター' };
 function drawStep() {
   const card = document.querySelector('.tcard'); card.dataset.step = tStep; $('tHead').textContent = STEP_NAME[tStep] || '';
   let n = 0; ['secModes', 'secVs', 'secChar'].forEach(id => { const s = $(id); if (getComputedStyle(s).display !== 'none') s.querySelector('.sh i').textContent = ++n; });
-  $('p2lbl').textContent = tStep === 'free' ? (VS2 ? '2P（人）' : '2P（CPU）') : tStep === 'arcade' ? '相手（読み込むと途中で登場）' : tStep === 'train' ? '相手' : '2P（2人協力のとき）';
+  $('p2lbl').textContent = tStep === 'free' ? (VS2 ? '2P（人）' : '2P（CPU）') : tStep === 'arcade' ? '相手（読み込むと途中で登場）' : tStep === 'train' ? '相手' : tStep === 'chara' ? '2P（相手・2人目）' : '2P（2人協力のとき）';
   $('how2').style.display = VS2 ? '' : 'none';
   const line = (label, e) => '<span><b>' + label + '</b>　' + (e ? esc(e.name) + '・' + STYLES[e.style || 'red'].label : '読み込み中…') + '</span>';
   $('charSum').innerHTML = line('1P', ENT.p1) + line(tStep === 'belt' || tStep === 'diablo' ? '2P' : '相手', ENT.p2);
 }
-function setStep(s) { tStep = s; $('charBtn').setAttribute('aria-expanded', 'false'); drawTitle(); $('ov-title').scrollTop = 0; }
+function setStep(s) { tStep = s; $('charBtn').setAttribute('aria-expanded', s === 'chara' ? 'true' : 'false'); drawTitle(); $('ov-title').scrollTop = 0; }
 document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => setStep(b.dataset.go));
 $('charBtn').onclick = () => $('charBtn').setAttribute('aria-expanded', String($('charBtn').getAttribute('aria-expanded') !== 'true'));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -3799,8 +3799,7 @@ setInterval(() => {
 }, 100);
 window.CF_DEBUG.arcade = { get A() { return ARCADE; }, demo: () => { lastInput = 0; }, challenge }; // テスト用
 
-/* ---------- ベルトスクロール（crime-fight/belt/）へのつなぎ ----------
-   ベルトの JS は選んだときだけ読み込む（対戦だけ遊ぶときは重さが増えない）。戦闘の芯は CF_CORE から呼ぶ（コピーしない） */
+/* ---------- 戦闘の芯の窓口（CF_CORE）。入口では使わないが、作品へ分ける前の形のまま残す ---------- */
 const FX0 = FX;
 window.CF_CORE = {
   THREE, S, R, cam, PIX, ROOM, BODY, DT, LANE_Z, NORMALS, SPECIALS, STYLES, POSES, Fighter, landHit, hittable, heightOk, newStats,
@@ -3815,49 +3814,11 @@ window.CF_CORE = {
   fx, fxTick, fxClear, fxPick, // 絵のエフェクト（assets/ui/fx_*.png）。ベルト・ダンジョンも使う。fx(種類, x, y, z, o)
   endAttract: () => { if (ATTRACT) { ATTRACT = false; attractEndT = performance.now(); document.body.classList.remove('attract'); } },
 };
-let beltLoading = null;
-function loadBelt() {
-  if (window.CF_BELT) return Promise.resolve();
-  if (beltLoading) return beltLoading;
-  const files = ['data/tuning.js', 'data/moves.js', 'data/items.js', 'data/enemies.js', 'data/stage1.js', 'data/stage2.js',
-    'common/rng.js', 'common/input.js', 'common/geom.js', 'method/lane3.js', 'common/world.js', 'common/ai.js', 'common/sim.js',
-    'view/sound.js', 'view/shards.js', 'view/render.js', 'view/hud.js', 'view/controls.js', 'main.js'];
-  beltLoading = files.reduce((p, f) => p.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'belt/' + f; s.onload = res; s.onerror = () => rej(new Error('belt/' + f + ' を読めませんでした')); document.head.appendChild(s); })), Promise.resolve());
-  return beltLoading;
-}
-async function startBelt(np, cpu) {
-  audio(); if (!ENT.p1 || !ENT.p2) return;
-  try { await loadBelt(); } catch (e) { $('st').textContent = e.message; return; }
-  CF_BELT.start({ players: np, cpu: !!cpu });
-}
-$('belt1').onclick = () => startBelt(1); $('belt2').onclick = () => startBelt(2); $('belt3').onclick = () => startBelt(1, true);
-if (/[?&]mode=belt\b/.test(location.search)) { // URL から直接（?mode=belt、2人協力は &p=2）
-  const np = /[?&]p=2\b/.test(location.search) ? 2 : 1, t = setInterval(() => { if (!ENT.p1 || !ENT.p2) return; clearInterval(t); CF_CORE.endAttract(); startBelt(np, /[?&]cpu=1\b/.test(location.search)); }, 100);
-}
-
-/* ---------- ダンジョン（crime-fight/diablo/。T モード基準・見下ろし）へのつなぎ ----------
-   ベルトと同じく、選んだときだけ読み込む。ガラスの音・破片・乱数はベルトの部品を共有する（belt/ から読む） */
-let diabloLoading = null;
-function loadDiablo() {
-  if (window.CF_DIABLO) return Promise.resolve();
-  if (diabloLoading) return diabloLoading;
-  const files = ['belt/data/tuning.js', 'belt/common/rng.js', 'belt/view/sound.js', 'belt/view/shards.js',
-    'diablo/data/tuning.js', 'diablo/data/moves.js', 'diablo/data/enemies.js', 'diablo/data/drops.js', 'diablo/data/rooms.js',
-    'diablo/common/input.js', 'diablo/method/top.js', 'diablo/common/dungeon.js', 'diablo/common/world.js', 'diablo/common/ai.js', 'diablo/common/sim.js',
-    'diablo/view/render.js', 'diablo/view/hud.js', 'diablo/view/controls.js', 'diablo/main.js'];
-  diabloLoading = files.reduce((p, f) => p.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = f; s.onload = res; s.onerror = () => rej(new Error(f + ' を読めませんでした')); document.head.appendChild(s); })), Promise.resolve());
-  return diabloLoading;
-}
-async function startDiablo(np) {
-  audio(); if (!ENT.p1 || !ENT.p2) return;
-  try { await loadDiablo(); } catch (e) { $('st').textContent = e.message; return; }
-  CF_DIABLO.start({ players: np || 1 });
-}
-$('diablo1').onclick = () => startDiablo(1);
-$('diablo2').onclick = () => startDiablo(2);
-if (/[?&]mode=diablo\b/.test(location.search)) { // URL から直接（?mode=diablo、&seed=数字 で種を固定、2人は &p=2）
-  const np = /[?&]p=2\b/.test(location.search) ? 2 : 1, t = setInterval(() => { if (!ENT.p1 || !ENT.p2) return; clearInterval(t); CF_CORE.endAttract(); startDiablo(np); }, 100);
-}
+/* ---------- 入口（2026-12-05）：S・G・T の3作品へ分けた。ここは扉とキャラの読み込み（計量）だけ ----------
+   キャラは IndexedDB crimeFight・localStorage crimeFight.pick.* に保存され、3作品とも同じものを読む。
+   ベルトは g/belt/、ダンジョンは t/diablo/ に移した。前の URL（?mode=belt・?mode=diablo）はそれぞれの作品へ送る */
+document.querySelectorAll('[data-door]').forEach(b => b.onclick = () => { location.href = b.dataset.door + '/'; });
+{ const q = location.search; if (/[?&]mode=belt\b/.test(q)) location.replace('g/' + q); else if (/[?&]mode=diablo\b/.test(q)) location.replace('t/' + q); }
 
 })();
 </script>

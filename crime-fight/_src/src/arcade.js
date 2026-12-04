@@ -161,8 +161,7 @@ setInterval(() => {
 }, 100);
 window.CF_DEBUG.arcade = { get A() { return ARCADE; }, demo: () => { lastInput = 0; }, challenge }; // テスト用
 
-/* ---------- ベルトスクロール（crime-fight/belt/）へのつなぎ ----------
-   ベルトの JS は選んだときだけ読み込む（対戦だけ遊ぶときは重さが増えない）。戦闘の芯は CF_CORE から呼ぶ（コピーしない） */
+/* ---------- 戦闘の芯の窓口（CF_CORE）。入口では使わないが、作品へ分ける前の形のまま残す ---------- */
 const FX0 = FX;
 window.CF_CORE = {
   THREE, S, R, cam, PIX, ROOM, BODY, DT, LANE_Z, NORMALS, SPECIALS, STYLES, POSES, Fighter, landHit, hittable, heightOk, newStats,
@@ -177,46 +176,8 @@ window.CF_CORE = {
   fx, fxTick, fxClear, fxPick, // 絵のエフェクト（assets/ui/fx_*.png）。ベルト・ダンジョンも使う。fx(種類, x, y, z, o)
   endAttract: () => { if (ATTRACT) { ATTRACT = false; attractEndT = performance.now(); document.body.classList.remove('attract'); } },
 };
-let beltLoading = null;
-function loadBelt() {
-  if (window.CF_BELT) return Promise.resolve();
-  if (beltLoading) return beltLoading;
-  const files = ['data/tuning.js', 'data/moves.js', 'data/items.js', 'data/enemies.js', 'data/stage1.js', 'data/stage2.js',
-    'common/rng.js', 'common/input.js', 'common/geom.js', 'method/lane3.js', 'common/world.js', 'common/ai.js', 'common/sim.js',
-    'view/sound.js', 'view/shards.js', 'view/render.js', 'view/hud.js', 'view/controls.js', 'main.js'];
-  beltLoading = files.reduce((p, f) => p.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'belt/' + f; s.onload = res; s.onerror = () => rej(new Error('belt/' + f + ' を読めませんでした')); document.head.appendChild(s); })), Promise.resolve());
-  return beltLoading;
-}
-async function startBelt(np, cpu) {
-  audio(); if (!ENT.p1 || !ENT.p2) return;
-  try { await loadBelt(); } catch (e) { $('st').textContent = e.message; return; }
-  CF_BELT.start({ players: np, cpu: !!cpu });
-}
-$('belt1').onclick = () => startBelt(1); $('belt2').onclick = () => startBelt(2); $('belt3').onclick = () => startBelt(1, true);
-if (/[?&]mode=belt\b/.test(location.search)) { // URL から直接（?mode=belt、2人協力は &p=2）
-  const np = /[?&]p=2\b/.test(location.search) ? 2 : 1, t = setInterval(() => { if (!ENT.p1 || !ENT.p2) return; clearInterval(t); CF_CORE.endAttract(); startBelt(np, /[?&]cpu=1\b/.test(location.search)); }, 100);
-}
-
-/* ---------- ダンジョン（crime-fight/diablo/。T モード基準・見下ろし）へのつなぎ ----------
-   ベルトと同じく、選んだときだけ読み込む。ガラスの音・破片・乱数はベルトの部品を共有する（belt/ から読む） */
-let diabloLoading = null;
-function loadDiablo() {
-  if (window.CF_DIABLO) return Promise.resolve();
-  if (diabloLoading) return diabloLoading;
-  const files = ['belt/data/tuning.js', 'belt/common/rng.js', 'belt/view/sound.js', 'belt/view/shards.js',
-    'diablo/data/tuning.js', 'diablo/data/moves.js', 'diablo/data/enemies.js', 'diablo/data/drops.js', 'diablo/data/rooms.js',
-    'diablo/common/input.js', 'diablo/method/top.js', 'diablo/common/dungeon.js', 'diablo/common/world.js', 'diablo/common/ai.js', 'diablo/common/sim.js',
-    'diablo/view/render.js', 'diablo/view/hud.js', 'diablo/view/controls.js', 'diablo/main.js'];
-  diabloLoading = files.reduce((p, f) => p.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = f; s.onload = res; s.onerror = () => rej(new Error(f + ' を読めませんでした')); document.head.appendChild(s); })), Promise.resolve());
-  return diabloLoading;
-}
-async function startDiablo(np) {
-  audio(); if (!ENT.p1 || !ENT.p2) return;
-  try { await loadDiablo(); } catch (e) { $('st').textContent = e.message; return; }
-  CF_DIABLO.start({ players: np || 1 });
-}
-$('diablo1').onclick = () => startDiablo(1);
-$('diablo2').onclick = () => startDiablo(2);
-if (/[?&]mode=diablo\b/.test(location.search)) { // URL から直接（?mode=diablo、&seed=数字 で種を固定、2人は &p=2）
-  const np = /[?&]p=2\b/.test(location.search) ? 2 : 1, t = setInterval(() => { if (!ENT.p1 || !ENT.p2) return; clearInterval(t); CF_CORE.endAttract(); startDiablo(np); }, 100);
-}
+/* ---------- 入口（2026-12-05）：S・G・T の3作品へ分けた。ここは扉とキャラの読み込み（計量）だけ ----------
+   キャラは IndexedDB crimeFight・localStorage crimeFight.pick.* に保存され、3作品とも同じものを読む。
+   ベルトは g/belt/、ダンジョンは t/diablo/ に移した。前の URL（?mode=belt・?mode=diablo）はそれぞれの作品へ送る */
+document.querySelectorAll('[data-door]').forEach(b => b.onclick = () => { location.href = b.dataset.door + '/'; });
+{ const q = location.search; if (/[?&]mode=belt\b/.test(q)) location.replace('g/' + q); else if (/[?&]mode=diablo\b/.test(q)) location.replace('t/' + q); }

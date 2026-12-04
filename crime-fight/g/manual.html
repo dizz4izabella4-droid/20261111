@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>格闘 説明書</title>
+<style>
+:root{--bg:#14110e;--card:#201b16;--line:#3a3128;--ink:#efe6da;--sub:#b5a898;--y:#ffd23c;--r:#ff5a4a;--g:#7fe08a;--b:#6ac8ff;--p:#c08cff}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:58px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.75 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-text-size-adjust:100%}
+nav{position:sticky;top:0;z-index:5;display:flex;gap:6px;overflow-x:auto;padding:10px 12px calc(10px) 12px;padding-top:calc(10px + env(safe-area-inset-top,0px));background:rgba(20,17,14,.96);border-bottom:1px solid var(--line)}
+nav a{flex:0 0 auto;color:var(--ink);text-decoration:none;font-weight:700;font-size:13px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card)}
+nav a.back{background:var(--y);color:#1a1208;border-color:var(--y)}
+main{max-width:760px;margin:0 auto;padding:18px 16px 60px}
+header{text-align:center;padding:18px 0 8px}
+header .logo{font-size:30px;font-weight:900;letter-spacing:.2em;color:var(--y);text-shadow:0 2px 0 #7a3c00,0 0 18px rgba(255,180,40,.35)}
+header p{color:var(--sub);font-size:13px;margin:6px 0 0}
+h2{margin:36px 0 10px;padding:6px 12px;font-size:20px;background:linear-gradient(90deg,#3a2a12,transparent);border-left:5px solid var(--y)}
+h2 small{font-size:12px;color:var(--sub);font-weight:400;margin-left:8px}
+h3{margin:22px 0 6px;font-size:16px;color:var(--y)}
+p{margin:6px 0}
+ul{margin:6px 0;padding-left:1.3em}li{margin:2px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:10px 0}
+.note{font-size:13px;color:var(--sub)}
+.tbl{overflow-x:auto;margin:8px 0}
+table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
+th,td{border:1px solid var(--line);padding:4px 7px;text-align:left}
+th{background:#2b241d;color:var(--y);font-weight:700}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+kbd{display:inline-block;min-width:1.6em;padding:0 5px;border:1px solid #6a5a48;border-bottom-width:2px;border-radius:4px;background:#2b241d;font:700 12px/1.5 ui-monospace,monospace;text-align:center}
+.mode{display:inline-block;font-weight:900;padding:0 8px;border-radius:4px;margin-right:4px}
+.mS{background:#1f5a2a;color:#d8ffd8}.mG{background:#5a1f2a;color:#ffd8de}.mT{background:#1f3a5a;color:#d8ecff}
+.tag{display:inline-block;font-size:11px;padding:0 6px;border-radius:3px;background:#3a3128;color:var(--sub);margin-left:4px;vertical-align:1px}
+.log li{margin:6px 0}.log b{color:var(--y)}
+footer{text-align:center;color:var(--sub);font-size:12px;margin-top:40px}
+</style>
+</head>
+<body>
+<nav>
+  <a class="back" href="./">‹ ゲームへ</a>
+  <a href="#kihon">基本</a><a href="#sousa">操作</a><a href="#S">S</a><a href="#G">G</a><a href="#T">T</a><a href="#train">トレーニング</a><a href="#chara">キャラ</a><a href="#log">更新履歴</a>
+</nav>
+<main>
+<header>
+  <div class="logo">格闘</div>
+  <p>説明書　— 開発中の版です。数値は変わることがあります（変わったら下の「更新履歴」に書きます）</p>
+</header>
+
+<h2 id="kihon">基本のルール</h2>
+<ul>
+  <li>体力は 100。<b>2本先取</b>（両者1本ずつで FINAL ROUND）。時間は S・G が 99秒、T が 60秒。時間切れは体力の多い方の勝ち。</li>
+  <li>戦いのしくみは3つの<b>モード</b>から選びます（タイトル画面）。
+    <ul>
+      <li><span class="mode mS">S</span>気迫：ゲージを使った攻防（ドライブシステム）。今いちばん作り込んでいるモード。</li>
+      <li><span class="mode mG">G</span>空中：速い。ガトリングで技をつなぎ、空中でもコンボ。ロマンキャンセル。</li>
+      <li><span class="mode mT">T</span>重撃：一撃が重い。上段・中段・下段の読み合い。</li>
+    </ul></li>
+  <li>キャラの<b>系統</b>（動きの色）：赤＝標準、青＝速い（歩きが1.15倍・攻撃0.95倍・受けるダメージ1.12倍）、緑＝重い（歩き0.85倍・攻撃1.15倍・受けるダメージ0.85倍）。今は3色とも同じ技を使います。</li>
+  <li><b>1秒＝60フレーム（F）</b>。技の速さや有利不利はフレームで書いています。「発生」＝押してから攻撃が当たるようになるまで、「ガード −3」＝ガードされると相手が3F先に動ける、という意味です。</li>
+</ul>
+
+<h3>どのモードにも共通の決まり</h3>
+<ul>
+  <li><b>先行入力</b>：動けない間（ガード中・技の終わりぎわ・起き上がり中）に押したボタンは、動けるようになった最初のフレームに出ます。受付は S が 5F、G・T が 8F。</li>
+  <li><b>相打ち</b>：同じフレームに当たったら、両方が食らいます。</li>
+  <li><b>ガード</b>：相手と反対の方向（後ろ）を入れる。下段はしゃがみガード、中段はしゃがむとガードできません。</li>
+  <li><b>投げ</b>は、後ろを入れて構えている相手もつかめます（ガードの硬直中・食らい中・ダウン中はつかめない）。つかまれた直後に投げを入れると<b>投げ抜け</b>（受付はモードごとに違う）。</li>
+  <li>画面の端は壁です。追い詰められると後ろに下がれません。</li>
+</ul>
+
+<h2 id="sousa">操作</h2>
+<h3>スマホ（縦画面）</h3>
+<ul>
+  <li>左の丸＝レバー。2回はじくとダッシュ（後ろならバックステップ）。</li>
+  <li>右のボタン＝攻撃。名前はモードで変わります（S：弱・中・強・SP／G：P・K・S・HS・D／T：左P・右P・左K・右K）。</li>
+  <li>上の列＝システム（投げ・RC／インパクト・パリィ／FD・必殺・アシストなど）。</li>
+  <li>同時押しは2本指で（4F以内に押せば同時）。</li>
+  <li>iPhone は「ホーム画面に追加」して全画面で遊ぶのがおすすめです。</li>
+</ul>
+<h3>キーボード（1人）</h3>
+<div class="tbl"><table>
+<tr><th>キー</th><th>S</th><th>G</th><th>T</th></tr>
+<tr><td>←→↑↓ / WASD</td><td colspan="3">移動・ジャンプ・しゃがみ</td></tr>
+<tr><td><kbd>J</kbd> <kbd>Z</kbd></td><td>弱</td><td>P</td><td>左P</td></tr>
+<tr><td><kbd>I</kbd></td><td>中</td><td>K</td><td>右P</td></tr>
+<tr><td><kbd>K</kbd> <kbd>X</kbd></td><td>強</td><td>S</td><td>左K</td></tr>
+<tr><td><kbd>O</kbd> <kbd>C</kbd></td><td>SP</td><td>HS</td><td>右K</td></tr>
+<tr><td><kbd>L</kbd></td><td>—</td><td>D</td><td>—</td></tr>
+<tr><td><kbd>U</kbd> <kbd>B</kbd></td><td colspan="3">投げ</td></tr>
+<tr><td><kbd>Space</kbd></td><td>ドライブインパクト</td><td>ロマンキャンセル</td><td>起死回生（レイジ中）</td></tr>
+<tr><td><kbd>H</kbd>（押している間）</td><td>ドライブパリィ</td><td>フォルトレスディフェンス</td><td>—</td></tr>
+<tr><td><kbd>P</kbd></td><td>—</td><td>必殺（ボタン1つで必殺技）</td><td>必殺</td></tr>
+<tr><td><kbd>Shift</kbd>（押している間）</td><td>アシスト</td><td>—</td><td>—</td></tr>
+<tr><td><kbd>Esc</kbd></td><td colspan="3">ポーズ</td></tr>
+</table></div>
+<h3>キーボード（2人・同じ端末）</h3>
+<p>1P：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動、<kbd>F</kbd> 弱P <kbd>V</kbd> 強P <kbd>G</kbd> 弱K <kbd>B</kbd> 強K、<kbd>T</kbd> 投げ、<kbd>R</kbd> RC／インパクト、<kbd>E</kbd> パリィ／FD<br>
+2P：矢印 移動、<kbd>J</kbd> 弱P <kbd>M</kbd> 強P <kbd>K</kbd> 弱K <kbd>,</kbd> 強K、<kbd>I</kbd> 投げ、<kbd>O</kbd> RC／インパクト、<kbd>U</kbd> パリィ／FD<br>
+<span class="note">（弱P・強P・弱K・強K は、S なら弱・中・強・SP、G なら P・K・S・HS の順）</span></p>
+<h3>ゲームパッド</h3>
+<p>□＝弱P　△＝強P　×＝弱K　○＝強K　R2＝D　L1＝投げ　R1＝RC／インパクト　L2＝必殺　SELECT（押している間）＝パリィ／FD　L3＝アシスト　START＝ポーズ。1台目が1P、2台目が2P。</p>
+<h3>2人で遊ぶ</h3>
+<ul>
+  <li><b>同じ端末</b>：キーボードかゲームパッドを2つ。</li>
+  <li><b>対面</b>：スマホをテーブルに置いて、両端から向かい合って遊ぶ（2Pの画面は上下さかさま）。画面の真ん中の細い帯が体力・ゲージ・時間です。</li>
+  <li><b>乱入</b>：アーケードの途中で <kbd>2</kbd>（または2台目のパッドの START）。</li>
+</ul>
+
+<h2 id="S"><span class="mode mS">S</span>気迫<small>ドライブシステム・モダン操作</small></h2>
+<p>4つのボタン（<b>弱・中・強・SP</b>）で戦います。↓を入れるとしゃがみ技、→＋中で中段（6中）。空中でボタンを押すとジャンプ攻撃。</p>
+
+<h3>通常技（赤）</h3>
+<div class="tbl"><table>
+<tr><th>技</th><th>入力</th><th class="n">発生</th><th class="n">ヒット</th><th class="n">ガード</th><th class="n">ダメージ</th><th>段</th><th>役割</th></tr>
+<tr><td>5弱</td><td>弱</td><td class="n">4</td><td class="n">+4</td><td class="n">−1</td><td class="n">3</td><td>上</td><td>最速の暴れ。5弱→5弱がつながる</td></tr>
+<tr><td>2弱</td><td>↓弱</td><td class="n">5</td><td class="n">+2</td><td class="n">−2</td><td class="n">2</td><td>下</td><td>下段の起点</td></tr>
+<tr><td>5中</td><td>中</td><td class="n">6</td><td class="n">+6</td><td class="n">−1</td><td class="n">6</td><td>上</td><td>主力。当てたら5弱がつながる</td></tr>
+<tr><td>2中</td><td>↓中</td><td class="n">7</td><td class="n">+2</td><td class="n">−5</td><td class="n">5</td><td>下</td><td>先端で振る牽制。必殺技でキャンセル。体が低く5弱をくぐる</td></tr>
+<tr><td>5強</td><td>強</td><td class="n">10</td><td class="n">+3</td><td class="n">−2</td><td class="n">8</td><td>上</td><td>リーチのある牽制・確定反撃</td></tr>
+<tr><td>2強</td><td>↓強</td><td class="n">9</td><td>ダウン</td><td class="n">−12</td><td class="n">9</td><td>下</td><td>足払い。ガードされたら5強で反撃される</td></tr>
+<tr><td>6中</td><td>→中</td><td class="n">20</td><td class="n">+2</td><td class="n">−3</td><td class="n">6</td><td>中段</td><td>しゃがみガードを崩す</td></tr>
+<tr><td>ジャンプ弱／中／強</td><td>空中で</td><td class="n">4／7／9</td><td colspan="2">着地の隙3F</td><td class="n">3／6／8</td><td>中段</td><td>立ちガードのみ。j中は相手の背中側にも当たる（めくり）</td></tr>
+</table></div>
+<p class="note">「上」はしゃがみでもガードできます。「中段」は立ちガードだけ、「下」はしゃがみガードだけ。キャンセルできる技（5弱・2弱・5中・2中・5強）は、当たった・ガードされたあと必殺技に移れます。弱は連打でもつながります。</p>
+
+<h3>必殺技</h3>
+<ul>
+  <li><b>SP</b>＝必殺技。ボタン1つで出すと威力8割、コマンド（↓↘→＋攻撃 など）なら等倍。</li>
+  <li><b>裂空弾</b>（飛び道具）：発生14、ヒット+1、ガード−4。画面に自分の弾は1発まで。</li>
+  <li class="note">今はキャンセルの実験のため、必殺技は裂空弾だけです（→＋SP・←＋SP・SP＋強も裂空弾になります）。対空技・突進技・超必殺技は止めています。</li>
+  <li><b>オーバードライブ</b>（ドライブ2本）：必殺技の出だし6F以内にもう一度同じボタン。強化版になります。</li>
+  <li><b>アシスト</b>：Shift（スマホは「アシスト」）を押しながら弱・中・強を連打すると、決まった順に自動でつなぎます（威力8割）。</li>
+</ul>
+
+<h3>ドライブゲージ（緑・6本）</h3>
+<p>ラウンドごとに満タン。時間で少しずつ回復し、攻撃を当てても増えます。ガードすると減ります。</p>
+<div class="tbl"><table>
+<tr><th>技</th><th>入力</th><th>消費</th><th>内容</th></tr>
+<tr><td>ドライブインパクト</td><td>インパクト</td><td>1本</td><td>発生26・2発までのアーマー（出だし〜持続のあいだ）。当たるとダウン、ガードされて−3。<b>画面端</b>なら当たってもガードされてもクラッシュ（よろけて追撃を食らう）。相手が技を空振り・出している最中なら PUNISH COUNTER でクラッシュ。バーンアウト中の相手にも当てるとクラッシュ</td></tr>
+<tr><td>ドライブパリィ</td><td>パリィを押している間</td><td>0.5本＋押している間</td><td>上段・下段・中段・飛び道具をすべて受け止める（投げには負ける）。受けたあとはガードと同じだけ構えたまま。押した直後2Fに受けると<b>パーフェクトパリィ</b>：相手の動きが止まり、そこからの反撃はダメージ半分（飛び道具のときはスローにならない）</td></tr>
+<tr><td>ドライブラッシュ</td><td>パリィ中に→→／通常技が当たった・ガードされたあとにパリィ</td><td>1本／3本</td><td>前に滑り込む。そのあと出した技は有利が +4F。コンボの途中で使うと、そのあとのダメージが85%</td></tr>
+<tr><td>ドライブリバーサル</td><td>ガード中にインパクト</td><td>2本</td><td>発生20の切り返し。当たるとダウン（ダメージは白＝回復する、K.O. しない）。ガードされて−8</td></tr>
+<tr><td>バーンアウト</td><td>ゲージが0本</td><td>—</td><td>約12秒で回復するまで、ドライブの技がすべて使えない。ガードの硬直が4F長くなり、必殺技をガードすると削られる</td></tr>
+</table></div>
+
+<h3>投げ</h3>
+<ul>
+  <li><b>弱＋中</b>の同時押し（または投げボタン）。ダメージ12。前投げはそのあと約+18、後ろ投げ（←を入れながら）は約+11の有利。</li>
+  <li>投げ抜け：つかまれたフレームを含めて <b>9F</b> 以内に投げを入れる。</li>
+  <li>ジャンプ・バックステップ（最初の15F）でかわせる。パリィしている相手を投げると PUNISH COUNTER（1.5倍）。</li>
+</ul>
+
+<h3>カウンター・コンボ</h3>
+<ul>
+  <li><b>COUNTER</b>：相手の技の出だし〜持続に当てる。ダメージ1.2倍、のけぞり+2F。</li>
+  <li><b>PUNISH COUNTER</b>：相手の技の硬直（空振りした投げも）に当てる。ダメージ1.2倍、のけぞり+4F、相手のドライブ−0.5本。</li>
+  <li>コンボのダメージ：2発目まで100%、3発目80%、そのあと10%ずつ下がる（最低10%）。2中から始めると最初から80%。</li>
+  <li>空中の相手：通常技を当てると相手は空中で立て直す。必殺技などで浮かせたあとの追撃は3発まで。</li>
+</ul>
+
+<h3>守り・起き上がり</h3>
+<ul>
+  <li><b>近接ガード</b>：相手の攻撃が届きそうなときに後ろを入れると、下がらずにその場で構えます。</li>
+  <li><b>削り</b>：通常技は削られない。必殺技はバーンアウト中だけ25%削られる（削りで K.O. もある）。</li>
+  <li><b>起き上がり</b>：ダウン中に何もしなければその場、<b>後ろを入れておくと後ろ起き上がり</b>（同じタイミングで、少し離れて起きる）。起き上がりの間は無敵、起きた瞬間からは当たる。</li>
+  <li><b>画面端</b>：押し戻しきれない分は、攻めた側が下がります。</li>
+</ul>
+
+<h2 id="G"><span class="mode mG">G</span>空中<small>ガトリング・ロマンキャンセル</small></h2>
+<p>5つのボタン（<b>P・K・S・HS・D</b>）で戦います。最速の技は5F。<b>S・HS は剣の攻撃</b>（右手に剣を持っています）、P・K・D は素手の攻撃です。<span class="note">（ここに書いた G のしくみは対戦・トレーニングのものです。ベルトスクロールは別のしくみ）</span></p>
+
+<h3>通常技</h3>
+<div class="tbl"><table>
+<tr><th>技</th><th>入力</th><th class="n">発生</th><th class="n">ダメージ</th><th>段・性質</th></tr>
+<tr><td>5P</td><td>P</td><td class="n">5</td><td class="n">3</td><td>最速。5Pは自分に2回までつながる</td></tr>
+<tr><td>5K</td><td>K</td><td class="n">6</td><td class="n">5</td><td></td></tr>
+<tr><td>近S／遠S</td><td>S</td><td class="n">7／10</td><td class="n">8</td><td>剣。相手との距離で変わる（近いと近S）。近Sは縦に振り、跳んできた相手にも当たる。当てたらジャンプでキャンセルできる。遠Sは長い突き</td></tr>
+<tr><td>5HS</td><td>HS</td><td class="n">11</td><td class="n">12</td><td>剣。大きく振る。いちばん遠くまで届く</td></tr>
+<tr><td>5D（ダスト）</td><td>D</td><td class="n">20</td><td class="n">9</td><td>中段・浮かせる。ガードされて−15</td></tr>
+<tr><td>2P／2K／2S</td><td>↓＋</td><td class="n">5／6／8</td><td class="n">3／4／7</td><td>2K は下段。2S は剣で低く長く突く</td></tr>
+<tr><td>2HS</td><td>↓HS</td><td class="n">10</td><td class="n">11</td><td>剣。上へ振り上げる対空・浮かせる</td></tr>
+<tr><td>2D</td><td>↓D</td><td class="n">10</td><td class="n">8</td><td>足払い（下段・ダウン）</td></tr>
+<tr><td>ジャンプ攻撃</td><td>空中で</td><td class="n">5〜10</td><td class="n">4〜11</td><td>立ちガードのみ。jS・jHS は剣で大きく斬り下ろす。jP→jK→jS→jHS とつながる</td></tr>
+</table></div>
+<p><b>剣の攻撃は、剣そのものには攻撃を食らわない</b>（食らうのは腕まで）。リーチの長い剣を先端で当てれば、相手の素手の攻撃は届きません。素手の攻撃は、伸ばした手足にも攻撃が当たります。判定の表示（タイトルの「判定」）で、赤い攻撃判定の先に剣先が届いているのが見えます。</p>
+
+<h3>ガトリング（技をつなぐ）</h3>
+<p>技が当たった・ガードされたとき、決まった技へすぐ移れます。</p>
+<ul>
+  <li>P → P（2回まで）・K・S・2P・2K・2S</li>
+  <li>K・2K → S・2S・HS・2HS・D・2D</li>
+  <li>近S → 遠S・2S・HS・2HS・D・2D／遠S・2S → HS・2HS・D・2D</li>
+  <li>HS → D　（2HS・D・2D からは通常技につながらない）</li>
+  <li>近S・2HS・5D・ジャンプK は、当てたら↑でジャンプキャンセル → 空中で追撃。</li>
+</ul>
+
+<h3>移動</h3>
+<p>→→ダッシュ（押し続けると走る）、←←バックステップ（最初は無敵）、空中で↑二段ジャンプ、空中で→→空中ダッシュ。前に進んだり攻めたりするとテンションが増えます。</p>
+
+<h3>テンションゲージ（ロマンキャンセル・フォルトレスディフェンス）</h3>
+<p><b>ロマンキャンセル（RC）</b>＝P・K・S・HS のどれか3つを同時（または RC ボタン）。テンション50%。使ったときの状況で4種類になります。</p>
+<div class="tbl"><table>
+<tr><th>種類</th><th>いつ</th><th>効果</th></tr>
+<tr><td style="color:#ff6a7a">赤</td><td>技が当たった・ガードされた最中</td><td>技の残りを消して動ける。相手が40F（ガードなら20F）スロー。コンボの補正80%</td></tr>
+<tr><td style="color:#c08cff">紫</td><td>技を出している途中（当たっていない）</td><td>技を消す。近くの相手が20Fスロー。次のコンボは80%</td></tr>
+<tr><td style="color:#6ac8ff">青</td><td>何もしていないとき</td><td>近くの相手が60Fスロー。空中なら勢いが止まる</td></tr>
+<tr><td style="color:#ffd23c">黄</td><td>ガード中</td><td>相手を押し返してガードさせる（こちらが有利に）。次のコンボは50%</td></tr>
+</table></div>
+<p class="note">赤・紫のあと4秒、黄のあと8秒は、テンションの増え方が半分になります。</p>
+<ul>
+  <li><b>フォルトレスディフェンス（FD）</b>：FD ボタンを押しながらガード。削られず、相手を遠くへ押し返し、R.I.S.C. も増えない。ガードするたびテンションを使います。</li>
+  <li><b>直前ガード</b>：当たる2F前までに後ろを入れる。押し戻されず、削られず、テンションが増える。</li>
+  <li><b>空中ガード</b>：G は空中でもガードできる（投げ以外）。着地まで続き、着地の硬直19F（直前ガードなら5F）。</li>
+</ul>
+
+<h3>R.I.S.C.（体力の下の赤い線）</h3>
+<p>ガードするとたまり（空中は1.5倍）、時間がたつか攻撃を食らうと減ります。高いほど受けるダメージが増え、<b>最大のときに食らうと必ずカウンター（ダメージ+20%）</b>。FD・直前ガード・デフレクトシールドではたまりません。</p>
+
+<h3>バーストゲージ（青）</h3>
+<ul>
+  <li><b>バースト</b>（満タン）＝ <b>D＋S</b> か <b>D＋HS</b>。食らい中に使うと<b>青</b>（相手を吹き飛ばしてコンボを抜ける）、何もしていないときは<b>金</b>（当たるとポジティブボーナス）。スマホは食らい中に RC ボタンでも。壁に貼りついている間は使えない。</li>
+  <li><b>デフレクトシールド</b>（50%）＝ <b>←＋D＋P</b> か <b>←＋D＋K</b>。29Fのあいだ攻撃を受け止め、削られず、攻めた側を大きく押し返す。終わりの19Fは隙（カウンターを食らう）。</li>
+</ul>
+
+<h3>投げ・カウンター</h3>
+<ul>
+  <li><b>投げ</b>＝ →＋D か ←＋D（←なら後ろ投げ）。発生2F。食らい・ガード・起き上がりのあと5Fは投げられない。投げ抜けは10F以内。空振りした投げはカウンターを食らう。ダメージ14。</li>
+  <li><b>カウンター</b>：相手の技の出だしに当てる（空振りした投げ・シールドの終わりも）。ダメージ1.1倍、重い技ほどのけぞりが長く、強い技はスローになる。</li>
+  <li>コンボのダメージは1発ごとに9%ずつ下がる（最低30%）。空中で食らったときは、のけぞりが終わると空中で受け身を取る。</li>
+</ul>
+
+<h3>画面端（壁割り）</h3>
+<ul>
+  <li>壁際でダメージを受け続けると<b>壁貼りつき</b>。そこにもう一撃当てると<b>壁割り</b>：中央へ戻り、相手はダウン。</li>
+  <li>割った側は<b>ポジティブボーナス</b>（10秒・体力の縁が金色）：攻撃力アップ、テンションとバーストが少しずつ戻る。</li>
+  <li>下がり続けると<b>ネガティブペナルティ</b>（8秒・体力の縁が紫色）：テンションが増えにくくなる。</li>
+</ul>
+
+<h3>必殺技</h3>
+<p><b>地走り炎</b>（↓↘→＋P、または「必殺」ボタンで威力8割）：地面を走る飛び道具。発生14。通常技からキャンセルできる。<span class="note">今は必殺技はこれだけです。</span></p>
+
+<h2 id="T"><span class="mode mT">T</span>重撃<small>4ボタン・段の読み合い・確定反撃</small></h2>
+<p>4つのボタン（<b>左P・右P・左K・右K</b>）で戦います。技の入力は元ネタと同じく <b>1＝左P・2＝右P・3＝左K・4＝右K</b> で書きます（↘1＝斜め前下＋左P）。最速の技は<b>10F</b>（ジャブ）。一撃が重く、上段・中段・下段の読み合いと、ガードしたあとの<b>確定反撃</b>が中心です。</p>
+<h3>通常技</h3>
+<p class="note">ガード／ヒット＝当てたあとの有利不利（+なら攻めた側が先に動ける）。ガード −10 以下の技は、ジャブ（10F）で確定反撃されます。</p>
+<div class="tbl"><table>
+<tr><th>技</th><th>入力</th><th class="n">発生</th><th class="n">ガード</th><th class="n">ヒット</th><th class="n">ダメージ</th><th>段・性質</th></tr>
+<tr><td>ジャブ</td><td>1</td><td class="n">10</td><td class="n">+1</td><td class="n">+8</td><td class="n">3</td><td>上段。いちばん速い。確定反撃の基本</td></tr>
+<tr><td>1,2</td><td>1 のあと 2</td><td class="n">—</td><td class="n">−1</td><td class="n">+6</td><td class="n">3+4</td><td>上段2発。1発目が当たれば2発目も当たる（ガードされても2発目まで出る）</td></tr>
+<tr><td>ストレート</td><td>2</td><td class="n">10</td><td class="n">±0</td><td class="n">+7</td><td class="n">4</td><td>上段</td></tr>
+<tr><td>前蹴り</td><td>3</td><td class="n">13</td><td class="n">−3</td><td class="n">+6</td><td class="n">7</td><td>中段</td></tr>
+<tr><td>上段回し蹴り</td><td>4</td><td class="n">12</td><td class="n">−9</td><td class="n">+5</td><td class="n">9</td><td>上段。<b>カウンターヒットでダウン</b></td></tr>
+<tr><td>ミドルパンチ</td><td>↘1</td><td class="n">13</td><td class="n">+1</td><td class="n">+8</td><td class="n">6</td><td>中段。ガードされても有利</td></tr>
+<tr><td>アッパー</td><td>↘2</td><td class="n">15</td><td class="n">−13</td><td class="n">浮き</td><td class="n">8</td><td>中段・<b>浮かせる</b>。ガードされると確定反撃</td></tr>
+<tr><td>しゃがみジャブ</td><td>↓1（↓2）</td><td class="n">10</td><td class="n">−5</td><td class="n">+6</td><td class="n">3</td><td><b>特殊中段</b>（立ちでもしゃがみでもガードできる）。しゃがみのまま終わる</td></tr>
+<tr><td>ローキック</td><td>↓4</td><td class="n">12</td><td class="n">−13</td><td class="n">−2</td><td class="n">4</td><td>下段。ガードされると確定反撃</td></tr>
+<tr><td>足払い</td><td>↓3</td><td class="n">16</td><td class="n">−15</td><td class="n">+3</td><td class="n">6</td><td>下段。<b>カウンターヒットでダウン</b></td></tr>
+<tr><td>立ち途中ジャブ</td><td>立ち途中1</td><td class="n">11</td><td class="n">−2</td><td class="n">+5</td><td class="n">6</td><td>中段</td></tr>
+<tr><td>立ち途中アッパー</td><td>立ち途中2</td><td class="n">15</td><td class="n">−13</td><td class="n">浮き</td><td class="n">10</td><td>中段・<b>浮かせる</b>。下段をしゃがみガードしたあとの反撃に</td></tr>
+<tr><td>立ち途中キック</td><td>立ち途中3（4）</td><td class="n">11</td><td class="n">−5</td><td class="n">+6</td><td class="n">8</td><td>中段</td></tr>
+<tr><td>飛びパンチ／飛び蹴り</td><td>空中で P／K</td><td class="n">6／7</td><td class="n">—</td><td class="n">—</td><td class="n">5／7</td><td>中段</td></tr>
+<tr><td>ダッシュストレート</td><td>→→中に P</td><td class="n">11</td><td class="n">—</td><td class="n">—</td><td class="n">9</td><td>中段・滑り込む</td></tr>
+<tr><td>スライディング</td><td>→→中に K</td><td class="n">12</td><td class="n">—</td><td class="n">—</td><td class="n">8</td><td>下段・ダウン</td></tr>
+</table></div>
+<p><b>立ち途中</b>：しゃがんでいる状態（しゃがみ技・しゃがみガードのあとも）から ↓ を離して12Fの間にボタンを押すと、立ち途中の技が出ます。</p>
+<h3>段とガード</h3>
+<ul>
+  <li><b>前に入れていなければガード</b>：立っているだけ（または←）で上段・中段をガード、↓（↙）で下段をガード。前に歩いている間・技を出している間はガードできません。</li>
+  <li><b>上段</b>：立ちガード。<b>しゃがむと当たらない</b>（投げも上段なので、しゃがむとかわせる）。</li>
+  <li><b>中段</b>：立ちガードのみ（しゃがみガードでは防げない）。</li>
+  <li><b>特殊中段</b>：立ちでもしゃがみでもガードできる（しゃがみジャブ）。</li>
+  <li><b>下段</b>：しゃがみガードのみ。</li>
+  <li><b>確定反撃</b>：ガードした技の有利不利が −10F 以下なら、ジャブ（10F）が必ず当たります。トレーニングでは「確定反撃あり」と表示します。</li>
+  <li><b>カウンターヒット</b>：相手の技の出だし〜攻撃判定の間に当てると「COUNTER HIT」。ダメージ1.2倍。上段回し蹴り・足払いはダウンします。</li>
+  <li><b>ジャストガード</b>：当たる直前（5F以内）に後ろを入れると、ガードの硬直が短く、押し戻しも少ない。</li>
+</ul>
+<h3>移動・投げ・システム</h3>
+<ul>
+  <li><b>ダッシュ</b>（→→）・<b>バックダッシュ</b>（←←）。</li>
+  <li><b>投げ</b>：<b>1＋3</b>（左投げ）か <b>2＋4</b>（右投げ）。投げボタンは左投げ。発生12F・ダメージ18・上段（しゃがみでかわせる）。空振りすると大きな隙。←を入れながらで後ろ投げ。</li>
+  <li><b>投げ抜け</b>：つかまれてから20F以内に、<b>左投げは1、右投げは2</b>（同じ投げの同時押しでも可）。<b>1＋2</b> ならどちらの投げも抜けられます。</li>
+  <li><b>風神拳</b>（→・N・↓↘＋2）：発生15・上段・浮かせる。ガードされて−10。<b>雷神拳</b>：↘と2を同じフレームに入れると発生11、ガードされても+5。通常技からはキャンセルできない。「必殺」ボタンでも出る（威力8割）。</li>
+  <li><b>レイジ</b>：体力25%以下で攻撃力1.15倍（体力が赤く点滅）。ラウンドに1回、RC ボタンで<b>起死回生</b>（無敵の突進・ダメージ30）。</li>
+  <li><b>壁やられ</b>：壁際で強い技を食らうと、壁に張りついて動けない（コンボ中1回）。</li>
+  <li><b>受け身</b>：ダウンしたら P か K ですぐ起き上がる。</li>
+  <li>トレーニングの相手「立つ」は、立っていてもガードしません（技を当てて試すため）。</li>
+</ul>
+
+<h2 id="train">トレーニング・画面の表示</h2>
+<ul>
+  <li><b>相手の動き</b>：立つ／ガード／しゃがみガード／ランダムガード／ジャンプ／パリィ（S）・FD（G）／録画を再生／CPU。</li>
+  <li><b>録画</b>：自分の操作を10秒まで記録し、相手に繰り返させる。</li>
+  <li><b>ガード後・起き上がりに</b>：相手が投げ抜け・対空・パリィ・暴れを出すように設定できる。</li>
+  <li><b>ゲージ</b>：自然／満タン。<b>位置リセット</b>：ポーズ中、または Backspace。</li>
+  <li><b>フレームメーター</b>（上＝自分・下＝相手）：緑＝出だし、赤＝攻撃判定、青＝硬直、黄＝食らい・ガード、水色＝パリィ、灰＝移動、紫＝無敵。当てた技の発生と、有利不利（+なら攻めた側が先に動ける）が出ます。</li>
+  <li><b>判定</b>（タイトル・トレーニングの「判定」）：青＝体の食らい判定、水色＝手足の食らい判定、赤＝攻撃判定、黄＝投げ、灰＝押し合いの幅。開発中なので対戦中も最初から出ています。</li>
+  <li>設定：<b>ブラウン管</b>（走査線）、<b>筐体</b>（ゲーセンの台ふうの枠）、<b>BGM</b>（ON/OFF）。</li>
+  <li><b>BGM</b>：メニュー画面は「Crown Of Cinders」。対戦中はモードで曲が変わります（S＝「Concrete Ground」、G＝「Piston Heart」、T＝「Titan's Wake」）。トレーニング・デモでは鳴りません。ベルトスクロールは「Piston Heart」、ダンジョンは「Titan's Wake」。</li>
+</ul>
+
+<h2 id="chara">キャラを使う</h2>
+<ul>
+  <li>タイトルの 1P・2P で、<b>キャラ</b>（作ったキャラを読み込む／見本：首なし／見本：男性素体）と<b>動き</b>（赤・青・緑）を選びます。男性素体には顔写真を貼れます。</li>
+  <li>作ったキャラ（「３Dキャラクター制作」「スペアボディ」の GLB）は<b>計量</b>で軽くしてから参戦します。規定は15kg（15MB）以下。何を削るかは自分で選べます。</li>
+  <li>キャラと技は1つのファイル（.fighter.glb）にまとまり、次からはそのまま読み込めます。</li>
+</ul>
+
+<h2 id="log">更新履歴</h2>
+<ul class="log">
+  <li><b>2026-12-05</b>　G だけの作品として分けました。ベルトはこの作品の中にあります（S・T・ダンジョンは別の作品へ）。キャラは入口と共通です。</li>
+  <li><b>2026-12-04</b>　ベルト：効果を足しました（見た目と音だけで、強さ・判定は変わりません）。とどめ・超必殺などで画面が光り集中線、強い一撃で色ずれと画面の傾き、殴られた相手が一瞬白く光る、叩きつけで衝撃の輪と床のひび、倒れたときの土煙、吹き飛ぶ敵の残像、コンボが続くほど高くなる打撃音。</li>
+  <li><b>2026-12-04</b>　ベルト：ドラム缶を「投げる物」から「でかい物」に変え、角材を足しました。拾うと両手で持ってぶん回して殴れます（攻撃を続けると3段）。5回くらい当てると壊れます。いらなくなったら↓＋攻撃で投げ捨てられます。</li>
+  <li><b>2026-12-04</b>　ベルト：「モンスターの巣」で作ったモンスター5種（闇の獣・雷の甲虫・二足の魔物・牙の獣・毒竜）が、ステージ1・2の途中で出てくるようになりました。強さと動きの芯は人の敵と同じで、見た目だけモンスターです。</li>
+  <li><b>2026-12-04</b>　<span class="mode mT">T</span>基本の攻防を本家に合わせました：技表を作り直し（最速10F・↘1・↘2・↓4・↓3・立ち途中の技・1,2）、前に入れていなければガード、特殊中段、確定反撃（ガード−10以下、トレーニングに表示）、カウンターヒット（出だし〜持続・1.2倍・技によってダウン）、投げ（1＋3／2＋4・発生12F・しゃがみでかわせる）と投げ抜け（1／2・20F）、バックダッシュ。</li>
+  <li><b>2026-12-04</b>　<span class="mode mG">G</span>剣を持たせました：S・HS は剣の攻撃になり、リーチが長くなりました（剣は食らい判定にならない）。当たり判定を箱の形にし、剣先と手足の先が判定に届くように動きを合わせました。</li>
+  <li><b>2026-12-04</b>　BGM を入れ替えました：メニュー画面は「Crown Of Cinders」。対戦中にも曲が流れるようになりました（S＝「Concrete Ground」、G＝ベルトの「Piston Heart」、T＝ダンジョンの「Titan's Wake」）。</li>
+  <li><b>2026-12-04</b>　この説明書をつくりました。</li>
+  <li><b>2026-12-04</b>　<span class="mode mG">G</span>本家に近づけました：近S／遠S、技ごとのガトリング、ロマンキャンセル4種類、R.I.S.C.、フォルトレスディフェンス、直前ガード、空中ガードの着地硬直、投げ（発生2F・投げ抜け10F）、バースト（D＋S／D＋HS・青と金）、デフレクトシールド、壁割りとポジティブボーナス、ネガティブペナルティ、ダストのガード−15、カウンター1.1倍。</li>
+  <li><b>2026-12-04</b>　画面端の壁が見えるようになりました（壁をキャラが止まる位置へ。カメラは画面の端が壁になるまで寄る）。</li>
+  <li><b>2026-12-04</b>　<span class="mode mS">S</span>基本の攻防を本家に合わせました：カウンター（出だし〜持続）とパニッシュカウンター（硬直）、投げ抜け9F、投げのあとの有利、ドライブインパクト（ガード−3・ダウン）、ドライブリバーサル（ガード−8）、削り、ドライブラッシュの補正85%、パリィの硬直、起き上がり（その場／後ろ）、近接ガード、画面端の押し戻し、5弱がしゃがみに当たる。</li>
+  <li><b>2026-12-04</b>　全モード：ガード中などに押したボタンが出ないことがあった不具合を直しました（先行入力）。同じフレームに当たったら相打ちになります。</li>
+</ul>
+
+<footer>izのおもちゃ箱 ／ 格闘</footer>
+</main>
+</body>
+</html>
