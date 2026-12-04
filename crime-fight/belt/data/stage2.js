@@ -12,9 +12,9 @@ BELT.STAGE2 = {
       items: [{ kind: 'drum', x: 3.5, lane: 1 }, { kind: 'chain', x: 6.5, lane: 2 }, { kind: 'bench', x: 9.5, lane: 0 }, { kind: 'bottle', x: 11.0, lane: 1 },
         { kind: 'tire', x: 14.5, lane: 1 }, { kind: 'roadSign', x: 17.5, lane: 2 }, { kind: 'shell', x: 18.5, lane: 1 }, { kind: 'bat', x: 22.0, lane: 2 }],
       triggers: [
-        { at: 5.0, lock: false, waves: [{ e: 'knife', n: 2, from: 'R' }] },
+        { at: 5.0, lock: false, waves: [{ e: 'knife', n: 1, from: 'R' }, { e: 'm_wolf', n: 1, from: 'R' }] },
         { at: 11.0, lock: true, waves: [{ e: 'thug', n: 2, from: 'R' }, { e: 'knife', n: 1, from: 'L', after: 1 }, { e: 'thrower', n: 1, from: 'R', after: 1 }] },
-        { at: 19.0, lock: true, waves: [{ e: 'charger', n: 1, from: 'R' }, { e: 'thug', n: 2, from: 'L', after: 1 }, { e: 'knife', n: 1, from: 'R', after: 1 }] },
+        { at: 19.0, lock: true, waves: [{ e: 'charger', n: 1, from: 'R' }, { e: 'thug', n: 2, from: 'L', after: 1 }, { e: 'knife', n: 1, from: 'R', after: 1 }, { e: 'm_beast', n: 1, from: 'L', after: 1 }] },
       ] },
     { id: 'warehouse', name: '倉庫の中', x0: 24, x1: 54, look: 'warehouse',
       props: [
@@ -25,8 +25,8 @@ BELT.STAGE2 = {
       items: [{ kind: 'locker', x: 26.0, lane: 1 }, { kind: 'pot', x: 28.5, lane: 2 }, { kind: 'pillar', x: 33.5, lane: 1 }, { kind: 'box', x: 37.0, lane: 1 },
         { kind: 'bigChair', x: 40.0, lane: 2 }, { kind: 'umbrella', x: 42.5, lane: 1 }, { kind: 'print', x: 47.0, lane: 2 }, { kind: 'coffee', x: 48.5, lane: 1 }],
       triggers: [
-        { at: 31.0, lock: true, waves: [{ e: 'knife', n: 2, from: 'R' }, { e: 'charger', n: 1, from: 'L', after: 1 }, { e: 'thug', n: 2, from: 'R', after: 2 }, { e: 'thrower', n: 1, from: 'R', after: 1 }] },
-        { at: 45.0, lock: true, waves: [{ e: 'strong', n: 1, from: 'R' }, { e: 'knife', n: 2, from: 'L' }, { e: 'charger', n: 1, from: 'R', after: 2 }, { e: 'thrower', n: 2, from: 'R', after: 2 }, { e: 'strong', n: 1, from: 'L', after: 1 }] },
+        { at: 31.0, lock: true, waves: [{ e: 'knife', n: 2, from: 'R' }, { e: 'charger', n: 1, from: 'L', after: 1 }, { e: 'thug', n: 2, from: 'R', after: 2 }, { e: 'thrower', n: 1, from: 'R', after: 1 }, { e: 'm_ogre', n: 2, from: 'R', after: 1 }] },
+        { at: 45.0, lock: true, waves: [{ e: 'strong', n: 1, from: 'R' }, { e: 'knife', n: 2, from: 'L' }, { e: 'charger', n: 1, from: 'R', after: 2 }, { e: 'thrower', n: 2, from: 'R', after: 2 }, { e: 'strong', n: 1, from: 'L', after: 1 }, { e: 'm_drake', n: 1, from: 'R', after: 0 }] },
       ] },
     { id: 'office', name: '組長の事務所', x0: 54, x1: 68, look: 'office',
       props: [{ kind: 'bigWindow', x: 65.5, lane: 0 }, { kind: 'fluorescent', x: 59.0, lane: 1 }, { kind: 'showcase', x: 57.0, lane: 0, drop: 'medkit' }, { kind: 'aquarium', x: 61.0, lane: 0, drop: 'shard' }],

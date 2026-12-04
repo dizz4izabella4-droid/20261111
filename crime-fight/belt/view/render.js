@@ -6,6 +6,46 @@ BELT.view = (function () {
   const T = () => BELT.TUNING;
   const LMB = c => new THREE.MeshLambertMaterial({ color: c }), BSC = (c, o) => new THREE.MeshBasicMaterial(Object.assign({ color: c }, o || {}));
   const MAT = {};
+  /* ---------- モンスター（「モンスターの巣」で作った GLB。表示だけ差し替える。判定は見えない人形のまま） ---------- */
+  const MON = { buf: {}, free: {}, use: new Map() };
+  function monBuf(file) { return MON.buf[file] || (MON.buf[file] = fetch('belt/assets/monsters/' + file).then(r => { if (!r.ok) throw new Error(file); return r.arrayBuffer(); }).catch(() => null)); }
+  function monMake(D) { // 1体ぶん作る（同じ種類が同時に何体も出るので、毎回 GLB を読み直して別の骨格にする）
+    const M = D.monster; return monBuf(M.file).then(ab => ab && new Promise(res => new THREE.GLTFLoader().parse(ab.slice(0), '', g => {
+      const box3 = new THREE.Box3().setFromObject(g.scene), h = Math.max(.01, box3.max.y - box3.min.y), len = box3.max.z - box3.min.z;
+      const k = Math.min(M.h / h, 2.6 / Math.max(.01, len)); // 横に長すぎる竜は長さで抑える
+      const holder = new THREE.Group(), inner = new THREE.Group(); inner.add(g.scene); inner.scale.setScalar(k); holder.add(inner);
+      g.scene.traverse(o => { if (o.isMesh) { o.frustumCulled = false; const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => { if (m.metalness != null) m.metalness = 0; if (m.roughness != null) m.roughness = 1; }); } });
+      const mixer = new THREE.AnimationMixer(g.scene), act = {}; for (const c of g.animations) act[c.name] = mixer.clipAction(c);
+      for (const n of ['Attack', 'Hit', 'Die']) if (act[n]) { act[n].setLoop(THREE.LoopOnce); act[n].clampWhenFinished = true; }
+      res({ file: M.file, obj: holder, mixer, act, cur: null, key: null });
+    }, () => res(null))));
+  }
+  function monFor(e) { // 敵ごとの見た目。入れ物を使い回すので、種類が変わったら返して取り直す
+    const D = BELT.ENEMIES[e.kind]; let u = MON.use.get(e.id);
+    if (u && (!D || !D.monster || u.file !== D.monster.file)) { monRelease(e.id); u = null; }
+    if (!D || !D.monster) return null;
+    if (!u) { const pool = MON.free[D.monster.file] || (MON.free[D.monster.file] = []); u = pool.pop() || { file: D.monster.file, pending: true }; MON.use.set(e.id, u);
+      if (u.pending && !u.loading) { u.loading = true; monMake(D).then(m => { if (m) Object.assign(u, m, { pending: false }); else u.failed = true; }); } }
+    if (u.obj && !u.obj.parent && root) root.add(u.obj);
+    return u;
+  }
+  function monRelease(id) { const u = MON.use.get(id); if (!u) return; MON.use.delete(id); if (u.obj && u.obj.parent) u.obj.parent.remove(u.obj); if (!u.failed) (MON.free[u.file] || (MON.free[u.file] = [])).push(u); }
+  function monPlay(u, name, restart) { const a = u.act[name] || u.act.Idle; if (!a) return; if (u.cur === a && !restart) return; if (u.cur && u.cur !== a) u.cur.fadeOut(.12); a.reset().fadeIn(.12).play(); u.cur = a; }
+  function monUpdate(e, u, dt) {
+    const f = e.f, st = f.state, z = w.M.z(e), sp = u.px == null || dt <= 0 ? 0 : Math.hypot(f.x - u.px, z - u.pz) / dt; u.px = f.x; u.pz = z; // 速さは位置の動きから（奥行きの移動も含める）
+    let n = 'Idle', re = false;
+    if (st === 'ko' || st === 'down' || e.down) n = 'Die';
+    else if (st === 'hit' || st === 'thrown' || st === 'bgrab' || st === 'getup') n = 'Hit';
+    else if (st === 'attack' || st === 'throw') { n = 'Attack'; if (f.atk !== u.atkRef) re = true; }
+    else if (st === 'dash' || sp > 2.2) n = 'Run';
+    else if (st === 'walk' || sp > .2) n = 'Walk';
+    if (n === 'Hit' && u.hp != null && f.hp < u.hp) re = true; // 殴られるたびにのけぞりを最初から
+    u.atkRef = f.atk; u.hp = f.hp;
+    monPlay(u, n, re);
+    if (n === 'Attack' && f.atk) { const d = f.atk.def, tot = (d.hits && d.hits[0] ? d.hits[0].st + d.hits[0].act : 10) + (d.rec || 12); u.cur.timeScale = Math.max(.6, Math.min(3, (u.cur.getClip().duration * 60) / Math.max(8, tot))); } else if (u.cur) u.cur.timeScale = 1;
+    u.mixer.update(w.hitstop > 0 ? 0 : dt);
+    u.obj.position.set(f.x, f.y, w.M.z(e)); u.obj.rotation.y = f.facing > 0 ? Math.PI / 2 : -Math.PI / 2; u.obj.scale.setScalar(e.scale || 1);
+  }
   function mat(key, make) { return MAT[key] || (MAT[key] = make()); }
   function tex(n, rx, ry, c) { return mat('t' + n + rx + ry + c, () => { const t = new THREE.TextureLoader().load('tex/' + n + '.jpg'); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); return new THREE.MeshLambertMaterial({ map: t, color: c }); }); }
   function box(w_, h, d, m, x, y, z, p) { const o = new THREE.Mesh(new THREE.BoxGeometry(w_, h, d), m); o.position.set(x, y, z); (p || root).add(o); return o; }
@@ -13,7 +53,8 @@ BELT.view = (function () {
     C = core; THREE = C.THREE; S = C.S; w = world; view = { cx: null }; shake = 0; endFinish();
     if (root) S.remove(root); root = new THREE.Group(); S.add(root); C.ROOM.visible = false;
     secs = w.stage.sections.map(() => null); itemM.clear(); projM.clear(); propM.clear(); heldM.forEach(m => m.parent && m.parent.remove(m)); heldM.clear();
-    BELT.shards.init(C);
+    BELT.shards.init(C); for (const id of [...MON.use.keys()]) monRelease(id);
+    for (const D of Object.values(BELT.ENEMIES)) if (D.monster) monBuf(D.monster.file); // 先に読んでおく
     for (const e of w.pl.concat(w.en)) { e.f.R.root.visible = false; }
     if (bg0 === null) bg0 = S.background; S.background = new THREE.Color(0x1d1a17);
   }
@@ -24,7 +65,7 @@ BELT.view = (function () {
     const k = Math.min(1, fin.t / .15, (fin.life - fin.t) / .35), dx = Math.max(-2, Math.min(2, fin.x - view.cx));
     C.cam.position.x += dx * .55 * k; C.cam.zoom = 1 + (fin.zoom != null ? fin.zoom : fin.boss ? .45 : .28) * k; C.cam.updateProjectionMatrix();
   }
-  function stop() { endFinish(); if (root) S.remove(root); root = null; BELT.shards.dispose(); heldM.forEach(m => m.parent && m.parent.remove(m)); heldM.clear(); if (C) { C.ROOM.visible = true; if (bg0 !== null) S.background = bg0; bg0 = null; } }
+  function stop() { endFinish(); for (const id of [...MON.use.keys()]) monRelease(id); if (root) S.remove(root); root = null; BELT.shards.dispose(); heldM.forEach(m => m.parent && m.parent.remove(m)); heldM.clear(); if (C) { C.ROOM.visible = true; if (bg0 !== null) S.background = bg0; bg0 = null; } }
 
   /* ---------- 舞台（区画ごとに作り、通り過ぎたら消す） ---------- */
   function buildSection(i) {
@@ -101,7 +142,10 @@ BELT.view = (function () {
     // 格闘家（姿勢は格闘の render。ヒットストップ中の揺れも同じ）
     C.hitstop = w.hitstop;
     for (const e of w.pl.concat(w.en)) {
-      const f = e.f, vis = e.alive && !e.gone && !(e.down && false); f.R.root.visible = vis; if (!vis) continue;
+      const f = e.f, vis = e.alive && !e.gone && !(e.down && false); f.R.root.visible = vis;
+      const mu = e.team === 1 && vis ? monFor(e) : null; if (!mu && MON.use.has(e.id)) monRelease(e.id);
+      if (!vis) continue;
+      if (mu && mu.obj) { f.zView = M.z(e); f.render(); f.R.root.visible = false; mu.obj.visible = !(e.f.state === 'ko' && e.koT > t.koRemoveF - 30) || !!((e.koT >> 2) & 1); monUpdate(e, mu, dt); continue; } // モンスター：人形は隠して、モンスターを同じ場所に
       f.zView = M.z(e); if (e.scale !== 1) f.R.root.scale.setScalar(e.scale); else f.R.root.scale.setScalar(1);
       if (e.team === 1 && e.f.state === 'ko' && e.koT > t.koRemoveF - 30) f.R.root.visible = (e.koT >> 2) & 1; // 消える前に点滅
       if (e.team === 0 && e.down) f.R.root.visible = true;

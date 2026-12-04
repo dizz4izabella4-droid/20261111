@@ -566,3 +566,12 @@ belt/
 - 敵は剣を拾わない。倒れても剣は落とさない。
 - 回復と点の物は、触れれば取れるようにした（剣を持っていても取れるように）。
 - 剣の技の持続中は、判定の箱に沿って光の粒（`render.js`）。
+
+## 23. モンスター（2026-12-04）
+
+- 「モンスターの巣」（`monster-smith/`）で作った GLB を敵の見た目に使う。生成は monster-smith の `makeSpec(seed, genre, tier, {detail:'low'})`→`buildMonster`→`buildClips` を three r160 の GLTFExporter で書き出したもの（ヘッドレスの Chromium で一度だけ作って `belt/assets/monsters/` に置いた。ファイル名＝種類_シード）。1体 約0.2MB、5体で約0.95MB。
+- 表（`data/enemies.js`）：`m_wolf`（beast 101）・`m_bug`（insect 202）・`m_ogre`（biped 303）・`m_beast`（beast 404）・`m_drake`（drake 505）。項目 `monster: { file, h }`（h＝画面での高さ m。横に長いものは長さ 2.6m までに縮める）。
+- **判定・技・AI は人の敵と同じ**（見えない人形で計算）。`view/render.js` が人形を隠し、同じ位置にモンスターを置いて、状態から Idle・Walk・Run・Attack・Hit・Die を流す（攻撃は技の全体フレームに長さを合わせる）。状態（world）には何も足していないので、再生の一致には影響しない。
+- 同じ種類が同時に何体も出るので、敵の入れ物ごとに GLB を読み直して別の骨格にし、使い終わったら種類ごとの置き場に戻して使い回す。読み込みが終わるまでは人の見た目のまま。
+- 出る場所：`data/stage1.js`・`data/stage2.js` の波に足した（ステージ2の倉庫の最後に毒竜）。
+- 確認：`tests/check.py` PASS 98／FAIL 0、ヘッドレスで4種を出して表示とページのエラーなしを確認。実機は未確認。
