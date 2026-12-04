@@ -67,6 +67,19 @@ DIA.hud = (function () {
       case 'revive': say('復活！', { pi: e.pi, col: '#9f9', life: 1.2 }); break;
       case 'banner': if (e.cls === 'rc' || /投げ|抜け|カウンター/.test(e.text)) say(e.text, { y: .2, life: .7, size: .7, col: e.cls === 'rc' ? '#ff6ad5' : '#fff' }); break;
       case 'allRange': say('全方位！', { col: '#5ad8ff', y: .25, life: .6, size: .8 }); break;
+      // 鉄拳らしさ（DESIGN 15章）
+      case 'heatReady': say('ヒート OK（ヒート／左P＋右P）', { pi: e.pi, col: '#ff9a3c', y: .16, size: .55, life: 1.6 }); break;
+      case 'heatBurst': say('HEAT BURST', { pi: e.pi, col: '#ff7a20', y: .24, size: 1.4, life: 1.1 }); break;
+      case 'heatSmash': say('HEAT SMASH', { pi: e.pi, col: '#ffd400', y: .24, size: 1.4, life: 1.1 }); break;
+      case 'heatEnd': say('ヒート終了', { pi: e.pi, col: '#aaa', y: .2, size: .55, life: .8 }); break;
+      case 'counter': say('COUNTER HIT', { col: '#ff4040', y: .3, size: 1.1, life: .8 }); break;
+      case 'splat': say('WALL SPLAT', { col: '#fff', y: .36, size: 1.1, life: .9 }); break;
+      case 'screw': say('SCREW!', { col: '#9cf', y: .36, size: 1, life: .7 }); break;
+      case 'elec': say('雷神拳', { col: '#7ad8ff', y: .28, size: 1.3, life: .9 }); break;
+      case 'pcrush': say('パワークラッシュ', { pi: e.pi, col: '#ffb060', y: .3, size: .7, life: .6 }); break;
+      case 'armor': say('ARMOR', { pi: e.pi, col: '#ffb060', y: .4, size: .6, life: .4 }); break;
+      case 'tenStep': say(e.n + '連', { pi: e.pi, col: '#ffd400', y: .4, size: .6 + e.n * .05, life: .45 }); break;
+      case 'ten': say('10連コンボ！', { pi: e.pi, col: '#ffd400', y: .3, size: 1.4, life: 1.4 }); break;
     }
   }
   /* ---------- 1枚の画面 ---------- */
@@ -115,6 +128,7 @@ DIA.hud = (function () {
     const bw = W * .4, x = 6 * u, y = 5 * u;
     bar(x, y, bw * Math.min(1.5, p.hpMax / T().hpMax), 3 * u, p.f.hp / p.hpMax, hpCol(p));
     bar(x, y + 3.6 * u, bw, 1 * u, p.xp / DIA.world.xpNeed(p.lv), '#6aa8ff'); bar(x + bw * .62, y + 5.2 * u, bw * .38, 1.4 * u, p.rage / DIA.sim.allCost(p), p.rage >= DIA.sim.allCost(p) ? '#5ad8ff' : '#2a7a96');
+    bar(x + bw * .62, y + 7 * u, bw * .38, 1.4 * u, p.heatT > 0 ? p.heatT / T().heatF : p.heat / T().heatMax, p.heatT > 0 ? ((w.frame >> 2) & 1 ? '#fff' : '#ff7a20') : p.heat >= T().heatMax ? '#ff9a3c' : '#7a4a20'); // ヒート
     font(7, true); text('Lv' + p.lv + '　地下' + w.depth + '階' + (w.score.clues ? '　証拠' + w.score.clues : ''), x, y + 5 * u, '#ddd');
     drawEnemy(p, x, 25 * u, bw); drawCombo(p, W, H);
     font(7, true); text(String(w.score.pts).padStart(7, '0'), W / 2, 4 * u, '#fff', 'center');
@@ -144,6 +158,7 @@ DIA.hud = (function () {
       font(11, true); text((i ? '2P' : '1P') + '  ' + Math.max(0, Math.ceil(p.f.hp)), 4, y, i ? '#5ad8ff' : '#ffd400'); y += 15;
       bar(4, y, sw, 8, p.f.hp / p.hpMax, hpCol(p)); y += 15;
       font(10, true); text('Lv' + p.lv, 4, y, '#9cf'); bar(4, y + 12, sw, 3, p.xp / DIA.world.xpNeed(p.lv), '#6aa8ff'); y += 18; text('全方位', 4, y, p.rage >= DIA.sim.allCost(p) ? '#5ad8ff' : '#777'); bar(4, y + 12, sw, 4, p.rage / DIA.sim.allCost(p), p.rage >= DIA.sim.allCost(p) ? '#5ad8ff' : '#2a7a96'); y += 19;
+      text(p.heatT > 0 ? 'ヒート中' : 'ヒート', 4, y, p.heatT > 0 || p.heat >= T().heatMax ? '#ff9a3c' : '#777'); bar(4, y + 12, sw, 4, p.heatT > 0 ? p.heatT / T().heatF : p.heat / T().heatMax, p.heatT > 0 ? '#ff7a20' : p.heat >= T().heatMax ? '#ff9a3c' : '#7a4a20'); y += 19;
       text(p.equip ? DIA.gearName(p.equip).slice(0, 8) : '素手', 4, y, rc(p.equip)); y += 13; text('持ち物 ' + p.bag.length + '/' + T().bagMax, 4, y, p.bag.length >= T().bagMax ? '#f99' : '#999'); y += 15;
       text('合体' + (w.team >= 100 ? ' OK!' : ''), 4, y, w.team >= 100 ? '#ffd400' : '#ccc'); bar(4, y + 12, sw, 5, w.team / 100, w.team >= 100 && (w.frame >> 3 & 1) ? '#fff' : '#ff9a3c'); y += 21;
       if (w.together) { text('背中合わせ', 4, y, '#9f9'); } y += 12;

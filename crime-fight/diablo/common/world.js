@@ -24,7 +24,7 @@ DIA.world = (function () {
     };
     o.players.forEach((f, i) => {
       resetFighter(f);
-      const p = { id: w.nextId++, team: 0, pi: i, f, px: 0, pz: 0, ang: -Math.PI / 2, scale: 1, alive: true, down: false, lock: -1, equip: null, I: DIA.newInState(), gone: false, sideT: 0, rv: 0, room: -1, spare: null, uw: 0, giveP: 0, hurtBy: -1, rescueCd: 0, hpMax: T().hpMax, pk: {}, lv: 1, xp: 0, gear: {}, bag: [], S: {}, secUsed: false, rage: 0, wasHit: false };
+      const p = { id: w.nextId++, team: 0, pi: i, f, px: 0, pz: 0, ang: -Math.PI / 2, scale: 1, alive: true, down: false, lock: -1, equip: null, I: DIA.newInState(), gone: false, sideT: 0, rv: 0, room: -1, spare: null, uw: 0, giveP: 0, hurtBy: -1, rescueCd: 0, hpMax: T().hpMax, pk: {}, lv: 1, xp: 0, gear: {}, bag: [], S: {}, secUsed: false, rage: 0, wasHit: false, heat: 0, heatT: 0, ten: 0, jfA: -99, jfB: -99 };
       const h = o.heroes && o.heroes[i]; if (h) { p.lv = h.lv || 1; p.xp = h.xp || 0; for (const s of DIA.SLOTS) if (h.gear && h.gear[s]) p.gear[s] = Object.assign({}, h.gear[s]); }
       recalc(p); f.hp = p.hpMax;
       f.B = p; w.pl.push(p);
@@ -42,7 +42,7 @@ DIA.world = (function () {
     w.items = dg.items.map(it => Object.assign({ id: w.nextId++ }, it));
     w.props = dg.props.map(p => Object.assign({ id: w.nextId++, hp: p.kind === 'glass' ? 1 : 2, broken: false }, p));
     for (const e of w.en) { e.alive = false; e.gone = true; e.f.atk = null; e.px = e.pz = -99; }
-    for (const p of w.pl) { p.secUsed = false; if (p.down) { resetFighter(p.f); p.f.hp = Math.min(p.hpMax, T().reviveHp); p.down = false; } p.rv = 0; p.room = -1; p.uw = 0; p.hurtBy = -1; p.px = dg.start.px + (w.np > 1 ? (p.pi ? .6 : -.6) : 0); p.pz = dg.start.pz; p.ang = -Math.PI / 2; p.lock = -1; const f = p.f; f.state = 'idle'; f.atk = null; f.vx = 0; f.vy = 0; f.y = 0; f.x = 0; f.stun = 0; f.endCombo(); }
+    for (const p of w.pl) { p.secUsed = false; if (p.down) { resetFighter(p.f); p.f.hp = Math.min(p.hpMax, T().reviveHp); p.down = false; } p.rv = 0; p.room = -1; p.uw = 0; p.heatT = 0; p.hurtBy = -1; p.px = dg.start.px + (w.np > 1 ? (p.pi ? .6 : -.6) : 0); p.pz = dg.start.pz; p.ang = -Math.PI / 2; p.lock = -1; const f = p.f; f.state = 'idle'; f.atk = null; f.vx = 0; f.vy = 0; f.y = 0; f.x = 0; f.stun = 0; f.endCombo(); }
     w.st.boss = null; w.st.bossKO = false; w.st.room = -1; w.st.descendT = 0; w.st.clue = false;
     const B = DIA.CASE.floors[depth - 1]; w.st.bossKind = B ? B.boss : ['boss', 'boss2', 'boss3'][BELT.rndInt(w, 3)];
   }
@@ -91,13 +91,13 @@ DIA.world = (function () {
   }
   // 状態のハッシュ（同じ種・同じ入力なら同じ値になるはず）
   const FF = ['x', 'y', 'vx', 'vy', 'hp', 'sf', 'stun', 'inv', 'combo', 'comboDmg', 'facing', 'jumps', 'recF', 'thrInv', 'jgT', 'lastFwd', 'jug'];
-  const FB = ['air', 'airAtkUsed', 'airReset', 'back', 'crouch', 'crouchBlock', 'wallBounced', 'endComboNext', 'prevBack', 'rage', 'rageUsed'];
+  const FB = ['air', 'airAtkUsed', 'airReset', 'back', 'crouch', 'crouchBlock', 'wallBounced', 'endComboNext', 'prevBack', 'rage', 'rageUsed', 'crumple', 'wallSplat'];
   function hash(w) {
     const H = new BELT.Hash();
     H.n(w.frame).n(w.rng).n(w.hitstop).n(w.depth).n(w.st.over).n(w.st.clear).n(w.st.room).n(w.st.descendT).n(w.st.clue).n(w.st.solved).s(w.st.bossKind).s(w.st.choose ? w.st.choose.opts.join() + w.st.choose.pick.join() : '');
     for (const r of w.dg.rooms) H.n(r.active).n(r.cleared).n(r.timer || 0).n(r.wave || 0).n(r.failed ? 1 : 0);
     for (const e of w.pl.concat(w.en)) {
-      const f = e.f; H.n(e.down ? 1 : 0).n(e.rv || 0).n(e.uw || 0).s(e.gear ? JSON.stringify([e.gear, e.bag.map(i => i.id), e.lv, e.xp, e.hpMax, e.secUsed]) : '').s(e.mod || '').n(e.mon == null ? -1 : e.mon).n(e.rage || 0).n(e.wasHit ? 1 : 0).n(e.lastBy == null ? -1 : e.lastBy).n(e.tossN || 0).n(e.alive).n(e.px).n(e.pz).n(e.ang).n(e.koT || 0).n(e.lock == null ? -2 : e.lock).n(e.equip ? e.equip.atk : -1).s(e.equip && e.equip.fx || '').n(e.hpMax || 0).n(e.elite ? 1 : 0).n(e.bleed || 0).n(e.slam || 0).s(e.pk ? JSON.stringify(e.pk) : '');
+      const f = e.f; H.n(e.down ? 1 : 0).n(e.rv || 0).n(e.uw || 0).s(e.gear ? JSON.stringify([e.gear, e.bag.map(i => i.id), e.lv, e.xp, e.hpMax, e.secUsed]) : '').s(e.mod || '').n(e.mon == null ? -1 : e.mon).n(e.rage || 0).n(e.wasHit ? 1 : 0).n(e.heat || 0).n(e.heatT || 0).n(e.ten || 0).n(e.screwed || 0).n(e.screwT || 0).n(e.lastBy == null ? -1 : e.lastBy).n(e.tossN || 0).n(e.alive).n(e.px).n(e.pz).n(e.ang).n(e.koT || 0).n(e.lock == null ? -2 : e.lock).n(e.equip ? e.equip.atk : -1).s(e.equip && e.equip.fx || '').n(e.hpMax || 0).n(e.elite ? 1 : 0).n(e.bleed || 0).n(e.slam || 0).s(e.pk ? JSON.stringify(e.pk) : '');
       if (!e.alive) continue;
       H.s(f.state); for (const k of FF) H.n(f[k]); for (const k of FB) H.n(f[k]);
       if (f.atk) H.s(f.atk.def.name).n(f.atk.f).n(f.atk.contact).n((f.atk.bh || []).length);

@@ -84,7 +84,7 @@ DIA.sim = (function () {
     if (w.np > 1) teamStep(w, bits);
     for (const p of w.pl) playerStep(w, p, bits[p.pi] || 0);
     for (const e of w.en) if (e.alive) enemyStep(w, e);
-    resolveHits(w);
+    resolveHits(w); jfWindow(w);
     pushStep(w);
     deaths(w);
     stairsStep(w);
@@ -135,7 +135,7 @@ DIA.sim = (function () {
     if (!e) return false;
     DIA.world.resetFighter(e.f);
     const p = w.pl.find(q => !q.down) || w.pl[0];
-    Object.assign(e, { kind, alive: true, gone: false, px, pz, ang: Math.atan2(p.pz - pz, p.px - px), koT: 0, room, scale: D.scale || 1, dropped: false, lastBy: -1, tossN: 0, elite: false, mod: null, mon: -1, hitBy: -1, bleed: 0, slam: 0, title: D.boss ? DIA.floorInfo(w.depth).bossName : null });
+    Object.assign(e, { kind, alive: true, gone: false, px, pz, ang: Math.atan2(p.pz - pz, p.px - px), koT: 0, room, scale: D.scale || 1, dropped: false, lastBy: -1, tossN: 0, elite: false, mod: null, mon: -1, hitBy: -1, bleed: 0, slam: 0, screwed: 0, screwT: 0, title: D.boss ? DIA.floorInfo(w.depth).bossName : null });
     e.hpMax = Math.round(D.hp * (1 + T().floorHp * (w.depth - 1)) * (w.np > 1 ? T().coopHp : 1)); e.dmgMul = 1 + T().floorDmg * (w.depth - 1);
     if (D.monster) { e.mon = BELT.rndInt(w, DIA.MONSTERS.length); e.title = DIA.MONSTERS[e.mon].name; } // モンスターの巣の個体
     if (!D.boss && w.depth >= 2 && R(w) < T().eliteRate) { e.elite = true; e.hpMax = Math.round(e.hpMax * T().eliteHp); e.dmgMul *= T().eliteDmg; e.scale *= T().eliteScale; // 強敵。性質を1つ
@@ -225,9 +225,14 @@ DIA.sim = (function () {
   function hurtEnv(w, e, dmg) { const f = e.f; f.hp = Math.max(0, f.hp - dmg); if (f.hp <= 0 && f.state !== 'ko') { f.state = 'ko'; ev({ t: 'ko', id: e.id, x: e.px, z: e.pz }); } ev({ t: 'spark', x: e.px, y: .8, z: e.pz, big: true, col: 0xffffff }); }
   function flight(w, e) {
     const f = e.f, t = T();
-    if (f.free() && f.grounded) e.slam = 0;
+    if (f.free() && f.grounded) { e.slam = 0; e.screwed = 0; }
+    if (e.screwT > 0) e.screwT--;
     if (!((f.state === 'down' || f.state === 'ko') && f.air && Math.abs(f.vx) > t.flyV)) return;
-    if (e.wallHit && !e.slam) { e.slam = 1; hurtEnv(w, e, t.slamDmg); f.vx = -f.vx * .35; f.vy = Math.max(f.vy, 1.6); w.hitstop = Math.max(w.hitstop, 5); w.score.pts += t.slamPts; gain(w, 4); ev({ t: 'wall', x: e.px, z: e.pz }); ev({ t: 'shake', v: .1 }); }
+    if (e.wallHit && !e.slam) { e.slam = 1; hurtEnv(w, e, t.slamDmg); w.score.pts += t.slamPts; gain(w, 4); ev({ t: 'wall', x: e.px, z: e.pz }); ev({ t: 'shake', v: .1 });
+      if (f.state !== 'ko' && f.hp > 0) { // 壁やられ（鉄拳）：壁に貼りついて、しばらく追撃できる
+        f.state = 'hit'; f.air = false; f.y = 0; f.vy = 0; f.vx = 0; f.stun = t.splatF; f.crumple = false; f.wallSplat = true; e.screwT = 0;
+        w.hitstop = Math.max(w.hitstop, 10); w.score.pts += t.splatPts; heatGain(w, w.pl[e.hitBy], T().heatHit); ev({ t: 'splat', x: e.px, z: e.pz }); return; }
+      f.vx = -f.vx * .35; f.vy = Math.max(f.vy, 1.6); w.hitstop = Math.max(w.hitstop, 5); }
     for (const o of w.en) { const g = o.f;
       if (o === e || !liveEnemy(o) || g.state === 'down' || g.thr || g.inv > 0 || dist(e, o) > t.bodyR * ((e.scale || 1) + (o.scale || 1)) * 1.1) continue;
       hurtEnv(w, o, t.bowlDmg); w.score.pts += t.bowlPts; f.vx *= .6; ev({ t: 'bowl', x: o.px, z: o.pz });
@@ -236,6 +241,24 @@ DIA.sim = (function () {
     }
     for (const pr of w.props) if (!pr.broken && pr.kind === 'glass' && Math.hypot(pr.px - e.px, pr.pz - e.pz) < .6) { breakProp(w, pr); hurtEnv(w, e, t.glassDmg); }
   }
+
+  /* ---------- 鉄拳らしさ（DESIGN 15章）：ヒート・10連・雷神拳・パワークラッシュ ---------- */
+  function heatGain(w, p, v) { if (!p || p.team !== 0 || p.heatT > 0 || !v) return; const t = T(), was = p.heat; p.heat = Math.min(t.heatMax, p.heat + v); if (was < t.heatMax && p.heat >= t.heatMax) ev({ t: 'heatReady', pi: p.pi }); }
+  const freeish = f => f.free() || ['walk', 'walkB', 'dash', 'land', 'block', 'crouch'].includes(f.state);
+  function heatBurst(w, p) {
+    const t = T(), f = p.f; p.heat = 0; p.heatT = t.heatF; f.atk = null; f.thr = null; f.state = 'idle'; f.stun = 0; f.vx = 0;
+    local(p, null, () => f.startAtk(MV.heatBurst)); f.inv = Math.max(f.inv, t.heatBurstInv);
+    for (const e of w.en) { if (!liveEnemy(e) || dist(p, e) > t.heatBurstR + (e.scale - 1)) continue; const g = e.f; e.ang = angTo(e, p); e.hitBy = p.pi; g.atk = null; g.thr = null;
+      if (g.thrownBy === f) g.thrownBy = null;
+      if (DIA.ENEMIES[e.kind].boss) { g.state = 'hit'; g.air = false; g.stun = Math.max(g.stun, 22); g.vx = -1.6; continue; } // ボスはひるむだけ
+      hurtEnv(w, e, t.heatBurstDmg); if (g.state !== 'ko') g.state = 'down'; g.sf = 0; g.stun = 34; g.air = true; g.vx = -3.4; g.vy = 3.0; g.y = Math.max(g.y, .02); }
+    w.hitstop = Math.max(w.hitstop, 14); ev({ t: 'heatBurst', pi: p.pi, x: p.px, z: p.pz }); ev({ t: 'shake', v: .14 });
+  }
+  function heatSmash(w, p) { const f = p.f; p.heatT = 0; f.atk = null; f.state = 'idle'; f.stun = 0; f.vx = 0; local(p, null, () => f.startAtk(MV.heatSmash)); f.inv = Math.max(f.inv, MV.heatSmash.invuln); ev({ t: 'heatSmash', pi: p.pi, x: p.px, z: p.pz }); }
+  // 10連：いまの技の名前 → 次のボタン・次の技（1・2 は格闘の芯の 1,2 のまま）
+  let TENSEQ = null;
+  const tenSeq = () => TENSEQ || (TENSEQ = [[TN('p12'), 'P', 'ten3'], ['十連・三', 'HP', 'ten4'], ['十連・四', 'LK', 'ten5'], ['十連・五', 'K', 'ten6'], ['十連・六', 'LK', 'ten7'], ['十連・七', 'K', 'ten8'], ['十連・八', 'P', 'ten9'], ['十連・九', 'HP', 'ten10']]);
+  const inTen = def => def && (/^十連/.test(def.name) || def.name === TN('p12'));
 
   /* ---------- プレイヤー ---------- */
   const liveEnemy = e => e.alive && e.f.state !== 'ko';
@@ -251,7 +274,8 @@ DIA.sim = (function () {
   function playerStep(w, p, b) {
     const f = p.f, t = T();
     if (!p.alive) return;
-    if (p.down) { local(p, null, () => f.update(DIA.ai.blank(), null, false)); return; }
+    if (p.down) { p.heatT = 0; local(p, null, () => f.update(DIA.ai.blank(), null, false)); return; }
+    if (p.heatT > 0 && --p.heatT === 0) ev({ t: 'heatEnd', pi: p.pi });
     const tg = pickLock(w, p), st = DIA.stickDir(b), free = f.free() && f.grounded;
     let fwd = 0, back = 0, side = 0;
     if (tg) {
@@ -271,6 +295,24 @@ DIA.sim = (function () {
     for (const [btn, from, mv, k] of [['HP', TN('cross'), 'p_upper', 'upper'], ['K', TN('hkick'), 'p_tatsu', 'tatsu']]) {
       if (!h[btn] || !p.pk[k] || f.state !== 'attack' || !f.atk || f.atk.def.name !== from) continue; const a = f.atk, q = a.def.hits[0];
       if (a.contact || a.f >= q.st + q.act) { local(p, null, () => f.startAtk(MV[mv])); h[btn] = 0; p.I.buf[btn] = 0; } }
+    // ---- 鉄拳らしさ（DESIGN 15章） ----
+    const early = f.state === 'attack' && f.atk && f.atk.f <= 3 && !f.atk.contact; // 同時押しの1つ目で出かけた技は取り消せる
+    // ヒート：満タンで押すとヒートバースト。ヒート中にもう一度でヒートスマッシュ
+    if (h.heat && f.state !== 'thrown' && f.state !== 'down' && f.state !== 'getup' && f.state !== 'ko') {
+      if (p.heatT > 0 && (freeish(f) || early || (f.state === 'attack' && f.atk && f.atk.contact))) { heatSmash(w, p); h.heatUsed = 1; }
+      else if (!p.heatT && p.heat >= t.heatMax && f.state !== 'hit') { heatBurst(w, p); h.heatUsed = 1; }
+      if (h.heatUsed) { h.P = h.HP = h.LK = h.K = h.Q = 0; for (const k of ['P', 'HP', 'LK', 'K', 'Q']) p.I.buf[k] = 0; }
+    }
+    // パワークラッシュ：左K＋右K
+    if (h.PC && (freeish(f) && f.grounded || early)) { f.atk = null; f.state = 'idle'; local(p, null, () => f.startAtk(MV.pcrush)); h.PC = 0; p.I.buf.PC = 0; h.LK = h.K = 0; p.I.buf.LK = p.I.buf.K = 0; ev({ t: 'pcrush', pi: p.pi }); }
+    // 雷神拳：自分の技が当たった瞬間（止まっている間＋数F）に必殺ボタン → 雷神拳へつながる
+    if (h.Q && f.state === 'attack' && f.atk && f.atk.hitConfirm && f.atk.def.name !== MV.raijin.name && p.I.qF >= p.jfA && p.I.qF <= p.jfB) {
+      f.atk = null; f.state = 'idle'; local(p, null, () => f.startAtk(MV.raijin)); h.Q = 0; p.I.buf.Q = 0; ev({ t: 'elecGo', pi: p.pi }); }
+    // 10連コンボ：左P 右P 左P 右P 左K 右K 左K 右K 左P 右P
+    if (f.state === 'attack' && f.atk) { const i = tenSeq().findIndex(q => q[0] === f.atk.def.name);
+      if (i >= 0) { const [, btn, mv] = tenSeq()[i], a = f.atk, q = a.def.hits[0];
+        if (h[btn] && (a.contact || a.f >= q.st + q.act)) { local(p, null, () => f.startAtk(MV[mv])); h[btn] = 0; p.I.buf[btn] = 0; p.ten = i + 3; if (p.ten >= 5) ev({ t: 'tenStep', pi: p.pi, n: p.ten }); } } }
+    if (!(f.state === 'attack' && inTen(f.atk && f.atk.def))) p.ten = 0;
     // 攻撃を押したら、近くの一番近い敵へすぐ向く（囲まれても狙いやすく）
     if ((h.P || h.HP || h.LK || h.K) && free) { let n = null, nd = t.autoFaceR; for (const e of w.en) { if (!liveEnemy(e)) continue; const d = dist(p, e) - (e.scale - 1); if (d < nd) { nd = d; n = e; } } if (n) { p.lock = n.id; p.ang = angTo(p, n); } }
     // 食らい終わったら少しだけ無敵（袋叩き防止）
@@ -282,7 +324,7 @@ DIA.sim = (function () {
       ev({ t: 'allRange', x: p.px, z: p.pz }); h.P = h.HP = h.LK = h.K = 0;
     }
     const thrown = f.thr && f.thr.tgt ? entOf(f.thr.tgt) : null, opp = thrown || tg;
-    const spd = 1 + (p.pk.spd || 0) * t.perkSpd + (p.S.spd || 0) / 100, mul = !tg && f.state === 'walk' ? (running ? t.freeRun : t.freeWalk) * spd / (1.55 * f.ST.spd) : !tg && f.state === 'dash' ? t.freeRun * spd / 3.3 : 1;
+    const spd = (1 + (p.pk.spd || 0) * t.perkSpd + (p.S.spd || 0) / 100) * (p.heatT > 0 ? t.heatSpd : 1), mul = !tg && f.state === 'walk' ? (running ? t.freeRun : t.freeWalk) * spd / (1.55 * f.ST.spd) : !tg && f.state === 'dash' ? t.freeRun * spd / 3.3 : 1;
     local(p, opp, () => f.update(h, opp ? opp.f : null, true), guard && (f.free() || f.state === 'dash') ? 0 : mul); // ガードボタンでは後ずさりしない
     // ロック中の横歩き（サイドステップ）：芯は立ち止まっているので、横へだけ動かす
     if (side && tg && f.free() && f.grounded && f.state !== 'crouch') {
@@ -334,7 +376,7 @@ DIA.sim = (function () {
   function dmgMulOf(a, def) {
     if (!a) return 1;
     if (a.team === 1) return T().enemyDmg * (a.dmgMul || 1);
-    const t = T(), pk = a.pk || {}, S = a.S || {}; let k = t.playerDmg * (1 + ((a.lv || 1) - 1) * t.lvDmg); // ダンジョンの倍率・レベル
+    const t = T(), pk = a.pk || {}, S = a.S || {}; let k = t.playerDmg * (1 + ((a.lv || 1) - 1) * t.lvDmg) * (a.heatT > 0 ? t.heatDmg : 1) * (def && def.name === MV.raijin.name ? t.elecDmg : 1); // ダンジョンの倍率・レベル・ヒート・雷神拳
     if (def && DIA.FIST_POSES.includes(def.pose)) k *= (1 + (S.atk || 0) / 100) * (1 + (pk.fist || 0) * t.perkFist); // メリケンサック・パンチの能力：拳の技だけ
     else if (def && def.name !== '全方位') k *= (1 + (S.kick || 0) / 100) * (1 + (pk.kick || 0) * t.perkKick);
     return k;
@@ -358,9 +400,17 @@ DIA.sim = (function () {
       });
     }
   }
+  // 雷神拳の受付：当たったフレームから、止まっている間＋elecWin まで
+  function jfWindow(w) { for (const p of w.pl) if (p.jfA === p.I.frame) p.jfB = p.I.frame + w.hitstop + T().elecWin; }
   // 1発当てる：受ける側を攻撃した側へ向かせ、攻撃の線の上で格闘の landHit を呼ぶ
   function hitOne(w, a, d, h, def) {
-    const D = d.f, A = a.f, sc = a.scale || 1;
+    const D = d.f, A = a.f, sc = a.scale || 1, t = T();
+    // パワークラッシュ：出だし〜持続は止まらない（ダメージは減らして受ける。倒れはしない）
+    if (d.team === 0 && D.state === 'attack' && D.atk && D.atk.def.armor && D.atk.def.hits[0] && D.atk.f < D.atk.def.hits[0].st + D.atk.def.hits[0].act) {
+      const v = Math.max(1, Math.round(h.dmg * dmgMulOf(a, def) * t.armorTaken)); D.hp = Math.max(1, D.hp - v);
+      w.hitstop = Math.max(w.hitstop, 4); ev({ t: 'armor', pi: d.pi, x: d.px, z: d.pz }); ev({ t: 'dmg', x: d.px, z: d.pz, v, crit: false, team: 0 }); return 'armor'; }
+    const ctr = a.team === 0 && d.team === 1 && D.state === 'attack' && D.atk && D.atk.def.hits.length && D.atk.f < Math.max(...D.atk.def.hits.map(q => q.st + q.act)); // 敵の出だし〜持続を潰した
+    const wasAir = D.air && D.y > .05 && D.state === 'hit';
     const faced = Math.abs(wrap(d.ang - angTo(d, a))) < Math.PI / 2; // 後ろからはガードできない
     const V = [Math.cos(d.ang) * D.vx, Math.sin(d.ang) * D.vx];
     d.ang = angTo(d, a); const vxD = V[0] * Math.cos(d.ang) + V[1] * Math.sin(d.ang);
@@ -380,15 +430,28 @@ DIA.sim = (function () {
     if (r === 'hit' && d.team === 0 && D.hp <= 0 && d.S.sp.second && !d.secUsed) { d.secUsed = true; D.hp = 1; if (D.state === 'ko') D.state = 'down'; ev({ t: 'second', pi: d.pi }); } // 踏ん張り
     collectStop(w);
     const fx = a.team === 0 && a.equip && DIA.FIST_POSES.includes(def.pose) ? a.equip.fx : null;
-    const bl = h.blow || (r === 'hit' && a.team === 0 ? (D.hp <= 0 ? T().koBlow : def.name === TN('hkick') ? T().kickBlow : 0) : 0); // とどめ・上段回し蹴りは吹き飛ばす
+    // スクリュー：空中の敵に上段回し蹴り・旋風脚（1コンボ1回）。きりもみで低く跳ね、拾い直せる
+    const screw = r === 'hit' && a.team === 0 && d.team === 1 && wasAir && D.hp > 0 && !d.screwed && (def.name === TN('hkick') || def.name === MV.p_tatsu.name);
+    const bl = screw ? 0 : h.blow || (r === 'hit' && a.team === 0 ? (D.hp <= 0 ? T().koBlow : def.name === TN('hkick') ? T().kickBlow : 0) : 0); // とどめ・上段回し蹴りは吹き飛ばす
     if (r === 'hit' && fx === 'heavy') D.vx *= T().heavyPush;
     if (r === 'hit' && bl) { D.vx = bl * (fx === 'heavy' ? T().heavyPush : 1); D.vy = Math.max(D.vy, 3.0); D.y = Math.max(D.y, .02); D.air = true; if (D.state === 'hit' || D.state === 'idle') { D.state = 'down'; D.stun = Math.max(D.stun, 30); } }
+    if (screw) { d.screwed = 1; d.screwT = t.screwF; D.state = 'hit'; D.air = true; D.vy = t.screwVy; D.y = Math.max(D.y, .05); D.vx = 1.2; D.stun = Math.max(D.stun, 34); w.score.pts += t.screwPts; w.hitstop = Math.max(w.hitstop, 8); ev({ t: 'screw', x: d.px, z: d.pz }); }
+    // カウンターヒット：膝から崩れる（ボスは長めにひるむだけ）
+    if (r === 'hit' && ctr && D.hp > 0 && !wasAir && D.state === 'hit' && !D.air) { const boss = DIA.ENEMIES[d.kind].boss;
+      D.stun = Math.max(D.stun, boss ? 30 : t.counterStun); if (!boss) { D.crumple = true; D.vx = Math.min(D.vx, .4); } w.hitstop = Math.max(w.hitstop, t.counterStop); w.score.pts += t.counterPts; ev({ t: 'counter', x: d.px, z: d.pz }); ev({ t: 'shake', v: .09 }); }
+    // 空中コンボの上限：超えたら落ちる
+    if (r === 'hit' && d.team === 1 && wasAir && D.hp > 0 && D.state === 'hit' && D.combo >= (DIA.ENEMIES[d.kind].boss ? t.jugBoss : t.jugMax)) { D.state = 'down'; D.stun = Math.max(D.stun, 30); }
+    // ヒート中はガードの上からも削る
+    if (r === 'block' && a.team === 0 && a.heatT > 0 && d.team === 1) { const v = Math.max(1, Math.round(h.dmg * k * t.heatChip)); D.hp = Math.max(1, D.hp - v); ev({ t: 'dmg', x: d.px, z: d.pz, v, crit: false, team: 1 }); }
     D.vx = -D.vx; D.x = 0; D.facing = 1; A.x = 0; // 攻撃の線 → 受ける側の線（向かい合っているので符号だけ）
     if (r !== 'miss' && A.atk) { A.atk.contact = true; if (r === 'hit') A.atk.hitConfirm = true; }
     if (r === 'hit' && a.team === 0) { a.lock = d.id; w.combo.ent = d.id; if (D.combo > w.score.maxCombo) w.score.maxCombo = D.combo; }
-    if (r === 'hit' && d.team === 0) { ev({ t: 'hurt' }); d.hurtBy = a.id; d.rage = Math.min(T().gaugeMax, d.rage + (hp0 - D.hp) * T().gaugeHurt); }
+    if (r === 'hit' && d.team === 0) { ev({ t: 'hurt' }); d.hurtBy = a.id; d.rage = Math.min(T().gaugeMax, d.rage + (hp0 - D.hp) * T().gaugeHurt); heatGain(w, d, (hp0 - D.hp) * T().heatHurt); }
     if (r === 'hit' && a.team === 0) { const t = T(); a.rage = Math.min(t.gaugeMax, a.rage + t.gaugeHitP); const boss = DIA.ENEMIES[d.kind].boss;
-      if (!boss && !d.elite && !bl) D.vx *= t.mobPush; w.hitstop = Math.max(w.hitstop, D.hp <= 0 ? t.hitStopKO : t.hitStopP); if (D.hp <= 0) ev({ t: 'shake', v: t.shakeKO }); }
+      if (!boss && !d.elite && !bl && !wasAir && !inTen(def) && !D.crumple) D.vx *= t.mobPush; // 空中・10連・崩れには押しを足さない（つながるように）
+      a.jfA = a.I.frame; heatGain(w, a, t.heatHit + (ctr ? t.heatCounter : 0));
+      if (def.name === MV.raijin.name) { w.score.pts += t.elecPts; w.hitstop = Math.max(w.hitstop, 10); ev({ t: 'elec', x: d.px, z: d.pz }); }
+      if (def.name === MV.ten10.name) { w.score.pts += t.tenPts; ev({ t: 'ten', pi: a.pi }); } w.hitstop = Math.max(w.hitstop, D.hp <= 0 ? t.hitStopKO : t.hitStopP); if (D.hp <= 0) ev({ t: 'shake', v: t.shakeKO }); }
     if (r === 'hit' && a.team === 0) {
       if (fx === 'bleed') d.bleed = T().bleedF;
       if (fx === 'shock' && D.state === 'hit') D.stun += T().shockStun;
@@ -440,6 +503,7 @@ DIA.sim = (function () {
       if (e.f.grounded) e.koT++;
       if (e.koT === 1) { w.score.kills++; w.score.pts += DIA.ENEMIES[e.kind].score * (e.elite ? 2 : 1); drop(w, e.kind, e.px, e.pz, e.elite ? .25 : 0); if (e.elite) drop(w, e.kind, e.px + .3, e.pz + .3, .25);
         const xp0 = DIA.ENEMIES[e.kind].score / 10 * (1 + t.xpDepth * (w.depth - 1)) * (e.elite ? t.xpElite : 1); for (const q of w.pl) if (q.alive) gainXp(w, q, Math.round(xp0 * (1 + (q.S.xp || 0) / 100)));
+        const kh = w.pl[e.hitBy]; if (kh && kh.alive && !kh.down) { if (kh.heatT > 0) kh.heatT = Math.min(t.heatCapF, kh.heatT + t.heatKillF); else heatGain(w, kh, t.heatKill); } // ヒート中に倒すと延びる
         const k = w.pl[e.hitBy]; if (k && k.S.sp.boom) { ev({ t: 'boom', x: e.px, z: e.pz }); for (const o of w.en) { if (o === e || !liveEnemy(o) || dist(e, o) > t.boomR) continue; o.hitBy = e.hitBy; hurtEnv(w, o, t.boomDmg); if (!DIA.ENEMIES[o.kind].boss) { const g = o.f; o.ang = angTo(o, e); g.atk = null; if (g.state !== 'ko') g.state = 'down'; g.sf = 0; g.stun = 30; g.air = true; g.vx = -3; g.vy = 2.6; g.y = Math.max(g.y, .02); } } } // 連鎖爆発
         for (const q of w.pl) if (q.lock === e.id) q.lock = -1; }
       if (e.koT >= t.koRemoveF) { e.alive = false; e.gone = true; e.f.atk = null; ev({ t: 'gone', id: e.id }); }

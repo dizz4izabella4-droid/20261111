@@ -5,9 +5,10 @@ window.DIA = window.DIA || {};
 DIA.controls = (function () {
   const B = DIA.BIT, keys = {};
   let latch = [0, 0], padBits = [0, 0], panels = [], overs = [], places = [], on = false, bot = null, np = 1;
-  // キー：移動 矢印/WASD、左P＝U 右P＝I 左K＝J 右K＝K、下ガード＝L、上ガード＝G、ジャンプ＝Space、必殺＝O、起死回生＝P、全方位＝H
+  // キー：移動 矢印/WASD、左P＝U 右P＝I 左K＝J 右K＝K、下ガード＝L、上ガード＝G、ジャンプ＝Space、必殺＝O、起死回生＝P、全方位＝H、ヒート＝E
+  // パッドのヒートは □＋△（左P＋右P）の同時押し、パワークラッシュは ×＋○（左K＋右K）
   const K1 = { ArrowLeft: 'L', KeyA: 'L', ArrowRight: 'R', KeyD: 'R', ArrowUp: 'U', KeyW: 'U', ArrowDown: 'D', KeyS: 'D',
-    KeyU: 'LP', KeyI: 'RP', KeyJ: 'LK', KeyK: 'RK', KeyL: 'CR', KeyG: 'GRD', Space: 'JP', KeyO: 'SP', KeyP: 'RC', KeyH: 'ALL', KeyY: 'GIVE' };
+    KeyU: 'LP', KeyI: 'RP', KeyJ: 'LK', KeyK: 'RK', KeyL: 'CR', KeyG: 'GRD', Space: 'JP', KeyO: 'SP', KeyP: 'RC', KeyH: 'ALL', KeyY: 'GIVE', KeyE: 'HEAT' }; // ヒート＝E（左P＋右P の同時押しでも出る）
   function onKey(e, down) {
     if (!on) return; if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if (e.code === 'F2') return;
@@ -35,7 +36,7 @@ DIA.controls = (function () {
   const padStart = [false, false];
   /* ---------- タッチの欄 ---------- */
   const BTNS = [['GRD', '上ガード'], ['LP', '左P'], ['RP', '右P'], ['JP', 'ジャンプ'], ['CR', '下ガード'], ['LK', '左K'], ['RK', '右K']];
-  const OVER = [['SP', '必殺'], ['RC', '起死回生<small>TAP</small>'], ['ALL', '全方位'], ['GIVE', '渡す']]; // 遊ぶ画面の中：左下・下中央・右下
+  const OVER = [['SP', '必殺'], ['RC', '起死回生<small>TAP</small>'], ['ALL', '全方位'], ['GIVE', '渡す'], ['HEAT', 'ヒート']]; // ヒートは全方位の上 // 遊ぶ画面の中：左下・下中央・右下
   function makePanel(pi) {
     const el = document.createElement('div'); el.className = 'dctl' + (np > 1 ? ' two p' + (pi + 1) : ''); const flip = pi ? -1 : 1;
     el.innerHTML = '<div class="dpad"><i></i></div><div class="dbtn">' + BTNS.map(([k, n]) => '<button data-b="' + k + '" class="d' + k + '">' + n + '</button>').join('') + '</div>';
@@ -85,6 +86,7 @@ body.diablo #backBtn{display:block!important;left:50%!important;top:var(--dback)
 .dover .oSP{color:#ff8a8a}.dover .oALL{color:#5ad8ff;background:linear-gradient(to top,rgba(90,216,255,.35) var(--g,0%),rgba(0,0,0,.35) var(--g,0%))}.dover button.dim{opacity:.35}.dover button.on{background:#ffd400;color:#000}
 .dover .oRC{width:104px;height:46px;border-radius:23px;color:#fff;background:rgba(190,30,130,.75);visibility:hidden}.dover .oRC small{display:block;font-size:9px}
 .dover .oALL.unite{background:rgba(255,212,0,.85);color:#000;border-color:#fff;animation:uglow .35s infinite alternate}@keyframes uglow{to{box-shadow:0 0 16px #ffd400}}
+.dover .oHEAT{position:absolute;right:6px;bottom:70px;width:64px;height:36px;border-radius:18px;font-size:12px;color:#ff9a3c;background:linear-gradient(to right,rgba(255,120,40,.45) var(--h,0%),rgba(0,0,0,.35) var(--h,0%))}.dover .oHEAT.full{color:#fff;border-color:#ffb060;animation:hglow .3s infinite alternate}.dover .oHEAT.act{color:#000;background:rgba(255,140,40,.9);border-color:#fff;animation:hglow .2s infinite alternate}@keyframes hglow{to{box-shadow:0 0 14px #ff7a20}}
 .dover .oGIVE{position:absolute;left:6px;bottom:70px;width:56px;height:34px;border-radius:17px;color:#ffd400;visibility:hidden}.dover .oGIVE.ready{visibility:visible}
 .dover .oRC.ready{visibility:visible;animation:dglow .45s infinite alternate}@keyframes dglow{to{background:rgba(255,106,213,.95);box-shadow:0 0 16px #ff6ad5}}
 body.diablo #c{left:var(--dx)!important;top:var(--dTop)!important;width:var(--dw)!important;height:var(--dH)!important;border-radius:0!important}
@@ -109,7 +111,8 @@ body.diablo #touch,body.diablo #hud,body.diablo #dev,body.diablo #trPanel,body.d
   function update(w) { const t = DIA.TUNING; panels.forEach((p, i) => { const q = w.pl[i]; if (!q) return; const f = q.f;
     p.ov.querySelector('.oRC').classList.toggle('ready', !!(f.rage && !f.rageUsed && !q.down)); p.ov.style.visibility = w.st.choose ? 'hidden' : ''; // 強化を選んでいる間は隠す
     const u = DIA.sim.uniteReady(w), a = p.ov.querySelector('.oALL'); a.classList.toggle('unite', u); if (a.textContent !== (u ? '合体' : '全方位')) a.textContent = u ? '合体' : '全方位';
-    a.classList.toggle('dim', !u && (q.down || q.rage < DIA.sim.allCost(q))); a.style.setProperty('--g', Math.min(100, q.rage / DIA.sim.allCost(q) * 100) + '%'); p.ov.querySelector('.oGIVE').classList.toggle('ready', DIA.sim.canGive(w, q)); p.ov.querySelector('.oSP').classList.toggle('dim', q.down); }); }
+    a.classList.toggle('dim', !u && (q.down || q.rage < DIA.sim.allCost(q))); a.style.setProperty('--g', Math.min(100, q.rage / DIA.sim.allCost(q) * 100) + '%'); p.ov.querySelector('.oGIVE').classList.toggle('ready', DIA.sim.canGive(w, q)); p.ov.querySelector('.oSP').classList.toggle('dim', q.down);
+    const hb = p.ov.querySelector('.oHEAT'), hf = q.heatT > 0 ? q.heatT / t.heatF : q.heat / t.heatMax, ht = q.heatT > 0 ? 'スマッシュ' : 'ヒート'; hb.style.setProperty('--h', Math.min(100, hf * 100) + '%'); hb.classList.toggle('act', q.heatT > 0); hb.classList.toggle('full', !q.heatT && q.heat >= t.heatMax); hb.classList.toggle('dim', q.down || (!q.heatT && q.heat < t.heatMax)); if (hb.textContent !== ht) hb.textContent = ht; }); }
   function sample(w) {
     readPad(); const out = [];
     for (let i = 0; i < np; i++) {

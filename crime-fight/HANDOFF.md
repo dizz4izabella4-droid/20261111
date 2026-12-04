@@ -286,6 +286,7 @@
 - ベルトとダンジョンは別々に直せる。`belt/` と `diablo/` はおたがいのフォルダを書き換えず、数値・敵・技・描画はそれぞれの `data/`・`view/` だけで変えられる。
 - **ただし、ダンジョンはベルトの部品を4つ借りている**：`belt/data/tuning.js`・`belt/common/rng.js`（`BELT.rnd`・`rndInt`・`Hash`）・`belt/view/sound.js`（`BELT.sound`）・`belt/view/shards.js`（`BELT.shards`）。この4つの関数名・引数の形を変えるときは、ダンジョンも一緒に直して `diablo/tests/check.js` を走らせる。
 - 格闘側とのつなぎ目はベルトと同じ（`window.CF_CORE`）。加えて `screens.js` の `extMode`（ベルト／ダンジョンの分かれ道）と `arcade.js` の `loadDiablo`。
+- 鉄拳らしさ（2026-12-04、DESIGN 15章）：ヒート（バースト・スマッシュ）・カウンターで崩れ・壁やられ・スクリュー・10連・雷神拳（当たった瞬間に必殺）・パワークラッシュ。数値は `diablo/data/tuning.js`、技は `diablo/data/moves.js`。格闘の芯（`_src/`）は変えていない。
 
 ## 画面の流れ
 

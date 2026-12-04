@@ -106,6 +106,19 @@ DIA.TUNING = {
   gaugeMax: 100, gaugeHitP: 9, gaugeHurt: 1.2, allGauge: 100, // 全方位はゲージで出す（当てると・食らうと溜まる）
   autoFaceR: 2.6,        // 攻撃を押したら、この距離までの一番近い敵へ向く
 
+  // 鉄拳らしさ（2026-12-04 利用者「T のダンジョンにさらに鉄拳要素を。爽快感につながるところを強化」。DESIGN 15章）
+  heatMax: 100, heatHit: 5, heatKill: 10, heatCounter: 15, heatHurt: .6, // ヒートのゲージ：当てる・倒す・カウンター・食らうで溜まる
+  heatF: 600, heatKillF: 60, heatCapF: 900,  // ヒートの長さ（10秒）。ヒート中に倒すと延びる（上限 15秒）
+  heatDmg: 1.2, heatSpd: 1.2, heatChip: .25, // ヒート中：与えるダメージ・速さ・ガードの上から削る割合
+  heatBurstR: 2.6, heatBurstDmg: 6, heatBurstInv: 30, // ヒートバースト：周りを弾き飛ばす（ボスはひるむだけ）
+  splatF: 46, splatPts: 300,                 // 壁やられ：吹き飛んだ敵が壁に貼りついて、追撃できる
+  counterStun: 48, counterStop: 12, counterPts: 100, // カウンターヒット：敵の出だし〜持続を潰すと膝から崩れる
+  jugMax: 14, jugBoss: 7,                    // 空中コンボの上限（超えたら落ちる。ボスは短い）
+  screwVy: 2.5, screwF: 26, screwPts: 200,   // スクリュー：空中の敵に回し蹴り・旋風脚で、きりもみさせて拾い直す（1コンボ1回）
+  tenPts: 2000,                              // 10連コンボを最後まで出し切った
+  elecWin: 3, elecDmg: 1.35, elecPts: 300,  // 雷神拳：当たった瞬間（止まっている間＋3F）に必殺ボタン
+  armorTaken: .5,                            // パワークラッシュ：出だし〜持続は殴られても止まらない（受けるダメージはこの割合）
+
   // 全方位技（囲まれたとき）
   allRangeCost: 8, allRangeMinHp: 1,
 

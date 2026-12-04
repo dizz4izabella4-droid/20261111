@@ -177,6 +177,48 @@ const TEST = async () => {
     p.px = W.dg.stairs.px; p.pz = W.dg.stairs.pz; p.f.state = 'idle'; for (let i = 0; i < 60; i++) DIA.sim.step(W, [0]);
     ok('階段で次の階へ', W.depth === 2, '地下' + W.depth + '階'); }
   // 4 自動で遊ばせて、再生の一致
+  // 鉄拳らしさ（DESIGN 15章）：10連・ヒート・カウンター・壁やられ・スクリュー・雷神拳・パワークラッシュ
+  CF_DIABLO.restart(7); await w(100);
+  { const W = CF_DIABLO.world, p = W.pl[0], B = DIA.BIT, t = DIA.TUNING.tile, D = W.dg; W.quiet = true;
+    const put = (x, z, hp) => { DIA.sim.spawn(W, 'thug', x, z, 99); const e = W.en.find(v => v.alive && v.room === 99 && !v.used); e.used = 1; e.ai.seen = true; e.ai.cool = 9999; e.ai.st = 'idle'; if (hp) { e.hpMax = hp; e.f.hp = hp; } return e; };
+    const clear = () => { W.en.forEach(e => { if (e.room === 99) { e.alive = false; e.gone = true; e.f.atk = null; e.room = -1; } e.used = 0; }); const f = p.f; f.state = 'idle'; f.atk = null; f.stun = 0; f.inv = 0; f.hp = 100; p.lock = -1; p.heat = 0; p.heatT = 0; for (let i = 0; i < 30; i++) DIA.sim.step(W, [0]); };
+    const r0 = D.rooms[0], cx = (r0.cx + .5) * t, cz = (r0.cy + .5) * t; p.px = cx; p.pz = cz; p.ang = 0;
+    // 10連
+    let e = put(cx + .7, cz, 999); const seq = ['LP', 'RP', 'LP', 'RP', 'LK', 'RK', 'LK', 'RK', 'LP', 'RP'], seen = [];
+    let si = 0, lastA = null; for (let i = 0; i < 260; i++) { const a = p.f.atk; let k = 0; if (i === 1) { k = B[seq[0]]; si = 1; } else if (a && a.contact && a !== lastA && si < 10) { k = B[seq[si++]]; lastA = a; } // 当たったら次のボタン
+      DIA.sim.step(W, [k]); const n = p.f.atk && p.f.atk.def.name; if (n && seen[seen.length - 1] !== n) seen.push(n); }
+    ok('10連コンボを最後まで出せる', seen.length === 10 && seen[9] === '十連・締め' && e.f.hp < 999, seen.length + '発 ' + (999 - e.f.hp) + 'ダメージ'); clear();
+    // ヒート：満タンで押すとバースト（周りの雑魚が倒れる）→ もう一度でスマッシュ
+    const a1 = put(cx + 1, cz), a2 = put(cx - 1.2, cz + .4); p.heat = DIA.TUNING.heatMax; DIA.sim.step(W, [B.HEAT]); DIA.sim.step(W, [0]);
+    const burst = p.heatT > 0 && ['down', 'ko'].includes(a1.f.state) && ['down', 'ko'].includes(a2.f.state);
+    for (let i = 0; i < 40; i++) DIA.sim.step(W, [0]); const hp0 = put(cx + .9, cz, 50).f.hp, dmgJab = (() => { const q = W.en.find(v => v.used && v.f.hp === hp0); return q; })();
+    let sm = ''; for (let i = 0; i < 30; i++) { DIA.sim.step(W, [i === 1 ? B.HEAT : 0]); if (p.f.atk && !sm) sm = p.f.atk.def.name; }
+    ok('ヒート：バースト→スマッシュ', burst && sm === 'ヒートスマッシュ' && p.heatT === 0 && dmgJab.f.hp < hp0, sm + ' 残り' + dmgJab.f.hp); clear();
+    ok('ヒート：左P＋右P の同時押しでも出る', (() => { p.heat = DIA.TUNING.heatMax; DIA.sim.step(W, [B.LP | B.RP]); DIA.sim.step(W, [0]); const r = p.heatT > 0; clear(); return r; })());
+    ok('ヒート：当てると溜まる', (() => { put(cx + .7, cz, 999); for (let i = 0; i < 30; i++) DIA.sim.step(W, [i === 1 ? B.LP : 0]); const r = p.heat > 0; clear(); return r; })());
+    // カウンターヒット：敵の出だしに当てると崩れる
+    e = put(cx + .7, cz, 200); e.ang = Math.PI; e.f.startAtk(DIA.MV.e_hkick); let cr = false; for (let i = 0; i < 30; i++) { DIA.sim.step(W, [i === 0 ? B.LP : 0]); if (e.f.crumple) cr = true; }
+    ok('カウンターヒットで膝から崩れる', cr, e.f.state); clear();
+    // 壁やられ：吹き飛んで壁に当たった敵は貼りつき、殴れる
+    let row = -1; for (let j = r0.y0; j < r0.y0 + r0.h; j++) if (D.tiles[j * D.W + r0.x0 - 1] === 1) { row = j; break; }
+    p.px = (r0.x0 + 4.5) * t; p.pz = (r0.y0 + .5) * t; e = put((r0.x0 + .6) * t, (row + .5) * t, 200); e.ang = 0; Object.assign(e.f, { state: 'down', air: true, y: .6, vy: 2, vx: -4, stun: 40 });
+    let sp = false; for (let i = 0; i < 30; i++) { DIA.sim.step(W, [0]); if (e.f.wallSplat && e.f.state === 'hit') sp = true; }
+    ok('壁やられ（WALL SPLAT）で貼りつく', sp && CF_CORE.hittable(e.f) !== false, e.f.state); clear(); p.px = cx; p.pz = cz; p.ang = 0;
+    // スクリュー：空中の敵に上段回し蹴り
+    e = put(cx + .8, cz, 200); Object.assign(e.f, { state: 'hit', air: true, y: .7, vy: 1.5, stun: 40 }); e.ang = Math.PI;
+    for (let i = 0; i < 30; i++) DIA.sim.step(W, [i === 0 ? B.RK : 0]);
+    ok('空中に上段回し蹴りでスクリュー', e.screwed === 1, 'screwed ' + e.screwed); clear();
+    // 雷神拳：ジャブが当たった瞬間に必殺ボタン
+    e = put(cx + .7, cz, 200); let hitF = -1, rj = '';
+    for (let i = 0; i < 50; i++) { const b = i === 1 ? B.LP : hitF >= 0 && i === hitF + 1 ? B.SP : 0; DIA.sim.step(W, [b]); if (hitF < 0 && p.f.atk && p.f.atk.hitConfirm) hitF = i; if (p.f.atk && p.f.atk.def.name === '雷神拳') rj = '雷神拳'; }
+    ok('当たった瞬間に必殺で雷神拳', rj === '雷神拳', 'hit@' + hitF); clear();
+    e = put(cx + .7, cz, 200); rj = ''; for (let i = 0; i < 60; i++) { DIA.sim.step(W, [i === 1 ? B.LP : i === 30 ? B.SP : 0]); if (p.f.atk && p.f.atk.def.name === '雷神拳') rj = '雷神拳'; }
+    ok('遅れたら雷神拳にならない', rj === '', rj); clear();
+    // パワークラッシュ：殴られても止まらない
+    e = put(cx + .7, cz, 200); e.ang = Math.PI; DIA.sim.step(W, [B.LK | B.RK]); const pc = p.f.atk && p.f.atk.def.name; e.f.startAtk(DIA.MV.e_jab); let kept = true, hurt = false;
+    for (let i = 0; i < 12; i++) { DIA.sim.step(W, [0]); if (!(p.f.atk && p.f.atk.def.name === 'パワークラッシュ')) kept = false; if (p.f.hp < 100) hurt = true; }
+    ok('パワークラッシュは殴られても止まらない', pc === 'パワークラッシュ' && kept && hurt, pc + ' hp' + p.f.hp); clear();
+  }
   CF_DIABLO.restart(5); CF_DIABLO.bot(true); await w(20000); CF_DIABLO.bot(false);
   const W = CF_DIABLO.world, v = CF_DIABLO.verify(); ok('同じ入力で再生して一致', v.ok && v.n >= 5, v.n + '回の比べ合わせ（' + W.frame + 'F・倒した敵 ' + W.score.kills + '）');
   return R;

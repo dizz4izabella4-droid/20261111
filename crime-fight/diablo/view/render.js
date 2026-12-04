@@ -2,7 +2,7 @@
    状態（world）は読むだけ。姿勢は格闘の Fighter.render をそのまま使い、位置と向きだけ床の2次元に置き直す */
 window.DIA = window.DIA || {};
 DIA.view = (function () {
-  let C, THREE, S, bg0 = null, w = null, root = null, floorDepth = -1, view = { cx: null }, shake = 0, views = [], lockMs = [], feet = [], warns = [];
+  let C, THREE, S, bg0 = null, w = null, root = null, floorDepth = -1, view = { cx: null }, shake = 0, views = [], lockMs = [], feet = [], warns = [], heats = [];
   const itemM = new Map(), propM = new Map(), fistM = new Map();
   let stairsM = null, wallM = null, wallList = [], cutRow = -1;
   const T = () => DIA.TUNING, PCOL = [0xffd400, 0x5ad8ff];
@@ -20,7 +20,7 @@ DIA.view = (function () {
     for (const e of w.pl.concat(w.en)) e.f.R.root.visible = false;
   }
   function stop() { for (const [, m] of monM) m.obj && S.remove(m.obj); monM.clear(); clearFloor(); BELT.shards.dispose(); for (const [, m] of fistM) m.forEach(o => o.parent && o.parent.remove(o)); fistM.clear(); if (C) { C.ROOM.visible = true; if (bg0 !== null) S.background = bg0; bg0 = null; } w = null; }
-  function clearFloor() { wallM = null; wallList = []; if (root) { S.remove(root); root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } root = null; itemM.clear(); propM.clear(); stairsM = null; warns = []; lockMs = []; feet = []; }
+  function clearFloor() { wallM = null; wallList = []; if (root) { S.remove(root); root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } root = null; itemM.clear(); propM.clear(); stairsM = null; warns = []; lockMs = []; feet = []; heats = []; }
 
   /* ---------- 階の床と壁（InstancedMesh：床・壁とも、部屋の見た目の種類ごとに1回の描画） ---------- */
   function buildFloor() {
@@ -45,6 +45,7 @@ DIA.view = (function () {
     lockMs = w.pl.map((p, i) => ring(.38 + i * .09, .45 + i * .09, PCOL[i], .7));
     feet = w.np > 1 ? w.pl.map((p, i) => ring(.27, .35, PCOL[i], .95)) : [];
     warns = w.en.map(() => ring(.3, .46, 0xff2a2a, .85)); // 攻撃の予告（出だしの間、足元が赤い）
+    heats = w.pl.map(() => { const m = ring(.42, .62, 0xff7a20, .7); m.visible = false; return m; }); // ヒート中の足元の炎の輪
   }
   /* ---------- 拾う物・箱 ---------- */
   function itemMesh(it) {
@@ -141,6 +142,7 @@ DIA.view = (function () {
       const x0 = f.x, fc = f.facing; f.x = e.px; f.zView = e.pz; f.facing = 1;
       f.render(); f.x = x0; f.facing = fc; // f.x は進行の局所座標なので戻す
       f.R.root.rotation.y = Math.PI / 2 - e.ang;
+      f.R.root.rotation.z = e.screwT > 0 ? (1 - e.screwT / T().screwF) * Math.PI * 2 : 0; // スクリュー（きりもみ）
       if (e.team === 0) fists(e);
       if (e.team === 1 && DIA.ENEMIES[e.kind].monster) monster(e, f, dt);
     }
@@ -151,6 +153,7 @@ DIA.view = (function () {
     w.pl.forEach((p, i) => {
       const lk = w.en.find(e => e.id === p.lock && e.alive), m = lockMs[i];
       if (m) { m.visible = !!lk && !p.down; if (lk) { m.position.x = lk.px; m.position.z = lk.pz; m.scale.setScalar(lk.scale || 1); } }
+      if (heats[i]) { const h = heats[i], on = p.heatT > 0 && !p.down; h.visible = on; if (on) { const k = performance.now() / 90; h.position.x = p.px; h.position.z = p.pz; h.scale.setScalar(1 + Math.sin(k) * .12); h.material.opacity = .45 + Math.abs(Math.sin(k * .7)) * .4; } }
       if (feet[i]) { feet[i].position.x = p.px; feet[i].position.z = p.pz; feet[i].scale.setScalar(p.down ? 1.6 + Math.sin(performance.now() / 150) * .3 : 1); }
     });
     // 拾う物
@@ -205,6 +208,15 @@ DIA.view = (function () {
       case 'clue': case 'challengeOK': case 'arenaOK': case 'solved': C.sfx('rc'); break;
       case 'allRange': BELT.shards.spark(e.x, 1, e.z, true, 0x5ad8ff); C.sfx('rc'); shake = Math.max(shake, .08); break;
       case 'ko': C.sfx('heavy'); break;
+      // 鉄拳らしさ（DESIGN 15章）
+      case 'heatBurst': C.sfx('rc'); BELT.shards.burst(e.x, .8, e.z, 22, { color: 0xff7a20, size: 1.2, power: 1 }); BELT.shards.spark(e.x, 1, e.z, true, 0xff9a3c); shake = Math.max(shake, .14); break;
+      case 'heatSmash': C.sfx('rc'); BELT.shards.spark(e.x, 1.1, e.z, true, 0xffd400); break;
+      case 'counter': C.sfx('hitC'); break;
+      case 'splat': C.sfx('heavy'); BELT.shards.burst(e.x, 1, e.z, 14, { color: 0x888070, size: 1, power: .7 }); shake = Math.max(shake, .1); break;
+      case 'screw': BELT.shards.spark(e.x, 1, e.z, true, 0x9cf0ff); break;
+      case 'elec': C.sfx('hitC'); for (let i = 0; i < 3; i++) BELT.shards.spark(e.x + (i - 1) * .15, .9 + i * .25, e.z, true, 0x6ad5ff); BELT.shards.burst(e.x, 1.2, e.z, 10, { color: 0x6ad5ff, size: .7, power: .9 }); shake = Math.max(shake, .1); break;
+      case 'armor': C.sfx('block'); BELT.shards.spark(e.x, 1, e.z, false, 0xffb060); break;
+      case 'ten': C.sfx('rc'); shake = Math.max(shake, .1); break;
       case 'pick': case 'equip': C.sfx('land'); break;
       case 'spawn': { const en = w.en.find(x => x.id === e.id); if (en) recolor(en.f, e.elite ? 0xe0b030 : DIA.ENEMIES[e.kind].color); break; }
     }
