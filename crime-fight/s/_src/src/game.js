@@ -48,7 +48,7 @@ const KMAP2 = { KeyA: [0, 'l'], KeyD: [0, 'r'], KeyW: [0, 'u'], KeyS: [0, 'd'], 
 function keyOf(code) { if (VS2) return KMAP2[code] || null; const k = KMAP[code]; return k ? [0, k] : null; }
 // S：PR＝ドライブパリィ（押している間）、X＝スーパーアーツ
 const BTN = ['P', 'HP', 'LK', 'K', 'D', 'Q', 'S', 'RC', 'T', 'A', 'B', 'C', 'X', 'PRe', 'BU', 'DS'], SPB = { A: 'hadou', B: 'dp', C: 'tatsu' };
-function mkIN() { return { keys: {}, touch: { l: 0, r: 0, u: 0, d: 0, hold: {} }, buf: { P: 0, HP: 0, LK: 0, K: 0, D: 0, Q: 0, S: 0, RC: 0, T: 0, A: 0, B: 0, C: 0, X: 0, PRe: 0, BU: 0, DS: 0 }, prev: { l: 0, r: 0, u: 0, PR: 0 }, tap: { l: -99, r: -99 }, last: { P: -99, K: -99 }, frame: 0, padPrev: {} }; }
+function mkIN() { return { keys: {}, touch: { l: 0, r: 0, u: 0, d: 0, hold: {}, bh: {} }, buf: { P: 0, HP: 0, LK: 0, K: 0, D: 0, Q: 0, S: 0, RC: 0, T: 0, A: 0, B: 0, C: 0, X: 0, PRe: 0, BU: 0, DS: 0 }, prev: { l: 0, r: 0, u: 0, PR: 0 }, tap: { l: -99, r: -99 }, last: { P: -99, K: -99 }, frame: 0, padPrev: {} }; }
 const INS = [mkIN(), mkIN()], IN = INS[0];
 // 同時押し（4F以内）。元ネタどおり：S＝弱＋中で投げ／T＝左P＋左K・右P＋右Kで投げ／G＝P＋K＋S で RC（投げは 前・後ろ＋D）
 const COMBO_PRESS = { S: [[['P', 'HP'], 'T']], T: [[['P', 'LK'], 'T'], [['HP', 'K'], 'T']], G: [[['P', 'HP', 'LK'], 'RC']] };
@@ -86,6 +86,8 @@ function readHuman(facing, pi) {
   for (const b of BTN) h[b] = I.buf[b] > 0 ? 1 : 0;
   h.SP = h.A ? SPB.A : h.B ? SPB.B : h.C ? SPB.C : 0; h._sp = h.SP; h.SPbtn = h.SP ? 1 : 0; // 必殺技ボタン（ボタン1つで出る）
   if (h.T) h.TK = I.tk || 1; // T：どちらの投げか（1＝左投げ 1＋3、2＝右投げ 2＋4）
+  { const hd = h.held = {}; for (const k in I.touch.bh) if (I.touch.bh[k]) hd[k] = 1; for (const c in I.keys) if (I.keys[c]) { const m = keyOf(c); if (m && m[0] === (pi || 0)) hd[m[1]] = 1; } // 押したままのボタン（S：フラッシュナックルの溜め）
+    try { const gl = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [], gp = gl[pi || 0]; if (gp) for (const n in PADB) if (gp.buttons[n] && gp.buttons[n].pressed) hd[PADB[n]] = 1; } catch (e) { } }
   h._hum = 1; // 人の入力（Fighter.update が先行入力の後始末をする）
   return h;
 }
@@ -115,8 +117,8 @@ function bindTouch(root, I, flip) {
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => pad.addEventListener(n, e => { if (e.pointerId === pid) clear(); }));
   { const b = q('bAS'); b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); I.touch.AS = 1; b.classList.add('on'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => { I.touch.AS = 0; b.classList.remove('on'); })); }
   [['bP', 'P'], ['bHP', 'HP'], ['bLK', 'LK'], ['bK', 'K'], ['bD', 'D'], ['bQ', 'Q'], ['bT', 'T'], ['bRC', 'RC']].forEach(([id, k]) => { const b = q(id);
-    b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); press(I, k); b.classList.add('on'); });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => b.classList.remove('on'))); });
+    b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); press(I, k); I.touch.bh[k] = 1; b.classList.add('on'); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => { I.touch.bh[k] = 0; b.classList.remove('on'); })); });
   { const b = q('bPR'); b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); I.touch.PR = 1; press(I, 'PRe'); b.classList.add('on'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => { I.touch.PR = 0; b.classList.remove('on'); })); }
 }
 bindTouch(document, IN, false);
@@ -210,7 +212,7 @@ FX = {
     hitstop = 8; shake = .09; sfx('heavy'); spark(d.x, d.y + .6, false, true); fx('shock_ring', d.x, .02, LANE_Z, { floor: 1, s: 1.4 });
     if (d.hp <= 0 && game.mode === 'fight') { game.finish = 'V'; d.state = 'ko'; d.sf = 0; d.vx = dir * 2.6; d.vy = 2.4; d.y = Math.max(d.y, .01); hitstop = 16; endRound(a, 'ko'); return; }
     if (d.hp <= 0) d.hp = 1;
-    d.state = 'down'; d.sf = 0; d.stun = G ? 34 : MODE === 'S' ? (back ? THROW_S.stunB : THROW_S.stunF) : 50; d.air = true; d.vx = dir * 2.2; d.vy = MODE === 'S' ? THROW_S.vy : 2.4; d.y = Math.max(d.y, .01); if ((DEV || game.mode === 'training') && game.lastHit) game.lastHit.adv = 'ダウン（起き上がりまで +' + (MODE === 'S' ? (back ? 11 : 18) : d.stun + 20 - 16) + 'F）'; banner(a, d.punishThrow ? 'PUNISH COUNTER' : back ? '後ろ投げ' : '投げ', d.punishThrow ? 'ct' : ''); d.punishThrow = false;
+    d.state = 'down'; d.sf = 0; d.stun = G ? 34 : MODE === 'S' ? (back ? THROW_S.stunB : THROW_S.stunF) : 50; d.air = true; d.vx = dir * 2.2; d.vy = MODE === 'S' ? THROW_S.vy : 2.4; d.y = Math.max(d.y, .01); if ((DEV || game.mode === 'training') && game.lastHit) game.lastHit.adv = 'ダウン（起き上がりまで +' + (MODE === 'S' ? (back ? 14 : 19) : d.stun + 20 - 16) + 'F）'; banner(a, d.punishThrow ? 'PUNISH COUNTER' : back ? '後ろ投げ' : '投げ', d.punishThrow ? 'ct' : ''); d.punishThrow = false;
   },
   burst: (f, gold) => { sfx('rc'); const r = $('flash'); r.className = ''; void r.offsetWidth; r.className = gold ? 'rcy' : 'burst'; banner(f, gold ? '金バースト' : 'バースト', 'bs'); spark(f.x, f.y + 1, false, true, 0x5ad8ff); fx('shock_ring', f.x, .02, LANE_Z, { floor: 1, s: 2.4, col: gold ? 0xffd23c : 0x9fe8ff }); fxv('ink_cyan', f.x, f.y + 1, { s: 1.8 }); hitstop = 6; },
   burstHit: (f, o) => {
@@ -310,6 +312,7 @@ function pendHits(a, d) {
   const at = a.atk; if (!at || a.state !== 'attack' || !hittable(d)) return null; const ks = [];
   at.def.hits.forEach((h, k) => {
     if (at.done[k] || at.f < h.st || at.f >= h.st + h.act) return;
+    if (MODE === 'S') { if (h.needHit != null && !(at.hitK && at.hitK[h.needHit])) return; if (h.needStun && d.state !== 'hit') return; if (sfInv(d, 'strike') || (a.y > .08 && sfInv(d, 'air')) || (h.h === 'low' && sfInv(d, 'low'))) return; }
     const dx = (d.x - a.x) * a.facing;
     if (h.box) { if (!boxHit(a, h, d)) return; }
     else { if (dx < -.1 || dx - .18 > h.reach) return; if (!heightOk(h.h, d, a.y)) return; }
@@ -324,8 +327,9 @@ function applyHits(a, d, P) {
     at.done[k] = true;
     const dx = (d.x - a.x) * a.facing, hx = a.x + a.facing * Math.min(Math.max(dx, .2), h.box ? h.box[1] * BR * .9 : h.reach * .9);
     const fin = NORMALS.S && def === NORMALS.S.ca ? 'CA' : def.sa || at.super ? 'SA' : def.ex ? 'EX' : def.sp ? 'SP' : '';
+    if (def.contactEnd && !at.endAt) at.endAt = at.f + def.contactEnd; // SA3：当たった（ガードされた）ところから硬直
     const r = landHit(a, d, h, def.name, a.facing, hx, { super: at.super, sp: !!def.sp, fin, assist: at.assist, late: at.f - h.st });
-    if (r !== 'miss') at.contact = true; if (r === 'hit') at.hitConfirm = true;
+    if (r !== 'miss' && !at.contact) at.contactF = at.f; if (r !== 'miss') at.contact = true; if (r === 'hit') { at.hitConfirm = true; (at.hitK = at.hitK || {})[k] = true; }
   }
 }
 function checkHit(a, d) { const P = pendHits(a, d); if (P) applyHits(a, d, P); }
@@ -337,7 +341,7 @@ const HIT_OUT0 = Object.assign({}, HIT_OUT);
 function landHit(a, d, h, name, dir, hx, o) {
   const G = MODE === 'G', SF = MODE === 'S', dAir = d.y > .08, ht = h.h, proj = o && o.proj, GV = G && GVS();
   if (GV && d.state === 'shield') return ggShield(a, d, h, dir, hx, proj); // デフレクトシールド
-  const remain0 = a.atk && a.state === 'attack' ? a.atk.def.total - a.atk.f : 0;
+  const remain0 = a.atk && a.state === 'attack' ? (a.atk.endAt || a.atk.def.total) - a.atk.f : 0;
   if (SF && d.state === 'parry') { // ドライブパリィ（押した直後2Fはパーフェクトパリィ）
     const perfect = d.sf <= 2; d.st.parry++; if (perfect) d.st.jparry++; d.drive = Math.min(SF_DRIVE, d.drive + (perfect ? .5 : .25)); d.vx = h.pushB != null ? dir * h.pushB * BR * PUSH_K : dir * .5; d.pushBy = proj ? null : a; HIT_OUT.sfx('block'); HIT_OUT.spark(hx, d.y + 1, true, true, 0x40ff90);
     if (perfect) { d.ppT = 60; d.pst = 0; const r = $('flash'); r.className = ''; void r.offsetWidth; r.className = 'parry'; HIT_OUT.banner(d, 'パーフェクトパリィ', 'jg'); d.state = 'idle'; d.sf = 0;
@@ -346,15 +350,15 @@ function landHit(a, d, h, name, dir, hx, o) {
     if (DEV || game.mode === 'training') game.lastHit = { by: a, name, blocked: true, parry: perfect ? 'パーフェクトパリィ' : 'ドライブパリィ', adv: perfect ? '' : d.pst - remain0 };
     return 'block';
   }
-  if (SF && dAir && d.air && d.state === 'hit' && (d.jug || 0) >= 3 && !(o && o.super)) return 'miss'; // 空中コンボは3発まで（スーパーアーツは別）
-  if (SF && !proj && !h.di && d.state === 'attack' && d.atk && d.atk.def.armor && (d.atk.armorHits || 0) < d.atk.def.armor && d.atk.f < d.atk.def.hits[0].st + d.atk.def.hits[0].act) { // アーマーは出だし〜持続だけ（硬直中はない） // ドライブインパクトのアーマー
+  if (SF && dAir && d.air && d.state === 'hit' && d.jugOn && !h.ub && !((h.jl != null ? h.jl : -1) >= (d.jug || 0))) return 'miss'; // 空中追撃：技の上限（Shoryu の juggle）が相手の値以上なら当たる
+  if (SF && !proj && !h.di && d.state === 'attack' && d.atk && d.atk.def.armor && (d.atk.armorHits || 0) < d.atk.def.armor && (d.atk.def.armorW ? d.atk.f + 1 >= d.atk.def.armorW[0] && d.atk.f + 1 <= d.atk.def.armorW[1] : d.atk.f < d.atk.def.hits[0].st + d.atk.def.hits[0].act)) { // アーマーは出だし〜持続だけ（硬直中はない） // ドライブインパクトのアーマー
     d.atk.armorHits = (d.atk.armorHits || 0) + 1; const ab = Math.min(d.hp - 1, Math.round(h.dmg * .5)); d.hp -= ab; d.white = (d.white || 0) + ab; d.whiteT = 0; HIT_OUT.fx('armor', d.x + d.facing * .2, d.y + 1.1, { s: 1 }); /* 受けたダメージは白い回復分 */ hitstop = 6; HIT_OUT.spark(hx, d.y + 1, false, false, 0x9cff6a); HIT_OUT.sfx('block'); return 'hit';
   }
   const guarding = (d.back || (MODE === 'T' && d.ng)) && (d.free() || d.state === 'block' || (G && (d.state === 'jump' || d.state === 'airdash')));
   let blocked = false;
-  if (guarding) { if (dAir) blocked = G; else if (ht === 'low') blocked = d.crouch; else if (ht === 'smid') blocked = true; /* T：特殊中段（しゃがみジャブ）は立ちでもしゃがみでもガードできる */ else if (ht === 'over' || (!G && !SF && (ht === 'mid' || ht === 'high'))) blocked = !d.crouch; else blocked = true; }
+  if (guarding && !h.ub) { if (dAir) blocked = G; else if (ht === 'low') blocked = d.crouch; else if (ht === 'smid') blocked = true; /* T：特殊中段（しゃがみジャブ）は立ちでもしゃがみでもガードできる */ else if (ht === 'over' || (!G && !SF && (ht === 'mid' || ht === 'high'))) blocked = !d.crouch; else blocked = true; }
   const hy = ht === 'low' ? .3 + d.y : ht === 'mid' ? 1.0 + d.y : 1.35 + d.y;
-  const remain = a.atk && a.state === 'attack' ? a.atk.def.total - a.atk.f : 0; // 攻撃側の残りフレーム（有利不利の表示用）
+  const remain = a.atk && a.state === 'attack' ? (a.atk.endAt || a.atk.def.total) - a.atk.f : 0; // 攻撃側の残りフレーム（有利不利の表示用）
   if (blocked) {
     const just = d.jgT > 0; d.jgT = 0; const fd = GV && d.fd;
     const tierB = hitTier(a, h, o); d.hitTier = tierB; d.state = 'block'; d.stun = just && !GV ? Math.max(1, Math.round(h.bs * .4)) : h.bs; d.crouchBlock = d.crouch; d.vx = h.pushB != null ? dir * h.pushB * BR * PUSH_K * (just ? .5 : 1) : dir * (h.push * (just ? 1.6 : 3.2) + .6);
@@ -367,13 +371,13 @@ function landHit(a, d, h, name, dir, hx, o) {
     if (just) { HIT_OUT.banner(d, GV ? 'INSTANT BLOCK' : 'JUST GUARD', 'jg'); if (G) d.tension = Math.min(100, d.tension + 6); }
     else if (GV && fd) { }
     else if (SF) { // 削り（元ネタ準拠）：スーパーアーツはいつも、必殺技（飛び道具・ドライブインパクトを含む）はバーンアウト中だけ、ダメージの25%。通常技は削らない。削りで K.O. もある
-      const isSA = !!(o && (o.super || o.fin === 'SA' || o.fin === 'CA')), isSp = isSA || !!(o && (o.sp || o.proj)) || !!h.di, chip = isSA || (d.burnout && isSp) ? Math.max(1, Math.round(h.dmg * CHIP_R)) : 0;
+      const isSA = !!(o && (o.super || o.fin === 'SA' || o.fin === 'CA')), isSp = isSA || !!(o && (o.sp || o.proj)) || !!h.di, chip = isSA || (d.burnout && isSp) ? Math.floor(h.dmg * CHIP_R * 100 + 1e-6) / 100 : 0; // 削りはダメージの25%（元の単位で切り捨て）
       if (chip) { d.hp = Math.max(0, d.hp - chip); if (d.hp <= 0 && game.mode === 'fight') { game.finish = 'C'; d.state = 'ko'; d.sf = 0; d.vx = dir * 2.6; d.vy = 2.4; d.y = .01; hitstop = 16; HIT_OUT.ko(a, d); return 'block'; } d.hp = Math.max(1, d.hp); } }
     else if (h.chip && d.hp > 1) d.hp = Math.max(1, d.hp - h.chip);
     if (SF) {
       if (d.burnout) d.stun += 4; // バーンアウト中はガードが苦しい
       if (o && o.late > 0) d.stun += Math.min(o.late, 6); // 重ね（攻撃判定の後半で当てる）ほど有利
-      if (!just) d.hurtDrive(h.ddmg || (a.atk && a.atk.def.sp ? .15 : .08)); a.addSA(.03);
+      if (!just) d.hurtDrive(h.ddmg || (a.atk && a.atk.def.sp ? .15 : .08)); a.addSA(h.sag != null ? h.sag / 2 : .03); // ガードされたときのスーパーアーツの増加はヒットの半分（Shoryu）
       if (a.atk && a.atk.dr) d.stun += a.atk.dr;
       if (h.di && (d.burnout || (nearWall(d.x, dir, .6)))) { d.state = 'hit'; d.crumple = true; d.stun = 50; d.vx = 0; HIT_OUT.banner(a, 'CRUSH', 'ct'); shake = .08; }
     }
@@ -386,28 +390,32 @@ function landHit(a, d, h, name, dir, hx, o) {
   // カウンター：S は元ネタどおり「出だし〜持続」に当てる＝COUNTER、「硬直」に当てる＝PUNISH COUNTER（飛び道具の技は弾を出す構えの区間で数える）。T・G は今までどおり出だしだけ
   const dHs = d.state === 'attack' && d.atk ? (d.atk.def.hits.length ? d.atk.def.hits : d.atk.def.anim ? [d.atk.def.anim] : []) : [], dEnd = dHs.length ? Math.max(...dHs.map(q => q.st + q.act)) : 0;
   const riscCt = GV && !proj && (d.risc || 0) >= 100; // R.I.S.C. 最大：必ずカウンター（＋20%）
-  const counter = (d.state === 'attack' && d.atk && (SF || MODE === 'T' ? dHs.length && d.atk.f < dEnd : d.atk.f < (d.atk.def.hits[0] ? d.atk.def.hits[0].st : 99))) || (SF && d.state === 'throw' && d.thr && !d.thr.tgt && d.thr.f < 5)
+  const counter = (SF && d.state === 'attack' && d.atk && d.atk.def.run) || (d.state === 'attack' && d.atk && (SF || MODE === 'T' ? dHs.length && d.atk.f < dEnd : d.atk.f < (d.atk.def.hits[0] ? d.atk.def.hits[0].st : 99))) || (SF && d.state === 'throw' && d.thr && !d.thr.tgt && d.thr.f < 5)
     || (GV && (riscCt || d.state === 'shieldR' || (d.state === 'throw' && d.thr && !d.thr.tgt && d.thr.f > 4))); // 対戦の G：空振りした投げ・シールドの戻りもカウンター
   const punish = SF && !counter && ((d.state === 'attack' && d.atk && dHs.length && d.atk.f >= dEnd) || (d.state === 'throw' && d.thr && !d.thr.tgt && d.thr.f > 7)); // 空振りした投げも PUNISH
   if (MODE === 'T' && counter && h.ch) h = Object.assign({}, h, h.ch); // T：カウンターヒットだけで変わる性質（上段回し蹴り・足払いはダウン など）
   const inCombo = d.state === 'hit' || d.state === 'down' || (d.air && d.state !== 'jump') || (SF && d.recF > 0);
   d.combo = inCombo ? d.combo + 1 : 1;
-  let pr = G ? Math.max(.3, 1 - .09 * (d.combo - 1)) : SF ? (d.combo <= 2 ? 1 : Math.max(.1, 1 - .1 * (d.combo - 1))) : Math.max(.5, 1 - .12 * (d.combo - 1));
-  if (SF && sup) pr = Math.max(pr, .5);
-  if (SF && !inCombo) { d.comboMul = (a.ppT > 0 ? .5 : 1) * (a.atk && a.atk.def.startPr && !proj ? a.atk.def.startPr : 1); a.ppT = 0; } // 2中などの始動補正 // パーフェクトパリィからの反撃は半分
+  if (SF && !inCombo) { d.comboMul = a.ppT > 0 ? .5 : 1; a.ppT = 0; d.scStart = h.starter || 0; d.scAdd = 0; } // パーフェクトパリィからの反撃は半分。始動補正（弱攻撃 20% など）は2段目から
+  let pr = G ? Math.max(.3, 1 - .09 * (d.combo - 1)) : SF ? 1 : Math.max(.5, 1 - .12 * (d.combo - 1));
+  if (SF) { // 補正（元ネタの決まり）：2段目 100%、3段目から 10% ずつ下がる（最低10%）。始動補正があると2段目から下がり、以後10%ずつ。コンボ補正は当たったあとの技に足す
+    const n = d.combo, pen = n <= 1 ? 0 : Math.max((d.scStart || 0) + .1 * (n - 2), n >= 3 ? .1 * (n - 1) : 0) + (d.scAdd || 0) + (n >= 2 && a.atk && a.atk.immed && !proj ? a.atk.immed : 0);
+    pr = Math.max(.1, 1 - pen); if (h.comboSc && n >= 2) d.scAdd = (d.scAdd || 0) + h.comboSc; }
+  if (SF && sup) pr = Math.max(pr, (a.atk && a.atk.def.minDmg) || .5); // スーパーアーツの最低保証（SA1 30%・SA2 40%・SA3 50%）
   if (SF && inCombo && a.atk && a.atk.dr && !a.atk.drScaled) { a.atk.drScaled = true; d.comboMul = (d.comboMul || 1) * .85; } // コンボの途中でドライブラッシュを使うと、そのあとずっと85%（ラッシュから始めたコンボは下がらない）
   if (GV && !inCombo) { d.comboMul = a.rcMul || 1; a.rcMul = 1; } // 紫・黄 RC のあとに始めたコンボの補正
   if (SF || GV) pr *= d.comboMul || 1;
   d.lastPr = pr;
   const rage = !G && a.rage ? 1.15 : 1;
   const ggMul = GV ? (1 + Math.min(100, d.risc || 0) * .002) * (a.pbT > 0 ? GG.pbAtk : 1) : 1; // 対戦の G：R.I.S.C. が高いほど痛い（仮・最大+20%）、ポジティブボーナス中は攻撃力アップ（仮 1.1倍）
-  const dmg = Math.max(1, Math.round(h.dmg * pr * ggMul * (counter ? (SF || MODE === 'T' ? 1.2 : GV ? (riscCt ? 1.2 : 1.1) : 1.3) : punish ? 1.2 : 1) * rage * (o && o.assist ? .8 : 1) * a.ST.atk * d.ST.def)); // 系統（赤青緑）の攻撃力・受けるダメージ。ボタン1つで出した必殺技は8割（S の SP・T と G の「必殺」ボタン。コマンドなら等倍）
+  const baseDmg = SF && h.late && o && o.late >= h.late.i - 1 ? h.late.dmg : h.dmg; // ライジングアッパーの持続の後半は 800
+  const dmgRaw = baseDmg * pr * ggMul * (counter ? (SF || MODE === 'T' ? 1.2 : GV ? (riscCt ? 1.2 : 1.1) : 1.3) : punish ? 1.2 : 1) * rage * (o && o.assist ? .8 : 1) * a.ST.atk * d.ST.def; const dmg = SF ? Math.max(.01, Math.floor(dmgRaw * 100 + 1e-6) / 100) : Math.max(1, Math.round(dmgRaw)); // 系統（赤青緑）の攻撃力・受けるダメージ。ボタン1つで出した必殺技は8割（S の SP・T と G の「必殺」ボタン。コマンドなら等倍）
   d.hp = Math.max(0, d.hp - dmg); d.comboDmg = (inCombo ? d.comboDmg : 0) + dmg; d.crouchBlock = d.crouch; d.atk = null;
   if (GV) d.risc = Math.max(0, (d.risc || 0) - GG.riscHit);
   if (G) { a.tension = Math.min(100, a.tension + (sup ? 0 : 5)); d.tension = Math.min(100, d.tension + 2); d.burst = Math.min(100, d.burst + dmg * .6); }
   game.lastHit = { by: a, name, dmg, combo: d.combo, total: d.comboDmg }; HIT_OUT.score(a, dmg);
   a.st.dmg += dmg; a.st.hits++; if (d.combo > a.st.maxCombo) a.st.maxCombo = d.combo; if (counter) a.st.ct++; if (punish) a.st.pc++; if (h.di) a.st.diHit++; if (counter || punish || dAir) HIT_OUT.read(a);
-  if (SF) { d.white = h.white ? (d.white || 0) + dmg : 0; d.whiteT = 0; a.addSA(dmg * .02); d.addSA(dmg * .008); if (!a.burnout) a.drive = Math.min(SF_DRIVE, a.drive + .1); if (punish) d.hurtDrive(.5); }
+  if (SF) { d.white = h.white ? (d.white || 0) + dmg : 0; d.whiteT = 0; a.addSA(h.sag != null ? h.sag : dmg * .02); d.addSA(dmg * .008); if (!a.burnout) a.drive = Math.min(SF_DRIVE, a.drive + (h.dg != null ? h.dg : .1)); if (punish) d.hurtDrive(h.pcd != null ? h.pcd : .5); if (a.atk && a.state === 'attack') { a.atk.pcHit = punish; if (a.atk.def.hitRecAdj && !a.atk.endAt) a.atk.endAt = a.atk.def.total + a.atk.def.hitRecAdj; } } // ゲージはデータの値（ヒット時のドライブ増加・パニッシュカウンターで相手のドライブを削る・スーパーアーツ増加）
   if (h.nokill && d.hp <= 0) d.hp = 1;
   if (d.hp <= 0 && game.mode !== 'training') {
     game.finish = h.di ? 'D' : (o && o.fin) || 'V';
@@ -420,6 +428,7 @@ function landHit(a, d, h, name, dir, hx, o) {
     d.state = 'hit'; d.air = false; d.crumple = true; d.stun = 56; d.vx = atWall ? 0 : dir * .6; hitstop = 12; shake = .1; HIT_OUT.sfx('heavy'); if (atWall) HIT_OUT.fx('wall_crack', d.x + dir * .35, d.y + 1.1, { s: 1.6 }); HIT_OUT.fx('ink_green', hx, hy, { s: 1.6 }); HIT_OUT.banner(a, punish || counter ? 'PUNISH COUNTER' : 'CRUSH', 'ct');
   } else if (MODE === 'T' && atWall && !d.wallSplat && !dAir && (h.down || dmg >= 8)) { // 壁やられ（T）
     d.wallSplat = true; d.state = 'hit'; d.air = false; d.stun = 40; d.vx = 0; hitstop = 10; shake = .08; HIT_OUT.sfx('heavy'); HIT_OUT.fx('wall_crack', d.x + dir * .35, d.y + 1.1, { s: 1.7 }); HIT_OUT.banner(a, 'WALL SPLAT', 'ct');
+  } else if (SF && sfHitResult(a, d, h, o, counter, punish, dir, a.atk && a.state === 'attack' ? (a.atk.endAt || a.atk.def.total) - a.atk.f : 0, dAir)) { // S：ダウン・空中追撃（sf.js）
   } else if (h.down && !dAir) { d.state = 'down'; d.stun = G ? 34 : 50; d.air = true; d.vx = dir * (h.push * 4 + 1); d.vy = 2.0; d.y = .01; hitstop = 8; shake = .07; }
   else if (SF && dAir && !h.launch && !(o && (o.sp || o.super || proj))) { // 通常技で空中の相手を叩くと空中で立て直す
     d.jug = (d.jug || 0) + 1; d.state = 'hit'; d.air = true; d.airReset = true; d.vy = 2.6; d.vx = dir * 1.2; d.stun = 12; hitstop = 5;
@@ -435,7 +444,7 @@ function landHit(a, d, h, name, dir, hx, o) {
   }
   if (GV && ggWall(a, d, dmg, dir, atWall && !proj)) { } // 壁貼りつき・壁割り
   if (GV && counter && hitTier(a, h, o) >= 2 && !slowMoT) slowMoT = 20; // 重い技のカウンターはスロー
-  if (DEV || game.mode === 'training') game.lastHit.adv = d.state === 'down' ? 'ダウン（起き上がりまで ' + (d.stun + 20 - remain >= 0 ? '+' : '') + (d.stun + 20 - remain) + 'F）' : d.air ? '浮き' : d.stun - remain;
+  if (DEV || game.mode === 'training') game.lastHit.adv = SF && d.jugOn && d.kdAdv != null && d.state === 'hit' && d.air ? 'ダウン（' + (d.hkd ? 'ハード・' : '') + '+' + d.kdAdv + 'F）' : d.state === 'down' ? 'ダウン（起き上がりまで ' + (d.stun + 20 - remain >= 0 ? '+' : '') + (d.stun + 20 - remain) + 'F）' : d.air ? '浮き' : d.stun - remain;
   { // 手ごたえ（強さの段）。ドライブインパクトのクラッシュなど、もっと長い値が入っていればそちらを使う
     const tier = hitTier(a, h, o); d.hitTier = tier;
     hitstop = Math.max(hitstop, HIT_STOP[tier] + (counter ? 3 : 0) + (punish ? 6 : 0));
@@ -464,16 +473,18 @@ const PROJ = [];
 function fireProj(f, p) {
   const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: FXT.hit || sparkTex, color: p.ground ? 0xff5a1e : f === P1 ? 0x6ac8ff : 0xff8a3c, transparent: true, depthTest: false, blending: THREE.AdditiveBlending }));
   m.scale.setScalar(.55); m.renderOrder = 19; S.add(m);
-  PROJ.push({ assist: !!(f.atk && f.atk.assist), fin: f.atk && f.atk.def.sa ? 'SA' : f.atk && f.atk.def.ex ? 'EX' : 'SP', big: !!p.big, owner: f, x: f.x + f.facing * (p.box ? p.box.spawn * BR : .55), y: p.box ? (p.box.y0 + p.box.y1) / 2 * BR : p.ground ? .3 : f.y + 1.05, dir: f.facing, life: p.life || 100, p, m }); sfx('swing');
+  PROJ.push({ assist: !!(f.atk && f.atk.assist), fin: f.atk && f.atk.def.sa ? 'SA' : f.atk && f.atk.def.ex ? 'EX' : 'SP', big: !!p.big, owner: f, x: f.x + f.facing * (p.box ? p.box.spawn * BR : .55), y: p.box ? (p.box.y0 + p.box.y1) / 2 * BR : p.ground ? .3 : f.y + 1.05, dir: f.facing, life: p.life || 100, p, m, fresh: MODE === 'S' }); sfx('swing');
 }
 function projBoxHit(q, d) { const b = q.p.box, hw = b.w / 2 * BR, y0 = b.y0 * BR, y1 = b.y1 * BR; return hurtBoxes(d).some(h => q.x - hw <= h[1] && q.x + hw >= h[0] && y0 <= h[3] && y1 >= h[2]); }
 function clearProj() { while (PROJ.length) { const q = PROJ.pop(); S.remove(q.m); q.m.material.dispose(); } }
 function stepProj() {
   for (let i = PROJ.length - 1; i >= 0; i--) {
-    const q = PROJ[i]; q.x += q.dir * q.p.speed * DT; q.life--;
+    const q = PROJ[i]; if (q.fresh) q.fresh = false; else q.x += q.dir * q.p.speed * DT; q.life--; // S の弾は出たフレームはその場で当たる（密着で当たる）
     const d = q.owner === P1 ? P2 : P1; let gone = q.life <= 0 || q.x < STAGE_L - .3 || q.x > STAGE_R + .3;
     const other = PROJ.find(r => r !== q && r.owner !== q.owner && Math.abs(r.x - q.x) < .35);
+    const fk = MODE === 'S' && d && d.state === 'attack' && d.atk && d.atk.def.pclash && d.atk.f >= d.atk.def.hits[0].st - 2 && d.atk.f < d.atk.def.hits[0].st + 2 && Math.abs(q.x - d.x) < 1.3 * BR && !d.atk.clashed; // 溜めフラッシュナックルは飛び道具を1つ消す
     if (other) { spark((q.x + other.x) / 2, q.y, true, true); other.life = 0; gone = true; }
+    else if (fk) { d.atk.clashed = true; spark(q.x, q.y, true, true); gone = true; }
     else if (!gone && d && hittable(d) && (q.p.box ? projBoxHit(q, d) : Math.abs(d.x - q.x) < .38 && d.y < .75 && q.p.h !== 'low' && heightOk(q.p.h, d, d.y))) { if (landHit(q.owner, d, q.p, q.p.name, q.dir, q.x, { proj: true, fin: q.fin, assist: q.assist }) !== 'miss') gone = true; }
     if (gone) { S.remove(q.m); q.m.material.dispose(); PROJ.splice(i, 1); }
   }
@@ -539,6 +550,7 @@ function cpuInputRaw(me, op, ai) {
     if (me.free() && op.state === 'attack' && op.atk && op.atk.f === 2 && dist < 1.4 && !me.burnout && rnd() < D.react * .3) { inp.PR = inp.PRe = 1; a.pt = 14; a.t = 0; a.q = []; return inp; }
     if (me.state === 'block' && me.drive >= 4 && rnd() < .01 * (dv + 1)) { inp.RC = 1; return inp; }
     if (me.free() && me.drive >= 3 && dist > .9 && dist < 1.8 && rnd() < .006 * (dv + 1)) { inp.RC = 1; return inp; }
+    if (me.state === 'attack' && me.atk && me.atk.def.run && me.atk.f >= 13 && me.atk.f <= 22 && rnd() < .35) { inp.P = 1; if (rnd() < .35) inp.d = 1; return inp; } // アベンジャーの派生（ノーチェイサー／↓でインパラー）
     if (me.state === 'attack' && me.atk && me.atk.hitConfirm && me.sa >= 1 && rnd() < .03 + dv * .025) { inp.X = 1; if (me.sa >= 3 && rnd() < .5) inp.d = 1; return inp; }
   }
   if (G && me.state === 'hit' && me.burst >= 100 && me.combo >= 3 && rnd() < [.005, .015, .04][dv]) { inp.RC = 1; return inp; }

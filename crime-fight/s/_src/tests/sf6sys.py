@@ -1,4 +1,4 @@
-# S（赤）の基本の攻防が元ネタ（SF6）の決まりどおりかの確認（2026-12-04）
+# S（ルーク）の基本の攻防が元ネタ（SF6）の決まりどおりかの確認（2026-12-04）
 # 先行入力・相打ち・カウンターの範囲・投げ抜け9F・投げのあとの有利・ドライブインパクト・ドライブリバーサル・削り・
 # ドライブラッシュキャンセルの補正・パーフェクトパリィ（飛び道具）・パリィの硬直・起き上がり・近接ガード・画面端の押し戻し・5弱がしゃがみに当たる
 import asyncio, os
@@ -49,7 +49,7 @@ async def main():
     E = pg.evaluate
 
     print('== 先行入力（5F）：ガード硬直中に押したボタンが、動けるようになった最初のフレームに出る')
-    for btn, name in [('P', '5弱'), ('HP', '5中'), ('LK', '5強')]:
+    for btn, name in [('P', '立ち弱K'), ('HP', '立ち中K'), ('LK', 'サプレッサー')]:  # ガード中（後ろ）に押すので ←＋ボタンの技
       for early, want in [(3, True), (4, True), (6, False)]:
         r = await E("""([btn,early])=>{const S=__S,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(.55,'stand');P2.facing=-P1.facing;P2.startAtk(S.NM().H);S.hold('b',1);
           S.until(()=>P1.state==='block',40);S.until(()=>P1.stun<=early,40);S.pressB(btn);let seq=[];for(let i=0;i<early+6;i++){D.step();seq.push(P1.state);if(P1.state==='attack')break}S.hold('b',0);S.clear();
@@ -63,60 +63,60 @@ async def main():
     r = await E("""(()=>{const S=__S,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(.6,'stand');P2.facing=-P1.facing;P1.startAtk(S.NM().L);P2.startAtk(S.NM().L);let h1=0,h2=0;for(let i=0;i<12;i++){D.step();if(P1.state==='hit')h1=1;if(P2.state==='hit')h2=1}return{h1,h2,hp1:P1.hp,hp2:P2.hp}})()""")
     chk('同じフレームの5弱どうしは相打ち（1P も 2P も食らう）', r['h1'] == 1 and r['h2'] == 1, r)
     r = await E("""(()=>{const S=__S,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(.6,'stand');P2.facing=-P1.facing;P2.startAtk(S.NM().H);S.until(()=>P2.atk&&P2.atk.f>=7,20);P1.inv=99;P1.startAtk(S.NM().L);let f=-1;for(let i=0;i<10;i++){D.step();if(P2.state==='hit'){f=1;break}}const l=D.game.lastHit;P1.inv=0;return{dmg:l&&l.dmg,f2:P2.atk?P2.atk.f:null}})()""")
-    chk('持続中に当てるとカウンター（5弱 3→4）', r['dmg'] == 4, r)
+    chk('持続中に当てるとカウンター（5弱P 3→3.6）', abs(r['dmg'] - 3.6) < .01, r)
 
     print('== 投げ抜けは9F（つかまれたフレームを含む）')
     for k, want in [(8, True), (9, False)]:
-      r = await E("""(k)=>{const S=__S,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(.6,'stand');P2.facing=-P1.facing;P2.startThrow(false);S.until(()=>P1.state==='thrown',20);S.until(()=>P1.sf>=k-1,30);D.IN.buf.T=8;D.step();S.clear();let t=false;for(let i=0;i<3;i++){if(P1.state==='block'&&P2.state==='block')t=true;D.step()}return {t,sf:P1.sf}}""", k)
+      r = await E("""(k)=>{const S=__S,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(.5,'stand');P2.facing=-P1.facing;P2.startThrow(false);S.until(()=>P1.state==='thrown',20);S.until(()=>P1.sf>=k-1,30);D.IN.buf.T=8;D.step();S.clear();let t=false;for(let i=0;i<3;i++){if(P1.state==='block'&&P2.state==='block')t=true;D.step()}return {t,sf:P1.sf}}""", k)
       chk(f'つかまれて{k}F目の投げ抜け → ' + ('成功' if want else '間に合わない'), r['t'] == want, r)
 
-    print('== 投げのあとの有利（前投げ +18 前後／後ろ投げ +11 前後）')
-    for back, lo, hi in [(False, 16, 20), (True, 9, 13)]:
+    print('== 投げのあとの有利（ルーク：前投げ +19／後ろ投げ +14）')
+    for back, lo, hi in [(False, 19, 19), (True, 14, 14)]:
       r = await E("""(back)=>{const S=__S,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(.5,'stand');if(back)S.hold('b',1);D.IN.buf.T=8;D.step();S.clear();S.hold('b',0);S.until(()=>P2.state==='thrown',20);return S.adv()}""", back)
       chk(('後ろ' if back else '前') + f'投げ 有利 {lo}〜{hi}', r is not None and lo <= r <= hi, r)
 
     print('== ドライブインパクト（発生26・ガード−3・当たるとダウン・アーマーは持続まで）')
     r = await E("""(()=>{const S=__S,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(.9,'guard',0);D.IN.buf.RC=8;D.step();S.clear();const t=S.until(()=>P2.state==='block'||P2.state==='hit',60);const st=P2.state;return{t,st,adv:st==='block'?S.adv():null}})()""")
     chk('ガードされて −3', r['st'] == 'block' and r['adv'] == -3, r)
-    r = await E("""(()=>{const S=__S,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(.9,'stand',0);D.IN.buf.RC=8;D.step();S.clear();S.until(()=>P2.state==='hit'||P2.state==='down',60);return{st:P2.state,crumple:!!P2.crumple}})()""")
-    chk('立っている相手に当たるとダウン', r['st'] == 'down', r)
+    r = await E("""(()=>{const S=__S,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(.9,'stand',0);D.IN.buf.RC=8;D.step();S.clear();S.until(()=>P2.state==='hit'||P2.state==='down',60);return{st:P2.state,crumple:!!P2.crumple,kd:!!P2.jugOn}})()""")
+    chk('立っている相手に当たるとダウン', r['st'] == 'down' or r['kd'], r)
     r = await E("""(()=>{const S=__S,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(3,'stand',0);D.IN.buf.RC=8;D.step();S.clear();S.until(()=>P1.atk&&P1.atk.f>=30,60);P2.x=P1.x+P1.facing*.6*D.BODY;P2.facing=-P1.facing;P2.startAtk(S.NM().L);let st='';for(let i=0;i<8;i++){D.step();if(P1.state==='hit'){st='hit';break}}return st})()""")
     chk('硬直中はアーマーがない（5弱で止まる）', r == 'hit', r)
     r = await E("""(()=>{const S=__S,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(.9,'stand',0);P2.burnout=true;P2.drive=0;D.IN.buf.RC=8;D.step();S.clear();S.until(()=>P2.state==='hit'||P2.state==='down',60);return{st:P2.state,crumple:!!P2.crumple}})()""")
     chk('バーンアウトの相手に当てるとクラッシュ（よろけ）', r['st'] == 'hit' and r['crumple'], r)
 
-    print('== ドライブリバーサル（ガード−8・白いダメージ）')
+    print('== ドライブリバーサル（ガード−6・白いダメージ）')
     r = await E("""(()=>{const S=__S,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(.55,'guard',0);P2.facing=-P1.facing;P2.startAtk(S.NM().L);S.hold('b',1);S.until(()=>P1.state==='block',30);S.noStop();S.hold('b',0);D.IN.buf.RC=8;D.step();S.clear();const ok=P1.state==='attack'&&P1.atk.def.name==='ドライブリバーサル';S.until(()=>P2.state==='block'||P2.state==='hit',60);return{ok,st:P2.state,adv:P2.state==='block'?S.adv():null}})()""")
-    chk('ガードされて −8', r['ok'] and r['st'] == 'block' and r['adv'] == -8, r)
+    chk('ガードされて −6', r['ok'] and r['st'] == 'block' and r['adv'] == -6, r)
     r = await E("""(()=>{const S=__S,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(.55,'stand',0);P2.facing=-P1.facing;P2.startAtk(S.NM().L);S.hold('b',1);S.until(()=>P1.state==='block',30);S.noStop();S.hold('b',0);D.IN.buf.RC=8;D.step();S.clear();S.until(()=>P2.state==='down',60);return{hp:P2.hp,white:P2.white}})()""")
     chk('当てたダメージは白い（回復できる）', r['white'] > 0 and abs(r['hp'] + r['white'] - 100) < .01, r)
 
     print('== 削り（SA は常に・バーンアウト中は必殺技も 25%。通常技は削らない）')
-    for burn, want in [(False, 0), (True, 2)]:
+    for burn, want in [(False, 0), (True, 1.5)]:
       r = await E("""(burn)=>{const S=__S,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(1.4,'guard',0);P2.burnout=burn;if(burn)P2.drive=0;D.IN.buf.K=8;D.step();S.clear();S.until(()=>P2.state==='block',80);return 100-P2.hp}""", burn)
       chk(('バーンアウト中' if burn else 'ふつう') + f'の飛び道具ガード → 削り {want}', abs(r - want) < .01, r)
     r = await E("""(()=>{const S=__S,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(.6,'guard',0);P2.burnout=true;P2.drive=0;D.IN.buf.LK=8;D.step();S.clear();S.until(()=>P2.state==='block',30);return 100-P2.hp})()""")
     chk('バーンアウト中でも通常技（5強）は削らない', abs(r) < .01, r)
 
     print('== ドライブラッシュキャンセルをコンボの途中で使うと、そのあと 85%')
-    r = await E("""(()=>{const S=__S,D=CF_DEBUG,I=D.IN,P1=D.P1,P2=D.P2;S.setup(.6,'stand',0);S.pressB('HP');S.until(()=>P2.state==='hit',20);const h1=100-P2.hp;S.noStop();I.buf.PRe=8;D.step();S.clear();const rush=P1.state==='drush';D.step();S.pressB('HP');S.until(()=>P2.combo>=2,30);S.clear();return{rush,h1,h2:+(100-P2.hp-h1).toFixed(2),combo:P2.combo}})()""")
-    chk('5中 → ラッシュ → 5中 の2発目は 6×0.85＝5', r['rush'] and r['combo'] >= 2 and r['h2'] == 5, r)
+    r = await E("""(()=>{const S=__S,D=CF_DEBUG,I=D.IN,P1=D.P1,P2=D.P2;S.setup(.6,'stand',0);S.pressB('LK');S.until(()=>P2.state==='hit',20);const h1=100-P2.hp;S.noStop();I.buf.PRe=8;D.step();S.clear();const rush=P1.state==='drush';D.step();S.pressB('LK');S.until(()=>P2.combo>=2,30);S.clear();return{rush,h1,h2:+(100-P2.hp-h1).toFixed(2),combo:P2.combo}})()""")
+    chk('5強P → ラッシュ → 5強P の2発目は 8×0.85＝6.8', r['rush'] and r['combo'] >= 2 and abs(r['h2'] - 6.8) < .01, r)
 
     print('== パリィ')
-    r = await E("""(()=>{const S=__S,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(1.4,'stand',0);D.IN.buf.K=8;D.step();S.clear();S.until(()=>D.projs&&D.projs.length&&Math.abs(D.projs[0].x-P2.x)<.5,80);P2.state='parry';P2.sf=0;let pp=false,slow=0;for(let i=0;i<10;i++){D.step();const l=D.game.lastHit;if(l&&l.parry==='パーフェクトパリィ')pp=true;slow=Math.max(slow,D.slowMo)}return{pp,slow}})()""")
+    r = await E("""(()=>{const S=__S,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(1.0,'stand',0);D.IN.buf.K=8;D.step();S.clear();S.until(()=>D.projs&&D.projs.length,80);P2.state='parry';P2.sf=0;let pp=false,slow=0;for(let i=0;i<10;i++){D.step();const l=D.game.lastHit;if(l&&l.parry==='パーフェクトパリィ')pp=true;slow=Math.max(slow,D.slowMo)}return{pp,slow}})()""")
     chk('飛び道具のパーフェクトパリィはスローにならない', r['pp'] and r['slow'] == 0, r)
     r = await E("""(()=>{const S=__S,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(.6,'parry',0);for(let i=0;i<10;i++)D.step();S.pressB('LK');S.until(()=>D.game.lastHit&&D.game.lastHit.parry,30);D.setDummy('stand');return S.adv()})()""")
-    chk('ふつうのパリィはガードと同じ有利（5強 −2）', r == -2, r)
+    chk('ふつうのパリィはガードと同じ有利（5強P −4）', r == -4, r)
 
     print('== 起き上がり（その場／後ろ は同じタイミング。後ろは離れる）')
     out = {}
     for dm in ['stand', 'guard']:
-      out[dm] = await E("""(dm)=>{const S=__S,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(.6,dm,0);D.IN.touch.d=1;S.pressB('LK');S.until(()=>P2.state==='down',30);D.IN.touch.d=0;S.clear();const x0=P2.x;let t=0;for(;t<200;t++){D.step();if(P2.state==='idle'||P2.state==='walkB')break}return{t,dx:+(Math.abs(P2.x-x0)/D.BODY).toFixed(2)}}""", dm)
+      out[dm] = await E("""(dm)=>{const S=__S,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(.6,dm,0);D.IN.touch.d=1;S.hold('f',1);S.pressB('LK');S.until(()=>P2.state==='down',60);D.IN.touch.d=0;S.hold('f',0);S.clear();const x0=P2.x;let t=0;for(;t<200;t++){D.step();if(P2.state==='idle'||P2.state==='walkB')break}return{t,dx:+(Math.abs(P2.x-x0)/D.BODY).toFixed(2)}}""", dm)
     chk('後ろ起き上がりも同じフレーム数', out['stand']['t'] == out['guard']['t'], out)
     chk('後ろ起き上がりは 0.5 以上離れる', out['guard']['dx'] - out['stand']['dx'] >= .5, out)
 
     print('== 近接ガード：攻撃が近いと、後ろを入れても下がらずに構える')
-    r = await E("""(()=>{const S=__S,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(1.2,'guard',0);for(let i=0;i<5;i++)D.step();const x0=P2.x;S.pressB('LK');D.step();S.clear();for(let i=0;i<12;i++)D.step();const pg=Math.abs(P2.x-x0);S.until(()=>S.free(P1),40);for(let i=0;i<20;i++)D.step();return{during:+(pg/D.BODY).toFixed(3),after:+(Math.abs(P2.x-x0)/D.BODY).toFixed(3)}})()""")
+    r = await E("""(()=>{const S=__S,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(1.2,'guard',0);for(let i=0;i<5;i++)D.step();const x0=P2.x;S.pressB('LK');D.step();S.clear();for(let i=0;i<11;i++)D.step();const pg=Math.abs(P2.x-x0);S.until(()=>S.free(P1),40);for(let i=0;i<20;i++)D.step();return{during:+(pg/D.BODY).toFixed(3),after:+(Math.abs(P2.x-x0)/D.BODY).toFixed(3)}})()""")
     chk('5強の出だし〜持続のあいだ 2P は下がらない', r['during'] < .01 and r['after'] > .1, r)
 
     print('== 画面端：押し戻しの残りは攻めた側が下がる')

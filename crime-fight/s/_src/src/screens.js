@@ -156,7 +156,7 @@ document.querySelectorAll('#diff button').forEach((b, i) => b.onclick = () => { 
 $('start').onclick = async () => { audio(); if (!ENT.p1 || !ENT.p2) return; screen('play'); startMatch(await freshEntry(ENT.p1), await freshEntry(ENT.p2)); };
 $('train').onclick = async () => { audio(); if (!ENT.p1) return; SCREENS.training(); };
 /* キャラ選び：作ったキャラを読み込む／見本（首なし・男性素体）／動きの系統（赤青緑）／男性素体の顔写真 */
-const SAMPLE_NAME = { p1: { nohead: 'スペアボディ（見本）', male: '男性素体' }, p2: { nohead: 'スペアボディ', male: '男性素体' } };
+const SAMPLE_NAME = { p1: { nohead: 'ルーク', male: 'ルーク（男性素体）' }, p2: { nohead: 'ルーク', male: 'ルーク（男性素体）' } }; // S の見本キャラはルーク（見た目はそのまま。2026-12-05）
 async function pickSample(k) { const pk = PICK[k]; ENT[k] = await sampleEntry(SAMPLE_NAME[k][pk.kind === 'male' ? 'male' : 'nohead'], pk.kind, pk.face); ENT[k].style = pk.style; }
 document.querySelectorAll('.pk button').forEach(b => b.onclick = async () => {
   audio(); const k = b.closest('.pk').dataset.p, pk = PICK[k];
@@ -395,14 +395,18 @@ const SYS = {
   G: [['ガトリング', 'J→K→L の順', '当たったら次の技につながる'], ['ジャンプキャンセル', 'K・↓Kが当たったら ↑', '追いかけて空中コンボ'], ['ロマンキャンセル', 'テンション50%で Space', '技の隙を消す'], ['覚醒必殺技', 'テンション100%で Space', '技1を強化して出す'], ['バースト', '食らい中・ガード中に Space（青ゲージ満タン）', '相手を吹き飛ばす'], ['空中ダッシュ・二段ジャンプ', '空中で →→ ／ ↑', '']],
   S: [['ドライブインパクト', 'Space（ドライブ1）', '2発まで耐えて突っ込む。壁際・カウンターでクラッシュ'], ['ドライブパリィ', 'H 長押し（ドライブ0.5＋α）', '攻撃をさばく。押した直後はパーフェクトパリィ（反撃は半分）'], ['ドライブラッシュ', 'ドライブパリィ中に →→（ドライブ1）／技が当たったら H（ドライブ3）', '一気に詰める。次の技が有利に'], ['オーバードライブ', '必殺技をすばやく2回（ドライブ2）', '強い版の必殺技'], ['ドライブリバーサル', 'ガード中に Space（ドライブ2）', '相手を押し返す'], ['バーンアウト', 'ドライブ0', 'ドライブの行動ができず、ガードでも削られる'], ['スーパーアーツ', 'Y／→＋Y／↓＋Y（SA1〜3）', 'SA1・SA2・SA3。体力25%以下のSA3はクリティカルアーツ'], ['起き上がり', 'ダウン中に J／K ／ ←', 'その場／後ろ受け身。起き上がった瞬間から当たる'], ['モダン操作', '必殺技ボタン（I・O・P）', 'ボタン1つで出すと威力8割、コマンドなら満額'], ['アシスト', 'Shift を押しながら J／K／↓J を連打', '小P→小P→旋風二段脚→SA2（ゲージがあれば）／大K→天衝拳／しゃがみ小P→しゃがみ小P→裂空弾。威力8割'], ['投げ抜け', 'つかまれた直後7F以内に投げ', '見てからは間に合わない。先に入れて空振りすると PUNISH COUNTER'], ['重ね', '起き上がりに攻撃判定の後半を当てる', '後半ほど有利が増える（最大+6F）']],
 };
-// S（赤・モダン）の技表：発生・ヒット／ガード時の有利・ダメージ（表の値）
+// S（ルーク・モダン）の技表：発生・ヒット／ガード時の有利・ダメージ（sf6_luke_data.json の値）
 function sMoveList(row) {
-  const NM = NORMALS.S, SP = SPECIALS.S, LVJ = { high: '上', low: '下', over: '中段' };
-  const fr = d => { const h = d.hits[0] || {}, act = h.act || 0, rec = d.total - (h.st || 0) - act, adv = v => (v >= 0 ? '+' : '') + v;
-    return '発生' + ((h.st || 0) + 1) + '・' + (h.down ? 'ダウン' : 'ヒット' + adv(h.hs - act - rec)) + '・ガード' + adv(h.bs - act - rec) + '・' + Math.round(h.dmg * SF_HP_SCALE) + (LVJ[h.h] ? '・' + LVJ[h.h] : ''); };
-  const N = [['L', '弱'], ['dL', '↓＋弱'], ['M', '中'], ['dM', '↓＋中'], ['H', '強'], ['dH', '↓＋強'], ['fM', '→＋中'], ['jL', '空中で弱'], ['jM', '空中で中'], ['jH', '空中で強']];
-  let h = '<h3>通常技（赤）</h3><table>' + N.map(([k, key]) => row(NM[k].name, key, fr(NM[k]))).join('') + row('投げ', '投げボタン（弱＋強K…パンチとキック同時）', '発生5・1200') + '</table>';
-  h += '<h3>必殺技（サンプル1つ。SP ボタンは威力0.8倍、コマンドは等倍）</h3><table>' + row(SP.hadou.name, 'SP ／ ↓↘→＋攻撃', '飛び道具・発生14・ヒット+1・ガード-4・600。C○の通常技からキャンセルできる') + '</table>';
+  const LVJ = { high: '', low: '下段', over: '中段' }, adv = v => (v >= 0 ? '+' : '') + v;
+  const fr = d => { if (!d) return ''; const hs = d.hits.length ? d.hits : d.proj ? [d.proj] : d.projs || [], h = hs[0]; if (!h) return '全体' + d.total + 'F';
+    const st = d.proj || d.projs ? h.at : h.st, last = hs[hs.length - 1], lst = d.proj || d.projs ? last.at : last.st, rem = d.total - lst, rem0 = d.contactEnd || rem;
+    const dmg = Math.round(hs.reduce((t, x) => t + (x.dmg || 0), 0) * SF_HP_SCALE);
+    return '発生' + (st + 1) + '・' + (last.down ? 'ダウン+' + last.kd : d.air ? 'ヒット時のけぞり' + last.hs + 'F' : 'ヒット' + adv(last.hs - rem0)) + (last.ub ? '・ガード不可' : '・ガード' + (d.air ? '硬直' + last.bs + 'F' : adv(last.bs - rem0))) + '・' + dmg + (LVJ[last.h] ? '・' + LVJ[last.h] : '') + (d.cancel ? '・キャンセル ' + d.cancel : ''); };
+  const T = (title, list, src) => '<h3>' + title + '</h3><table>' + list.map(([k, key]) => { const d = src[k]; return d ? row(d.name, key, fr(d)) : ''; }).join('') + '</table>';
+  let h = T('通常技・特殊技（ルーク）', SF_LIST.normal, NORMALS.S) + T('ターゲットコンボ（当たるかガードされたら続けて押す）', SF_LIST.tc, NORMALS.S);
+  h += '<table>' + row('投げ（スウィーパー）', '弱＋中 ／ 投げボタン', '発生5・1200・ダウン+19') + row('後ろ投げ（スクラッパー）', '←＋弱＋中', '発生5・1200・ダウン+14・入れ替わる') + '</table>';
+  h += T('必殺技（SP ボタンは威力0.8倍、コマンドは等倍）', SF_LIST.sp, SPECIALS.S) + T('スーパーアーツ', SF_LIST.sa, NORMALS.S);
+  h += '<p class="how">キャンセル：C＝必殺技・スーパーアーツ・ドライブラッシュ、SA＝スーパーアーツだけ、SA3＝SA3だけ、SA2＝SA2・SA3。数値は公式の技表（2026-10-13 の調整まで）を元にしている。</p>';
   return h;
 }
 function openMoves() {
@@ -538,7 +542,7 @@ requestAnimationFrame(frame);
   if (game.mode === 'title') drawTitle();
 })();
 // 確認用（テストスクリプトから状態を読む）
-window.CF_DEBUG = { BODY, PERF, PIX, SFM, STAGE: [STAGE_L, STAGE_R], press, get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, get slowMo() { return slowMoT; }, get hitstop() { return hitstop; }, get projs() { return PROJ; }, hurt: p => hurtBoxes(p), get bgm() { return BGM.el ? (BGM.el.paused ? '' : BGM.el.getAttribute('src')) : null; }, IN, INS, step: () => { if (hitstop > 0) { hitstop--; holdStep(); } else step(); }, setDummy: m => dummyMode = m };
+window.CF_DEBUG = { BODY, PERF, PIX, SFM, STAGE: [STAGE_L, STAGE_R], press, get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, get slowMo() { return slowMoT; }, get hitstop() { return hitstop; }, get superT() { return superT; }, get projs() { return PROJ; }, hurt: p => hurtBoxes(p), get bgm() { return BGM.el ? (BGM.el.paused ? '' : BGM.el.getAttribute('src')) : null; }, IN, INS, step: () => { if (hitstop > 0) { hitstop--; holdStep(); } else step(); }, setDummy: m => dummyMode = m };
 
 /* ===== 最初の案内：横画面・ホーム画面に追加（全画面）===== */
 (function () {
