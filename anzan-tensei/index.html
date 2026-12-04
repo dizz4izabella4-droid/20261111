@@ -161,6 +161,10 @@
     height: 100%;
     display: block;
   }
+  /* WebGL CRT（動いている間だけ、2Dキャンバスの上に重ねて表示する。操作は下の2Dキャンバスが受ける） */
+  #view-gl { display: none; position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; background: #000; }
+  #dungeon.gl-on #view-gl { display: block; }
+  #dungeon.gl-on canvas#view { opacity: 0; }
   /* 敵HPバー（数値は出さない） */
   #enemy-hp {
     flex: 0 0 38%;
@@ -743,6 +747,10 @@
   #status-display { font-variant-numeric: tabular-nums; min-width: 17ch; text-align: right; }
   .header-controls { display: flex; gap: 6px; flex-wrap: nowrap; overflow: visible !important; }
   .header-controls button { white-space: nowrap; }
+  @media (min-width: 651px) {   /* ボタンが7個になっても、右上の全画面ボタン(⛶)に重ならないように詰める */
+    .header-controls { gap: 4px; }
+    .header-controls button { padding: 3px 7px; }
+  }
   @media (max-width: 650px) {
     header { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; }
     .header-controls { grid-column: 1 / -1; justify-content: space-between; gap: 4px; }
@@ -1048,12 +1056,14 @@
       <button id="btn-record">RECORD</button>
       <button id="btn-theme">COLOR: GRN</button>
       <button id="btn-sound">SOUND: ON</button>
+      <button id="btn-crt">CRT: ON</button>
     </div>
   </header>
 
   <main>
     <div id="viewport-wrap">
       <div id="dungeon">
+      <canvas id="view-gl" aria-hidden="true"></canvas>
       <div id="enemy-hud">
         <span id="enemy-name">ENEMY</span>
         <span id="enemy-type">[地上]</span>
@@ -3442,6 +3452,187 @@
     ctx.restore();
   }
 
+  // ##SEC crt
+  // === WebGL CRT（後処理）===
+  // 2Dキャンバスを取り込み、(A) 残光・ずれ・色にじみ・スイープ・ノイズ → (B) 樽型の歪み・ブルーム・格子・ハム帯・周辺減光 をかけて表示する。
+  // WebGLが使えない／OFFのときは、これまでの2D表示のまま（演出は fxPulse2D などが担当）。
+  const GLFX = (() => {
+    const KEY = 'anzan-crt';
+    const el = document.getElementById('view-gl'), wrap = document.getElementById('dungeon'), btn = document.getElementById('btn-crt');
+    const VS = 'attribute vec2 aPos; varying vec2 vUv; void main(){ vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }';
+    const HEAD = '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 vUv;\nfloat hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\n';
+    // パスA：ずれ・色にじみ・スイープ・ノイズ・残光
+    const FA = HEAD + `
+      uniform sampler2D uSrc; uniform sampler2D uPrev;
+      uniform vec3 uBg; uniform vec3 uMain;
+      uniform float uTime, uGlitch, uOk, uNg, uNoise, uMotion, uPersist;
+      vec3 samp(vec2 uv){ vec4 c = texture2D(uSrc, uv); return c.rgb + uBg * (1.0 - c.a); }
+      float lum(vec2 uv){ vec3 c = samp(uv) - uBg; return max(c.r, max(c.g, c.b)); }
+      void main(){
+        vec2 uv = vUv; float m = uMotion; float g = uGlitch * m;
+        float tk = floor(uTime * 18.0);
+        float row = floor(uv.y * 28.0);
+        float gOn = step(1.0 - g * 0.9, hash(vec2(row, tk)));
+        float gOff = (hash(vec2(row, tk + 7.0)) - 0.5) * 0.14 * g * gOn;
+        float tn = floor(uTime * 26.0), row2 = floor(uv.y * 14.0);
+        float nOn = step(1.0 - uNg * 0.9, hash(vec2(row2, tn)));
+        float nOff = (hash(vec2(row2, tn + 3.0)) - 0.5) * 0.26 * uNg * nOn;
+        uv.x += (gOff + nOff) * m;
+        vec3 col = samp(uv);
+        float k = (uNg * 0.9 + g * 0.5) * m, s = 0.006 + 0.012 * uNg;
+        col += vec3(1.0, 0.2, 0.2) * lum(uv + vec2(s, 0.0)) * k * 0.8;
+        col += vec3(0.15, 0.8, 1.0) * lum(uv - vec2(s, 0.0)) * k * 0.8;
+        float sw = exp(-pow((vUv.y - uOk) * 14.0, 2.0)) * uOk;
+        col += uMain * sw * 0.4 * m;
+        float nz = step(1.0 - uNoise, hash(floor(vUv * vec2(180.0, 120.0)) + tk * 1.7));
+        col += uMain * nz * 0.25 * m;
+        vec3 prev = texture2D(uPrev, vUv).rgb;
+        gl_FragColor = vec4(max(col, prev * uPersist), 1.0);
+      }`;
+    // パスB：歪み・ブルーム・格子・ハム帯・周辺減光
+    const FB = HEAD + `
+      uniform sampler2D uTex; uniform vec2 uSrcRes;
+      uniform vec3 uBg; uniform vec3 uMain;
+      uniform float uTime, uBloom, uCurve, uVig, uMask, uMotion, uBandSpeed, uBandAmp;
+      vec3 T(vec2 uv){ return texture2D(uTex, uv).rgb; }
+      void main(){
+        vec2 p = vUv * 2.0 - 1.0;
+        vec2 q = p * (1.0 + dot(p, p) * uCurve) / (1.0 + uCurve);
+        vec2 uv = q * 0.5 + 0.5;
+        vec2 ed = 1.0 - smoothstep(vec2(0.985), vec2(1.0), abs(q));
+        float inside = ed.x * ed.y;
+        vec2 px = 1.0 / uSrcRes;
+        vec3 c = T(uv);
+        vec3 b = vec3(0.0);
+        for (int i = 0; i < 8; i++) {
+          float a = float(i) * 0.7853982; vec2 d = vec2(cos(a), sin(a));
+          b += T(uv + d * px * 2.0) * 0.6 + T(uv + d * px * 5.0) * 0.4;
+        }
+        b = max(b / 8.0 - uBg, 0.0);
+        c += b * uBloom;
+        c *= 0.93 + 0.07 * (0.5 + 0.5 * sin(uv.y * uSrcRes.y * 6.2831853));
+        float x = mod(gl_FragCoord.x, 3.0);
+        vec3 mk = vec3(step(x, 0.99), step(0.99, x) * step(x, 1.99), step(1.99, x));
+        c *= mix(vec3(1.0), 0.78 + 0.44 * mk, uMask);
+        float d = vUv.y - (1.0 - fract(uTime * uBandSpeed));
+        float band = exp(-d * d * 80.0) * uBandAmp * uMotion;
+        c = c * (1.0 + band) + uMain * band * 0.5;
+        c *= 1.0 + (0.012 * sin(uTime * 95.0) + (hash(vec2(floor(uTime * 60.0), 1.0)) - 0.5) * 0.01) * uMotion;
+        c *= 1.0 - uVig * smoothstep(0.55, 1.35, length(p * vec2(0.9, 1.0))) * 1.2;
+        gl_FragColor = vec4(c * inside, 1.0);
+      }`;
+    const SLOW_MS = 55, SLOW_FRAMES = 90;   // 平均コマ間隔が55msを超える状態が90コマ続いたら、自動で2D表示に戻す（低速端末の保護）
+    let slowEma = 16, slowCount = 0, slowOff = false;
+    let gl = null, ready = false, want = true, on = false, shown = false, dirty = true, frame = 0, lastNow = 0, cur = 0, fbW = 0, fbH = 0;
+    let pA, pB, srcTex, fb = [null, null], fbT = [null, null], uA = {}, uB = {}, bg = [0.02, 0.03, 0.02];
+    try { want = localStorage.getItem(KEY) !== 'off'; } catch (e) {}
+    const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+    const shader = (type, src) => { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
+    const program = fs => {
+      const x = gl.createProgram(); gl.attachShader(x, shader(gl.VERTEX_SHADER, VS)); gl.attachShader(x, shader(gl.FRAGMENT_SHADER, fs));
+      gl.bindAttribLocation(x, 0, 'aPos'); gl.linkProgram(x);
+      if (!gl.getProgramParameter(x, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(x));
+      return x;
+    };
+    const locs = (x, names) => { const o = {}; names.forEach(n => { o[n] = gl.getUniformLocation(x, n); }); return o; };
+    const tex = () => {
+      const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return t;
+    };
+    function build() {
+      gl = gl || el.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' });
+      if (!gl) return false;
+      pA = program(FA); pB = program(FB);
+      uA = locs(pA, ['uSrc', 'uPrev', 'uBg', 'uMain', 'uTime', 'uGlitch', 'uOk', 'uNg', 'uNoise', 'uMotion', 'uPersist']);
+      uB = locs(pB, ['uTex', 'uSrcRes', 'uBg', 'uMain', 'uTime', 'uBloom', 'uCurve', 'uVig', 'uMask', 'uMotion', 'uBandSpeed', 'uBandAmp']);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      srcTex = tex(); fbT = [tex(), tex()]; fb = [gl.createFramebuffer(), gl.createFramebuffer()]; fbW = fbH = 0;
+      return true;
+    }
+    function allocFb(w, h) {
+      for (let i = 0; i < 2; i++) {
+        gl.bindTexture(gl.TEXTURE_2D, fbT[i]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb[i]); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fbT[i], 0);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('framebuffer incomplete');
+        gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); fbW = w; fbH = h;
+    }
+    function label() {
+      if (!btn) return;
+      btn.textContent = !ready ? 'CRT: N/A' : slowOff ? 'CRT: LITE' : 'CRT: ' + (want ? 'ON' : 'OFF');
+      btn.disabled = !ready; btn.style.opacity = ready ? '' : '0.4';
+    }
+    function sync() {
+      on = want && ready && !slowOff;
+      fx.glOn = on;
+      if (!on) { shown = false; wrap.classList.remove('gl-on'); }
+      label();
+    }
+    function fail(e) { console.warn('CRT disabled:', e && e.message || e); ready = false; sync(); }
+    function render(now, mainCol, a, warn) {
+      if (!on) return;
+      try {
+        if (gl.isContextLost()) return;
+        const cw = canvas.width, ch = canvas.height;
+        if (dirty) {
+          const r = el.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const W = Math.max(2, Math.min(1280, Math.round(r.width * dpr))), H = Math.max(2, Math.min(1280, Math.round(r.height * dpr)));
+          if (el.width !== W || el.height !== H) { el.width = W; el.height = H; }
+          dirty = false;
+        }
+        if (cw !== fbW || ch !== fbH) allocFb(cw, ch);
+        if (frame++ % 30 === 0) { const c = getComputedStyle(document.body).getPropertyValue('--bg').trim(); if (/^#[0-9a-f]{6}$/i.test(c)) bg = hexRgb(c); }
+        const dt = Math.min(100, now - lastNow); lastNow = now;
+        slowEma = slowEma * 0.9 + dt * 0.1; slowCount = slowEma > SLOW_MS ? slowCount + 1 : 0;
+        if (slowCount > SLOW_FRAMES) { slowOff = true; slowCount = 0; sync(); return; }
+        const t = now / 1000, mo = REDUCE_MOTION ? 0 : 1, main = hexRgb(mainCol);
+        const streak = (state.mode === 'BATTLE' || state.mode === 'EXPLORE') ? fx.streak : 0;
+        const nn = a.noise + warn * 50 + fx.burst * 220;
+        // パスA
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb[cur]); gl.viewport(0, 0, fbW, fbH); gl.useProgram(pA);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, srcTex);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fbT[1 - cur]);
+        gl.uniform1i(uA.uSrc, 0); gl.uniform1i(uA.uPrev, 1);
+        gl.uniform3f(uA.uBg, bg[0], bg[1], bg[2]); gl.uniform3f(uA.uMain, main[0], main[1], main[2]);
+        gl.uniform1f(uA.uTime, t); gl.uniform1f(uA.uGlitch, fx.glitch); gl.uniform1f(uA.uOk, fx.ok); gl.uniform1f(uA.uNg, fx.ng);
+        gl.uniform1f(uA.uNoise, Math.min(0.4, nn * 3 / (180 * 120))); gl.uniform1f(uA.uMotion, mo);
+        gl.uniform1f(uA.uPersist, mo ? Math.exp(-dt / 70) : 0);          // 残光の長さ（約70ms）
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        // パスB
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, el.width, el.height); gl.useProgram(pB);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fbT[cur]);
+        gl.uniform1i(uB.uTex, 0); gl.uniform2f(uB.uSrcRes, fbW, fbH);
+        gl.uniform3f(uB.uBg, bg[0], bg[1], bg[2]); gl.uniform3f(uB.uMain, main[0], main[1], main[2]);
+        gl.uniform1f(uB.uTime, t); gl.uniform1f(uB.uBloom, 0.55 + fx.ok * 0.9); gl.uniform1f(uB.uCurve, 0.045);
+        gl.uniform1f(uB.uVig, a.vig); gl.uniform1f(uB.uMask, 0.22); gl.uniform1f(uB.uMotion, mo);
+        gl.uniform1f(uB.uBandSpeed, 0.035 + Math.min(streak, 15) * 0.035);   // 連続正解が増えるほどハム帯が速く流れる
+        gl.uniform1f(uB.uBandAmp, 0.03 + (streak >= 3 ? 0.012 * Math.min(streak, 10) : 0));
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        cur = 1 - cur;
+        if (!shown) { shown = true; wrap.classList.add('gl-on'); }       // 最初の1枚が描けてから切り替える（真っ暗なコマを出さない）
+      } catch (e) { fail(e); }
+    }
+    try { ready = build(); } catch (e) { console.warn('CRT unavailable:', e && e.message || e); ready = false; }
+    el.addEventListener('webglcontextlost', e => { e.preventDefault(); ready = false; sync(); });
+    el.addEventListener('webglcontextrestored', () => { try { ready = build(); } catch (err) { ready = false; } sync(); });
+    if (window.ResizeObserver) new ResizeObserver(() => { dirty = true; }).observe(wrap);
+    window.addEventListener('resize', () => { dirty = true; });
+    if (btn) btn.onclick = () => {
+      if (!ready) return;
+      if (slowOff) { slowOff = false; slowEma = 16; slowCount = 0; want = true; } else want = !want; try { localStorage.setItem(KEY, want ? 'on' : 'off'); } catch (e) {}
+      sync(); SFX.beep();
+    };
+    sync();
+    return { render, get on() { return on; } };
+  })();
+
   // ##SEC render
   // === Canvas 描画ループ (3D廊下・敵・エフェクト) ===
   let lastFrameTime = performance.now();
@@ -3928,6 +4119,7 @@
       if (!drawFxSprite(eff, w, h)) drawAttackEffect(w / 2, h / 2 + 10, eff.type, eff.progress, mainCol);
     }
     fxDraw(w, h, dt, mainCol);
+    GLFX.render(performance.now(), mainCol, fx.atmos, encounterWarn());
   }
 
   // 死神（振り返ると、そこにいる）。0〜0.7秒で迫り、0.8秒に斬撃
