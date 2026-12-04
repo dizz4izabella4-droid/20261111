@@ -141,6 +141,52 @@ function spark(x, y, blocked, big, col, flip, scale) {
   const s = tex ? (kind === 'guard' ? (big ? .9 : .6) : kind === 'hit' ? (big ? 1.1 : .7) : (big ? 1.3 : .6)) : big ? .8 : blocked ? .35 : .5;
   m.position.set(x, y, LANE_Z + .15); m.userData = { t: 0, s: s * (scale || 1), flip: flip ? -1 : 1, life: (big ? .34 : .24) * Math.min(1.6, scale || 1) }; m.renderOrder = 20; S.add(m); sparks.push(m);
 }
+/* ---------- 絵のエフェクト（assets/ui/fx_*.png、2026-12-04 利用者の持ち込み。対戦・ベルト・ダンジョンで共通） ----------
+   fx(種類, x, y, z, o)：板を1枚出して、大きくしながら消す。床に寝かせる物（floor）は向きを変えて貼る。見た目だけで状態は触らない。
+   o：s（大きさ m）・life（秒）・grow（終わりの倍率）・start（始めの倍率）・rot（角度。'r' で乱数）・spin（回る速さ）・col（色）・add（光る＝加算）・
+      floor（床に寝かせる）・hold（はっきり見えている割合）・vy（上へ昇る速さ）・flip（左右反転）・depth（物の後ろに隠れる）
+   絵が読めていなければ何もしない（今までの火花はそのまま） */
+const FX_KIND = { // 種類ごとの既定
+  hit: { add: 1, s: .9, life: .22, grow: 1.5, rot: 'r' }, guard: { s: .8, life: .22, grow: 1.3 }, counter: { add: 1, s: 1.5, life: .3, grow: 1.6, rot: 'r' },
+  ink_green: { s: 1.2, life: .35, grow: 1.4, rot: 'r' }, ink_cyan: { s: 1.2, life: .35, grow: 1.4, rot: 'r' },
+  elec_1: { add: 1, s: 1.3, life: .28, grow: 1.25, rot: 'r' }, elec_2: { add: 1, s: 1.3, life: .28, grow: 1.25, rot: 'r' }, elec_3: { add: 1, s: 1.3, life: .28, grow: 1.25, rot: 'r' },
+  heat_burst: { add: 1, s: 2.2, life: .5, start: .3, grow: 2.6, floor: 1 }, heat_smash: { add: 1, s: 2.4, life: .55, start: .7, grow: 1.3, hold: .3 },
+  heat_flame_1: { add: 1, s: .9, life: .45, start: .8, grow: 1.1, vy: .9 }, heat_flame_2: { add: 1, s: .9, life: .45, start: .8, grow: 1.1, vy: .9 },
+  wall_crack: { s: 1.6, life: 1.6, start: .9, grow: 1.05, hold: .6, rot: 'r' }, floor_crack: { s: 1.8, life: 4, start: .95, grow: 1, hold: .7, floor: 1, rot: 'r' },
+  screw: { add: 1, s: 1.3, life: .4, start: .8, grow: 1.3, spin: 9 }, armor: { add: 1, s: 1.1, life: .25, start: .9, grow: 1.2, hold: .3 },
+  ten_finish: { add: 1, s: 1.8, life: .3, start: .6, grow: 1.4 }, shock_ring: { add: 1, s: 1.6, life: .4, start: .25, grow: 2.2, floor: 1 },
+  dust_1: { s: 1.1, life: .5, start: .6, grow: 1.6, vy: .25 }, dust_2: { s: 1.1, life: .5, start: .6, grow: 1.6, vy: .25 },
+  swing_punch: { add: 1, s: 1.0, life: .14, start: .8, grow: 1.2 }, swing_kick: { add: 1, s: 1.2, life: .16, start: .85, grow: 1.15 },
+  ko_star: { add: 1, s: 3, life: .45, start: .4, grow: 1.4, hold: .15 },
+};
+const FXTEX = {}; { const L = new THREE.TextureLoader(); Object.keys(FX_KIND).forEach(k => L.load('assets/ui/fx_' + k + '.png', t => { t.encoding = THREE.sRGBEncoding; FXTEX[k] = t; })); }
+const fxList = [], fxPool = { s: [], f: [] }; let fxPlane = null;
+function fx(kind, x, y, z, o) {
+  const K = FX_KIND[kind], tex = FXTEX[kind]; if (!K || !tex) return null; o = Object.assign({}, K, o || {});
+  if (fxList.length >= 80) fxEnd(fxList[0], 0);
+  const fl = !!o.floor, add = !!o.add;
+  let m = (fl ? fxPool.f : fxPool.s).pop();
+  if (!m) { const mat = fl ? new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3 }) : new THREE.SpriteMaterial({ transparent: true, depthWrite: false });
+    if (fl) { fxPlane = fxPlane || new THREE.PlaneGeometry(1, 1); m = new THREE.Mesh(fxPlane, mat); m.rotation.x = -Math.PI / 2; } else m = new THREE.Sprite(mat); m.userData.fl = fl; }
+  const mt = m.material; mt.map = tex; mt.color.setHex(o.col || 0xffffff); mt.blending = add ? THREE.AdditiveBlending : THREE.NormalBlending; mt.depthTest = !!(o.depth || fl); mt.opacity = 1; mt.needsUpdate = true;
+  const r = o.rot === 'r' ? Math.random() * Math.PI * 2 : o.rot || 0; if (fl) m.rotation.z = r; else mt.rotation = r;
+  m.position.set(x, fl ? Math.max(.02, y) : y, z); m.renderOrder = fl ? 3 : 21; m.visible = true;
+  m.userData.o = o; m.userData.t = 0; m.userData.r = r; m.userData.y0 = m.position.y; fxScale(m, 0); S.add(m); fxList.push(m); return m;
+}
+function fxScale(m, u) { const o = m.userData.o, k = o.s * ((o.start != null ? o.start : .5) + ((o.grow != null ? o.grow : 1.5) - (o.start != null ? o.start : .5)) * (1 - (1 - u) * (1 - u))); m.scale.set(k * (o.flip ? -1 : 1), k, k); }
+function fxEnd(m, i) { const k = i != null ? i : fxList.indexOf(m); if (k >= 0) fxList.splice(k, 1); if (m.parent) m.parent.remove(m); m.visible = false; (m.userData.fl ? fxPool.f : fxPool.s).push(m); }
+function fxTick(dt) {
+  for (let i = fxList.length - 1; i >= 0; i--) { const m = fxList[i], d = m.userData, o = d.o; d.t += dt; const u = d.t / o.life;
+    if (u >= 1 || !m.parent) { fxEnd(m, i); continue; }
+    fxScale(m, u); const hd = o.hold || 0; m.material.opacity = u < hd ? 1 : 1 - (u - hd) / (1 - hd);
+    if (o.spin) { d.r += o.spin * dt; if (d.o.floor) m.rotation.z = d.r; else m.material.rotation = d.r; }
+    if (o.vy) m.position.y = d.y0 + o.vy * d.t; }
+}
+function fxClear() { for (let i = fxList.length - 1; i >= 0; i--) fxEnd(fxList[i], i); }
+const fxPick = (...k) => k[Math.random() * k.length | 0];
+// 対戦の板の z（奥行き）に出す近道
+const fxv = (kind, x, y, o) => fx(kind, x, y, LANE_Z + .2, o);
+
 /* 横のバナー（その人の側に出る帯）。f が P1 なら左、P2 なら右 */
 function banner(f, t, cls) {
   if (f !== P1 && f !== P2) { popText(t, cls); return; }
@@ -160,12 +206,12 @@ FX = {
   throwHit: (a, d, back) => {
     const G = MODE === 'G', dmg = Math.round((G ? 14 : MODE === 'S' ? 12 : 18) * (d.punishThrow ? 1.5 : 1) * a.ST.atk * d.ST.def), dir = back ? -a.facing : a.facing, live = game.mode === 'fight' || game.mode === 'training';
     if (live) { d.hp = Math.max(0, d.hp - dmg); d.combo = 1; d.comboDmg = dmg; game.lastHit = { by: a, name: back ? '後ろ投げ' : '投げ', dmg, combo: 1, total: dmg }; onScore(a, dmg); a.st.thr++; a.st.dmg += dmg; readWin(a); if (G) { a.tension = Math.min(100, a.tension + 10); d.burst = Math.min(100, d.burst + dmg * .6); } }
-    hitstop = 8; shake = .09; sfx('heavy'); spark(d.x, d.y + .6, false, true);
+    hitstop = 8; shake = .09; sfx('heavy'); spark(d.x, d.y + .6, false, true); fx('shock_ring', d.x, .02, LANE_Z, { floor: 1, s: 1.4 });
     if (d.hp <= 0 && game.mode === 'fight') { game.finish = 'V'; d.state = 'ko'; d.sf = 0; d.vx = dir * 2.6; d.vy = 2.4; d.y = Math.max(d.y, .01); hitstop = 16; endRound(a, 'ko'); return; }
     if (d.hp <= 0) d.hp = 1;
     d.state = 'down'; d.sf = 0; d.stun = G ? 34 : MODE === 'S' ? (back ? THROW_S.stunB : THROW_S.stunF) : 50; d.air = true; d.vx = dir * 2.2; d.vy = MODE === 'S' ? THROW_S.vy : 2.4; d.y = Math.max(d.y, .01); if ((DEV || game.mode === 'training') && game.lastHit) game.lastHit.adv = 'ダウン（起き上がりまで +' + (MODE === 'S' ? (back ? 11 : 18) : d.stun + 20 - 16) + 'F）'; banner(a, d.punishThrow ? 'PUNISH COUNTER' : back ? '後ろ投げ' : '投げ', d.punishThrow ? 'ct' : ''); d.punishThrow = false;
   },
-  burst: (f, gold) => { sfx('rc'); const r = $('flash'); r.className = ''; void r.offsetWidth; r.className = gold ? 'rcy' : 'burst'; banner(f, gold ? '金バースト' : 'バースト', 'bs'); spark(f.x, f.y + 1, false, true, 0x5ad8ff); hitstop = 6; },
+  burst: (f, gold) => { sfx('rc'); const r = $('flash'); r.className = ''; void r.offsetWidth; r.className = gold ? 'rcy' : 'burst'; banner(f, gold ? '金バースト' : 'バースト', 'bs'); spark(f.x, f.y + 1, false, true, 0x5ad8ff); fx('shock_ring', f.x, .02, LANE_Z, { floor: 1, s: 2.4, col: gold ? 0xffd23c : 0x9fe8ff }); fxv('ink_cyan', f.x, f.y + 1, { s: 1.8 }); hitstop = 6; },
   burstHit: (f, o) => {
     if (o.inv > 0 || ['ko', 'down', 'getup'].includes(o.state) || Math.abs(o.x - f.x) > 1.7 || Math.abs(o.y - f.y) > 1.8) return;
     if (o.thr) { const t = o.thr.tgt; if (t && t.state === 'thrown') t.state = 'idle'; o.thr = null; }
@@ -173,9 +219,10 @@ FX = {
     hitstop = 10; shake = .1; sfx('heavy'); spark((f.x + o.x) / 2, f.y + 1, false, true, f.gold ? 0xffd23c : 0x5ad8ff);
     if (f.gold) { f.pbT = GG.pbF; banner(f, 'POSITIVE BONUS', 'rc'); } // 金バーストが当たるとポジティブボーナス
   },
-  superFlash: (f, label) => { sfx('super'); superT = 40; superWho = f; hitstop = 0; const r = $('flash'); r.className = ''; void r.offsetWidth; r.className = 'super'; cutin(f, label || '覚醒'); },
+  superFlash: (f, label) => { sfx('super'); superT = 40; superWho = f; hitstop = 0; const r = $('flash'); r.className = ''; void r.offsetWidth; r.className = 'super'; cutin(f, label || '覚醒'); fxv('ko_star', f.x, f.y + 1.2, { s: 2.2, col: 0xffe08a }); fxv(fxPick('heat_flame_1', 'heat_flame_2'), f.x, f.y + .6, { s: 1.5, life: .6 }); },
   fire: fireProj, hasProj: f => PROJ.some(q => q.owner === f),
-  di: f => { banner(f, 'ドライブインパクト', 'di'); spark(f.x, 1.0, false, true, 0x9cff6a); sfx('rc'); },
+  di: f => { banner(f, 'ドライブインパクト', 'di'); spark(f.x, 1.0, false, true, 0x9cff6a); fxv('ink_green', f.x + f.facing * .3, 1.0, { s: 1.3 }); sfx('rc'); },
+  land: f => fxv(fxPick('dust_1', 'dust_2'), f.x, .3, { s: 1.3 }), // 倒れた体が床に落ちた（fighter.js の land）
   cost: (f, n) => { const v = $(f === P1 ? 'v1' : 'v2'); if (!v) return; const e = document.createElement('b'); e.className = 'cost'; e.textContent = '−' + n; v.parentNode.appendChild(e); setTimeout(() => e.remove(), 900); },
   rush: f => { spark(f.x - f.facing * .3, .4, false, false, 0x9cff6a); },
   rage: f => { banner(f, 'RAGE', 'rg'); spark(f.x, 1.0, false, true, 0xff3030); },
@@ -283,7 +330,7 @@ function applyHits(a, d, P) {
 function checkHit(a, d) { const P = pendHits(a, d); if (P) applyHits(a, d, P); }
 function checkHits(both) { const p1 = pendHits(P1, P2), p2 = both ? pendHits(P2, P1) : null; if (p1) applyHits(P1, P2, p1); if (p2 && (game.mode === 'fight' || game.mode === 'training')) applyHits(P2, P1, p2); }
 /* 当たったときの「見た目・試合の進行」の出口。対戦はそのまま、ベルトスクロールは差し替える（CF_CORE.hitOut。状態の変更は landHit の中だけ） */
-const HIT_OUT = { sfx: k => sfx(k), spark: (...a) => spark(...a), banner: (...a) => banner(...a), ko: (a, d) => endRound(a, 'ko'), score: (a, dmg) => onScore(a, dmg), read: a => readWin(a) };
+const HIT_OUT = { sfx: k => sfx(k), spark: (...a) => spark(...a), fx: (k, x, y, o) => fxv(k, x, y, o), /* 絵のエフェクト（x・y は対戦の線の上。ベルト・ダンジョンは自分の座標に直す） */ banner: (...a) => banner(...a), ko: (a, d) => endRound(a, 'ko'), score: (a, dmg) => onScore(a, dmg), read: a => readWin(a) };
 const HIT_OUT0 = Object.assign({}, HIT_OUT);
 /* 当たった・ガードされた（近接技と飛び道具の共通）。dir＝押す向き */
 function landHit(a, d, h, name, dir, hx, o) {
@@ -300,7 +347,7 @@ function landHit(a, d, h, name, dir, hx, o) {
   }
   if (SF && dAir && d.air && d.state === 'hit' && (d.jug || 0) >= 3 && !(o && o.super)) return 'miss'; // 空中コンボは3発まで（スーパーアーツは別）
   if (SF && !proj && !h.di && d.state === 'attack' && d.atk && d.atk.def.armor && (d.atk.armorHits || 0) < d.atk.def.armor && d.atk.f < d.atk.def.hits[0].st + d.atk.def.hits[0].act) { // アーマーは出だし〜持続だけ（硬直中はない） // ドライブインパクトのアーマー
-    d.atk.armorHits = (d.atk.armorHits || 0) + 1; const ab = Math.min(d.hp - 1, Math.round(h.dmg * .5)); d.hp -= ab; d.white = (d.white || 0) + ab; d.whiteT = 0; /* 受けたダメージは白い回復分 */ hitstop = 6; HIT_OUT.spark(hx, d.y + 1, false, false, 0x9cff6a); HIT_OUT.sfx('block'); return 'hit';
+    d.atk.armorHits = (d.atk.armorHits || 0) + 1; const ab = Math.min(d.hp - 1, Math.round(h.dmg * .5)); d.hp -= ab; d.white = (d.white || 0) + ab; d.whiteT = 0; HIT_OUT.fx('armor', d.x + d.facing * .2, d.y + 1.1, { s: 1 }); /* 受けたダメージは白い回復分 */ hitstop = 6; HIT_OUT.spark(hx, d.y + 1, false, false, 0x9cff6a); HIT_OUT.sfx('block'); return 'hit';
   }
   const guarding = (d.back || (MODE === 'T' && d.ng)) && (d.free() || d.state === 'block' || (G && (d.state === 'jump' || d.state === 'airdash')));
   let blocked = false;
@@ -363,15 +410,15 @@ function landHit(a, d, h, name, dir, hx, o) {
   if (h.nokill && d.hp <= 0) d.hp = 1;
   if (d.hp <= 0 && game.mode !== 'training') {
     game.finish = h.di ? 'D' : (o && o.fin) || 'V';
-    d.state = 'ko'; d.sf = 0; d.vx = dir * 2.6; d.vy = dAir ? 1.2 : 2.4; d.y = Math.max(d.y, .01); hitstop = 16; shake = .12; HIT_OUT.spark(hx, hy, false, true); HIT_OUT.ko(a, d); return 'hit';
+    d.state = 'ko'; d.sf = 0; d.vx = dir * 2.6; d.vy = dAir ? 1.2 : 2.4; d.y = Math.max(d.y, .01); hitstop = 16; shake = .12; HIT_OUT.spark(hx, hy, false, true); HIT_OUT.fx('ko_star', hx, hy, { s: 2.6 }); HIT_OUT.fx('shock_ring', d.x, .02, { floor: 1, s: 1.8 }); HIT_OUT.ko(a, d); return 'hit';
   }
   if (d.hp <= 0) d.hp = 1;
   d.sf = 0;
   const atWall = nearWall(d.x, dir, .6);
   if (SF && h.di && !dAir && (atWall || counter || punish || d.burnout)) { // バーンアウトの相手に当てても // ドライブインパクトのクラッシュ
-    d.state = 'hit'; d.air = false; d.crumple = true; d.stun = 56; d.vx = atWall ? 0 : dir * .6; hitstop = 12; shake = .1; HIT_OUT.sfx('heavy'); HIT_OUT.banner(a, punish || counter ? 'PUNISH COUNTER' : 'CRUSH', 'ct');
+    d.state = 'hit'; d.air = false; d.crumple = true; d.stun = 56; d.vx = atWall ? 0 : dir * .6; hitstop = 12; shake = .1; HIT_OUT.sfx('heavy'); if (atWall) HIT_OUT.fx('wall_crack', d.x + dir * .35, d.y + 1.1, { s: 1.6 }); HIT_OUT.fx('ink_green', hx, hy, { s: 1.6 }); HIT_OUT.banner(a, punish || counter ? 'PUNISH COUNTER' : 'CRUSH', 'ct');
   } else if (MODE === 'T' && atWall && !d.wallSplat && !dAir && (h.down || dmg >= 8)) { // 壁やられ（T）
-    d.wallSplat = true; d.state = 'hit'; d.air = false; d.stun = 40; d.vx = 0; hitstop = 10; shake = .08; HIT_OUT.sfx('heavy'); HIT_OUT.banner(a, 'WALL SPLAT', 'ct');
+    d.wallSplat = true; d.state = 'hit'; d.air = false; d.stun = 40; d.vx = 0; hitstop = 10; shake = .08; HIT_OUT.sfx('heavy'); HIT_OUT.fx('wall_crack', d.x + dir * .35, d.y + 1.1, { s: 1.7 }); HIT_OUT.banner(a, 'WALL SPLAT', 'ct');
   } else if (h.down && !dAir) { d.state = 'down'; d.stun = G ? 34 : 50; d.air = true; d.vx = dir * (h.push * 4 + 1); d.vy = 2.0; d.y = .01; hitstop = 8; shake = .07; }
   else if (SF && dAir && !h.launch && !(o && (o.sp || o.super || proj))) { // 通常技で空中の相手を叩くと空中で立て直す
     d.jug = (d.jug || 0) + 1; d.state = 'hit'; d.air = true; d.airReset = true; d.vy = 2.6; d.vx = dir * 1.2; d.stun = 12; hitstop = 5;
@@ -380,7 +427,7 @@ function landHit(a, d, h, name, dir, hx, o) {
     if (SF && dAir) d.jug = (d.jug || 0) + 1;
     d.state = 'hit'; d.air = true; d.vy = h.launch ? (G ? 6.6 : 5.4) : Math.max(d.vy, (G ? 3.4 : 2.4) - d.combo * .05); d.y = Math.max(d.y, .02);
     d.vx = dir * (h.launch ? .3 : h.push * 1.5 + .3); d.stun = h.launch ? Math.max(20, 40 - d.combo * 2) : Math.max(12, (h.hs || 18) + 4 - d.combo * 1.5);
-    if (G && !GV && (dmg >= 9 || sup) && nearWall(d.x, 0, .6) && !d.wallBounced) { d.wallBounced = true; d.vx = -dir * 2.2; d.vy = 4.6; HIT_OUT.banner(a, 'WALL BOUNCE'); }
+    if (G && !GV && (dmg >= 9 || sup) && nearWall(d.x, 0, .6) && !d.wallBounced) { d.wallBounced = true; d.vx = -dir * 2.2; d.vy = 4.6; HIT_OUT.banner(a, 'WALL BOUNCE'); HIT_OUT.fx('wall_crack', d.x + dir * .35, d.y + 1, { s: 1.5 }); }
     hitstop = h.launch ? 9 : 6; shake = .04;
   } else {
     d.state = 'hit'; d.air = false; d.stun = Math.max(8, (h.hs || 16) + (counter ? (SF ? 2 : GV ? [2, 6, 12, 12, 12][hitTier(a, h, o)] : MODE === 'T' ? 0 : 6) : 0) + (punish ? 4 : 0) + (a.atk && a.atk.dr ? a.atk.dr : 0) + (SF && o && o.late > 0 ? Math.min(o.late, 6) : 0) - (G ? d.combo : 0)); d.vx = h.pushH != null ? dir * h.pushH * BR * PUSH_K : dir * (h.push * 3.2 + .5); hitstop = counter ? 8 : 5; shake = .03;
@@ -397,6 +444,13 @@ function landHit(a, d, h, name, dir, hx, o) {
     HIT_OUT.sfx(counter || punish ? 'hitC' : 'hit' + tier);
     HIT_OUT.spark(hx, hy, false, counter || tier >= 2, 0, dir < 0, SPARK_S[tier] * (counter || punish ? 1.2 : 1));
     if (tier >= 2) HIT_OUT.spark(hx, hy, false, true, 0xfff2c0, dir > 0, SPARK_S[tier] * 1.6); // 強い技は衝撃の輪を重ねる
+    { // 絵のエフェクト：振りの軌跡（中以上）・カウンター・雷神拳
+      const pose = a.atk && a.atk.def.pose || '', kick = /kick|sweep/.test(pose);
+      if (tier >= 1 && !proj && pose) HIT_OUT.fx(kick ? 'swing_kick' : 'swing_punch', hx - dir * .25, hy, { flip: dir < 0, s: kick ? 1 + tier * .12 : .8 + tier * .1 });
+      if (counter || punish) HIT_OUT.fx('counter', hx, hy, { s: 1.1 + tier * .15 });
+      if (name === '雷神拳') HIT_OUT.fx(fxPick('elec_1', 'elec_2', 'elec_3'), hx, hy, { s: 1.6 });
+      if (tier >= 3 && !dAir) HIT_OUT.fx('shock_ring', d.x, .02, { floor: 1, s: 1.2 + tier * .2 });
+    }
   }
   if (counter) HIT_OUT.banner(a, riscCt ? 'R.I.S.C. COUNTER' : MODE === 'T' ? 'COUNTER HIT' : 'COUNTER', 'ct'); else if (punish && !d.crumple) HIT_OUT.banner(a, 'PUNISH COUNTER', 'ct');
   if (SF) d.pushBy = proj || dAir ? null : a;
@@ -561,7 +615,7 @@ function startMatch(e1, e2) {
 }
 const BTN_LABELS = { S: ['弱', '中', '強', 'SP'], T: ['左P', '右P', '左K', '右K'], G: ['P', 'K', 'S', 'HS'] };
 function setModeClass() { document.body.classList.toggle('basic', basicOnly()); ['bP', 'bHP', 'bLK', 'bK'].forEach((id, i) => $(id).textContent = BTN_LABELS[MODE][i]); document.body.classList.toggle('modeG', MODE === 'G'); document.body.classList.toggle('modeT', MODE === 'T'); document.body.classList.toggle('modeS', MODE === 'S'); $('bRC').textContent = MODE === 'S' ? 'インパクト' : 'RC'; $('bPR').textContent = MODE === 'G' ? 'FD' : 'パリィ'; }
-function startRound() { clearProj(); P1.reset(); P2.reset(); game.mode = 'intro'; game.t = 0; game.time = MODE === 'T' ? 60 : 99; game.ai = { t: 20, hold: {}, q: [] }; drawWins(); game.firstBy = null; game.finish = ''; const fin = game.wins[0] === 1 && game.wins[1] === 1; show(fin ? 'FINAL ROUND' : 'ROUND ' + game.round, fin ? '最終ラウンド' : '第' + game.round + 'ラウンド'); }
+function startRound() { clearProj(); fxClear(); P1.reset(); P2.reset(); game.mode = 'intro'; game.t = 0; game.time = MODE === 'T' ? 60 : 99; game.ai = { t: 20, hold: {}, q: [] }; drawWins(); game.firstBy = null; game.finish = ''; const fin = game.wins[0] === 1 && game.wins[1] === 1; show(fin ? 'FINAL ROUND' : 'ROUND ' + game.round, fin ? '最終ラウンド' : '第' + game.round + 'ラウンド'); }
 function drawWins() { [$('w1'), $('w2')].forEach((w, i) => w.innerHTML = [0, 1].map(k => '<i class="' + (game.wins[i] > k ? 'on' : '') + '">' + ((game.winTypes && game.winTypes[i][k]) || '') + '</i>').join('')); }
 function endRound(winner, why) {
   game.mode = 'ko'; game.t = 0; game.winner = winner; if (winner) { const k = winner === P1 ? 0 : 1; game.wins[k]++; if (game.winTypes) game.winTypes[k].push(why === 'time' ? 'T' : winner.hp >= 100 ? 'P' : game.finish || 'V'); drawWins(); }

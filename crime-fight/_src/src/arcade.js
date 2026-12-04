@@ -174,6 +174,7 @@ window.CF_CORE = {
   setGame: m => { game = { mode: m }; }, get game() { return game; },
   audio, sfx, sampleEntry, freshEntry, tint, get ENT() { return ENT; }, screen, title: () => SCREENS.title(), resizeMain: () => resize(),
   bgmUpdate, get boxesOn() { return SHOW_BOX; },
+  fx, fxTick, fxClear, fxPick, // 絵のエフェクト（assets/ui/fx_*.png）。ベルト・ダンジョンも使う。fx(種類, x, y, z, o)
   endAttract: () => { if (ATTRACT) { ATTRACT = false; attractEndT = performance.now(); document.body.classList.remove('attract'); } },
 };
 let beltLoading = null;

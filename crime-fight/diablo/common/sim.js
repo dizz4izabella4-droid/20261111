@@ -21,6 +21,7 @@ DIA.sim = (function () {
     sfx: k => ev({ t: 'sfx', k }),
     spark: (x, y, blocked, big, col) => { const p = toWorld(x); ev({ t: 'spark', x: p[0], y, z: p[1], blocked: !!blocked, big: !!big, col: col || 0 }); },
     banner: (f, text, cls) => ev({ t: 'banner', who: entOf(f) ? entOf(f).id : 0, text, cls: cls || '' }),
+    fx: (k, x, y, o) => { const p = toWorld(x); ev({ t: 'fxs', k, x: p[0], y, z: p[1], o }); }, // 絵のエフェクト（格闘の芯の線 → 床）
     ko: (a, d) => { const e = entOf(d); if (e) ev({ t: 'ko', id: e.id, x: e.px, z: e.pz }); },
     score: (a, dmg) => { const e = entOf(a); if (e && e.team === 0) W.score.pts += dmg * 10; },
     read: () => { },
@@ -31,6 +32,7 @@ DIA.sim = (function () {
     rage: f => HIT.banner(f, 'レイジ', 'rc'),
     superFlash: (f, label) => ev({ t: 'banner', who: entOf(f).id, text: label || '起死回生', cls: 'rc' }),
     rc: () => { }, burst: () => { }, burstHit: () => { }, fire: () => { }, hasProj: () => false,
+    land: f => { const e = entOf(f); if (e) ev({ t: 'fxs', k: W.frame & 1 ? 'dust_1' : 'dust_2', x: e.px, y: .3, z: e.pz, o: { s: 1.2 * (e.scale || 1) } }); }, // 倒れて床に落ちた：土煙
     tech: (a, d) => { for (const p of [a, d]) { const t = p.thr && p.thr.tgt; p.thr = null; p.thrownBy = null; p.state = 'block'; p.stun = 16; p.crouchBlock = false; p.atk = null; p.y = 0; p.vy = 0; if (t && t.state === 'thrown') t.state = 'idle'; }
       a.vx = -2.6; d.vx = 2.6; W.hitstop = Math.max(W.hitstop, 4); ev({ t: 'sfx', k: 'block' }); HIT.banner(d, '投げ抜け'); },
     throwHit: (a, d, back) => { // T の投げ（18）。呼ばれるのは投げた側の線の上（d の x・vx もその線の上。sim の local が床へ戻す）

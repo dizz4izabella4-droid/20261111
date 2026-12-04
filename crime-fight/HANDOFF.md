@@ -412,6 +412,9 @@
 - コンボ表示：ヒット数・ダメージ・補正％。当たった瞬間は食らった側が揺れる。
 - ポーズ（「ポーズ」ボタン・Esc・1台目のパッドの START）：再開・技表・位置リセット（トレーニング、Backspace でも）・タイトルへ。技表はタイトルからも開ける（`openMoves`）。
 - 絵の素材（`assets/ui/`、ChatGPT 製、PNG は256色に減色）：title_logo（タイトル）、vs_bg.jpg（VS画面）、fx_hit（打撃・飛び道具）、fx_ink_green（ドライブインパクト）、fx_ink_cyan（ドライブパリィ・パーフェクトパリィ・バースト）、fx_guard（ガード。攻撃してきた側を向く）、cutin_band（スーパーアーツの帯）。読み込めないときは丸い光で代用。
+- 絵のエフェクト（2026-12-04、利用者の持ち込み23枚。256色・512px 以下に縮めて `assets/ui/fx_*.png`）：`game.js` の `fx(種類, x, y, z, o)` で板を出し、大きくしながら消す（`FX_KIND` が種類ごとの既定。床に寝かせる物は floor）。`CF_CORE.fx・fxTick・fxClear・fxPick` でベルト・ダンジョンも同じものを使う。
+  - 格闘の芯の中（landHit・ggWall）からは `HIT_OUT.fx(種類, x, y, o)` を呼ぶ（x は対戦の線の上）。ベルト・ダンジョンは自分の `HIT.fx` で床の座標に直してイベント `fxs` にする。倒れて床に落ちたときの土煙は `FX.land`（fighter.js の land）。
+  - 使い道：打撃・ガード（hit・guard）、COUNTER（counter）、振りの軌跡（swing_punch・swing_kick）、雷神拳（elec_1〜3）、KO・超必殺・とどめ（ko_star）、衝撃の輪（shock_ring）、壁（wall_crack）、床（floor_crack）、土煙（dust_1・2）、ドライブインパクト（ink_green）、バースト・パリィ・RC（ink_cyan）、アーマー（armor）、ダンジョンのヒート（heat_burst・heat_smash・heat_flame_1・2）・スクリュー（screw）・10連（ten_finish）。ベルトの `ring()`・`crack()` は絵があれば絵を使う。見た目だけで状態は触らない（再生の一致はそのまま）。
 
 ## 必殺技の枠に自分の技を入れる（全モード）
 

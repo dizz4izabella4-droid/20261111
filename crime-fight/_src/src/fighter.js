@@ -312,7 +312,7 @@ class Fighter {
   }
   jump(fw, bk, vy) { const dash = this.state === 'dash'; this.state = 'jump'; this.sf = 0; this.vy = vy; this.y = Math.max(this.y, .01); this.vx = fw ? (dash ? 2.8 : 1.8) * this.facing : bk ? -1.5 * this.facing : 0; this.airAtkUsed = false; this.atk = null; }
   land() {
-    this.y = 0; this.vy = 0; const s = this.state; FX && FX.sfx('land');
+    this.y = 0; this.vy = 0; const s = this.state; FX && FX.sfx('land'); if ((s === 'down' || s === 'ko') && FX && FX.land) FX.land(this); // 倒れて床に落ちた：土煙（絵のエフェクト）
     if (s === 'burst') { this.vx = 0; }
     else if (s === 'jump' || s === 'airdash' || s === 'backdash') { this.state = 'land'; this.sf = 0; this.vx = 0; }
     else if (s === 'attack' && !this.atk.def.mocap) { this.state = 'land'; this.sf = 0; this.atk = null; this.vx = 0; }

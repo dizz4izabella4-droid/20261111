@@ -19,7 +19,7 @@ DIA.view = (function () {
     BELT.shards.init(C);
     for (const e of w.pl.concat(w.en)) e.f.R.root.visible = false;
   }
-  function stop() { for (const [, m] of monM) m.obj && S.remove(m.obj); monM.clear(); clearFloor(); BELT.shards.dispose(); for (const [, m] of fistM) m.forEach(o => o.parent && o.parent.remove(o)); fistM.clear(); if (C) { C.ROOM.visible = true; if (bg0 !== null) S.background = bg0; bg0 = null; } w = null; }
+  function stop() { C && C.fxClear(); for (const [, m] of monM) m.obj && S.remove(m.obj); monM.clear(); clearFloor(); BELT.shards.dispose(); for (const [, m] of fistM) m.forEach(o => o.parent && o.parent.remove(o)); fistM.clear(); if (C) { C.ROOM.visible = true; if (bg0 !== null) S.background = bg0; bg0 = null; } w = null; }
   function clearFloor() { wallM = null; wallList = []; if (root) { S.remove(root); root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } root = null; itemM.clear(); propM.clear(); stairsM = null; warns = []; lockMs = []; feet = []; heats = []; }
 
   /* ---------- 階の床と壁（InstancedMesh：床・壁とも、部屋の見た目の種類ごとに1回の描画） ---------- */
@@ -166,6 +166,9 @@ DIA.view = (function () {
     if (stairsM) stairsM.userData.glow.visible = !!(w.dg.stairs && w.dg.stairs.open);
     for (const e of w.ev) onEvent(e); w.ev.length = 0;
     BELT.shards.update(dt);
+    // ヒート中：足元から炎が立ちのぼる（絵のエフェクト）
+    w.pl.forEach(p => { if (p.heatT > 0 && !p.down && Math.random() < dt * 14) C.fx(C.fxPick('heat_flame_1', 'heat_flame_2'), p.px + (Math.random() - .5) * .4, .45, p.pz + (Math.random() - .5) * .3, { s: .9 + Math.random() * .4 }); });
+    C.fxTick(dt); // 絵のエフェクト（格闘の芯の fx。assets/ui/fx_*.png）
     w.pl.forEach((p, i) => { w.M.camera(C.cam, w, views[i], i); }); // 追う位置を1フレームぶん進める
     jx = jy = 0; if (shake > .002) { jx = (Math.random() - .5) * shake; jy = (Math.random() - .5) * shake; shake *= .85; } else shake = 0;
     aim(0);
@@ -199,24 +202,28 @@ DIA.view = (function () {
   function onEvent(e) {
     switch (e.t) {
       case 'sfx': C.sfx(e.k); break;
-      case 'spark': BELT.shards.spark(e.x, e.y, e.z, e.big, e.col, e.blocked); break;
+      case 'spark': BELT.shards.spark(e.x, e.y, e.z, e.big, e.col, e.blocked); C.fx(e.blocked ? 'guard' : 'hit', e.x, e.y, e.z, { s: e.big ? 1 : .7, col: e.blocked || !e.col ? 0xffffff : e.col }); break;
+      case 'fxs': C.fx(e.k, e.x, e.y, e.z, e.o); break; // 格闘の芯から（カウンター・振りの軌跡・KO・雷神拳・土煙 など）
       case 'shake': shake = Math.max(shake, e.v); break;
       case 'crack': BELT.sound.thud('wood', .6, pan(e.x)); BELT.shards.burst(e.x, .5, e.z, 4, { color: 0xa07848, size: .6 }); break;
       case 'break': if (e.kind === 'glass') { BELT.sound.glass(.9, pan(e.x)); BELT.shards.burst(e.x, .6, e.z, 16, { color: 0xbfe8ff, size: 1.1, power: .8 }); } else { BELT.sound.thud('wood', 1.1, pan(e.x)); BELT.shards.burst(e.x, .4, e.z, 12, { color: 0xa07848, size: 1.3, power: .7 }); } break;
-      case 'wall': C.sfx('heavy'); BELT.shards.burst(e.x, .7, e.z, 8, { color: 0x888070, size: .8, power: .6 }); break;
-      case 'bowl': C.sfx('heavy'); break;
+      case 'wall': C.fx('wall_crack', e.x, 1, e.z, { s: 1.5 }); C.sfx('heavy'); BELT.shards.burst(e.x, .7, e.z, 8, { color: 0x888070, size: .8, power: .6 }); break;
+      case 'bowl': C.fx(C.fxPick('dust_1', 'dust_2'), e.x, .35, e.z, { s: 1.3 }); C.sfx('heavy'); break;
       case 'clue': case 'challengeOK': case 'arenaOK': case 'solved': C.sfx('rc'); break;
-      case 'allRange': BELT.shards.spark(e.x, 1, e.z, true, 0x5ad8ff); C.sfx('rc'); shake = Math.max(shake, .08); break;
+      case 'allRange': C.fx('shock_ring', e.x, .03, e.z, { floor: 1, s: 2.2, col: 0x5ad8ff }); C.fx('ink_cyan', e.x, 1, e.z, { s: 1.8 }); BELT.shards.spark(e.x, 1, e.z, true, 0x5ad8ff); C.sfx('rc'); shake = Math.max(shake, .08); break;
       case 'ko': C.sfx('heavy'); break;
+      case 'unite': C.fx('shock_ring', e.x, .03, e.z, { floor: 1, s: 4, col: 0xffd400 }); C.fx('ko_star', e.x, 1.2, e.z, { s: 3.2, col: 0xffe08a }); break;
+      case 'boom': C.fx('heat_burst', e.x, .04, e.z, { s: 1.6 }); break;
+      case 'bossKO': { const b = w.st.boss; if (b) { C.fx('ko_star', b.px, 1.2, b.pz, { s: 4 }); C.fx('floor_crack', b.px, .02, b.pz, { s: 2.6 }); C.fx('shock_ring', b.px, .03, b.pz, { floor: 1, s: 3.4 }); } break; }
       // 鉄拳らしさ（DESIGN 15章）
-      case 'heatBurst': C.sfx('rc'); BELT.shards.burst(e.x, .8, e.z, 22, { color: 0xff7a20, size: 1.2, power: 1 }); BELT.shards.spark(e.x, 1, e.z, true, 0xff9a3c); shake = Math.max(shake, .14); break;
-      case 'heatSmash': C.sfx('rc'); BELT.shards.spark(e.x, 1.1, e.z, true, 0xffd400); break;
+      case 'heatBurst': C.fx('heat_burst', e.x, .04, e.z, { s: 2.6 }); C.fx('shock_ring', e.x, .03, e.z, { floor: 1, s: 2.8, col: 0xffb060 }); C.fx('heat_flame_1', e.x, .8, e.z, { s: 1.8, life: .6 }); C.sfx('rc'); BELT.shards.burst(e.x, .8, e.z, 22, { color: 0xff7a20, size: 1.2, power: 1 }); BELT.shards.spark(e.x, 1, e.z, true, 0xff9a3c); shake = Math.max(shake, .14); break;
+      case 'heatSmash': { const p = w.pl[e.pi], a = p ? p.ang : 0; C.fx('heat_smash', e.x + Math.cos(a) * .9, 1, e.z + Math.sin(a) * .9, { s: 2.8 }); C.fx('floor_crack', e.x + Math.cos(a) * .9, .02, e.z + Math.sin(a) * .9, { s: 2.4 }); } C.sfx('rc'); BELT.shards.spark(e.x, 1.1, e.z, true, 0xffd400); break;
       case 'counter': C.sfx('hitC'); break;
-      case 'splat': C.sfx('heavy'); BELT.shards.burst(e.x, 1, e.z, 14, { color: 0x888070, size: 1, power: .7 }); shake = Math.max(shake, .1); break;
-      case 'screw': BELT.shards.spark(e.x, 1, e.z, true, 0x9cf0ff); break;
-      case 'elec': C.sfx('hitC'); for (let i = 0; i < 3; i++) BELT.shards.spark(e.x + (i - 1) * .15, .9 + i * .25, e.z, true, 0x6ad5ff); BELT.shards.burst(e.x, 1.2, e.z, 10, { color: 0x6ad5ff, size: .7, power: .9 }); shake = Math.max(shake, .1); break;
-      case 'armor': C.sfx('block'); BELT.shards.spark(e.x, 1, e.z, false, 0xffb060); break;
-      case 'ten': C.sfx('rc'); shake = Math.max(shake, .1); break;
+      case 'splat': C.fx('wall_crack', e.x, 1.1, e.z, { s: 1.9 }); C.sfx('heavy'); BELT.shards.burst(e.x, 1, e.z, 14, { color: 0x888070, size: 1, power: .7 }); shake = Math.max(shake, .1); break;
+      case 'screw': C.fx('screw', e.x, 1, e.z, { s: 1.4 }); BELT.shards.spark(e.x, 1, e.z, true, 0x9cf0ff); break;
+      case 'elec': C.fx('shock_ring', e.x, .03, e.z, { floor: 1, s: 1.6, col: 0x6ad5ff }); C.sfx('hitC'); for (let i = 0; i < 3; i++) BELT.shards.spark(e.x + (i - 1) * .15, .9 + i * .25, e.z, true, 0x6ad5ff); BELT.shards.burst(e.x, 1.2, e.z, 10, { color: 0x6ad5ff, size: .7, power: .9 }); shake = Math.max(shake, .1); break;
+      case 'armor': C.fx('armor', e.x, 1.1, e.z, { s: 1.1 }); C.sfx('block'); BELT.shards.spark(e.x, 1, e.z, false, 0xffb060); break;
+      case 'ten': { const p = w.pl[e.pi]; if (p) C.fx('ten_finish', p.px + Math.cos(p.ang) * .8, 1.1, p.pz + Math.sin(p.ang) * .8, { s: 2.2 }); } C.sfx('rc'); shake = Math.max(shake, .1); break;
       case 'pick': case 'equip': C.sfx('land'); break;
       case 'spawn': { const en = w.en.find(x => x.id === e.id); if (en) recolor(en.f, e.elite ? 0xe0b030 : DIA.ENEMIES[e.kind].color); break; }
     }

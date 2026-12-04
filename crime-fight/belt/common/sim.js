@@ -16,6 +16,7 @@ BELT.sim = (function () {
     sfx: k => ev({ t: 'sfx', k }),
     spark: (x, y, blocked, big, col, flip, scale) => ev({ t: 'spark', x, y, z: W.curZ || 0, blocked: !!blocked, big: !!big, col: col || 0, scale: scale || 1 }),
     banner: (f, text, cls) => ev({ t: 'banner', who: entOf(f) ? entOf(f).id : 0, text, cls: cls || '' }),
+    fx: (k, x, y, o) => ev({ t: 'fxs', k, x, y, z: W.curZ || 0, o }), // 絵のエフェクト（2026-12-04。見た目だけ）
     ko: (a, d) => { const e = entOf(d); if (e) { e.koBy = entOf(a) ? entOf(a).id : 0; ev({ t: 'ko', id: e.id, x: d.x, z: zOf(e) }); } },
     score: (a, dmg) => { const e = entOf(a); if (e && e.team === 0) W.score.pts += dmg * 10; },
     read: () => { },
@@ -27,6 +28,7 @@ BELT.sim = (function () {
     superFlash: (f, label) => { W.hitstop = Math.max(W.hitstop, 30); ev({ t: 'super', id: entOf(f).id, text: label || (f.atk ? f.atk.def.name : '覚醒必殺技'), team: entOf(f).team }); }, // 覚醒必殺技：止めてカットイン
     rc: f => { W.rcT = 24; W.rcWho = entOf(f).team; ev({ t: 'rc', id: entOf(f).id }); ev({ t: 'sfx', k: 'rc' }); }, // ロマンキャンセル：相手側が24F 半分の速さ
     burst: () => { }, burstHit: () => { },
+    land: f => { const e = entOf(f); if (e) ev({ t: 'fxs', k: W.frame & 1 ? 'dust_1' : 'dust_2', x: f.x, y: .3, z: zOf(e), o: { s: 1.2 * (e.scale || 1) } }); }, // 倒れて床に落ちた：土煙（絵）
     tech: (a, d) => { for (const p of [a, d]) { const t = p.thr && p.thr.tgt; p.thr = null; p.thrownBy = null; p.state = 'block'; p.stun = 16; p.crouchBlock = false; p.atk = null; p.y = 0; p.vy = 0; if (t && t.state === 'thrown') t.state = 'idle'; }
       const s = Math.sign(d.x - a.x) || a.facing; a.vx = -s * 2.6; d.vx = s * 2.6; W.hitstop = Math.max(W.hitstop, 4); ev({ t: 'sfx', k: 'block' }); HIT.banner(d, '投げ抜け'); },
     throwHit: (a, d, back) => { // G の投げ（14）。ベルトでは、投げた人が奥・手前を押していれば隣のラインへ飛ばす（ライン飛ばし）

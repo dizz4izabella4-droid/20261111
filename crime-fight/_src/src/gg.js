@@ -103,12 +103,12 @@ function ggWall(a, d, dmg, dir, atWall) {
     d.state = 'down'; d.sf = 0; d.stun = 70; d.air = true; d.vx = s * 1.6; d.vy = 3.0; d.y = Math.max(d.y, .4); d.atk = null;
     a.pbT = GG.pbF; hitstop = 22; shake = .16; camPos.x = camLook.x = (a.x + d.x) / 2;
     const r = $('flash'); r.className = ''; void r.offsetWidth; r.className = 'koflash';
-    HIT_OUT.sfx('heavy'); HIT_OUT.sfx('ko'); HIT_OUT.banner(a, 'WALL BREAK', 'ct'); setTimeout(() => HIT_OUT.banner(a, 'POSITIVE BONUS', 'rc'), 400);
+    HIT_OUT.sfx('heavy'); HIT_OUT.sfx('ko'); HIT_OUT.banner(a, 'WALL BREAK', 'ct'); HIT_OUT.fx && HIT_OUT.fx('ko_star', d.x, d.y + 1, { s: 2.4 }); setTimeout(() => HIT_OUT.banner(a, 'POSITIVE BONUS', 'rc'), 400);
     return true;
   }
   d.wallDmg = (d.wallDmg || 0) + dmg;
   if (d.wallDmg >= GG.wallBreak && d.state === 'hit') { // 壁貼りつき
-    d.wallStuck = true; d.air = true; d.y = Math.max(d.y, .7); d.vy = 0; d.vx = 0; d.stun = 50; hitstop = Math.max(hitstop, 12); shake = Math.max(shake, .08); HIT_OUT.banner(a, 'WALL STICK', 'ct');
+    d.wallStuck = true; d.air = true; d.y = Math.max(d.y, .7); d.vy = 0; d.vx = 0; d.stun = 50; hitstop = Math.max(hitstop, 12); shake = Math.max(shake, .08); HIT_OUT.banner(a, 'WALL STICK', 'ct'); HIT_OUT.fx && HIT_OUT.fx('wall_crack', d.x + dir * .35, d.y + 1, { s: 1.7 });
   }
   return false;
 }
