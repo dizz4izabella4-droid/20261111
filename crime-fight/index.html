@@ -2227,14 +2227,15 @@ const $ = id => document.getElementById(id);
 let AC = null;
 /* 打撃音は録音素材（2026-12-04、利用者提供）。弱・中＝sharp、強・投げ・壁＝heavy、必殺・超必殺・カウンター＝critical。[ファイル, 音量]。
    ベルト・ダンジョンも CF_CORE.sfx でここを使う。読み込みが終わる前・読めなかったときは下の合成音で鳴らす */
-const SE_HIT = { hit0: ['sharp', .5], hit1: ['sharp', .7], hit2: ['heavy', .75], hit: ['heavy', .65], heavy: ['heavy', .75], hit3: ['critical', .75], hit4: ['critical', .95], hitC: ['critical', .85] };
-const SE_BUF = {};
-function loadSe(a) { for (const n of ['sharp', 'heavy', 'critical']) fetch('assets/se/impact_' + n + '.wav').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(ab => a.decodeAudioData(ab, b => { SE_BUF[n] = b; }, () => { })).catch(() => { }); }
+// 打撃音は assets/se の「段の名前_1・_2」（_src/make_se.py で作る）。2通りを交互に鳴らし、高さも少しずつ変えて連打が同じ音に聞こえないようにする
+const SE_HIT = ['hit0', 'hit1', 'hit', 'hit2', 'hit3', 'hit4', 'hitC', 'heavy'], SE_RATE = [1, .97, 1.03];
+const SE_BUF = {}, SE_N = {};
+function loadSe(a) { for (const k of SE_HIT) for (const i of [0, 1]) fetch('assets/se/' + k + '_' + (i + 1) + '.wav').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(ab => a.decodeAudioData(ab, b => { (SE_BUF[k] = SE_BUF[k] || [])[i] = b; }, () => { })).catch(() => { }); }
 function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); loadSe(AC); } catch (e) { } } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
 function sfx(kind) {
   const a = AC; if (!a || a.state !== 'running') return;
-  const se = SE_HIT[kind];
-  if (se && SE_BUF[se[0]]) { const src = a.createBufferSource(), v = a.createGain(); src.buffer = SE_BUF[se[0]]; v.gain.value = se[1]; src.connect(v); v.connect(a.destination); src.start(); return; }
+  const se = SE_BUF[kind];
+  if (se) { const n = SE_N[kind] = (SE_N[kind] || 0) + 1, buf = se[n % 2] || se[(n + 1) % 2]; const src = a.createBufferSource(); src.buffer = buf; src.playbackRate.value = SE_RATE[n % 3]; src.connect(a.destination); src.start(); return; }
   const t = a.currentTime, g = a.createGain(); g.gain.value = .5; g.connect(a.destination);
   const noise = (dur, f, q, vol) => { const b = a.createBuffer(1, a.sampleRate * dur | 0, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
     const s = a.createBufferSource(); s.buffer = b; const fl = a.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = f; fl.Q.value = q; const gg = a.createGain(); gg.gain.value = vol; s.connect(fl); fl.connect(gg); gg.connect(g); s.start(t); };

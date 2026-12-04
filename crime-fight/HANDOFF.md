@@ -253,8 +253,10 @@
 
 ## 打撃の効果音（2026-12-04）
 
-- `assets/se/impact_sharp.wav`・`impact_heavy.wav`・`impact_critical.wav`（利用者提供、48kHz モノラル）。割り当てと音量は `game.js` の `SE_HIT`。弱・中＝sharp、強・投げ・壁＝heavy、必殺・超必殺・カウンター＝critical。
-- カウンター・パニッシュは段の音に重ねず、critical だけを鳴らす。ガード・空振り・K.O.・着地などは合成音のまま。
+- 素材は `_src/se/`（利用者提供、48kHz モノラル：light・heavy・critical 各2種と、sharp・big_heavy・big_critical）。**`assets/se/` は直接いじらず**、`_src/make_se.py` の `MIX`（配合・歪み・最大音量）を直して `python3 _src/make_se.py`。
+- 低音だけの素材はスマホのスピーカーで聞こえにくいので、高い音の素材を重ね、軽く歪ませてある。
+- ファイルは `<段>_<1|2>.wav`（`hit0`＝弱 … `hit4`＝超必殺、`hit`、`hitC`＝カウンター・パニッシュ、`heavy`＝投げ・壁など）。`game.js` の `sfx` が2通りを交互に、高さを3段階で回して鳴らす（乱数は使わない）。
+- ガード・空振り・K.O.・着地などは合成音のまま。読めないときも合成音で代わる。
 - 通常の対戦・トレーニング・ベルト・ダンジョンで共通（`CF_CORE.sfx`）。
 
 ## ベルトスクロール（2026-12-03・ブランチ `belt-scroll`、ステージ1）
