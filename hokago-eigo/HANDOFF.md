@@ -45,3 +45,11 @@
 - `python3 hokago-eigo/tools/check_content.py`（教材の検査）
 - `node hokago-eigo/tests/smoke.cjs`（ヘッドレス Chromium で通し確認。合成音声は偽物に差し替え、収録音声の経路は ffmpeg の試験音で確かめる）
 - iPhone Safari の実機確認は `DESIGN.md` 4章の表を使う。
+
+## 追加部品（addons/、2026-12-05 に追加）
+
+- `addons/parent.html`：保護者・先生ページ（記録の保存・復元、学習のようす）。`backup.js`・`report.js` を使う。
+- `addons/episode-editor.html`：会話一本の JSON を作るフォーム。出力後は `tools/check_content.py` を通す。
+- `addons/art/`：画像の依頼文づくりと取り込み（`art-studio.html`）、点検（`art_check.py`）。
+- `js/art.js` は `assets/art-index.json` を読む（`addons/art/wire_art.py` で接続済み）。無い画像は従来の画像・SVG にもどる。
+- 会話は e01〜e20。e17〜e20（中3の文法）は英語の段階・自然さを人が確認していない。e05〜e20 の収録音声はない（合成音声）。
