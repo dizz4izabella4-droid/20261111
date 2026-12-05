@@ -18,6 +18,8 @@
 - 確認（分けたとき）：分ける前と後で同じ数の PASS（S：sf6sys 34・frames 56／G：ggsys 37・modes 24・ベルト 99／T：tsys 40・modes 24・ダンジョン 81）。ヘッドレス Chrome で入口・扉・3本のタイトルと対戦・ベルト・ダンジョンを開き、ページのエラーと読めないファイルなし。実機は未確認。
 - `_src/tests/`（入口のもの）は分ける前のテスト。入口にも隠れた対戦の画面が残っているので通る（modes.py 24）が、戦いの確認は作品側のテストを正とする。
 
+- **英語の実況（2026-12-05）**：声は `assets/voice/<名前>.mp3`（21本・計約170KB、3本で共用）。Kokoro-82M v1.0（Apache-2.0）の am_adam で `_src/make_voice.py` が作る（利用者が試聴して選んだ声。声の高さを変える加工はしない）。鳴らすのは各作品の `game.js` の `voice()`（ROUND・FIGHT!・K.O.／DOUBLE K.O.／TIME UP・PERFECT・結果の勝敗、試合中の COUNTER 等は `VO_BANNER` の文字に合わせて）。デモ・トレーニング・ベルト・ダンジョンでは鳴らない。設定の「実況」＝ localStorage `crimeFight.voice`。セリフを足すときは make_voice.py の `LINES` と game.js の `VO_NAMES` の両方に足す。
+
 以下は分ける前（2026-12-04 まで）の記録。3本はこの時点の中身から始まっている。
 
 ---
