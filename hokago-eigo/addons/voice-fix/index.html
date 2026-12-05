@@ -357,7 +357,14 @@ window.addEventListener('beforeunload', ev => {
     vocab = new Set([...cfg.vocab]);
     $('stubNote').hidden = !cfg.stub;
     items = await (await api('/api/items')).json();
-  } catch (e) { $('list').innerHTML = `<div class="empty">読み込めません：${esc(e.message)}</div>`; return; }
+  } catch (e) {
+    // 公開サイトなど、サーバーなしで開いたとき
+    $('list').innerHTML = `<div class="empty">この道具は、パソコンで声を作るサーバーを起動して使います（このページだけでは動きません）。<br>
+      リポジトリ直下で <code>python3 hokago-eigo/addons/voice-fix/server.py --models &lt;モデルのフォルダ&gt;</code> を実行し、
+      <code>http://localhost:8765/</code> を開いてください。用意するものは <a href="README.md">README.md</a> にあります。<br>
+      <small>（${esc(e.message)}）</small></div>`;
+    return;
+  }
   for (const it of items) { byKey[it.key] = it; if (it.fix) fixes[it.key] = it.fix; }
   for (const sp of [...new Set(items.map(it => it.speaker))]) $('fSpeaker').add(new Option(`${SPEAKER_JA[sp] || sp}（${sp}）`, sp));
   const eps = new Map();
