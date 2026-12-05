@@ -1,0 +1,25 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>放課後えいご 保護者・先生ページ</title>
+<!-- 制作: dizz / 本体に手を入れずに使える管理ページ（記録の保存・復元、学習レポート）。hokago-eigo/addons/ に置く -->
+<style>body{font-family:sans-serif;max-width:760px;margin:auto;padding:12px;line-height:1.6}section{border:1px solid #ccc;border-radius:10px;padding:12px;margin:12px 0}button{padding:8px 12px;margin:3px;font-size:15px;cursor:pointer}table{border-collapse:collapse;width:100%;font-size:13px;margin:6px 0}th,td{border:1px solid #bbb;padding:4px 6px;text-align:left}.note{color:#555;font-size:13px}#msg{font-weight:bold}@media print{.noprint{display:none}}</style></head><body>
+<h1 style="font-size:20px" class="noprint">放課後えいご 保護者・先生ページ</h1>
+<section class="noprint"><h2 style="font-size:16px">記録の保存と復元</h2>
+<p class="note">記録はこの端末のブラウザの中だけにあります。機種変更やブラウザの掃除で消えるので、ときどき保存しておくと安心です。復元するときは、ほかのタブの放課後えいごを閉じてから。</p>
+<button id="dl">記録をファイルに保存</button> <label>ファイルから復元： <input type="file" id="file" accept=".json,application/json"></label> <button id="undo">復元を元に戻す</button>
+<div id="msg"></div></section>
+<section><div class="noprint"><button id="rep">学習のようすを見る</button> <button id="pr">印刷</button> <button id="cp">文章でコピー</button></div><div id="out"></div></section>
+<script type="module">
+import * as B from './backup.js'; import * as R from './report.js';
+const $ = s => document.querySelector(s); let TXT = '';
+const msg = (t, ok = true) => { $('#msg').textContent = t; $('#msg').style.color = ok ? '#176' : '#b00'; };
+$('#dl').onclick = () => { if (!B.read()) return msg('保存する記録がまだありません（このブラウザで放課後えいごを使うと記録されます）', false); B.download(); msg('保存しました'); };
+$('#file').onchange = async ev => { const f = ev.target.files[0]; if (!f) return;
+  if (!confirm('今の記録を、選んだファイルの記録に入れ替えます。（直前の記録は「復元を元に戻す」で戻せます）')) { ev.target.value = ''; return; }
+  const r = B.importText(await f.text()); msg(r.ok ? '復元しました。放課後えいごを開き直してください' : '復元できません：' + r.why, r.ok); ev.target.value = ''; };
+$('#undo').onclick = () => msg(B.undoImport() ? '元に戻しました' : '戻せる記録がありません', B.hasSnapshot());
+$('#rep').onclick = async () => { const S = B.read(); if (!S) return msg('記録がまだありません', false);
+  try { const r = R.build(S, await R.load('../')); $('#out').innerHTML = R.html(r); TXT = R.text(r); msg(''); }
+  catch (e) { msg('教材を読めません。リポジトリ直下で python3 -m http.server 8000 を動かし、/hokago-eigo/addons/parent.html を開いてください', false); } };
+$('#pr').onclick = () => window.print();
+$('#cp').onclick = async () => { if (!TXT) return msg('先に「学習のようすを見る」を押してください', false); try { await navigator.clipboard.writeText(TXT); msg('コピーしました'); } catch (e) { msg('コピーできませんでした', false); } };
+</script></body></html>

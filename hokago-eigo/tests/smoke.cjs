@@ -46,7 +46,8 @@ const FAKE_TTS = () => {
     await p.goto(BASE);
     await p.waitForSelector('.ep-card');
     ok(await p.locator('.rec .ep-card').first().innerText().then(t => t.includes('新しい会話') && t.includes('ギター')), 'ホーム：最初のおすすめはギターの会話');
-    ok(await p.locator('.ep-list .ep-card.locked').count() === 3, 'ホーム：残り3本は条件つきで待機');
+    const total = JSON.parse(fs.readFileSync(path.join(APP, 'content', 'catalog.json'), 'utf8')).episodes.length;
+    ok(await p.locator('.ep-list .ep-card.locked').count() === total - 1, 'ホーム：最初の一本以外は条件つきで待機');
 
     // ---- 初回：聞き流し ----
     await p.click('.rec [data-ep="e01-guitar"]');

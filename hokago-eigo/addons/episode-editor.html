@@ -1,0 +1,72 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>放課後えいご 教材エディタ</title>
+<!-- 制作: dizz / 会話一本ぶんのJSONをフォームで作る道具。本体には触らない。hokago-eigo/addons/ に置く -->
+<style>body{font-family:sans-serif;max-width:760px;margin:auto;padding:12px}input,select,textarea{font-size:15px;padding:5px;margin:2px 0;width:100%;box-sizing:border-box}.ln{border:1px solid #ccc;border-radius:10px;padding:8px;margin:8px 0}.g{display:grid;grid-template-columns:1fr 1fr;gap:6px}button{padding:8px 12px;margin:3px;cursor:pointer}label{font-size:12px;color:#555;display:block}textarea{height:260px;font-family:monospace;font-size:12px}.bad{color:#b00}.ok{color:#176}.n{font-size:13px;color:#555}</style></head><body>
+<h1 style="font-size:20px">教材エディタ（会話一本）</h1>
+<p class="n">content/ を読めると、話者や表現が選べます。リポジトリ直下で <code>python3 -m http.server 8000</code> → /hokago-eigo/addons/episode-editor.html。読めなくても手入力で使えます。</p>
+<datalist id="itl"></datalist>
+<div class="g" id="meta"></div>
+<h2 style="font-size:16px">台詞</h2><div id="lines"></div><button id="add">＋台詞を足す</button>
+<h2 style="font-size:16px">あなたの番（任意。空なら出力に入れません）</h2><div class="g" id="itx"></div>
+<h2 style="font-size:16px">出てくる条件</h2><div class="g" id="unl"></div>
+<h2 style="font-size:16px">このフォームでの点検</h2><ul id="chk"></ul>
+<h2 style="font-size:16px">出力</h2><textarea id="out" readonly></textarea>
+<button id="cp">JSONをコピー</button><button id="dl">ファイルに保存</button>
+<p class="n" id="how"></p>
+<script>
+const $=s=>document.querySelector(s);
+let SP=[['you','あなた'],['mio','ミオ'],['sora','ソラ'],['brown','ブラウン先生']],ITEMS=[],EPS=[];
+const M={id:'e05-',title:'',titleEn:'',place:'',sceneJa:'',art:'musicRoom',canDo:''};
+const U={after:'',introduced:'',minDays:''};
+const X={line:'l1',prompt:'',oen:'',oja:'',ren:'',rja:'',note:''};
+const mk=sp=>({sp,en:'',ja:'',kind:'',item:'',mark:'',chunks:'',note:''});
+const L=[mk('you'),mk('mio')];
+const MF=[['id','会話ID（例 e05-xxxx）'],['title','日本語の題'],['titleEn','英語の題（かぎになる一文）'],['place','場所'],['sceneJa','場面の説明（日本語）'],['art','挿絵の名前（js/art.js の scenes）'],['canDo','今日の英語でできたこと']];
+const UF=[['after','先に聞く会話ID（, 区切り）'],['introduced','導入済みであるべき表現ID（, 区切り）'],['minDays','何日後から（数字）']];
+const XF=[['prompt','あなたの番で出す一言（日本語）'],['oen','別の自然な台詞（英）'],['oja','その和訳'],['ren','相手の反応（英）'],['rja','その和訳'],['note','ひとこと']];
+function fields(box,spec,obj){box.innerHTML='';spec.forEach(([k,t])=>{const d=document.createElement('div');d.innerHTML='<label>'+t+'</label><input>';const i=d.querySelector('input');i.value=obj[k];i.oninput=()=>{obj[k]=i.value;gen()};box.appendChild(d)})}
+function lines(){const w=$('#lines');w.innerHTML='';
+ L.forEach((r,i)=>{const d=document.createElement('div');d.className='ln';
+  d.innerHTML='<b>l'+(i+1)+'</b> <button data-x>削除</button><div class="g"><div><label>話者</label><select data-k="sp">'+SP.map(s=>'<option value="'+s[0]+'">'+s[1]+'</option>').join('')+'</select></div><div><label>表現の種類</label><select data-k="kind"><option value="">（なし）</option><option value="new">新出</option><option value="review">復習</option><option value="set">定型</option><option value="known">既習</option></select></div></div>'+
+  [['en','英文'],['ja','和訳'],['item','表現ID（map.json の id）'],['mark','下線にする語（英文の一部）'],['chunks','意味の区切り（/ でつなぐ）'],['note','ヒントの説明']].map(([k,t])=>'<label>'+t+'</label><input data-k="'+k+'"'+(k==='item'?' list="itl"':'')+'>').join('');
+  d.querySelectorAll('[data-k]').forEach(e=>{e.value=r[e.dataset.k];e.oninput=()=>{r[e.dataset.k]=e.value;gen()}});
+  d.querySelector('[data-x]').onclick=()=>{if(L.length>1){L.splice(i,1);lines();gen()}};w.appendChild(d)})}
+const list=s=>s.split(',').map(x=>x.trim()).filter(Boolean);
+function build(){
+ const lines=L.map((r,i)=>{const o={id:'l'+(i+1),speaker:r.sp,en:r.en,ja:r.ja,items:{}};
+  if(r.item&&r.kind)o.items[r.kind]=[r.item];
+  if(r.mark&&r.item)o.marks=[{text:r.mark,item:r.item}];
+  const h={};const c=r.chunks.split('/').map(s=>s.trim()).filter(Boolean);if(c.length)h.chunks=c;h.note=r.note;o.help=h;return o});
+ const focus={new:[],known:[],set:[],review:[]};
+ L.forEach(r=>{if(r.item&&r.kind&&!focus[r.kind].includes(r.item))focus[r.kind].push(r.item)});
+ const o={id:M.id,title:M.title,titleEn:M.titleEn,place:M.place,scene:{ja:M.sceneJa,art:M.art,objects:{}},canDoToday:M.canDo,focus,preHear:[],unlock:{after:list(U.after)},lines};
+ const ints=list(U.introduced);if(ints.length){o.unlock.introduced=ints;o.unlock.minDays=Number(U.minDays)||1}
+ if(X.prompt){const t=L[Number(X.line.replace('l',''))-1]||L[0],nx=L[Number(X.line.replace('l',''))]||{sp:'mio'};
+  const opts=[{en:t.en,ja:t.ja,kind:'target',note:X.note}];
+  if(X.oen)opts.push({en:X.oen,ja:X.oja,kind:'other',reply:[{speaker:nx.sp,en:X.ren,ja:X.rja}],next:'retry'});
+  o.interact={line:X.line,prompt:X.prompt,options:opts}}
+ o.afterChat=null;return o}
+function checks(){const e=[];
+ if(!/^e\d+-[a-z0-9-]+$/.test(M.id))e.push('会話IDは e05-xxxx のような形にしてください');
+ if(EPS.includes(M.id))e.push('会話IDが既存の会話と重なっています');
+ if(!M.title||!M.titleEn||!M.canDo)e.push('題・英語の題・今日できたこと のどれかが空です');
+ L.forEach((r,i)=>{const n='l'+(i+1)+'：';
+  if(!r.en.trim()||!r.ja.trim())e.push(n+'英文か和訳が空です');
+  if(r.mark&&!r.en.includes(r.mark))e.push(n+'下線の語が英文の中にありません');
+  if(r.mark&&!r.item)e.push(n+'下線の語には表現IDが必要です');
+  if(r.item&&!r.kind)e.push(n+'表現の種類を選んでください');
+  if(r.item&&ITEMS.length&&!ITEMS.some(x=>x.id===r.item))e.push(n+'表現「'+r.item+'」は map.json にありません（先に items へ追加）')});
+ if(X.prompt&&!/^l\d+$/.test(X.line))e.push('あなたの番の台詞は l1 のように書いてください');
+ if(X.oen&&!X.ren)e.push('別の台詞には相手の反応（英）が必要です');
+ return e}
+function gen(){const e=checks();$('#chk').innerHTML=e.length?e.map(x=>'<li class="bad">'+x.replace(/</g,'&lt;')+'</li>').join(''):'<li class="ok">このフォームの範囲では問題ありません</li>';
+ $('#out').value=JSON.stringify(build(),null,2);
+ $('#how').textContent='置き場所：content/episodes/'+M.id+'.json ／ content/catalog.json の episodes の最後に "'+M.id+'" を足す ／ 新しい表現は content/map.json の items にも。最後に python3 hokago-eigo/tools/check_content.py（エラー0）。本体の仕様（効果音・focus の細部・確かめ・オマケ）はここで足りない分を JSON に直接書く。'}
+$('#add').onclick=()=>{L.push(mk(L.length%2?'you':'mio'));lines();gen()};
+$('#cp').onclick=async()=>{try{await navigator.clipboard.writeText($('#out').value)}catch(e){$('#out').select()}};
+$('#dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('#out').value],{type:'application/json'}));a.download=M.id+'.json';document.body.appendChild(a);a.click();a.remove()};
+(async()=>{try{const j=async p=>(await fetch('../content/'+p)).json();const c=await j('catalog.json'),m=await j('map.json');
+ SP=Object.entries(c.characters).map(([k,v])=>[k,v.name]);EPS=c.episodes;ITEMS=m.items;
+ $('#itl').innerHTML=ITEMS.map(i=>'<option value="'+i.id+'">'+i.label+'</option>').join('')}catch(e){}
+ fields($('#meta'),MF,M);fields($('#itx'),[['line','台詞ID（例 l1）'],...XF],X);fields($('#unl'),UF,U);lines();gen()})();
+</script></body></html>

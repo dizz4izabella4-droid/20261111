@@ -8,6 +8,9 @@ const portraits = {
   talk: assetURL('portraits/mio-question.webp'),
   smile: assetURL('portraits/mio-laugh.webp')
 };
+// assets/art-index.json（art-studio が書き出す）。無い・読めないときは従来の画像とSVGのまま。
+const ART = await fetch(assetURL('art-index.json')).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+const artFile = (kind, a, b) => { const p = kind === 'face' ? ART.portraits?.[a]?.[b] : ART.scenes?.[a]; return p ? assetURL(p) : null; };
 
 const C = {
   skin: '#f6d7bf', skinS: '#e9bfa2', mioHair: '#4a2f27', mioClip: '#ff8fa3',
@@ -90,15 +93,35 @@ const scenes = {
     <g data-obj="door"><rect x="292" y="40" width="54" height="100" rx="2" fill="#b98a5a"/><circle cx="336" cy="92" r="3" fill="#6b4a2a"/></g>
     <rect x="140" y="120" width="90" height="10" rx="2" fill="#8c6a48"/>
     ${person(186, 82, { kind: 'brown', top: C.brownTop, obj: 'brown' })}
-    ${person(110, 98, { kind: 'you', top: C.youTop, obj: 'you' })}`
+    ${person(110, 98, { kind: 'you', top: C.youTop, obj: 'you' })}`,
+  bench: () => `
+    <rect width="360" height="190" fill="#cfe6f5"/>
+    <rect y="138" width="360" height="52" fill="#a9c98f"/>
+    <rect x="200" y="14" width="140" height="82" rx="3" fill="var(--art-wall)"/>
+    <rect x="212" y="26" width="28" height="22" rx="2" fill="var(--art-window)"/><rect x="250" y="26" width="28" height="22" rx="2" fill="var(--art-window)"/>
+    <g data-obj="clock"><circle cx="312" cy="44" r="17" fill="#fffdf5" stroke="#6b5b4a" stroke-width="3"/><path d="M312 44 V32 M312 44 L322 44" stroke="${C.ink}" stroke-width="2.2" stroke-linecap="round"/></g>
+    <rect x="70" y="122" width="190" height="9" rx="2" fill="#8c6a48"/>
+    <rect x="82" y="131" width="6" height="22" fill="#6b4a2a"/><rect x="242" y="131" width="6" height="22" fill="#6b4a2a"/>
+    ${person(130, 80, { kind: 'mio', top: '#3c5a8a', obj: 'mio' })}
+    ${person(206, 80, { kind: 'you', top: C.youTop, obj: 'you', flip: true })}`,
+  schoolGate: () => `
+    <rect width="360" height="190" fill="#e9d9c4"/>
+    <rect y="146" width="360" height="44" fill="var(--art-floor)"/>
+    <g data-obj="gate"><rect x="22" y="50" width="12" height="96" fill="#7d8a96"/><rect x="326" y="50" width="12" height="96" fill="#7d8a96"/>
+      <path d="M34 62 H326 M34 138 H326" stroke="#7d8a96" stroke-width="5"/>
+      ${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(i => `<rect x="${48 + i * 24}" y="62" width="5" height="76" fill="#98a4af"/>`).join('')}
+      <text x="140" y="40" font-size="14" fill="var(--art-ink)" opacity=".4">SCHOOL GATE</text></g>
+    ${person(140, 96, { kind: 'mio', top: '#3c5a8a', obj: 'mio' })}
+    ${person(222, 96, { kind: 'you', top: C.youTop, obj: 'you', flip: true })}`
 };
 
 export function sceneSVG(name) {
   const body = (scenes[name] || scenes.musicRoom)();
   const diagram = `<svg class="scene-svg" viewBox="0 0 360 190" role="img" aria-hidden="true" preserveAspectRatio="xMidYMid slice">${body}</svg>`;
-  if (name !== 'musicRoom') return diagram;
+  const photo = artFile('scene', name) || (name === 'musicRoom' ? musicImage : null);
+  if (!photo) return diagram;
   // 二本のギターを区別するヒントは見取り図に残す。
-  return `<div class="scene-illustrated"><img class="scene-photo" src="${musicImage}" alt="音楽室でギターを弾くミオ" decoding="async"><div class="scene-diagram">${diagram}<span class="diagram-label">会話の見取り図</span></div></div>`;
+  return `<div class="scene-illustrated"><img class="scene-photo" src="${photo}" alt="${name === 'musicRoom' ? '音楽室でギターを弾くミオ' : '場面の挿絵'}" decoding="async"><div class="scene-diagram">${diagram}<span class="diagram-label">会話の見取り図</span></div></div>`;
 }
 
 // ---- 小窓の女の子（ミオ）の表情 ----
@@ -106,7 +129,8 @@ export const FACES = ['idle', 'talk', 'smile', 'surprised', 'shy', 'listen'];
 export function mioSVG(face = 'idle') {
   // 限られた表情素材で意味が近い状態を共用。口の形を音素とは対応させない。
   const key = face === 'talk' || face === 'surprised' ? 'talk' : face === 'smile' ? 'smile' : 'idle';
-  return `<img class="mio-portrait face-${FACES.includes(face) ? face : 'idle'}" src="${portraits[key]}" alt="" decoding="async">`;
+  const src = artFile('face', 'mio', face) || portraits[key];
+  return `<img class="mio-portrait face-${FACES.includes(face) ? face : 'idle'}" src="${src}" alt="" decoding="async">`;
 }
 
 // 旧SVGは素材が揃わない状態の参照として保持。
