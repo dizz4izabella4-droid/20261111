@@ -103,6 +103,9 @@ document.addEventListener('visibilitychange', () => bgmUpdate());
 function drawBgm() { const b = $('bgmBtn'); if (b) { b.innerHTML = optHtml('BGM', BGM.on); b.classList.toggle('sel', BGM.on); } }
 $('bgmBtn').onclick = () => { BGM.on = !BGM.on; try { localStorage.setItem('crimeFight.bgm', BGM.on ? '1' : '0'); } catch (e) { } drawBgm(); if (BGM.on) bgmKick(); else bgmUpdate(); };
 drawBgm();
+function drawVo() { const b = $('voBtn'); if (b) { b.innerHTML = optHtml('実況', VO.on); b.classList.toggle('sel', VO.on); } }
+$('voBtn').onclick = () => { VO.on = !VO.on; try { localStorage.setItem('crimeFight.voice', VO.on ? '1' : '0'); } catch (e) { } drawVo(); if (!VO.on) { VO.src.forEach(s => { try { s.stop(); } catch (e) { } }); VO.src = []; } };
+drawVo();
 let viewObj = null; // 計量・入場で表示する GLB
 function showView(scene) { if (viewObj) S.remove(viewObj); viewObj = scene; if (scene) { scene.position.set(0, .12, LANE_Z); scene.rotation.y = 0; scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); S.add(scene); } }
 const platform = new THREE.Group(); {
@@ -361,6 +364,7 @@ $('xTitle').onclick = () => { $('ov-exit').classList.remove('on'); SCREENS.title
 /* ---------- 結果 ---------- */
 SCREENS.result = (w) => {
   $('rTitle').textContent = VS2 ? (w === P1 ? '1P WIN' : w === P2 ? '2P WIN' : 'DRAW') : w === P1 ? 'YOU WIN' : w === P2 ? 'YOU LOSE' : 'DRAW';
+  voice(VS2 ? (w === P1 ? 'p1_wins' : w === P2 ? 'p2_wins' : 'draw') : w === P1 ? 'you_win' : w === P2 ? 'you_lose' : 'draw');
   $('rSub').textContent = (w ? w.name + ' の勝利' : '引き分け') + '（' + game.wins[0] + ' - ' + game.wins[1] + '）';
   $('rStats').innerHTML = statsHtml();
   $('ov-result').classList.add('on');
