@@ -1,4 +1,4 @@
-# 対戦の G の既定キャラ「ソル風」が資料（_src/data/sol_5.03.json）のフレームどおりかの確認（2026-12-05）
+# 対戦の G の既定キャラ「ソル風」が資料（_src/data/sol_game.json）のフレームどおりかの確認（2026-12-05）
 # 発生＝押したフレームを1として当たったフレーム。有利不利＝両者が動けるようになったフレームの差（攻めた側から見て）。
 # ボタン：P＝P、HP＝K、LK＝S、K＝HS、D＝D
 import asyncio, os, json
@@ -6,7 +6,7 @@ from playwright.async_api import async_playwright
 NM = os.environ.get('THREE_DIR', 'node_modules/three/')
 CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
 THREE = open(NM + 'build/three.min.js', 'rb').read(); GL = open(NM + 'examples/js/loaders/GLTFLoader.js', 'rb').read()
-DATA = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'sol_5.03.json'), encoding='utf-8'))
+DATA = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'sol_game.json'), encoding='utf-8'))
 M = DATA['moves']
 def num(v):
   if v is None: return None

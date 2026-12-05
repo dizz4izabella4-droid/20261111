@@ -6,7 +6,7 @@ D = os.path.dirname(os.path.abspath(__file__))
 src = lambda n: open(os.path.join(D, 'src', n), encoding='utf-8').read()
 JS = ['prelude.js', 'stage.js', 'glbtools.js', 'rig.js', 'fighter.js', 'sf.js', 'gg.js', 'sol.js', 'game.js', 'reads.js', 'screens.js', 'arcade.js']
 import json
-SD = json.load(open(os.path.join(D, 'data', 'sol_5.03.json'), encoding='utf-8'))  # ソルの資料（フレームデータ）。sol.js が SOL_DATA として読む
+SD = json.load(open(os.path.join(D, 'data', 'sol_game.json'), encoding='utf-8'))  # ソルの資料（フレームデータ）。sol.js が SOL_DATA として読む
 SOL = {k: SD[k] for k in ('versions', 'conventions', 'movement', 'moves', 'attack_level_defaults')}
 body = 'const SOL_DATA = ' + json.dumps(SOL, ensure_ascii=False, separators=(',', ':')) + ';\n' + '\n'.join('/* ---- ' + n + ' ---- */\n' + src(n) for n in JS)
 body = body.replace("if (typeof module !== 'undefined') module.exports", "if (false) module.exports")
