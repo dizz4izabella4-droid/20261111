@@ -39,6 +39,14 @@
 - 見本の名前は「ルーク」（`screens.js` の `SAMPLE_NAME`）。系統（赤・青・緑）は今までどおり倍率だけ（赤がデータどおり）
 - 確認：`tests/luke.py`（技ごとの 発生・ヒット／ガード時有利・KD・溜め・派生・コンボのダメージ・投げ）
 
+## 操作の種類と移動の形（2026-12-05）
+
+- `game.js`：`CTRL`（'modern'／'classic'、localStorage `crimeFight.ctrl`）と `MOVE`（'stick'／'dpad'／'hitbox'、`crimeFight.move`）。タイトルの「操作」（#secCtrl）で選ぶ。`setCtrlClass()` が body に `ctrlC`・`mvDpad`・`mvHit` を付ける
+- クラシックのボタンは入力のキー `c1`〜`c6`（弱中強P・弱中強K）。キーボード `KMAP_C`／2人は `KMAP2_C`、パッド `PADB_C`、画面は #bC1〜#bC6。同時押し `COMBO_C`（弱P＋弱K＝投げ、中P＋中K＝パリィ、強P＋強K＝インパクト）
+- 人の入力だけクラシックになる（CPU・トレーニングの相手はいままでの形の入力のまま）。`sf.js` の `sfInputC` が c1〜c6 を「強さ btn＋種類 kind（P／K）」に読み替え、`sfPick`・`sfSpecial`・`sfSaCmd`・ターゲットコンボ（`tc` の 'MP'・'HP'・'2HP'）・派生・OD（同じ種類を3F以内に重ねる）がクラシックの決まりで動く。使ったボタンは `afterHuman` で消す（`h._cl`）
+- 移動：十字キーは #pad を 8方向×45° で読む（つまみを隠して十字を表示）。ヒットボックスは #hbox（←↓→↑）で、←→同時＝ニュートラル、↑↓同時＝↑
+- 確認：`tests/ctrl.py`（クラシックの技・コマンド・同時押し・ヒットボックス・十字キー）
+
 ## 組み立てと確認
 
 ```
@@ -47,5 +55,6 @@ python3 crime-fight/s/_src/build.py          # crime-fight/s/index.html を作�
 THREE_DIR=... python3 crime-fight/s/_src/tests/sf6sys.py  # S の戦うシステム（ルークにして PASS 34）
 THREE_DIR=... python3 crime-fight/s/_src/tests/frames.py  # S の技のフレーム・判定・移動（ルークにして PASS 59）
 THREE_DIR=... python3 crime-fight/s/_src/tests/luke.py   # ルークのデータどおりか（PASS 99）
+THREE_DIR=... python3 crime-fight/s/_src/tests/ctrl.py   # クラシック操作・十字キー・ヒットボックス（PASS 27）
 ```
 - `_src/tests/` のほかのテストは分ける前からの物。動かない物があるのは分ける前から（`../HANDOFF.md` の「基本の攻防の改良」）

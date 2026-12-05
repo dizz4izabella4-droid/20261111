@@ -442,6 +442,55 @@ body.belt.belt2 #backBtn{top:calc(var(--bTop) + var(--bH) / 2);transform:transla
 #cropHandle{position:absolute;right:-2px;bottom:-2px;width:24px;height:24px;background:#ffd23a;border-radius:50%;cursor:nwse-resize}
 #crop .row{display:flex;gap:10px}#crop .row button{padding:8px 22px;font-size:15px}
 #cropWrap{overflow:hidden;flex:none}body.scr-play:not(.vlay) #backBtn{top:96px}
+
+/* 操作の選び（モダン／クラシック）と移動の形（2026-12-05） */
+.selrow{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--dim)}.selrow+.selrow{margin-top:8px}
+.selrow button{flex:1 1 0;min-width:0;padding:6px 3px;font-size:13px;font-weight:700;line-height:1.3}.selrow button small{display:block;margin-top:2px;font-size:10px;font-weight:500;white-space:normal}
+.selrow .dl{flex:none;margin-right:2px}
+.tcard[data-step="top"] #secCtrl{display:none}
+#btns .cb{display:none}
+body.ctrlC #btns #bP,body.ctrlC #btns #bHP,body.ctrlC #btns #bLK,body.ctrlC #btns #bK,body.ctrlC #spBtns #bAS{display:none!important}
+body.ctrlC #btns .cb{display:block}
+body.ctrlC #btns{width:204px}
+body.ctrlC #btns .cb{width:62px;height:62px;font-size:13px}
+body.ctrlC #btns #bC1{left:0;bottom:84px;background:rgba(230,110,90,.75)}body.ctrlC #btns #bC2{left:70px;bottom:94px;background:rgba(210,70,50,.82)}body.ctrlC #btns #bC3{left:140px;bottom:84px;background:rgba(180,30,25,.88)}
+body.ctrlC #btns #bC4{left:0;bottom:6px;background:rgba(110,165,235,.75)}body.ctrlC #btns #bC5{left:70px;bottom:16px;background:rgba(60,120,215,.82)}body.ctrlC #btns #bC6{left:140px;bottom:6px;background:rgba(30,70,185,.88)}
+body.vlay.ctrlC #btns{width:192px}body.vlay.ctrlC #btns .cb{width:58px;height:58px}
+body.vlay.ctrlC #btns #bC2,body.vlay.ctrlC #btns #bC5{left:66px}body.vlay.ctrlC #btns #bC3,body.vlay.ctrlC #btns #bC6{left:132px}
+/* 十字キー：丸い台のまま、つまみを隠して十字の腕を出す。押している方向が光る */
+#pad .dp{display:none;position:absolute;background:rgba(255,248,236,.28);border:2px solid rgba(255,248,236,.5);border-radius:8px;pointer-events:none}
+body.mvDpad #pad .dp{display:block}body.mvDpad #knob,body.mvDpad #pad::before{display:none}
+#pad .du,#pad .dd{left:34%;width:32%;height:36%}#pad .du{top:4%}#pad .dd{bottom:4%}
+#pad .dl,#pad .dr{top:34%;height:32%;width:36%}#pad .dl{left:4%}#pad .dr{right:4%}
+#pad[data-dir*="u"] .du,#pad[data-dir*="d"] .dd,#pad[data-dir*="l"] .dl,#pad[data-dir*="r"] .dr{background:rgba(255,220,120,.75)}
+/* ヒットボックス：← ↓ → を横に並べ、↑ はその下（親指） */
+#hbox{display:none;position:fixed;left:calc(env(safe-area-inset-left,0px) + 12px);bottom:calc(env(safe-area-inset-bottom,0px) + 14px);width:176px;height:150px;touch-action:none}
+body.mvHit #hbox{display:block}body.mvHit #pad{display:none}
+#hbox button{position:absolute;width:54px;height:54px;border-radius:50%;padding:0;font-size:20px;font-weight:900;color:#fff;background:rgba(20,16,12,.45);border:2px solid rgba(255,248,236,.6);touch-action:none;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+#hbox [data-d="l"]{left:0;bottom:78px}#hbox [data-d="d"]{left:60px;bottom:86px}#hbox [data-d="r"]{left:120px;bottom:78px}#hbox [data-d="u"]{left:76px;bottom:4px;width:62px;height:62px}
+#hbox button.on{background:rgba(255,220,120,.7);transform:scale(.94)}
+body.vlay #hbox{position:absolute;left:calc(env(safe-area-inset-left,0px) + 4px);bottom:calc(env(safe-area-inset-bottom,0px) + 12px);width:min(166px,40vw)}
+body.vlay #hbox button{width:min(50px,12vw);height:min(50px,12vw)}body.vlay #hbox [data-d="d"]{left:min(56px,13.5vw)}body.vlay #hbox [data-d="r"]{left:min(112px,27vw)}body.vlay #hbox [data-d="u"]{left:min(66px,15.5vw);width:min(58px,14vw);height:min(58px,14vw)}
+
+/* ===== 1人用（縦画面・対面でない）は大きく・広く（2026-12-05）。対面（body.face）は今までの小さい配置のまま ===== */
+body.vlay:not(.face){--sb:calc(env(safe-area-inset-bottom,0px) + 12px)} /* --u（4ボタン）・--c（6ボタン）は画面の高さから screens.js の resize で決める */
+body.vlay:not(.face) #pad{left:calc(env(safe-area-inset-left,0px) + 6px);bottom:calc(var(--sb) + 14px);width:min(42vw,178px,calc(var(--u) * 2 + 20px));height:min(42vw,178px,calc(var(--u) * 2 + 20px))}
+body.vlay:not(.face) #knob{width:30%;height:30%;margin:-15% 0 0 -15%}
+body.vlay:not(.face) #btns{right:calc(env(safe-area-inset-right,0px) + 6px);bottom:var(--sb);width:calc(var(--u) * 2 + 26px);height:calc(var(--u) * 2 + 44px)}
+body.vlay:not(.face) #btns button{width:var(--u);height:var(--u);font-size:16px}
+body.vlay:not(.face) #btns #bP{left:0;bottom:calc(var(--u) + 30px)}body.vlay:not(.face) #btns #bHP{left:calc(var(--u) + 24px);bottom:calc(var(--u) + 42px)}
+body.vlay:not(.face) #btns #bLK{left:0;bottom:4px}body.vlay:not(.face) #btns #bK{left:calc(var(--u) + 24px);bottom:16px}
+body.vlay.ctrlC:not(.face) #btns{width:calc(var(--c) * 3 + 24px);height:calc(var(--c) * 2 + 44px)}
+body.vlay.ctrlC:not(.face) #btns .cb{width:var(--c);height:var(--c);font-size:14px}
+body.vlay.ctrlC:not(.face) #btns #bC1{left:0;bottom:calc(var(--c) + 30px)}body.vlay.ctrlC:not(.face) #btns #bC2{left:calc(var(--c) + 12px);bottom:calc(var(--c) + 40px)}body.vlay.ctrlC:not(.face) #btns #bC3{left:calc(var(--c) * 2 + 24px);bottom:calc(var(--c) + 30px)}
+body.vlay.ctrlC:not(.face) #btns #bC4{left:0;bottom:4px}body.vlay.ctrlC:not(.face) #btns #bC5{left:calc(var(--c) + 12px);bottom:14px}body.vlay.ctrlC:not(.face) #btns #bC6{left:calc(var(--c) * 2 + 24px);bottom:4px}
+body.vlay:not(.face) #hbox{left:calc(env(safe-area-inset-left,0px) + 6px);bottom:var(--sb);width:min(44vw,196px);height:calc(min(14.5vw,62px) * 2 + 40px)}
+body.vlay:not(.face) #hbox button{width:min(13.5vw,58px,var(--c));height:min(13.5vw,58px,var(--c));font-size:22px}
+body.vlay:not(.face) #hbox [data-d="l"]{left:0;bottom:calc(min(14.5vw,62px) + 22px)}body.vlay:not(.face) #hbox [data-d="d"]{left:min(15vw,64px);bottom:calc(min(14.5vw,62px) + 32px)}body.vlay:not(.face) #hbox [data-d="r"]{left:min(30vw,128px);bottom:calc(min(14.5vw,62px) + 22px)}
+body.vlay:not(.face) #hbox [data-d="u"]{left:min(14vw,60px);bottom:4px;width:min(16vw,68px);height:min(16vw,68px)}
+body.vlay:not(.face) #spBtns{bottom:calc(var(--sb) + var(--u) * 2 + 62px)}
+body.vlay.ctrlC:not(.face) #spBtns{bottom:calc(var(--sb) + var(--c) * 2 + 62px)}
+body.vlay:not(.face) #spBtns #bT,body.vlay:not(.face) #spBtns #bRC,body.vlay:not(.face) #spBtns #bPR,body.vlay:not(.face) #spBtns #bAS{height:50px!important;font-size:14px!important}
 </style>
 </head>
 <body class="scr-title attract">
@@ -515,7 +564,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="msg"></div><div id="sub"></div><div id="pop"></div>
 <div id="fmid"><div class="fp p2" id="fp2"><i class="hp"><u></u><b></b></i><i class="g"><b></b></i><i class="g"><b></b></i></div><div id="ftime"><b></b></div><div class="fp p1" id="fp1"><i class="hp"><u></u><b></b></i><i class="g"><b></b></i><i class="g"><b></b></i></div><button id="fpause" aria-label="ポーズ"></button></div>
 <div class="combo" id="c1"></div><div class="combo" id="c2"></div><div class="mv" id="mv1"></div><div class="mv" id="mv2"></div>
-<div id="touch"><div id="pad"><div id="knob"></div></div><div id="btns"><button id="bP">弱P</button><button id="bHP">強P</button><button id="bLK">弱K</button><button id="bK">強K</button><button id="bD">D</button></div><div id="spBtns"><button id="bT">投げ</button><button id="bQ">必殺</button><button id="bAS">アシスト</button><button id="bPR">パリィ</button><button id="bRC">RC</button></div></div>
+<div id="touch"><div id="pad"><div id="knob"></div><i class="dp du"></i><i class="dp dd"></i><i class="dp dl"></i><i class="dp dr"></i></div><div id="hbox"><button data-d="l">←</button><button data-d="d">↓</button><button data-d="r">→</button><button data-d="u">↑</button></div><div id="btns"><button id="bP">弱P</button><button id="bHP">強P</button><button id="bLK">弱K</button><button id="bK">強K</button><button id="bD">D</button><button id="bC1" class="cb">弱P</button><button id="bC2" class="cb">中P</button><button id="bC3" class="cb">強P</button><button id="bC4" class="cb">弱K</button><button id="bC5" class="cb">中K</button><button id="bC6" class="cb">強K</button></div><div id="spBtns"><button id="bT">投げ</button><button id="bQ">必殺</button><button id="bAS">アシスト</button><button id="bPR">パリィ</button><button id="bRC">RC</button></div></div>
 <div id="rot">横向きにすると広く見えます</div>
 <div id="turn"><div><span>📱</span>スマホは<b>縦向き</b>で遊びます。<br>画面を縦にしてください。</div></div>
 
@@ -558,6 +607,11 @@ input,textarea{-webkit-user-select:text;user-select:text}
   <div id="diff"><span class="dl">CPUの強さ</span><button>やさしい</button><button>ふつう</button><button>つよい</button></div>
  </section>
 
+ <section class="sec" id="secCtrl"><h2 class="sh"><i>★</i>操作</h2>
+  <div id="ctrlSel" class="selrow"><button data-c="modern">モダン<small>4ボタン（弱・中・強・SP）</small></button><button data-c="classic">クラシック<small>6ボタン（パンチ・キック 弱中強）</small></button></div>
+  <div id="moveSel" class="selrow"><span class="dl">移動（画面）</span><button data-mv="stick">スティック</button><button data-mv="dpad">十字キー</button><button data-mv="hitbox">ボタン</button></div>
+ </section>
+
  <section class="sec" id="secChar"><h2 class="sh"><i>3</i>キャラクター</h2>
  <button id="charBtn" aria-expanded="false"><span id="charSum"></span><em></em></button>
  <div class="slots2">
@@ -582,7 +636,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
  <p class="how">アーケード：6人（取り込んだ相手がいれば7人）と勝ち抜き戦。だんだん強くなります。途中で<b>2キー</b>（または2台目のゲームパッドのSTART）を押すと、2Pが<b>乱入</b>できます（乱入中のキーは2人対戦と同じ）。</p>
  <p class="how" id="howT"><b>T</b>：←→移動（前に入れていなければガード）／↓しゃがみ（下段ガード）／↑ジャンプ／←←バックダッシュ／<b>J</b>左P(1) <b>I</b>右P(2) <b>K</b>左K(3) <b>O</b>右K(4)（スマホは右の4つ）／↘1・↘2・↓3・↓4・立ち途中の技／<b>1＋3</b>か<b>2＋4</b>の同時押し（または<b>U</b>）で投げ、抜けは1か2。しゃがむと上段と投げをかわせる。ガード−10以下は<b>確定反撃</b>。体力25%以下で<b>レイジ</b>。いまは<b>基本攻撃だけ</b>。</p>
  <p class="how" id="howG"><b>G</b>：<b>J</b>P <b>I</b>K <b>K</b>S <b>O</b>HS <b>L</b>D（スマホは右の5つ）。技ごとに決まった技へつながる（ガトリング）。S は距離で近S／遠S。<b>前か後ろ＋D</b>で投げ。<b>P・K・S・HS のどれか3つ同時</b>（またはSpace）でロマンキャンセル（4種類）。<b>H</b>（スマホは「FD」）を押しながらガードでフォルトレスディフェンス。<b>D＋S</b>か<b>D＋HS</b>でバースト、<b>←＋D＋P</b>でデフレクトシールド。→→ダッシュ、←←バックステップ、空中で↑二段ジャンプ・→→空中ダッシュ。</p>
- <p class="how" id="howS"><b>S</b>（モダン操作・ルーク）：<b>J</b>弱 <b>I</b>中 <b>K</b>強 <b>O</b>SP（スマホは右の4つ）。方向＋ボタンで技が変わる（↓＋強＝対空、↘＋強＝足払い、→＋中＝中段 など）。<b>SP</b>＝サンドブラスト、<b>→＋SP</b>＝ライジングアッパー、<b>←＋SP</b>＝フラッシュナックル（押したままで溜め）、<b>↓＋SP</b>＝アベンジャー（そのあと攻撃で派生）。<b>SP＋中</b>＝OD（ドライブ2）、<b>SP＋強</b>＝スーパーアーツ（ニュートラル SA1・← SA2・↓ SA3）。SP ボタンの必殺技は威力0.8倍、コマンド（↓↘→＋攻撃 など）なら等倍。<b>Shift</b>（スマホは「アシスト」）を押しながら弱・中・強で自動でつなぐ。緑の<b>ドライブゲージ</b>：<b>Space＝ドライブインパクト</b>、<b>H長押し＝ドライブパリィ</b>、パリィ中に→→でドライブラッシュ、ガード中にSpaceでドライブリバーサル。</p>
+ <p class="how" id="howS"><b>S</b>（モダン操作・ルーク）：<b>J</b>弱 <b>I</b>中 <b>K</b>強 <b>O</b>SP（スマホは右の4つ）。方向＋ボタンで技が変わる（↓＋強＝対空、↘＋強＝足払い、→＋中＝中段 など）。<b>SP</b>＝サンドブラスト、<b>→＋SP</b>＝ライジングアッパー、<b>←＋SP</b>＝フラッシュナックル（押したままで溜め）、<b>↓＋SP</b>＝アベンジャー（そのあと攻撃で派生）。<b>SP＋中</b>＝OD（ドライブ2）、<b>SP＋強</b>＝スーパーアーツ（ニュートラル SA1・← SA2・↓ SA3）。SP ボタンの必殺技は威力0.8倍、コマンド（↓↘→＋攻撃 など）なら等倍。<b>Shift</b>（スマホは「アシスト」）を押しながら弱・中・強で自動でつなぐ。<b>クラシック</b>（タイトルの「操作」で切り替え）：<b>U I O</b>＝弱中強P、<b>J K L</b>＝弱中強K、コマンドは元ネタどおり（↓↘→＋P＝サンドブラスト、↓↘→＋K＝アベンジャー、OD は同じ種類のボタン2つ）、弱P＋弱K＝投げ、中P＋中K＝パリィ、強P＋強K＝インパクト。緑の<b>ドライブゲージ</b>：<b>Space＝ドライブインパクト</b>、<b>H長押し＝ドライブパリィ</b>、パリィ中に→→でドライブラッシュ、ガード中にSpaceでドライブリバーサル。</p>
  <p class="how" id="how2"><b>2人対戦</b>：1P＝<b>WASD</b>移動、<b>F</b>弱P <b>V</b>強P <b>G</b>弱K <b>B</b>強K <b>T</b>投げ <b>R</b>RC（Sはドライブインパクト） <b>E</b>ドライブパリィ／2P＝<b>矢印</b>移動、<b>J</b>弱P <b>M</b>強P <b>K</b>弱K <b>,</b>強K <b>I</b>投げ <b>O</b>RC <b>U</b>ドライブパリィ。ゲームパッド：□弱P △強P ×弱K ○強K、L1投げ、R1 RC。スマホの画面ボタンは1Pだけです。</p>
  <p class="how">キャラは「３Dキャラクター制作」「スペアボディ」で書き出したGLB。取り込むと計量があり、<b>15kg（15MB）以下</b>にすると参戦できます。技はトレーニングで、「モーション」で撮った動きから3つまで覚えられます。キャラと技は1つのファイル（.fighter.glb）にまとまります。</p>
  </details>

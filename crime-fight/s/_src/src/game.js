@@ -45,29 +45,41 @@ const KMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: '
 // 必殺技ボタン：A＝裂空弾（hadou）、B＝天衝拳（dp）、C＝旋風二段脚（tatsu）
 const KMAP2 = { KeyA: [0, 'l'], KeyD: [0, 'r'], KeyW: [0, 'u'], KeyS: [0, 'd'], KeyF: [0, 'P'], KeyV: [0, 'HP'], KeyG: [0, 'LK'], KeyB: [0, 'K'], KeyT: [0, 'T'], KeyR: [0, 'RC'], KeyE: [0, 'PR'],
   ArrowLeft: [1, 'l'], ArrowRight: [1, 'r'], ArrowUp: [1, 'u'], ArrowDown: [1, 'd'], KeyJ: [1, 'P'], KeyM: [1, 'HP'], KeyK: [1, 'LK'], Comma: [1, 'K'], KeyI: [1, 'T'], KeyO: [1, 'RC'], KeyU: [1, 'PR'] };
-function keyOf(code) { if (VS2) return KMAP2[code] || null; const k = KMAP[code]; return k ? [0, k] : null; }
+/* 操作の種類（2026-12-05）：CTRL＝'modern'（4ボタン 弱・中・強・SP）／'classic'（6ボタン パンチ・キックの弱中強＝c1〜c6）。
+   MOVE＝画面の移動の形：'stick'（スティック）／'dpad'（十字キー）／'hitbox'（方向ボタン）。どちらもタイトルで選び、ブラウザに覚える */
+let CTRL = 'modern', MOVE = 'stick'; try { CTRL = localStorage.getItem('crimeFight.ctrl') === 'classic' ? 'classic' : 'modern'; MOVE = ['dpad', 'hitbox'].includes(localStorage.getItem('crimeFight.move')) ? localStorage.getItem('crimeFight.move') : 'stick'; } catch (e) { }
+const CLS = () => CTRL === 'classic' && MODE === 'S';
+// クラシックのキー（1人）：U I O＝弱P 中P 強P、J K L＝弱K 中K 強K、B＝投げ、H＝パリィ、Space＝インパクト。弱P＋弱K＝投げ・中P＋中K＝パリィ・強P＋強K＝インパクト
+const KMAP_C = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', KeyU: 'c1', KeyI: 'c2', KeyO: 'c3', KeyJ: 'c4', KeyK: 'c5', KeyL: 'c6', KeyB: 'T', Space: 'RC', KeyH: 'PR' };
+// クラシックで2人（同じ端末）：1P＝WASD、R T Y＝P、F G H＝K、C＝投げ、V＝インパクト、E＝パリィ ／ 2P＝矢印、U I O＝P、J K L＝K、M＝投げ、,＝インパクト、.＝パリィ
+const KMAP2_C = { KeyA: [0, 'l'], KeyD: [0, 'r'], KeyW: [0, 'u'], KeyS: [0, 'd'], KeyR: [0, 'c1'], KeyT: [0, 'c2'], KeyY: [0, 'c3'], KeyF: [0, 'c4'], KeyG: [0, 'c5'], KeyH: [0, 'c6'], KeyC: [0, 'T'], KeyV: [0, 'RC'], KeyE: [0, 'PR'],
+  ArrowLeft: [1, 'l'], ArrowRight: [1, 'r'], ArrowUp: [1, 'u'], ArrowDown: [1, 'd'], KeyU: [1, 'c1'], KeyI: [1, 'c2'], KeyO: [1, 'c3'], KeyJ: [1, 'c4'], KeyK: [1, 'c5'], KeyL: [1, 'c6'], KeyM: [1, 'T'], Comma: [1, 'RC'], Period: [1, 'PR'] };
+function keyOf(code) { if (CLS()) { if (VS2) return KMAP2_C[code] || null; const k = KMAP_C[code]; return k ? [0, k] : null; } if (VS2) return KMAP2[code] || null; const k = KMAP[code]; return k ? [0, k] : null; }
 // S：PR＝ドライブパリィ（押している間）、X＝スーパーアーツ
-const BTN = ['P', 'HP', 'LK', 'K', 'D', 'Q', 'S', 'RC', 'T', 'A', 'B', 'C', 'X', 'PRe', 'BU', 'DS'], SPB = { A: 'hadou', B: 'dp', C: 'tatsu' };
-function mkIN() { return { keys: {}, touch: { l: 0, r: 0, u: 0, d: 0, hold: {}, bh: {} }, buf: { P: 0, HP: 0, LK: 0, K: 0, D: 0, Q: 0, S: 0, RC: 0, T: 0, A: 0, B: 0, C: 0, X: 0, PRe: 0, BU: 0, DS: 0 }, prev: { l: 0, r: 0, u: 0, PR: 0 }, tap: { l: -99, r: -99 }, last: { P: -99, K: -99 }, frame: 0, padPrev: {} }; }
+const BTN = ['P', 'HP', 'LK', 'K', 'D', 'Q', 'S', 'RC', 'T', 'A', 'B', 'C', 'X', 'PRe', 'BU', 'DS', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6'], SPB = { A: 'hadou', B: 'dp', C: 'tatsu' };
+function mkIN() { return { keys: {}, touch: { l: 0, r: 0, u: 0, d: 0, hold: {}, bh: {} }, buf: { P: 0, HP: 0, LK: 0, K: 0, D: 0, Q: 0, S: 0, RC: 0, T: 0, A: 0, B: 0, C: 0, X: 0, PRe: 0, BU: 0, DS: 0, c1: 0, c2: 0, c3: 0, c4: 0, c5: 0, c6: 0 }, prev: { l: 0, r: 0, u: 0, PR: 0 }, tap: { l: -99, r: -99 }, last: { P: -99, K: -99 }, frame: 0, padPrev: {} }; }
 const INS = [mkIN(), mkIN()], IN = INS[0];
 // 同時押し（4F以内）。元ネタどおり：S＝弱＋中で投げ／T＝左P＋左K・右P＋右Kで投げ／G＝P＋K＋S で RC（投げは 前・後ろ＋D）
+const COMBO_C = [[['c1', 'c4'], 'T'], [['c2', 'c5'], 'PRe'], [['c3', 'c6'], 'RC']]; // クラシック：弱P＋弱K＝投げ、中P＋中K＝パリィ、強P＋強K＝ドライブインパクト
 const COMBO_PRESS = { S: [[['P', 'HP'], 'T']], T: [[['P', 'LK'], 'T'], [['HP', 'K'], 'T']], G: [[['P', 'HP', 'LK'], 'RC']] };
 const BUF_F = () => MODE === 'S' ? 5 : 8; // 先行入力の長さ。S は元ネタどおり 5F（T・G は今まで どおり 8F）
 // 対戦の G（gg.js）：RC＝P・K・S・HS のどれか3つ、バースト＝D＋S／D＋HS、デフレクトシールド＝（後ろ＋）D＋P／D＋K。ベルトの間は今までの G のまま
 const COMBO_GV = [[['P', 'HP', 'LK'], 'RC'], [['P', 'HP', 'K'], 'RC'], [['P', 'LK', 'K'], 'RC'], [['HP', 'LK', 'K'], 'RC'], [['LK', 'D'], 'BU'], [['K', 'D'], 'BU'], [['P', 'D'], 'DS'], [['HP', 'D'], 'DS']];
-function press(I, k) { I.buf[k] = BUF_F(); I.last[k] = I.frame; if (k === 'T') I.tk = 1; /* 投げボタン（U）は左投げ */ for (const [keys, out] of (MODE === 'G' && GVS() ? COMBO_GV : COMBO_PRESS[MODE]) || []) if (keys.includes(k) && keys.every(b => I.frame - (I.last[b] ?? -99) <= 4)) { I.buf[out] = BUF_F(); if (MODE === 'T' && out === 'T') I.tk = keys.includes('P') ? 1 : 2; for (const b of keys) I.buf[b] = 0; } }
+function press(I, k) { I.buf[k] = BUF_F(); I.last[k] = I.frame; if (k === 'T') I.tk = 1; /* 投げボタン（U）は左投げ */ for (const [keys, out] of (MODE === 'G' && GVS() ? COMBO_GV : CLS() ? COMBO_C : COMBO_PRESS[MODE]) || []) if (keys.includes(k) && keys.every(b => I.frame - (I.last[b] ?? -99) <= 4)) { I.buf[out] = BUF_F(); if (MODE === 'T' && out === 'T') I.tk = keys.includes('P') ? 1 : 2; for (const b of keys) I.buf[b] = 0; } }
 function typing(e) { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT'); }
 addEventListener('keydown', e => { if (typing(e)) return; const m = keyOf(e.code); if (!m) return; e.preventDefault(); audio(); const I = INS[m[0]], k = m[1]; if (!I.keys[e.code] && (BTN.includes(k) || k === 'PR')) press(I, k === 'PR' ? 'PRe' : k); I.keys[e.code] = 1; });
 addEventListener('keyup', e => { INS[0].keys[e.code] = 0; INS[1].keys[e.code] = 0; });
 addEventListener('blur', () => { for (const I of INS) for (const k in I.keys) I.keys[k] = 0; });
 // ゲームパッド（標準配列）：十字キー／左スティック、□(X)=弱P △(Y)=強P ×(A)=弱K ○(B)=強K、L1=投げ R1=RC
-const PADB = { 2: 'P', 3: 'HP', 0: 'LK', 1: 'K', 7: 'D', 6: 'Q', 4: 'T', 5: 'RC' }; // L2＝必殺（T・G） // S：SELECT(8)＝ドライブパリィ（押している間）、R3(11)＝スーパーアーツ
+const PADB_M = { 2: 'P', 3: 'HP', 0: 'LK', 1: 'K', 7: 'D', 6: 'Q', 4: 'T', 5: 'RC' }, PADB_C = { 2: 'c1', 3: 'c2', 5: 'c3', 0: 'c4', 1: 'c5', 7: 'c6', 6: 'RC' }; // クラシック：□△R1＝弱中強P、×○R2＝弱中強K、L1＝パリィ（押している間）、L2＝インパクト
+let PADB = PADB_M; // L2＝必殺（T・G） // S：SELECT(8)＝ドライブパリィ（押している間）、R3(11)＝スーパーアーツ
 function readPad(i, h, noPress) {
   let gp = null; try { const l = navigator.getGamepads ? navigator.getGamepads() : []; gp = [...l].filter(Boolean)[i] || null; } catch (e) { }
   const I = INS[i]; if (!gp) return;
   const b = n => gp.buttons[n] && gp.buttons[n].pressed, ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
   if (b(10)) h.AS = 1; // L3＝アシスト（押している間）
-  if (b(8)) { h.PR = 1; if (!noPress && !I.padPrev[8]) press(I, 'PRe'); } if (!noPress) I.padPrev[8] = b(8);
+  PADB = CLS() ? PADB_C : PADB_M; const prB = CLS() ? 4 : 8;
+  if (b(prB)) { h.PR = 1; if (!noPress && !I.padPrev[prB]) press(I, 'PRe'); } if (!noPress) I.padPrev[prB] = b(prB);
   if (b(14) || ax < -.5) h.l = 1; if (b(15) || ax > .5) h.r = 1; if (b(12) || ay < -.6) h.u = 1; if (b(13) || ay > .6) h.d = 1;
   if (!noPress) for (const n in PADB) { const on = b(+n); if (on && !I.padPrev[n]) press(I, PADB[n]); I.padPrev[n] = on; }
 }
@@ -88,6 +100,7 @@ function readHuman(facing, pi) {
   if (h.T) h.TK = I.tk || 1; // T：どちらの投げか（1＝左投げ 1＋3、2＝右投げ 2＋4）
   { const hd = h.held = {}; for (const k in I.touch.bh) if (I.touch.bh[k]) hd[k] = 1; for (const c in I.keys) if (I.keys[c]) { const m = keyOf(c); if (m && m[0] === (pi || 0)) hd[m[1]] = 1; } // 押したままのボタン（S：フラッシュナックルの溜め）
     try { const gl = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [], gp = gl[pi || 0]; if (gp) for (const n in PADB) if (gp.buttons[n] && gp.buttons[n].pressed) hd[PADB[n]] = 1; } catch (e) { } }
+  if (CLS() && h.held.c2 && h.held.c5) h.PR = 1; // クラシック：中P＋中K を押している間パリィ
   h._hum = 1; // 人の入力（Fighter.update が先行入力の後始末をする）
   return h;
 }
@@ -95,7 +108,7 @@ function readHuman(facing, pi) {
 function readDirs(pi) { const I = INS[pi], h = pi && !FACE_ON ? { l: 0, r: 0, u: 0, d: 0 } : touchDirs(I.touch);
   for (const c in I.keys) if (I.keys[c]) { const m = keyOf(c); if (m && m[0] === pi && 'lrud'.includes(m[1])) h[m[1]] = 1; } readPad(pi, h, true); return h; }
 function holdStep() { if (!P1 || !P1.update || game.demo) return; P1.recordDir(readDirs(0)); if (VS2 && game.mode !== 'training' && P2 && P2.update) P2.recordDir(readDirs(1)); }
-function afterHuman(h, pi) { const I = INS[pi || 0]; if (h._sp && !h.SP) h.A = h.B = h.C = 0; for (const b of BTN) { if (I.buf[b] > 0 && !h[b]) I.buf[b] = 0; else if (I.buf[b] > 0) I.buf[b]--; } }
+function afterHuman(h, pi) { const I = INS[pi || 0]; if (h._sp && !h.SP) h.A = h.B = h.C = 0; if (h._cl && !h.P) for (const k of h._cl) h[k] = 0; /* クラシック：技に使ったボタンは消す */ for (const b of BTN) { if (I.buf[b] > 0 && !h[b]) I.buf[b] = 0; else if (I.buf[b] > 0) I.buf[b]--; } }
 /* スティックを短くタップしても方向キーとして届くよう、入った方向は最低 TAP_HOLD フレーム保つ（ちょこちょこ歩き・→→のダッシュ用） */
 const TAP_HOLD = 4;
 function touchDirs(T) { const H = T.hold || (T.hold = {}); return { l: T.l || H.l > 0 ? 1 : 0, r: T.r || H.r > 0 ? 1 : 0, u: T.u || H.u > 0 ? 1 : 0, d: T.d || H.d > 0 ? 1 : 0 }; }
@@ -105,18 +118,28 @@ function touchTick(T) { const H = T.hold || (T.hold = {}); for (const k in H) if
    2Pから見た右＝世界の左。上下は2Pから見たままでよい */
 function bindTouch(root, I, flip) {
   const q = id => root.querySelector('#' + id), pad = q('pad'), knob = q('knob'); let pid = null;
+  function put(nd) { const T = I.touch; for (const k in nd) { if (nd[k] && !T[k]) T.hold[k] = TAP_HOLD; T[k] = nd[k]; } }
   function set(e) { const r = pad.getBoundingClientRect(); let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); if (flip) { dx = -dx; dy = -dy; } // 2P から見た向き
-    const R = r.width / 2, len = Math.hypot(dx, dy), nx = dx / Math.max(len, 1), ny = dy / Math.max(len, 1), on = len > R * .18, T = I.touch;
-    const L = on && nx < -.38 ? 1 : 0, Rt = on && nx > .38 ? 1 : 0;
-    const nd = { l: flip ? Rt : L, r: flip ? L : Rt, u: on && ny < -.42 ? 1 : 0, d: on && ny > .42 ? 1 : 0 };
-    for (const k in nd) { if (nd[k] && !T[k]) T.hold[k] = TAP_HOLD; T[k] = nd[k]; }
-    const m = Math.min(len, R * .55); knob.style.transform = `translate(${nx * m}px,${ny * m}px)`; }
-  function clear() { const T = I.touch; T.l = T.r = T.u = T.d = 0; knob.style.transform = ''; pid = null; }
+    const R = r.width / 2, len = Math.hypot(dx, dy), nx = dx / Math.max(len, 1), ny = dy / Math.max(len, 1);
+    let L, Rt, U, Dn;
+    if (MOVE === 'dpad') { // 十字キー：真ん中の小さな範囲だけニュートラル。8方向をそれぞれ 45° ずつ
+      const on = len > R * .12, a = Math.atan2(ny, nx) * 180 / Math.PI; L = on && (a > 112.5 || a < -112.5) ? 1 : 0; Rt = on && a > -67.5 && a < 67.5 ? 1 : 0; U = on && a < -22.5 && a > -157.5 ? 1 : 0; Dn = on && a > 22.5 && a < 157.5 ? 1 : 0;
+      pad.dataset.dir = (U ? 'u' : '') + (Dn ? 'd' : '') + ((flip ? Rt : L) ? 'l' : '') + ((flip ? L : Rt) ? 'r' : ''); }
+    else { const on = len > R * .18; L = on && nx < -.38 ? 1 : 0; Rt = on && nx > .38 ? 1 : 0; U = on && ny < -.42 ? 1 : 0; Dn = on && ny > .42 ? 1 : 0;
+      const m = Math.min(len, R * .55); knob.style.transform = `translate(${nx * m}px,${ny * m}px)`; }
+    put({ l: flip ? Rt : L, r: flip ? L : Rt, u: U, d: Dn }); }
+  function clear() { const T = I.touch; T.l = T.r = T.u = T.d = 0; knob.style.transform = ''; pad.dataset.dir = ''; pid = null; }
+  // ヒットボックス（方向ボタン）：← ↓ → ↑ を別々に押す。←と→を同時に押すとニュートラル、↑と↓は↑が勝つ（ヒットボックスの決まり）
+  const hb = q('hbox'), hbOn = {};
+  if (hb) { const upd = () => { const l = hbOn.l && !hbOn.r, r = hbOn.r && !hbOn.l, u = !!hbOn.u, d = !!hbOn.d && !hbOn.u; put({ l: flip ? (r ? 1 : 0) : (l ? 1 : 0), r: flip ? (l ? 1 : 0) : (r ? 1 : 0), u: u ? 1 : 0, d: d ? 1 : 0 }); };
+    hb.querySelectorAll('button').forEach(b => { const k = b.dataset.d;
+      b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); hbOn[k] = 1; b.classList.add('on'); upd(); });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => { if (!hbOn[k]) return; hbOn[k] = 0; b.classList.remove('on'); upd(); })); }); }
   pad.addEventListener('pointerdown', e => { e.preventDefault(); audio(); pid = e.pointerId; try { pad.setPointerCapture(pid); } catch (_) { } set(e); });
   pad.addEventListener('pointermove', e => { if (e.pointerId === pid) set(e); });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => pad.addEventListener(n, e => { if (e.pointerId === pid) clear(); }));
   { const b = q('bAS'); b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); I.touch.AS = 1; b.classList.add('on'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => { I.touch.AS = 0; b.classList.remove('on'); })); }
-  [['bP', 'P'], ['bHP', 'HP'], ['bLK', 'LK'], ['bK', 'K'], ['bD', 'D'], ['bQ', 'Q'], ['bT', 'T'], ['bRC', 'RC']].forEach(([id, k]) => { const b = q(id);
+  [['bP', 'P'], ['bHP', 'HP'], ['bLK', 'LK'], ['bK', 'K'], ['bD', 'D'], ['bQ', 'Q'], ['bT', 'T'], ['bRC', 'RC'], ['bC1', 'c1'], ['bC2', 'c2'], ['bC3', 'c3'], ['bC4', 'c4'], ['bC5', 'c5'], ['bC6', 'c6']].forEach(([id, k]) => { const b = q(id);
     b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); press(I, k); I.touch.bh[k] = 1; b.classList.add('on'); });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => { I.touch.bh[k] = 0; b.classList.remove('on'); })); });
   { const b = q('bPR'); b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); I.touch.PR = 1; press(I, 'PRe'); b.classList.add('on'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => { I.touch.PR = 0; b.classList.remove('on'); })); }
@@ -627,7 +650,10 @@ function startMatch(e1, e2) {
   game = { mode: 'intro', round: 1, wins: [0, 0], winTypes: [[], []], t: 0, time: 60, ai: { t: 0, hold: {}, q: [] } }; startRound();
 }
 const BTN_LABELS = { S: ['弱', '中', '強', 'SP'], T: ['左P', '右P', '左K', '右K'], G: ['P', 'K', 'S', 'HS'] };
-function setModeClass() { document.body.classList.toggle('basic', basicOnly()); ['bP', 'bHP', 'bLK', 'bK'].forEach((id, i) => $(id).textContent = BTN_LABELS[MODE][i]); document.body.classList.toggle('modeG', MODE === 'G'); document.body.classList.toggle('modeT', MODE === 'T'); document.body.classList.toggle('modeS', MODE === 'S'); $('bRC').textContent = MODE === 'S' ? 'インパクト' : 'RC'; $('bPR').textContent = MODE === 'G' ? 'FD' : 'パリィ'; }
+/* 操作の種類・移動の形を画面に反映（ボタンの数・並び） */
+function setCtrlClass() { const B = document.body.classList; B.toggle('ctrlC', CLS()); B.toggle('mvDpad', MOVE === 'dpad'); B.toggle('mvHit', MOVE === 'hitbox'); }
+setCtrlClass();
+function setModeClass() { setCtrlClass(); document.body.classList.toggle('basic', basicOnly()); ['bP', 'bHP', 'bLK', 'bK'].forEach((id, i) => $(id).textContent = BTN_LABELS[MODE][i]); document.body.classList.toggle('modeG', MODE === 'G'); document.body.classList.toggle('modeT', MODE === 'T'); document.body.classList.toggle('modeS', MODE === 'S'); $('bRC').textContent = MODE === 'S' ? 'インパクト' : 'RC'; $('bPR').textContent = MODE === 'G' ? 'FD' : 'パリィ'; }
 function startRound() { clearProj(); fxClear(); P1.reset(); P2.reset(); game.mode = 'intro'; game.t = 0; game.time = MODE === 'T' ? 60 : 99; game.ai = { t: 20, hold: {}, q: [] }; drawWins(); game.firstBy = null; game.finish = ''; const fin = game.wins[0] === 1 && game.wins[1] === 1; show(fin ? 'FINAL ROUND' : 'ROUND ' + game.round, fin ? '最終ラウンド' : '第' + game.round + 'ラウンド'); }
 function drawWins() { [$('w1'), $('w2')].forEach((w, i) => w.innerHTML = [0, 1].map(k => '<i class="' + (game.wins[i] > k ? 'on' : '') + '">' + ((game.winTypes && game.winTypes[i][k]) || '') + '</i>').join('')); }
 function endRound(winner, why) {

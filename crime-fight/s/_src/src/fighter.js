@@ -176,7 +176,7 @@ class Fighter {
     this.atk = { def, f: 0, done: [], contact: false, hitConfirm: false, self: 0, super: !!(opts && opts.super), assist: !!(opts && opts.assist) };
     this.state = 'attack'; this.lastFwd = 0; if (!def.air && this.grounded) this.vx = 0;
     if (this.drBonus) { this.atk.dr = this.drBonus; this.drBonus = 0; }
-    if (MODE === 'S') { this.atk.holdKey = this._holdKey || 'K'; this.atk.byBtn = this._byBtn || ''; this._holdKey = this._byBtn = null; }
+    if (MODE === 'S') { this.atk.holdKey = this._holdKey || 'K'; this.atk.byBtn = this._byBtn || ''; this.atk.byKind = this._byKind || ''; this._holdKey = this._byBtn = this._byKind = null; }
     if (def.invuln) this.inv = Math.max(this.inv, def.invuln); if (def.hop && this.grounded) { this.vy = def.hop; this.y = .01; }
     if (def.sp) { this.hist.length = 0; if (FX && !(opts && opts.super)) FX.moveName(this, def.name); }
     if (def.mocap && FX) FX.moveName(this, def.name); FX && FX.sfx('swing');

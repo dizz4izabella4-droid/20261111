@@ -120,6 +120,7 @@ SCREENS.title = async () => {
 function drawTitle() {
   document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('sel', b.dataset.m === MODE));
   document.querySelectorAll('#diff button').forEach((b, i) => b.classList.toggle('sel', i === diff));
+  document.querySelectorAll('#ctrlSel button').forEach(b => b.classList.toggle('sel', b.dataset.c === CTRL)); document.querySelectorAll('#moveSel button').forEach(b => b.classList.toggle('sel', b.dataset.mv === MOVE));
   document.querySelectorAll('#vs button').forEach(b => b.classList.toggle('sel', b.dataset.v === (FACE && VS2 ? 'f' : VS2 ? '2' : '1')));
   $('diff').style.visibility = VS2 ? 'hidden' : ''; $('p2lbl').textContent = VS2 ? '2P（人）' : '2P（CPU）'; $('how2').style.display = VS2 ? '' : 'none';
   const card = (e, el) => { if (!e) { el.innerHTML = '<span class="nm">読み込み中…</span>'; return; }
@@ -140,7 +141,7 @@ let tStep = 'top';
 const STEP_NAME = { arcade: 'アーケード', free: 'フリー対戦', train: 'トレーニング', belt: 'ベルト', diablo: 'ダンジョン', set: '設定・操作' };
 function drawStep() {
   const card = document.querySelector('.tcard'); card.dataset.step = tStep; $('tHead').textContent = STEP_NAME[tStep] || '';
-  let n = 0; ['secModes', 'secVs', 'secChar'].forEach(id => { const s = $(id); if (getComputedStyle(s).display !== 'none') s.querySelector('.sh i').textContent = ++n; });
+  let n = 0; ['secModes', 'secVs', 'secCtrl', 'secChar'].forEach(id => { const s = $(id); if (getComputedStyle(s).display !== 'none') s.querySelector('.sh i').textContent = ++n; });
   $('p2lbl').textContent = tStep === 'free' ? (VS2 ? '2P（人）' : '2P（CPU）') : tStep === 'arcade' ? '相手（読み込むと途中で登場）' : tStep === 'train' ? '相手' : '2P（2人協力のとき）';
   $('how2').style.display = VS2 ? '' : 'none';
   const line = (label, e) => '<span><b>' + label + '</b>　' + (e ? esc(e.name) + '・' + STYLES[e.style || 'red'].label : '読み込み中…') + '</span>';
@@ -152,6 +153,8 @@ $('charBtn').onclick = () => $('charBtn').setAttribute('aria-expanded', String($
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 document.querySelectorAll('#modes button').forEach(b => b.onclick = () => { MODE = b.dataset.m; try { localStorage.setItem('crimeFight.mode', MODE); } catch (e) { } drawTitle(); });
 document.querySelectorAll('#vs button').forEach(b => b.onclick = () => { VS2 = b.dataset.v !== '1'; FACE = b.dataset.v === 'f'; try { localStorage.setItem('crimeFight.vs', b.dataset.v); } catch (e) { } drawTitle(); });
+document.querySelectorAll('#ctrlSel button').forEach(b => b.onclick = () => { CTRL = b.dataset.c; try { localStorage.setItem('crimeFight.ctrl', CTRL); } catch (e) { } setCtrlClass(); drawTitle(); });
+document.querySelectorAll('#moveSel button').forEach(b => b.onclick = () => { MOVE = b.dataset.mv; try { localStorage.setItem('crimeFight.move', MOVE); } catch (e) { } setCtrlClass(); drawTitle(); });
 document.querySelectorAll('#diff button').forEach((b, i) => b.onclick = () => { diff = i; try { localStorage.setItem('crimeFight.diff', i); } catch (e) { } drawTitle(); });
 $('start').onclick = async () => { audio(); if (!ENT.p1 || !ENT.p2) return; screen('play'); startMatch(await freshEntry(ENT.p1), await freshEntry(ENT.p2)); };
 $('train').onclick = async () => { audio(); if (!ENT.p1) return; SCREENS.training(); };
@@ -402,10 +405,11 @@ function sMoveList(row) {
     const st = d.proj || d.projs ? h.at : h.st, last = hs[hs.length - 1], lst = d.proj || d.projs ? last.at : last.st, rem = d.total - lst, rem0 = d.contactEnd || rem;
     const dmg = Math.round(hs.reduce((t, x) => t + (x.dmg || 0), 0) * SF_HP_SCALE);
     return '発生' + (st + 1) + '・' + (last.down ? 'ダウン+' + last.kd : d.air ? 'ヒット時のけぞり' + last.hs + 'F' : 'ヒット' + adv(last.hs - rem0)) + (last.ub ? '・ガード不可' : '・ガード' + (d.air ? '硬直' + last.bs + 'F' : adv(last.bs - rem0))) + '・' + dmg + (LVJ[last.h] ? '・' + LVJ[last.h] : '') + (d.cancel ? '・キャンセル ' + d.cancel : ''); };
-  const T = (title, list, src) => '<h3>' + title + '</h3><table>' + list.map(([k, key]) => { const d = src[k]; return d ? row(d.name, key, fr(d)) : ''; }).join('') + '</table>';
-  let h = T('通常技・特殊技（ルーク）', SF_LIST.normal, NORMALS.S) + T('ターゲットコンボ（当たるかガードされたら続けて押す）', SF_LIST.tc, NORMALS.S);
-  h += '<table>' + row('投げ（スウィーパー）', '弱＋中 ／ 投げボタン', '発生5・1200・ダウン+19') + row('後ろ投げ（スクラッパー）', '←＋弱＋中', '発生5・1200・ダウン+14・入れ替わる') + '</table>';
-  h += T('必殺技（SP ボタンは威力0.8倍、コマンドは等倍）', SF_LIST.sp, SPECIALS.S) + T('スーパーアーツ', SF_LIST.sa, NORMALS.S);
+  const C = typeof CLS === 'function' && CLS(); // クラシックなら入力をクラシックの表記に
+  const T = (title, list, src) => '<h3>' + title + '</h3><table>' + list.map(([k, key]) => { const d = src[k]; return d ? row(d.name, C ? (SF_CMD_C[k] || (/^(sb|fk|up)[MH]$|^(fk[MH][hp])$|^(ncOD|imOD)$/.test(k) ? '' : key)) : key, fr(d)) : ''; }).join('') + '</table>';
+  let h = T('通常技・特殊技（ルーク・' + (C ? 'クラシック' : 'モダン') + '）', C ? SF_LIST.normal.concat(SF_LIST.normalC) : SF_LIST.normal, NORMALS.S) + T('ターゲットコンボ（当たるかガードされたら続けて押す）', SF_LIST.tc, NORMALS.S);
+  h += '<table>' + row('投げ（スウィーパー）', (C ? '弱P＋弱K' : '弱＋中') + ' ／ 投げボタン', '発生5・1200・ダウン+19') + row('後ろ投げ（スクラッパー）', C ? '←＋弱P＋弱K' : '←＋弱＋中', '発生5・1200・ダウン+14・入れ替わる') + (C ? row('ドライブパリィ', '中P＋中K（押している間）', '') + row('ドライブインパクト', '強P＋強K', '') : '') + '</table>';
+  h += T(C ? '必殺技（OD は同じ種類のボタン2つ）' : '必殺技（SP ボタンは威力0.8倍、コマンドは等倍）', SF_LIST.sp, SPECIALS.S) + T('スーパーアーツ', SF_LIST.sa, NORMALS.S);
   h += '<p class="how">キャンセル：C＝必殺技・スーパーアーツ・ドライブラッシュ、SA＝スーパーアーツだけ、SA3＝SA3だけ、SA2＝SA2・SA3。数値は公式の技表（2026-10-13 の調整まで）を元にしている。</p>';
   return h;
 }
@@ -466,6 +470,8 @@ function resize() {
   const ds = document.documentElement.style, px = n => Math.round(n) + 'px';
   ds.setProperty('--mx', px(mx)); ds.setProperty('--my', px(my)); ds.setProperty('--mw', px(mw)); ds.setProperty('--mh', px(mh)); ds.setProperty('--hudY', px(hudY)); ds.setProperty('--marq', px(marq + st));
   ds.setProperty('--ctl', px(v ? H - (my + mh + (cab ? 12 : 4)) : 0));
+  { const ctl = v ? H - (my + mh + (cab ? 12 : 4)) : 0, room = ctl - 70 - 124 - (st ? 0 : 0); // 1人用のボタンの大きさ：上の 70px（トレーニングの帯・SA ゲージ）と、上の列・すき間 124px を除いた高さに2段が収まる大きさ
+    ds.setProperty('--u', px(Math.max(56, Math.min(W * .195, 82, room / 2)))); ds.setProperty('--c', px(Math.max(52, Math.min(W * .17, 72, (W * .56 - 24) / 3, room / 2)))); }
   cam.aspect = 16 / 9; cam.fov = 40; cam.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
@@ -542,7 +548,7 @@ requestAnimationFrame(frame);
   if (game.mode === 'title') drawTitle();
 })();
 // 確認用（テストスクリプトから状態を読む）
-window.CF_DEBUG = { BODY, PERF, PIX, SFM, STAGE: [STAGE_L, STAGE_R], press, get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, get slowMo() { return slowMoT; }, get hitstop() { return hitstop; }, get superT() { return superT; }, get projs() { return PROJ; }, hurt: p => hurtBoxes(p), get bgm() { return BGM.el ? (BGM.el.paused ? '' : BGM.el.getAttribute('src')) : null; }, IN, INS, step: () => { if (hitstop > 0) { hitstop--; holdStep(); } else step(); }, setDummy: m => dummyMode = m };
+window.CF_DEBUG = { BODY, PERF, PIX, SFM, STAGE: [STAGE_L, STAGE_R], press, setMove(m) { MOVE = m; setCtrlClass(); }, get P1() { return P1; }, get P2() { return P2; }, get game() { return game; }, get ENT() { return ENT; }, get slowMo() { return slowMoT; }, get hitstop() { return hitstop; }, get superT() { return superT; }, get projs() { return PROJ; }, hurt: p => hurtBoxes(p), get bgm() { return BGM.el ? (BGM.el.paused ? '' : BGM.el.getAttribute('src')) : null; }, IN, INS, step: () => { if (hitstop > 0) { hitstop--; holdStep(); } else step(); }, setDummy: m => dummyMode = m };
 
 /* ===== 最初の案内：横画面・ホーム画面に追加（全画面）===== */
 (function () {

@@ -39,28 +39,28 @@ function LJ(name, pose, F, act, hs, bs, dmg, r, y, ga, o) {
 const Y = { p: [.55, .88], cp: [.30, .64], k: [.40, .82], lo: [0, .20], aa: [.40, 1.35], oh: [.55, 1.02], jp: [-.05, .30], jk: [-.20, .12] };
 NORMALS.S = {
   /* ---- 通常技 ---- */
-  '5LP': LK('立ち弱P', 'jab', 7, 2, 11, 2, -3, 300, 'high', 1.38, [.55, .85], [250, 500, 2000, 300], { cancel: 'C', st: 20, whiffRec: 3, tc: { L: '5LP~MP', M: '5LP~MP' } }),
+  '5LP': LK('立ち弱P', 'jab', 7, 2, 11, 2, -3, 300, 'high', 1.38, [.55, .85], [250, 500, 2000, 300], { cancel: 'C', st: 20, whiffRec: 3, tc: { L: '5LP~MP', M: '5LP~MP', MP: '5LP~MP' } }),
   '5LK': LK('立ち弱K', 'fkick', 5, 2, 12, 3, -2, 300, 'high', 1.26, Y.k, [250, 500, 2000, 300], { cancel: 'C', st: 20 }),
-  '5MP': LK('立ち中P', 'cross', 9, 4, 16, 2, -3, 600, 'high', 1.673, Y.p, [1500, 3000, 4000, 500], { cancel: 'SA', tc: { M: '5MP~MP' } }),
+  '5MP': LK('立ち中P', 'cross', 9, 4, 16, 2, -3, 600, 'high', 1.673, Y.p, [1500, 3000, 4000, 500], { cancel: 'SA', tc: { M: '5MP~MP', MP: '5MP~MP' } }),
   '5MK': LK('立ち中K', 'fkick', 8, 3, 16, 1, -3, 700, 'high', 1.53, Y.k, [2000, 4000, 6000, 700], { whiffRec: 3 }),
   '5HP': LK('立ち強P', 'cross', 10, 3, 23, 1, -4, 800, 'high', 1.687, Y.p, [2000, 5000, 8000, 1000], { cancel: 'C' }),
   '5HK': LK('立ち強K（キャノンボール）', 'hkick', 10, 7, 16, 2, -5, 900, 'high', 1.663, [.45, 1.0], [4000, 6000, 10000, 1000], { footInv: [8, 15], airKD: 1, pcKD: { kd: 49 }, j: [1, 1, 0] }),
   '2LP': LK('しゃがみ弱P', 'cpunch', 4, 2, 10, 4, -2, 300, 'high', 1.11, Y.cp, [250, 500, 2000, 300], { cancel: 'C', st: 20, rapid: true, crouch: true }),
   '2LK': LK('しゃがみ弱K', 'ckick', 5, 3, 11, 0, -3, 200, 'low', 1.05, Y.lo, [250, 500, 2000, 300], { st: 20, rapid: true, crouch: true }),
   '2MP': LK('しゃがみ中P', 'cpunch', 6, 3, 13, 5, 1, 600, 'high', 1.24, Y.cp, [1500, 3000, 4000, 500], { cancel: 'C', st: 15, whiffRec: 3, crouch: true }),
-  '2MK': LK('しゃがみ中K', 'ckick', 8, 3, 19, -2, -6, 500, 'low', 1.482, Y.lo, [1000, 2000, 4000, 600], { cancel: 'C', st: 20, crouch: true, tc: { '2M': '2MK~2HP', '2H': '2MK~2HP' } }),
+  '2MK': LK('しゃがみ中K', 'ckick', 8, 3, 19, -2, -6, 500, 'low', 1.482, Y.lo, [1000, 2000, 4000, 600], { cancel: 'C', st: 20, crouch: true, tc: { '2M': '2MK~2HP', '2H': '2MK~2HP', '2HP': '2MK~2HP' } }),
   '2HP': LK('しゃがみ強P（対空）', 'upper', 7, 5, 24, 1, -13, 800, 'high', .93, Y.aa, [2000, 5000, 8000, 1000], { cancel: 'C', cancelFirstOnly: true, cs: 15, crouch: true }),
   '2HK': LK('しゃがみ強K（足払い）', 'sweep', 10, 3, 24, { kd: 40, air: 12 }, -9, 900, 'low', 1.761, [0, .16], [3000, 4000, 10000, 1000], { crouch: true, pcKD: { kd: 47, hkd: true, air: 12 }, j: [1, 1, 2] }),
   /* ---- 特殊技・ターゲットコンボ ---- */
   '6MP': LK('ローハイド（中段）', 'hkick', 21, 2, 21, 2, -3, 600, 'over', 1.373, Y.oh, [1500, 2500, 5000, 500], { airKD: 1, j: [1, 1, 4] }),
   '4HP': LK('サプレッサー', 'cross', 16, 3, 20, 3, -3, 800, 'high', 1.08, Y.p, [3000, 6000, 10000, 1000], { cancel: 'C' }),
   '4HK': LK('アウトローキック', 'hkick', 12, 4, 24, 4, -3, 1000, 'high', 1.487, [.55, 1.10], [3000, 6000, 10000, 1000], { airKD: 1, pcAdv: 17, j: [1, 1, 0] }),
-  '6HP': LK('ダブルインパクト', 'cross', 16, 3, 15, 3, -3, 800, 'high', 1.9, Y.p, [2000, 4000, 7000, 500], { whiffRec: 4, tc: { H: '6HP~HP' } }),
+  '6HP': LK('ダブルインパクト', 'cross', 16, 3, 15, 3, -3, 800, 'high', 1.9, Y.p, [2000, 4000, 7000, 500], { whiffRec: 4, tc: { H: '6HP~HP', HP: '6HP~HP' } }),
   '6HP~HP': LK('ダブルインパクト（2段目）', 'upper', 11, 2, 34, { kd: 20 }, -19, 600, 'high', 1.313, [.5, 1.0], [1000, 2000, 7000, 500], { cancel: 'C', cs: 20, pcParentHs: 38, j: [1, 1, 1] }),
-  '5LP~MP': LK('トリプルインパクト（2段目）', 'cross', 8, 4, 20, -2, -9, 400, 'high', 1.553, Y.p, [500, 1000, 4000, 400], { tc: { L: '5LP~MP~HP', H: '5LP~MP~HP' } }),
+  '5LP~MP': LK('トリプルインパクト（2段目）', 'cross', 8, 4, 20, -2, -9, 400, 'high', 1.553, Y.p, [500, 1000, 4000, 400], { tc: { L: '5LP~MP~HP', H: '5LP~MP~HP', HP: '5LP~MP~HP' } }),
   '5LP~MP~HP': LK('トリプルインパクト（3段目）', 'upper', 10, 3, 27, { kd: 27 }, -14, 800, 'high', 1.747, [.5, 1.0], [500, 1500, 4000, 400], { cancel: 'C', j: [1, 1, 0] }),
-  '5MP~MP': LK('スナップバックコンボ（2段目）', 'jab', 12, 2, 23, 0, -8, 300, 'high', 1.503, Y.p, [400, 1000, 4000, 300], { cancel: 'SA', tc: { M: '5MP~MP~MP' } }),
-  '5MP~MP~MP': LK('スナップバックコンボ（3段目）', 'jab', 11, 2, 29, -6, -14, 300, 'high', .86, Y.p, [1000, 1000, 4000, 300], { tc: { M: '5MP~MP~MP~MP' } }),
+  '5MP~MP': LK('スナップバックコンボ（2段目）', 'jab', 12, 2, 23, 0, -8, 300, 'high', 1.503, Y.p, [400, 1000, 4000, 300], { cancel: 'SA', tc: { M: '5MP~MP~MP', MP: '5MP~MP~MP' } }),
+  '5MP~MP~MP': LK('スナップバックコンボ（3段目）', 'jab', 11, 2, 29, -6, -14, 300, 'high', .86, Y.p, [1000, 1000, 4000, 300], { tc: { M: '5MP~MP~MP~MP', MP: '5MP~MP~MP~MP' } }),
   '5MP~MP~MP~MP': LK('スナップバックコンボ（4段目）', 'upper', 11, 2, 27, { kd: 34 }, -12, 500, 'high', 1.134, [.5, 1.0], [2000, 1500, 4000, 500], { hitRecAdj: -3, pcKD2: { kd: 42, air: 30 }, j: [1, 1, 0] }),
   '2MK~2HP': LK('ノーズブレイカー', 'upper', 9, 3, 25, 2, -8, 600, 'high', 1.766, [.5, 1.0], [1000, 3000, 4000, 600]),
   /* ---- ジャンプ攻撃（着地の隙3F） ---- */
@@ -163,8 +163,16 @@ for (const k of ['fkL', 'fkM', 'fkH']) SPECIALS.S[k].odKey = 'fkOD';
 SPECIALS.S.hadou = SPECIALS.S.sbM; SPECIALS.S.dp = SPECIALS.S.upL; SPECIALS.S.tatsu = SPECIALS.S.av; // 前の名前（CPU・トレーニングの相手が使う）
 for (const T of [SPECIALS.S]) for (const k in T) { const d = T[k]; if (!d.id) d.id = k; if (d.proj && !d.proj.box) d.proj.box = { spawn: .5, w: .3, y0: .45, y1: .75 }; }
 const SF_SP_ALIAS = { hadou: 'sbM', dp: 'upL', tatsu: 'av', gunflame: 'sbM' };
+/* クラシックの入力（技表の表示） */
+const SF_CMD_C = { '5LP': '弱P', '5LK': '弱K', '5MP': '中P', '5MK': '中K', '5HP': '強P', '5HK': '強K', '2LP': '↓弱P', '2LK': '↓弱K', '2MP': '↓中P', '2MK': '↓中K', '2HP': '↓強P', '2HK': '↓強K',
+  '6MP': '→中P', '4HP': '←強P', '4HK': '←強K', '6HP': '→強P', 'j.LP': 'ジャンプ中に弱P', 'j.LK': 'ジャンプ中に弱K', 'j.MP': 'ジャンプ中に中P', 'j.MK': 'ジャンプ中に中K', 'j.HP': 'ジャンプ中に強P', 'j.HK': 'ジャンプ中に強K',
+  '5LP~MP': '弱P→中P', '5LP~MP~HP': '→強P', '5MP~MP': '中P→中P', '5MP~MP~MP': '→中P', '5MP~MP~MP~MP': '→中P', '2MK~2HP': '↓中K→↓強P', '6HP~HP': '→強P→強P',
+  sbL: '↓↘→＋P', fkL: '↓↙←＋P', fkLh: 'P を押したまま', fkLp: '溜めて 18〜20F で離す', upL: '→↓↘＋P', av: '↓↘→＋K', nc: 'アベンジャー中に P', im: 'アベンジャー中に K', avOD: '↓↘→＋KK',
+  sbOD: '↓↘→＋PP', fatal: 'OD サンドブラストのあと P', fkOD: '↓↙←＋PP', ddt: 'OD フラッシュナックルが当たったら P', upOD: '→↓↘＋PP', slam: 'OD アッパーが当たったら P', afk: '垂直・前ジャンプ中に ↓↙←＋P', afkOD: 'ジャンプ中に ↓↙←＋PP',
+  sa1: '↓↘→↓↘→＋P（ゲージ1）', sa2: '↓↙←↓↙←＋P（ゲージ2）', sa3: '↓↘→↓↘→＋K（ゲージ3）', ca: '体力25%以下で SA3' };
 /* 技表（説明書・技の一覧）に並べる順 */
 const SF_LIST = {
+  normalC: [['5HK', '強K（クラシックだけ）']],
   normal: [['5LP', '弱'], ['5LK', '←＋弱'], ['2LP', '↓＋弱'], ['2LK', '↘＋弱（下段）'], ['5MP', '中'], ['5MK', '←＋中'], ['2MP', '↘・↙＋中'], ['2MK', '↓＋中（下段）'], ['5HP', '強'], ['2HP', '↓＋強（対空）'], ['2HK', '↘＋強（下段・ダウン）'],
     ['6MP', '→＋中（中段）'], ['4HP', '←＋強'], ['4HK', '↙＋強'], ['6HP', '→＋強'], ['j.LK', 'ジャンプ中に弱'], ['j.LP', 'ジャンプ中に↓＋弱'], ['j.MK', 'ジャンプ中に中'], ['j.MP', 'ジャンプ中に↓＋中'], ['j.HP', 'ジャンプ中に強'], ['j.HK', 'ジャンプ中に↓＋強']],
   tc: [['5LP~MP', '弱→弱（または中）'], ['5LP~MP~HP', 'さらに弱（または強）'], ['5MP~MP', '中→中'], ['5MP~MP~MP', '→中'], ['5MP~MP~MP~MP', '→中'], ['2MK~2HP', '↓＋中→↓＋中（または↓＋強）'], ['6HP~HP', '→＋強→強']],
@@ -183,6 +191,7 @@ Object.assign(Fighter.prototype, {
   addSA(n) { this.sa = Math.min(SF_SA, (this.sa || 0) + n); },
   /* 入力の読み替え（モダン）：4つのボタン＝弱・中・強・SP。SP＋方向＝必殺技、SP＋中＝OD、SP＋強＝スーパーアーツ（方向で1〜3） */
   sfInput(inp, fwd, back) {
+    if (inp._hum && typeof CLS === 'function' && CLS()) return this.sfInputC(inp, fwd, back);
     const sp = inp.K, H = inp.LK, M = inp.HP, nd = inp.d ? (fwd ? 3 : back ? 1 : 2) : fwd ? 6 : back ? 4 : 5; inp.nd = nd;
     inp.btn = inp.P ? 'L' : M ? 'M' : H ? 'H' : ''; inp.fwd = !!fwd; inp.spB = sp ? 1 : 0;
     if (sp && H) { inp.X = nd >= 4 ? (nd === 4 ? 2 : 1) : 3; inp.btn = ''; }
@@ -192,14 +201,29 @@ Object.assign(Fighter.prototype, {
     inp.held = inp.held || {};
     inp.P = inp.btn ? 1 : 0; inp.K = 0; inp.HP = inp.LK = 0; inp.S = 0;
   },
+  /* クラシック（6ボタン：c1〜c3＝弱中強P、c4〜c6＝弱中強K）。同じ種類の2つ押しは OD。技名の入力は元ネタのクラシックどおり（236P・214P・623P・236K、SA は 236236P／214214P／236236K） */
+  sfInputC(inp, fwd, back) {
+    const nd = inp.d ? (fwd ? 3 : back ? 1 : 2) : inp.u ? (fwd ? 9 : back ? 7 : 8) : fwd ? 6 : back ? 4 : 5, CK = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'];
+    const on = CK.filter(k => inp[k]), ps = on.filter(k => k <= 'c3'), ks = on.filter(k => k >= 'c4');
+    inp.nd = nd > 6 ? nd - 3 : nd; inp.cls = 1; inp.fwd = !!fwd; inp.spB = 0; inp.X = 0; inp.SP = 0; inp.SPbtn = 0; inp.held = inp.held || {};
+    const use = ps.length >= ks.length ? ps : ks, top = use[use.length - 1];
+    inp.kind = top ? (top <= 'c3' ? 'P' : 'K') : ''; inp.btn = top ? 'LMH'[(+top[1] - 1) % 3] : ''; inp.rawBtn = top || ''; inp.OD = use.length >= 2 ? 1 : 0; inp._cl = on;
+    inp.P = inp.btn ? 1 : 0; inp.K = 0; inp.HP = inp.LK = 0; inp.S = 0;
+  },
   sfSpDir(nd) { if (this.motion([2, 3, 6])) return 'av'; if (this.motion([6, 2, 3])) return 'upM'; if (this.motion([2, 1, 4])) return 'fkM'; return nd === 6 ? 'upL' : nd === 4 ? 'fkM' : nd <= 3 ? 'av' : 'sbM'; },
   /* 通常技を選ぶ（方向＋ボタン） */
-  sfPick(inp, air) { const b = inp.btn || 'L', nd = inp.nd || 5, T = SF_PICK[(air ? 'j' : '') + b] || SF_PICK.L; const k = air ? T[nd <= 3 ? 2 : 5] : T[nd] || T[5]; return NORMALS.S[k]; },
+  sfPick(inp, air) {
+    if (inp.cls) { const b = inp.btn || 'L', k = inp.kind || 'P', nd = inp.nd || 5, NM = NORMALS.S;
+      if (air) return NM['j.' + b + k];
+      if (nd <= 3) return NM['2' + b + k];
+      const cmd = { '6MP': '6MP', '6HP': '6HP', '4HP': '4HP', '4HK': '4HK' }[nd + b + k]; return NM[cmd || '5' + b + k]; }
+    const b = inp.btn || 'L', nd = inp.nd || 5, T = SF_PICK[(air ? 'j' : '') + b] || SF_PICK.L; const k = air ? T[nd <= 3 ? 2 : 5] : T[nd] || T[5]; return NORMALS.S[k]; },
   /* 必殺技を選ぶ：コマンド（弱・中・強）か SP ボタン（方向）。OD は SP＋中、またはコマンドの技を出した直後3F以内に中を重ねる */
   sfSpecial(inp) {
     const SP = SPECIALS.S, air = !this.grounded; let k = null, btnSP = false;
     if (typeof inp.SP === 'string') { k = SF_SP_ALIAS[inp.SP] || inp.SP; btnSP = !!inp.SPbtn; }
-    if (!k && inp.btn) { const s = { L: 'L', M: 'M', H: 'H' }[inp.btn];
+    if (!k && inp.btn && inp.kind === 'K') { if (this.motion([2, 3, 6])) k = 'av'; } // クラシック：236K＝アベンジャー
+    else if (!k && inp.btn) { const s = { L: 'L', M: 'M', H: 'H' }[inp.btn];
       if (this.motion([6, 2, 3])) k = 'up' + s; else if (this.motion([2, 3, 6])) k = 'sb' + s; else if (this.motion([2, 1, 4])) k = 'fk' + s; }
     if (!k || !SP[k]) return null;
     if (air) { const ok = this.state === 'jump' || (this.state === 'attack' && this.atk && this.atk.def.air && !this.atk.def.sp); if (!/^fk|^afk/.test(k) || !ok || this.pj < 0) return null; k = 'afk'; }
@@ -207,7 +231,7 @@ Object.assign(Fighter.prototype, {
     if (inp.OD && SP[k].odKey) { k = SP[k].odKey; }
     const d = SP[k]; if (d.ex && !this.spendDrive(d.cost || 2)) return null;
     if (d.proj && FX && FX.hasProj(this)) return null;
-    this.lastSpBtn = btnSP; this._holdKey = btnSP ? 'K' : inp.rawBtn || 'P'; this._byBtn = btnSP ? 'SP' : inp.btn; return d;
+    this.lastSpBtn = btnSP; this._holdKey = btnSP ? 'K' : inp.rawBtn || 'P'; this._byBtn = btnSP ? 'SP' : inp.btn; this._byKind = inp.kind || ''; return d;
   },
   /* 毎フレームの S 専用処理。true を返すとこのフレームの残りの処理をしない */
   sfPre(inp, opp, canAct) {
@@ -237,7 +261,7 @@ Object.assign(Fighter.prototype, {
     if (this.free() && this.grounded) {
       if (inp.PRe && !this.burnout && this.drive >= .5) { inp.PRe = 0; this.facing = Math.sign(opp.x - this.x) || f; this.spendDrive(.5); this.state = 'parry'; this.sf = 0; this.vx = 0; return true; }
       if (inp.RC && this.spendDrive(1)) { inp.RC = 0; this.st.di++; this.facing = Math.sign(opp.x - this.x) || f; this.startAtk(NM.di); FX && FX.di(this); return true; }
-      if (inp.AS && inp.btn) { const r = AS_ROUTE[(inp.d ? 'd' : '') + inp.btn]; inp.P = inp.K = 0; this.facing = Math.sign(opp.x - this.x) || f; this.startAtk(NM[r[0]], { assist: true }); this.atk.asR = r; this.atk.asI = 0; return true; }
+      if (inp.AS && inp.btn && !inp.cls) { const r = AS_ROUTE[(inp.d ? 'd' : '') + inp.btn]; inp.P = inp.K = 0; this.facing = Math.sign(opp.x - this.x) || f; this.startAtk(NM[r[0]], { assist: true }); this.atk.asR = r; this.atk.asI = 0; return true; }
       const lv = inp.X || this.sfSaCmd(inp); if (lv) { inp.X = 0; this.facing = Math.sign(opp.x - this.x) || f; if (this.trySA(lv)) return true; }
     }
     return false;
@@ -245,8 +269,9 @@ Object.assign(Fighter.prototype, {
   /* スーパーアーツのコマンド（↓↘→↓↘→＋攻撃＝SA1、↓↙←↓↙←＋攻撃＝SA2、↓↘→↓↘→＋SP＝SA3） */
   sfSaCmd(inp) {
     if (!inp.btn && !inp.spB) return 0;
-    if (this.motion([2, 3, 6, 2, 3, 6], 30)) return inp.spB ? 3 : 1;
-    if (inp.btn && this.motion([2, 1, 4, 2, 1, 4], 30)) return 2;
+    const k3 = inp.cls ? inp.kind === 'K' : inp.spB; // クラシック：236236K＝SA3、236236P＝SA1、214214P＝SA2
+    if (this.motion([2, 3, 6, 2, 3, 6], 30)) return k3 ? 3 : 1;
+    if (inp.btn && !(inp.cls && inp.kind === 'K') && this.motion([2, 1, 4, 2, 1, 4], 30)) return 2;
     return 0;
   },
   startRush() { this.st.dr++; this.state = 'drush'; this.sf = 0; this.vx = 5.4 * this.facing; FX && FX.rush(this); },
@@ -271,15 +296,15 @@ Object.assign(Fighter.prototype, {
       if (nd && (nd.sp ? !d.nocancel : true)) { const r = a.asR, i = a.asI + 1; this.startAtk(nd, { assist: true }); this.atk.asR = r; this.atk.asI = i; return true; }
     }
     // OD：SP ボタン（またはコマンド）で出した直後3F以内に中を重ねる（SP＋中の同時押しのずれ）。経過したフレームはそのまま
-    if (d.sp && !d.ex && d.odKey && a.f <= 3 && (inp.OD || (inp.btn === 'M' && a.byBtn !== 'M')) && !a.contact) {
+    if (d.sp && !d.ex && d.odKey && a.f <= 3 && (inp.cls ? inp.btn && inp.kind === a.byKind && inp.rawBtn !== a.holdKey : inp.OD || (inp.btn === 'M' && a.byBtn !== 'M')) && !a.contact) { // クラシック：同じ種類のボタンを3F以内に重ねる
       const ex = SP[d.odKey]; if (this.spendDrive(ex.cost || 2)) { const f0 = a.f, ab = a.assist; this.startAtk(ex, { assist: ab }); this.atk.f = Math.min(f0, ex.hits[0] ? ex.hits[0].st - 1 : 3); this.st.ex++; FX && FX.pop(this, 'OD'); inp.P = inp.SP = 0; inp.OD = 0; return true; }
     }
     // SP＋強の同時押しのずれ：SP の技を出した直後3F以内に強を重ねたらスーパーアーツ
     if (d.sp && !d.ex && a.byBtn === 'SP' && a.f <= 3 && inp.X && !a.contact) { const lv = inp.X; inp.X = 0; if (this.trySA(lv)) return true; }
     // 派生（フェイタルショット・DDT・スラムダンク・アベンジャーの派生）
-    if (d.follow) { const F = d.follow, any = inp.btn || inp.spB || inp.SP;
+    if (d.follow) { const F = d.follow, any = inp.cls ? inp.btn && (F.key ? inp.kind === 'P' : true) : inp.btn || inp.spB || inp.SP; // クラシックの派生：P（フェイタルショット・DDT・スラムダンク）、アベンジャーは P＝ノーチェイサー・K＝インパラー
       if (any && a.f >= F.from && a.f <= (F.to || d.total) && (!F.needHit || a.hitConfirm)) {
-        const nk = F.key || (inp.d ? F.D : F.P), nd = SP[nk];
+        const nk = F.key || (inp.cls ? (inp.kind === 'K' ? F.D : F.P) : inp.d ? F.D : F.P), nd = SP[nk];
         if (nd && (!nd.cost || this.spendDrive(nd.cost))) { const pc = a.pcHit; this.startAtk(nd, { assist: a.assist }); this.atk.parentPC = pc; inp.P = inp.K = inp.SP = 0; return true; }
       } }
     // スーパーアーツでキャンセル
@@ -289,7 +314,7 @@ Object.assign(Fighter.prototype, {
     if (d.hitCancelF && a.hitConfirm && fr >= d.hitCancelF && (inp.btn || inp.SP)) { const nx = this.sfSpecial(inp); if (nx) { this.startAtk(nx, { assist: this.lastSpBtn }); return true; } }
     if (a.contact && !d.sp && !d.sa) {
       // ターゲットコンボ（当たった・ガードされたとき）
-      if (d.tc && inp.btn) { const k = d.tc[(inp.nd <= 3 ? '2' : '') + inp.btn] || d.tc[inp.btn]; if (k && NM[k]) { const pc = a.pcHit; this.startAtk(NM[k]); this.atk.parentPC = pc; inp.P = 0; return true; } }
+      if (d.tc && inp.btn) { const k = inp.cls ? d.tc[(inp.nd <= 3 ? '2' : '') + inp.btn + inp.kind] : d.tc[(inp.nd <= 3 ? '2' : '') + inp.btn] || d.tc[inp.btn]; if (k && NM[k]) { const pc = a.pcHit; this.startAtk(NM[k]); this.atk.parentPC = pc; inp.P = 0; return true; } }
       // 必殺技キャンセル（C の技。2強P は持続1F目に当てたときだけ）
       if (d.cancel === 'C' && (!d.cancelFirstOnly || a.contactF === d.hits[0].st) && (inp.btn || inp.SP)) { const nx = this.sfSpecial(inp); if (nx) { this.startAtk(nx, { assist: this.lastSpBtn }); inp.P = inp.K = inp.SP = 0; return true; } }
       // 連打キャンセル（2弱P・2弱K → 弱の技）
