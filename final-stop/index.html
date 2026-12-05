@@ -346,7 +346,7 @@ const CONFIG = Object.freeze({
   OPEN: { CARL: 4.6, PARK: 3.9, GO: 2.8, SIREN_WAIT: 14, CATCH: 14, SWING: 14, GAP_GO: 62, TC: 6, PX: 4.4 },      // 開始演出：駐車中に赤い車が通る→追跡開始→サイレンを鳴らす→追いつく
   APPROACH: 5.5, APPROACH_AFTER_MISS: 2.7, GAP_WINDOW: 3,
   WINDOW: 3.2, WINDOW_RESCUE: 4.6, ALIGN: 0.5, ALIGN_RESCUE: 0.85,        // フラつく車が真正面（横ズレ ALIGN 以内）に来た間にタップで突撃
-  LUNGE: 0.18, HITSTOP: [0.08, 0.08, 0.12], TILT: [3, 4, 6],
+  LUNGE: 0.42, HITSTOP: [0.08, 0.08, 0.12], TILT: [3, 4, 6],
   RECOVER: 1.2, RECOVER_GAP: 24, MISS: 0.8, MISS_GAP: 20, FINISH: 0.6, SLOWMO: 0.4,
   WOBBLE: 0.4, SWIPE_LOCK: 0.6, LOCK: 0.4,
   RESCUE: { misses: 2, idle: 25, widen: 3, auto: 150 },
@@ -416,7 +416,7 @@ const CORE = (function () {
       window: null, ram: false, ramArmed: false, cmd: { i: 0, step: '' }, pose: { from: 'inCar', to: 'inCar', k: 1 }, ytLimit: 5, siren: 'OFF', lights: true, timeScale: 1,
       elapsed: 0, side: 1, tilt: 0, fade: 0, wobble: 0, lock: 0, dur: 0, auto: false, crackSeed: Math.floor(rnd() * 1e9), pxKick: 0, hintShown: false };
     let ev = [], n = 0, simT = 0, acc = 0, wentAt = -1, lock = 0, swipeLock = 0, wobble = 0;
-    let gapE = 0, sxE = 0, pxE = 0, tiltE = 0, beatSide = C.SIDES[0], afterMiss = false, buffered = false, radioIdx = 0, pxF = 0, speakAuto = false, stuckSent = false, lungeMiss = false;
+    let spX = 0, gapE = 0, sxE = 0, pxE = 0, tiltE = 0, beatSide = C.SIDES[0], afterMiss = false, buffered = false, radioIdx = 0, pxF = 0, speakAuto = false, stuckSent = false, lungeMiss = false;
     let flags = {}, sirenIdx = 0, ytLimit = 5, ytMore = 0;
     let pend = { swipe: null, tap: false, button: null, voice: false, more: false, said: false, talk: false };
 
@@ -426,7 +426,7 @@ const CORE = (function () {
     function reset() {
       Object.assign(S, { hits: 0, damage: 0, misses: 0, streakMiss: 0, sinceHit: 0, window: null, ram: false, ramArmed: false, elapsed: 0, ct: 0, gap: C.INTRO_GAP[0], sx: 0, px: 0,
         pose: { from: 'inCar', to: 'inCar', k: 1 }, cmd: { i: 0, step: '' }, tilt: 0, fade: 0, timeScale: 1, pxKick: 0, speed: 0, hintShown: false });
-      pxF = 0; radioIdx = 0; beatSide = C.SIDES[0]; afterMiss = false; buffered = false;
+      pxF = 0; radioIdx = 0; beatSide = C.SIDES[0]; afterMiss = false; buffered = false; spX = 0;
     }
     function go(sub) {
       if (wentAt === n) return false;                   // 同じ瞬間の二重遷移は捨てる
@@ -523,9 +523,11 @@ const CORE = (function () {
       LUNGE: {
         enter() { S.window = null; },
         upd(h) {
-          const dur = lungeMiss ? C.LUNGE * 2 : C.LUNGE, p = ss(S.t / dur);
-          if (lungeMiss) { S.gap = lerp(gapE, 0.8, p); S.sx = lerp(sxE, sxE + beatSide * 2.4, p); }        // 目の前にいない：逃走車は横にかわし、パトカーは空を切る
-          else { S.gap = lerp(gapE, 0, p); S.sx = lerp(sxE, sxE + beatSide * 0.9, p); S.pxKick = beatSide * 0.6 * p; }
+          const dur = lungeMiss ? C.LUNGE * 2 : C.LUNGE, q = Math.min(1, S.t / dur), p = ss(q);
+          const e = Math.pow(q, 2.2);                              // アクセルを踏み込む加速：出だしはゆっくり、後ほど一気に伸びる
+          S.speed = 30 + 18 * Math.pow(Math.min(1, S.t / C.LUNGE), 1.6); spX = S.speed - 30;   // 速度も上がる＝エンジン音・路面の流れ・スピード線が強まる
+          if (lungeMiss) { S.gap = lerp(gapE, 0.8, e); S.sx = lerp(sxE, sxE + beatSide * 2.4, p); }        // 目の前にいない：逃走車は横にかわし、パトカーは空を切る
+          else { S.gap = lerp(gapE, 0, e); S.sx = lerp(sxE, sxE + beatSide * 0.9, p); S.pxKick = beatSide * 0.6 * p; }
           if (S.t >= dur) {
             if (lungeMiss) {
               S.misses++; S.streakMiss++; emit('whiff'); emit('miss', { streak: S.streakMiss });
@@ -548,7 +550,7 @@ const CORE = (function () {
       },
       RECOVER: {
         upd(h, i) {
-          const p = ss(S.t / C.RECOVER);
+          const p = ss(S.t / C.RECOVER); S.speed = 30 + spX * (1 - p);   // アクセルを戻して巡航速度へ
           S.gap = lerp(gapE, C.RECOVER_GAP, p); S.sx = lerp(sxE, 0, p); S.tilt = tiltE * (1 - p); S.pxKick = (beatSide * 0.6) * (1 - p);
           if (S.t >= C.RECOVER) { beatSide = C.SIDES[S.hits % C.SIDES.length]; afterMiss = false; S.pxKick = 0; go('APPROACH'); }
         }
@@ -1167,6 +1169,10 @@ const VehicleMesh = (() => {
   };
   const CAM_H = 3.2, CAR = { w: 1.8, h: 1.45, l: 4.6 }, ZP = 7.6;
   let V = VIEWS.port, scale = 1;
+  // 画質ティア：0=従来のドット調(240px幅) / 1=標準(360px幅・なめらか) / 2=高(540px幅・なめらか)。?gfx=0|1|2 で固定。
+  const GFX_SCALE = [2 / 3, 1, 1.5];
+  let GFX = Q.has('gfx') ? Math.max(0, Math.min(2, +Q.get('gfx') || 0)) : (navigator.maxTouchPoints > 0 ? 1 : 2);
+  let gfxMs = 16, gfxN = 0;
   function layout() {
     const land = innerWidth > innerHeight;
     V = land ? VIEWS.land : VIEWS.port;
@@ -1176,8 +1182,11 @@ const VehicleMesh = (() => {
     stage.style.transform = 'translate(' + ((innerWidth - V.W * scale) / 2) + 'px,' + ((innerHeight - V.H * scale) / 2) + 'px) scale(' + scale + ')';
     // 固定解像度の世界と、端末の画素密度に合わせる HUD を同じ論理座標に重ねる。
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    cv.width = land ? 426 : 240; cv.height = land ? 240 : 426;
-    bloom.width = cv.width; bloom.height = cv.height;
+    if (GFX === 0) { cv.width = land ? 426 : 240; cv.height = land ? 240 : 426; }
+    else { cv.width = Math.round(V.W * GFX_SCALE[GFX]); cv.height = Math.round(V.H * GFX_SCALE[GFX]); }
+    cv.style.imageRendering = GFX === 0 ? 'pixelated' : 'auto';
+    worldCtx.imageSmoothingEnabled = true; worldCtx.imageSmoothingQuality = 'high';
+    bloom.width = Math.round(V.W * 0.5); bloom.height = Math.round(V.H * 0.5);   // 光のにじみは半分の解像度で描いて拡大＝やわらかく軽い
     hud.width = Math.round(V.W * scale * dpr); hud.height = Math.round(V.H * scale * dpr);
   }
   addEventListener('resize', () => { layout(); if (SHOT) render(); });
@@ -3285,7 +3294,30 @@ const VehicleMesh = (() => {
       if(++n>=6)break;
     }
     worldCtx.save(); worldCtx.setTransform(1,0,0,1,0,0); worldCtx.globalCompositeOperation='screen'; worldCtx.globalAlpha=.9;
-    worldCtx.drawImage(bloom,0,0); worldCtx.restore();
+    worldCtx.imageSmoothingEnabled=true; worldCtx.drawImage(bloom,0,0,cv.width,cv.height); worldCtx.restore();
+  }
+
+  // ===== 仕上げ：周辺減光とフィルムグレイン（標準以上の画質のときだけ）=====
+  const GRAIN = document.createElement('canvas'); GRAIN.width = GRAIN.height = 96;
+  (function () { const g = GRAIN.getContext('2d'), d = g.createImageData(96, 96); for (let i = 0; i < d.data.length; i += 4) { const v = 128 + ((Math.random() * 2 - 1) * 90 | 0); d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); })();
+  let grainPat = null, vigC = null, vigKey = '';
+  function finishPass() {
+    if (!VFX_ON || GFX < 1 || AUTO) return;
+    const cw = cv.width, ch = cv.height, key = cw + 'x' + ch;
+    if (vigKey !== key) {
+      vigC = document.createElement('canvas'); vigC.width = cw; vigC.height = ch;
+      const g = vigC.getContext('2d'), gr = g.createRadialGradient(cw / 2, ch * 0.5, Math.min(cw, ch) * 0.35, cw / 2, ch * 0.5, Math.max(cw, ch) * 0.72);
+      gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,8,.38)'); g.fillStyle = gr; g.fillRect(0, 0, cw, ch); vigKey = key;
+    }
+    worldCtx.save(); worldCtx.setTransform(1, 0, 0, 1, 0, 0);
+    worldCtx.drawImage(vigC, 0, 0);
+    if (!grainPat) grainPat = worldCtx.createPattern(GRAIN, 'repeat');
+    if (grainPat) {
+      const ox = (Math.random() * 96) | 0, oy = (Math.random() * 96) | 0;
+      worldCtx.globalCompositeOperation = 'overlay'; worldCtx.globalAlpha = GFX >= 2 ? 0.07 : 0.05;
+      worldCtx.translate(-ox, -oy); worldCtx.fillStyle = grainPat; worldCtx.fillRect(ox, oy, cw, ch);
+    }
+    worldCtx.restore();
   }
 
   // ===== 開幕：パトカーの車内から（道に垂直に頭から駐車。フロントガラス越しに、逃走車が左→右へ目の前を通る。同僚はベーグルを食べている）=====
@@ -3515,6 +3547,7 @@ const VehicleMesh = (() => {
     if (FX.boost > 0) drawBoost(pb);
     FX.draw();
     drawBloom(W,H,camX,sb,pb,strobe,sz,so,zoom,yaw);
+    finishPass();
     ctx.setTransform(wx, 0, 0, wy, 0, 0);
     if (S.sub === 'FINISH' || (S.sub === 'HIT' && S.hits >= 3)) {
       const vg = ctx.createRadialGradient(W / 2, H * 0.5, H * 0.2, W / 2, H * 0.5, H * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.6)');
@@ -3546,6 +3579,10 @@ const VehicleMesh = (() => {
     // Schedule first: a transient iOS canvas/audio error must not kill every subsequent frame.
     requestAnimationFrame(frame);
     const elapsed = Math.max(0, (now - last) / 1000), dt = Math.min(elapsed, 0.1); last = now;
+    if (!AUTO && !paused && GFX > 0 && !Q.has('gfx')) {   // 重い端末では画質を1段ずつ下げる（約2秒の平均が26msを超えたら）
+      gfxMs = gfxMs * 0.95 + Math.min(elapsed, 0.1) * 1000 * 0.05; gfxN++;
+      if (gfxN > 120 && gfxMs > 26) { GFX--; gfxN = 0; gfxMs = 16; layout(); }
+    }
     if (VFX_ON && !Q.has('vfx') && navigator.maxTouchPoints > 0 && S.hits > 0) {
       slowFrames = elapsed > 0.14 ? slowFrames + 1 : 0;
       if (slowFrames >= 6) { VFX_ON = false; FX.impact = null; }
