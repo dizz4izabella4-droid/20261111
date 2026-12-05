@@ -53,3 +53,9 @@
 - `addons/art/`：画像の依頼文づくりと取り込み（`art-studio.html`）、点検（`art_check.py`）。
 - `js/art.js` は `assets/art-index.json` を読む（`addons/art/wire_art.py` で接続済み）。無い画像は従来の画像・SVG にもどる。
 - 会話は e01〜e20。e17〜e20（中3の文法）は英語の段階・自然さを人が確認していない。e05〜e20 の収録音声はない（合成音声）。
+
+## 音声（Kokoro、2026-12-05）
+
+- `tools/build_voices.py`：アプリが読み上げる英文（約400）を一文ずつ MP3 にし、`audio/clips.json` に対応表を書く。配役は中の `VOICES`。手順は冒頭の説明。
+- `addons/voice-fix/`：一文ずつ試聴して読みを直すツール（自分のパソコンで動かす）。直した内容は `content/voice-fixes.json` に保存し、`build_voices.py` が読む。
+- アプリ側（`js/player.js` が clips.json を引く）はまだ組み込んでいない。
