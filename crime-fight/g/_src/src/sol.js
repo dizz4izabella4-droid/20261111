@@ -98,6 +98,7 @@ NORMALS.GV = (() => {
 
 /* 必殺技・覚醒必殺技・コマンド投げ（資料の special／overdrive）。コマンドは Fighter.special（GVS のとき solSpecial）で読む */
 const SOL_THR = { // 投げ（内部の t.f は「押したフレーム−1」。w＝つかめるフレーム、end＝空振りの終わり、range＝届く距離 m（仮）、hold＝つかんでから投げ終わるまで（演出・仮））
+  air: (() => { const m = SM['j.6D / j.4D'], s = m.frame.startup_f, a = m.frame.active_f, R = m.frame.recovery_f.alternatives, dt = s - 1 + a + R[0]; return { name: '空中投げ', air: true, w: [s - 1, s - 1 + a - 1], end: dt - 1, landRec: R[1].additional_f, range: .85, dmg: sdmg(m.damage), kd: sNum(m.advantage.on_hit), pr: m.proration.percent / 100, riscL: m.risc.loss / 128, hold: [16, 30], kdAir: 18 }; })(), // 空中投げ（資料 j.6D / j.4D：発生2F・空振りは全体42F か着地＋10F・HKD+50）。届く高さ・演出の長さは仮
   throw: (() => { const m = SM['6D / 4D'], s = m.frame.startup_f, a = m.frame.active_f, dt = s - 1 + a + m.frame.recovery_f; return { name: '投げ', w: [s - 1, s - 1 + a - 1], end: dt - 1, range: .78, dmg: sdmg(m.damage), kd: sNum(m.advantage.on_hit), pr: m.proration.percent / 100, riscL: m.risc.loss / 128, hold: [22, 38], kdAir: 20 }; })(),
 };
 const SOL_SP = (() => {

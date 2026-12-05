@@ -171,8 +171,9 @@ class Fighter {
   startAtk(def, opts) {
     if (def.cthrow) { this._ub = true; if (def.cost) this.tension = Math.max(0, this.tension - def.cost); this.startThrow(false, 1, def.cthrow); if (def.sp && FX) FX.moveName(this, def.name); return; } // ソルのコマンド投げ
     this._ub = true; // ボタンを使った（先行入力を消す。update の最後）
+    const mom = MODE === 'G' && GVS() && this.state === 'dash' && !def.air ? this.vx * .85 : 0; // ソル：ダッシュの勢いが技に乗る（慣性）
     this.atk = { def, f: 0, done: [], contact: false, hitConfirm: false, self: 0, super: !!(opts && opts.super), assist: !!(opts && opts.assist) };
-    this.state = 'attack'; this.lastFwd = 0; if (!def.air && this.grounded) this.vx = 0;
+    this.state = 'attack'; this.lastFwd = 0; if (!def.air && this.grounded) this.vx = 0; if (mom) this.atk.mom = mom;
     if (this.drBonus) { this.atk.dr = this.drBonus; this.drBonus = 0; }
     if (def.invuln) this.inv = Math.max(this.inv, def.invuln); if (def.hop && this.grounded) { this.vy = def.hop; this.y = .01; }
     if (def.sp) { this.hist.length = 0; if (FX && !(opts && opts.super)) FX.moveName(this, def.name); }
@@ -181,8 +182,9 @@ class Fighter {
   }
   recordDir(inp) { const f = this.facing, fwd = f > 0 ? inp.r : inp.l, back = f > 0 ? inp.l : inp.r; this.hist.push(inp.d ? (fwd ? 3 : back ? 1 : 2) : inp.u ? (fwd ? 9 : back ? 7 : 8) : fwd ? 6 : back ? 4 : 5); if (this.hist.length > 30) this.hist.shift(); }
   motion(seq) { // 入力の履歴（テンキー表記・自分の向き基準）からコマンドを探す。最後の方向は8F以内、全体は20F以内（ヒットストップ中の入力も含む）
-    const H = this.hist, n = H.length; let pos = n - 1;
-    for (let k = seq.length - 1; k >= 0; k--) { const lim = k === seq.length - 1 ? n - 8 : n - 20; let f = -1; for (let i = pos; i >= Math.max(0, lim); i--) if (H[i] === seq[k]) { f = i; break; } if (f < 0) return false; pos = f - 1; }
+    const H = this.hist, n = H.length; let pos = n - 1; const L = MODE === 'G' && GVS(); // ソル：→ は ↗、← は ↖ でもよい（タイガーニー：2369K で空中バンディットリヴォルヴァー、2147K で空中ブリンガー）
+    const eq = (h, s) => h === s || (L && ((s === 6 && h === 9) || (s === 4 && h === 7)));
+    for (let k = seq.length - 1; k >= 0; k--) { const lim = k === seq.length - 1 ? n - 8 : n - 20; let f = -1; for (let i = pos; i >= Math.max(0, lim); i--) if (eq(H[i], seq[k])) { f = i; break; } if (f < 0) return false; pos = f - 1; }
     return true;
   }
   special(inp) {
@@ -260,11 +262,12 @@ class Fighter {
       else if (SF && inp.dashF) { this.state = 'sdash'; this.sf = 0; this.vx = SFM.dashD / (SFM.dashF / 60) * F2; }
       else if (GV && inp.dashB) { this.state = 'backdash'; this.gbd = true; this.sf = 0; this.vx = -SJ.bdD / (SJ.bdAir * DT) * F2; this.vy = 0; this.inv = SJ.bdInv; this.y = SJ.bdH * Math.sin(Math.PI / (SJ.bdAir + 1)); } // ソル：全体20F・1〜5F 無敵・1〜15F 空中
       else if ((G || SF) && inp.dashB) { this.state = 'backdash'; this.sf = 0; this.vx = -(G ? 4.6 : 3.8) * F2; this.vy = 2.4; this.y = .01; this.inv = G ? 10 : 0; }
+      else if (GV && this.state === 'dash' && inp.PR) { this.state = 'idle'; this.vx = 0; } // FD ブレーキ：ダッシュ中に FD でその場に止まる
       else if (inp.dashF) { this.state = 'dash'; this.sf = 0; }
       else if (inp.d) { if (this.state !== 'crouch') this.sf = 0; this.state = 'crouch'; this.vx = 0; }
       else if (this.state === 'dash' && fw) { this.vx = (G ? 4.4 : SF ? 4 : 3.3) * F2; this.tension = Math.min(100, this.tension + .35); }
       else if (fw) { this.state = 'walk'; this.vx = (G ? 2.1 : SF ? SFM.walkF : 1.55) * F2 * this.ST.spd; if (G) this.tension = Math.min(100, this.tension + .12); }
-      else if (bk && SF && this.pgNear(opp)) { this.state = 'idle'; this.vx = 0; this.pg = true; } // 近接ガード（元ネタ準拠）：相手の攻撃が近いと、後ろを入れても下がらずに構える
+      else if (bk && (SF || GV) && this.pgNear(opp)) { this.state = 'idle'; this.vx = 0; this.pg = true; } // 近接ガード（元ネタ準拠）：相手の攻撃が近いと、後ろを入れても下がらずに構える
       else if (bk) { this.state = 'walkB'; this.vx = -(G ? 1.6 : SF ? SFM.walkB : 1.2) * F2 * this.ST.spd; }
       else { this.state = 'idle'; this.vx = 0; }
     } else if (this.state === 'jump' && canAct) {
@@ -272,6 +275,7 @@ class Fighter {
       if (G && inp.uE && this.jumps > 0 && this.sf > 5) { this.jumps--; this.jump(fwd, back, GV ? SJ.vy2 : 5.0); }
       else if (GV && (inp.dashF || inp.dashB) && this.airDash > 0 && this.sf >= SJ.iad - SJ.pre - 1) { this.airDash--; this.state = 'airdash'; this.sf = 0; this.vy = 0; this.adB = !inp.dashF; this.vx = (inp.dashF ? SJ.adV : -SJ.abV) * f; } // ソル：跳んでから最速で空中ダッシュ（資料の pre_instant_air_dash）
       else if (G && !GV && (inp.dashF || inp.dashB) && this.airDash > 0 && this.y > .35) { this.airDash--; this.state = 'airdash'; this.sf = 0; this.vy = 0; this.vx = (inp.dashF ? 5.4 : -4.2) * f; }
+      else if (GV && inp.btn === 'D' && (fwd || back)) { this.startThrow(!!back, 1, SOL_THR.air); inp.P = inp.K = 0; } // 空中投げ（資料の j.6D / j.4D）
       else if (GV && (inp.P || inp.K) && (sp = this.special(inp))) { this.startAtk(sp); inp.P = inp.K = 0; }
       else if (inp.S && this.slotFor(inp) >= 0) { this.startAtk(this.moves[this.slotFor(inp)]); inp.S = 0; }
       else if ((inp.P || inp.K) && !this.airAtkUsed) { this.startAtk(!TK ? nmPick(NM, 'j', inp) : NM[inp.P ? 'jpunch' : 'jkick']); if (!G) this.airAtkUsed = true; inp.P = inp.K = 0; }
@@ -328,6 +332,7 @@ class Fighter {
     if (s === 'burst') { this.vx = 0; }
     this.landRec = null; this.homing = false;
     if (s === 'jump' || s === 'airdash' || s === 'backdash') { this.state = 'land'; this.sf = 0; this.vx = 0; }
+    else if (s === 'throw' && this.thr && this.thr.cfg && this.thr.cfg.air) { if (this.thr.tgt) { this.y = 0; } else { this.landRec = this.thr.cfg.landRec; this.thr = null; this.state = 'land'; this.sf = 0; this.vx = 0; } } // 空中投げの空振り：着地＋10F（資料）
     else if (s === 'attack' && !this.atk.def.mocap) { this.landRec = this.atk.def.landRec != null ? this.atk.def.landRec : null; this.state = 'land'; this.sf = 0; this.atk = null; this.vx = 0; }
     else if (s === 'hit' && this.airReset) { this.state = 'land'; this.sf = 0; this.vx = 0; this.airReset = false; this.endCombo(); }
     else if (s === 'hit') { if (this.air) { this.state = 'down'; this.stun = this.kdLeft != null ? Math.max(1, this.kdLeft - this.kdC - 21) : MODE === 'G' ? 30 : 40; this.sf = 0; } this.vx *= .4; } // ソルのダウン：起き上がり20F を含めて、資料の KD+N で動けるように
@@ -335,7 +340,7 @@ class Fighter {
     this.jumps = 1; this.airDash = 1; this.air = false; this.airAtkUsed = false;
   }
   /* 投げ：発生5〜7F・間合い0.75m。つかんだら14F以内に相手が投げを入れると投げ抜け */
-  startThrow(back, kind, cfg) { this._ub = true; this.state = 'throw'; this.sf = 0; this.vx = 0; this.atk = null; const C = cfg || (MODE === 'G' && GVS() ? SOL_THR.throw : null); this.thr = { f: 0, back: C && C.swap ? true : back, tgt: null, hold: 0, kind: kind || (Math.random() < .5 ? 1 : 2), cfg: C }; FX && FX.sfx('swing'); } // cfg：ソルの投げ・コマンド投げ（sol.js の SOL_THR・cthrow）
+  startThrow(back, kind, cfg) { this._ub = true; this.state = 'throw'; this.sf = 0; this.vx = 0; this.atk = null; const C = cfg || (MODE === 'G' && GVS() ? SOL_THR.throw : null); if (C && C.air) this.vx *= .6; this.thr = { f: 0, back: C && C.swap ? true : back, tgt: null, hold: 0, y0: this.y, kind: kind || (Math.random() < .5 ? 1 : 2), cfg: C }; FX && FX.sfx('swing'); } // cfg：ソルの投げ・コマンド投げ（sol.js の SOL_THR・cthrow）
   /* T の投げ抜け：左投げ（1＋3）は 1、右投げ（2＋4）は 2 で抜ける。1＋2 はどちらでも抜ける。同じ投げの同時押しでも抜ける。CPU は当てずっぽう（半分） */
   tkBreak(tb) {
     const t = this.thrownBy, k = t && t.thr ? t.thr.kind : 1; if (!tb) return false;
@@ -349,7 +354,7 @@ class Fighter {
       const GV = MODE === 'G' && GVS(), tw = C ? C.w : GV ? [2, 4] : MODE === 'T' ? [TFM.throwI - 1, TFM.throwI] : [5, 7]; // ソル：資料の発生・持続（t.f＝押したフレーム−1）。T は発生12F
       if (C && C.lunge) this.vx = t.f <= tw[1] ? C.lunge * f : 0; // 遠くまで届くコマンド投げは前へ進む（仮）
       if (t.f >= tw[0] && t.f <= tw[1] && opp) {
-        const dx = (opp.x - this.x) * f, ok = dx > (MODE === 'S' ? SFM.throwX[0] - .2 : -.05) && dx < (MODE === 'S' ? SFM.throwX[1] : C ? C.range : .78) && opp.y < .05 && !(opp.state === 'throw' && opp.thr && opp.thr.cfg && inWin(opp.thr.f + 1, opp.thr.cfg.tinv)) && opp.inv <= 0 && !(opp.thrInv > 0) && !(GV && opp.tinv > 0) && !['hit', 'block', 'down', 'getup', 'ko', 'thrown', 'burst'].includes(opp.state) && !(MODE === 'T' && opp.crouch); // T：投げは上段なので、しゃがみでかわせる
+        const dx = (opp.x - this.x) * f, ok = dx > (MODE === 'S' ? SFM.throwX[0] - .2 : -.05) && dx < (MODE === 'S' ? SFM.throwX[1] : C ? C.range : .78) && (C && C.air ? this.y > .1 && opp.y > .1 && Math.abs(opp.y - this.y) < .8 : opp.y < .05) && !(opp.state === 'throw' && opp.thr && opp.thr.cfg && inWin(opp.thr.f + 1, opp.thr.cfg.tinv)) && opp.inv <= 0 && !(opp.thrInv > 0) && !(GV && opp.tinv > 0) && !['hit', 'block', 'down', 'getup', 'ko', 'thrown', 'burst'].includes(opp.state) && !(MODE === 'T' && opp.crouch); // T：投げは上段なので、しゃがみでかわせる
         if (ok && opp.state === 'throw' && opp.thr && !opp.thr.tgt && opp.thr.f <= tw[1]) { FX && FX.tech(this, opp); return; } // 投げ同士は相殺
         if (ok) { opp.punishThrow = opp.state === 'parry'; t.tgt = opp; opp.state = 'thrown'; opp.sf = 0; opp.atk = null; opp.thr = null; opp.vx = 0; opp.vy = 0; opp.thrownBy = this; opp.endCombo(); FX && FX.sfx('block'); }
       }
@@ -357,11 +362,11 @@ class Fighter {
       return;
     }
     const o = t.tgt;
-    if (t.done) { t.hold++; if (t.hold >= (C ? C.hold[1] : t.back ? THROW_S.backEnd : THROW_S.fwdEnd)) { this.thr = null; this.state = 'idle'; this.sf = 0; } return; } // S：投げ終わりの戻り（投げたあとの有利を元ネタの傾向に）
+    if (t.done) { t.hold++; if (C && C.air) { this.vy = 0; this.y = t.y0; } if (t.hold >= (C ? C.hold[1] : t.back ? THROW_S.backEnd : THROW_S.fwdEnd)) { this.thr = null; this.state = this.y > .02 ? 'jump' : 'idle'; this.sf = 0; } return; } // S：投げ終わりの戻り（投げたあとの有利を元ネタの傾向に）
     if (o.state !== 'thrown') { this.thr = null; this.state = 'idle'; return; }
-    t.hold++; const H0 = C ? C.hold[0] : 22, k = Math.min(1, t.hold / H0); this.vx = 0;
-    if (t.back) { const a = Math.PI * k; o.x = this.x + f * .55 * Math.cos(a); o.y = .95 * Math.sin(a); }
-    else { o.x = this.x + f * (.55 + .25 * k); o.y = .45 * Math.sin(Math.PI * k); }
+    t.hold++; const H0 = C ? C.hold[0] : 22, k = Math.min(1, t.hold / H0); this.vx = 0; const ay = C && C.air ? t.y0 : 0; if (C && C.air) { this.vy = 0; this.y = t.y0; } // 空中投げはその高さのまま
+    if (t.back) { const a = Math.PI * k; o.x = this.x + f * .55 * Math.cos(a); o.y = ay + .95 * Math.sin(a); }
+    else { o.x = this.x + f * (.55 + .25 * k); o.y = ay + .45 * Math.sin(Math.PI * k); }
     o.x = Math.max(STAGE_L, Math.min(STAGE_R, o.x));
     if (t.hold === H0) { o.thrownBy = null; FX && FX.throwHit(this, o, t.back); if (MODE === 'S' || C) t.done = true; }
     if (t.hold >= 38) { this.thr = null; this.state = 'idle'; this.sf = 0; }
@@ -377,6 +382,7 @@ class Fighter {
       const fw = (H - d.c0.H.z) * this.P.hipY / Math.max(.3, d.c0.H.y - d.c0.ground);
       this.x += (fw - this.lastFwd) * f; this.lastFwd = fw; if (this.grounded) this.vx = 0;
     } else if (d.lunge && a.f < d.hits[0].st + (d.slide ? d.hits[0].act : 0) && this.grounded) this.vx = d.lunge * f; else if (this.grounded) this.vx *= .7;
+    if (GV && a.mom) { if (this.grounded && Math.abs(a.mom) > Math.abs(this.vx)) this.vx = a.mom; a.mom *= .78; if (Math.abs(a.mom) < .1) a.mom = 0; } // ダッシュの慣性（仮）
     if (GV && (d.sol || d.key) && this.solMove(inp, canAct)) return; // ソル：弧・前進・暗転・派生・ダッシュキャンセル・ホーミングジャンプ
     if (canAct && d.hits.length && a.f >= d.hits[0].st) {
       if (G && !GVS() && inp.RC && this.tension >= 50 && !a.super) { this.tension -= 50; this.atk = null; this.state = this.grounded ? 'idle' : 'jump'; this.vx = 0; FX && FX.rc(this); inp.RC = 0; return; }
