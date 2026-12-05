@@ -157,6 +157,48 @@ SPECIALS.S = {
 };
 // ジャンプ中の技は、空中で当てたときの有利が高さで変わるので、ガード硬直はデータ（blockstun_f）の値
 SPECIALS.S.afk.hits[0].bs = 18; SPECIALS.S.afkH.hits[0].bs = 18; SPECIALS.S.afkOD.hits[0].bs = 18;
+/* ---- 攻撃判定の高さを判定図に寄せる（2026-12-05。利用者の zip「sf6_luke_hitbox_reference_images」59枚：supercombo の図）----
+   図の立ち姿の高さを 1.0 として、いちばん大きい攻撃判定の箱の上下を読み取った（図は1枚＝持続の代表の1コマ。撮影のビルドは不明）。
+   前後の距離はいままでどおりデータの range（図の縮尺は図ごとに違うので距離には使わない）。地上で立ち・しゃがみの相手に当たるかどうかが変わらないよう、必要なところだけ少し広げてある（5LP の下の端は図では 0.67。しゃがみの頭 0.65 に当たるよう 0.60） */
+const SF_YREF = {
+  '5LP': [.60, .84], '5LK': [.26, .50], '5MP': [.62, .82], '5MK': [.50, .70], '5HP': [.58, .93], '5HK': [.22, .60], '2LP': [.44, .64], '2LK': [0, .23], '2MP': [.46, .68], '2MK': [.02, .26],
+  '2HP': [.62, 1.30], '6MP': [.48, .84], '4HP': [.56, .86], '4HK': [.52, 1.0], '6HP': [.47, .80], '6HP~HP': [.39, .72], '5LP~MP': [.63, .84], '5LP~MP~HP': [.62, .90], '5MP~MP': [.54, .82], '5MP~MP~MP': [.39, .66],
+  '5MP~MP~MP~MP': [.45, .90], '2MK~2HP': [.58, .94], 'j.LP': [0, .26], 'j.LK': [-.19, .11], 'j.MP': [.20, .62], 'j.MK': [-.31, .02], 'j.HP': [-.27, .05], 'j.HK': [-.33, .07],
+  sa1: [.37, .60], sa2: [.40, 1.12], sa3: [0, 1.10], ca: [0, 1.10],
+};
+const SF_YREF_SP = { fkL: [.60, .88], fkM: [.52, .78], fkH: [.34, .90], fkOD: [.52, .80], nc: [.50, .90], ncOD: [.50, .90] };
+const SF_YREF_HOLD = { fkLh: [[.60, .88], [.62, 1.12]], fkLp: [[.60, .88], [.62, 1.12]], fkMh: [[.52, .80], [.55, 1.05]], fkMp: [[.52, .80], [.55, 1.05]], fkHh: [[.34, .90], [.40, 1.05]], fkHp: [[.34, .90], [.40, 1.05]] };
+for (const k in SF_YREF) { const d = NORMALS.S[k]; if (!d) continue; const hs = k === 'sa1' ? d.hits.slice(0, 4) : d.hits; for (const h of hs) if (h.box) { h.box[2] = SF_YREF[k][0]; h.box[3] = SF_YREF[k][1]; } }
+for (const k in SF_YREF_SP) { const h = SPECIALS.S[k].hits[0]; h.box[2] = SF_YREF_SP[k][0]; h.box[3] = SF_YREF_SP[k][1]; }
+for (const k in SF_YREF_HOLD) SPECIALS.S[k].hits.forEach((h, i) => { h.box[2] = SF_YREF_HOLD[k][i][0]; h.box[3] = SF_YREF_HOLD[k][i][1]; });
+SPECIALS.S.fkOD.hits[1].box = [.10, 1.2, .55, 1.15];                               // OD フラッシュナックル2段目：上へ突き上げる（図）
+for (const k of ['sbL', 'sbM', 'sbH']) Object.assign(SPECIALS.S[k].proj.box, { y0: .54, y1: .82 }); // サンドブラスト：胸から頭の高さ（しゃがみの頭 0.65 にも届く）
+for (const p of SPECIALS.S.sbOD.projs) Object.assign(p.box, { y0: .54, y1: .82 });
+Object.assign(SPECIALS.S.fatal.proj.box, { y0: .48, y1: .93 });
+for (const k of ['im', 'imOD']) SPECIALS.S[k].hits[0].box = [.10, SPECIALS.S[k].hits[0].box[1], .35, 1.25]; // インパラー：跳び上がって振り下ろす（図。持続の出だしは上の相手向け）
+NORMALS.S['5HK'].pose = 'fkick'; NORMALS.S.sa3.pose = NORMALS.S.ca.pose = 'cross'; // ペイルライダーは拳を前に体ごと突っ込む（図） // キャノンボールは腰の高さへの蹴り（図）。上段の回し蹴りではない
+/* ---- やられ判定の特徴（データの collision_observations。公式・Shoryu に書かれているものだけ）。game.js の hurtBoxes が使う。fr はフレーム番号（出したフレームを1） ----
+   headless：頭のやられ判定が消える（体の上の端を 0.80 に）／retract：体の前の端が後ろへ下がる／extra：技の前に手足が出る（食らい判定の箱を足す） */
+NORMALS.S['5LP'].hurtW = { extra: [{ fr: [4, 6], x: [.15, .62], y: [.55, .85] }] };   // 5LP：発生の3F前から腕が前へ張り出す（Shoryu）
+NORMALS.S['5MP'].hurtW = { retract: [3, 8] };                                        // 5MP：3〜8F は後ろへ縮む（公式 2026-08-03）
+NORMALS.S['4HK'].hurtW = { headless: [12, 15] };                                     // 4HK：持続中は頭が消える（Shoryu。全身の無敵ではない）
+NORMALS.S.sa1.hurtW = { extra: [{ fr: [2, 5], x: [.15, .55], y: [.40, .90] }] };     // SA1：発生前の2〜5Fに前へ張り出す（Shoryu）
+SPECIALS.S.fkL.hurtW = { headless: [6, 17] };                                         // 214LP：6〜17F は頭が消える（Shoryu）
+SPECIALS.S.fkLh.hurtW = SPECIALS.S.fkLp.hurtW = { headless: [6, 29] };                // 214[LP]・ジャスト：6〜29F（Shoryu）
+/* ---- 演出（参考図：OD・CA は橙の炎、サンドブラストは青白い衝撃、ジャストパリィは青紫のしぶき）。vfx＝出たとき（持続の1F目・弾が出たとき）、vfxHit＝当たったとき。game.js の FX.luke ---- */
+for (const k of ['sbL', 'sbM', 'sbH']) SPECIALS.S[k].vfx = 'blast';
+Object.assign(SPECIALS.S.sbOD, { vfx: 'fire' }); Object.assign(SPECIALS.S.fatal, { vfx: 'fireBig', vfxHit: 'fireBig' });
+for (const k of ['fkL', 'fkM', 'fkH']) SPECIALS.S[k].vfx = 'flare';
+for (const k of ['fkLh', 'fkMh', 'fkHh']) Object.assign(SPECIALS.S[k], { vfx: 'fire', vfxCharge: 1 });
+for (const k of ['fkLp', 'fkMp', 'fkHp']) Object.assign(SPECIALS.S[k], { vfx: 'perfect', vfxHit: 'fire' });
+Object.assign(SPECIALS.S.fkOD, { vfx: 'fire' }); Object.assign(SPECIALS.S.ddt, { vfxHit: 'slam' });
+for (const k of ['upL', 'upM', 'upH']) SPECIALS.S[k].vfx = 'rise';
+Object.assign(SPECIALS.S.upOD, { vfx: 'pillar' }); Object.assign(SPECIALS.S.slam, { vfxHit: 'slam' });
+Object.assign(SPECIALS.S.av, { vfxRun: 1 }); Object.assign(SPECIALS.S.avOD, { vfxRun: 1, vfx: 'charge' });
+Object.assign(SPECIALS.S.nc, { vfx: 'flare' }); Object.assign(SPECIALS.S.im, { vfxHit: 'smash' }); Object.assign(SPECIALS.S.ncOD, { vfx: 'fire' }); Object.assign(SPECIALS.S.imOD, { vfx: 'fire', vfxHit: 'slam' });
+Object.assign(SPECIALS.S.afk, { vfx: 'flare' }); Object.assign(SPECIALS.S.afkH, { vfx: 'fire' }); Object.assign(SPECIALS.S.afkOD, { vfx: 'fire', vfxTrail: 1 }); // OD エアフラッシュナックル：炎をまとって急降下（参考図）
+Object.assign(NORMALS.S.sa1, { vfx: 'blast', vfxEach: 1, vfxHit: 'smash' }); Object.assign(NORMALS.S.sa2, { vfx: 'blast', vfxHit: 'smash' });
+Object.assign(NORMALS.S.sa3, { vfx: 'fire', vfxTrail: 1, vfxHit: 'fireBig' }); Object.assign(NORMALS.S.ca, { vfx: 'fireBig', vfxTrail: 1, vfxHit: 'fireBig' }); // CA：拳に炎（参考図）
 // 強度ごとの OD（SP＋中）
 for (const k of ['sbL', 'sbM', 'sbH']) SPECIALS.S[k].odKey = 'sbOD';
 for (const k of ['fkL', 'fkM', 'fkH']) SPECIALS.S[k].odKey = 'fkOD';
@@ -287,6 +329,7 @@ Object.assign(Fighter.prototype, {
   /* 攻撃中の S 専用処理（溜め・OD・派生・ターゲットコンボ・キャンセル・アシスト・ドライブラッシュキャンセル） */
   sfAttack(inp) {
     const a = this.atk, d = a.def, SP = SPECIALS.S, NM = NORMALS.S, fr = a.f + 1; // fr：いまのフレーム番号（出したフレームを1）
+    this.sfVfx(a, d);
     // 溜め（フラッシュナックル）：決める時点で押したままなら溜め版へ。溜め版を 18〜20F で離すとジャスト版
     if (d.hold && !a.contact) { const held = this.sfHeld(inp, a); const dec = Math.min(d.hits[0].st - 1, 17); if (!held && a.f < dec) a.rel = true; if (a.f === dec && held && !a.rel) { this.sfSwap(SP[d.hold]); FX && FX.pop(this, '溜め'); } }
     else if (d.pf && !a.contact && !a.relDone) { const held = this.sfHeld(inp, a); if (!held) { a.relDone = true; if (fr >= 18 && fr <= 20) { this.sfSwap(SP[d.pf]); FX && FX.pop(this, 'ジャスト'); } } }
@@ -326,6 +369,16 @@ Object.assign(Fighter.prototype, {
     if (d.air && d.cancel === 'C' && a.contact && !this.airSpUsed && (inp.btn || inp.SP)) { const nx = this.sfSpecial(Object.assign(inp, { SP: inp.SP ? 'afk' : 0 })); if (nx && nx.air) { this.startAtk(nx, { assist: this.lastSpBtn }); this.airSpUsed = true; return true; } }
     return false;
   },
+  /* 演出（見た目だけ。判定・フレームは変えない） */
+  sfVfx(a, d) {
+    if (!FX || !FX.luke) return; const f = this.facing, h0 = d.hits[0], p0 = d.proj || (d.projs && d.projs[0]), st = p0 ? p0.at : h0 ? h0.st : -1;
+    const reach = h0 && h0.box ? Math.min(h0.box[1], 1.6) * .8 : .5, hy = h0 && h0.box ? (h0.box[2] + h0.box[3]) / 2 : .65, yy = (d.boxAbs ? 0 : this.y) + hy * BODY;
+    if (d.vfx && a.f + 1 === st + 1 && a.vfxAt !== d) { a.vfxAt = d; FX.luke(d.vfx, this.x + f * reach * BODY, yy, d.sa ? 1.3 : d.ex ? 1.15 : 1, f); }
+    if (d.vfxEach && d.hits.some((h, i) => i > 0 && a.f === h.st)) FX.luke('blast', this.x + f * .9 * BODY, this.y + .65 * BODY, 1, f);
+    if (d.vfxCharge && a.f % 6 === 0 && a.f < st) FX.luke('charge', this.x + f * .3 * BODY, this.y + .8 * BODY, .8, f);
+    if (d.vfxTrail && a.f % 4 === 0 && a.f >= st - 4 && a.f < st + (h0 ? h0.act : 0) + 2) FX.luke('charge', this.x, this.y + .6 * BODY, 1, f);
+    if (d.vfxRun && a.f % 6 === 3 && this.grounded) FX.luke('dust', this.x - f * .2 * BODY, 0, .8, f);
+  },
   sfHeld(inp, a) { const h = inp.held; if (!h) return !!this.cpuHold; return !!h[a.holdKey || 'K']; },
   sfSwap(nd) { const a = this.atk; a.def = nd; a.done = []; if (nd.invuln) this.inv = Math.max(this.inv, nd.invuln); FX && FX.moveName(this, nd.name); },
 });
@@ -357,4 +410,11 @@ function sfHitResult(a, d, h, o, counter, punish, dir, remain, dAir) {
   d.jug = d.jugOn ? (d.jug || 0) + (h.ja || 0) : Math.max(1, h.js || 1); d.jugOn = true;
   hitstop = Math.max(hitstop, 8); shake = Math.max(shake, .06);
   return true;
+}
+
+/* 当たったときの演出（見た目だけ） */
+function sfHitVfx(a, d, h, o) {
+  if (!FX || !FX.luke) return; const D = a.atk && a.state === 'attack' ? a.atk.def : null, last = D && D.hits[D.hits.length - 1] === h;
+  if (D && D.vfxHit && (last || !D.vfxEach)) FX.luke(D.vfxHit, d.x, d.y + .6 * BODY, D.sa ? 1.4 : 1.1, a.facing);
+  else if (o && o.proj && h.big) FX.luke('fireBig', d.x, d.y + .6 * BODY, 1, a.facing);
 }

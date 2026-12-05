@@ -117,6 +117,13 @@ async def main():
     r = await pg.evaluate("__L.combo([{w:0,b:'LK'},{w:'c1',b:'LK',c:[2,1,4]}],1.0)"); chk('5強P → 強フラッシュナックル＝1800（公開値）', r['combo'] == 2 and abs(r['dmg'] - 18) < .01, r)
     r = await C("[{w:0,b:'LK',d:2},{w:'c1',b:'HP',c:[2,1,4],h:'HP'},{w:'free',b:'K',d:2},{w:'f14',b:'P'}]"); chk('2強P → 中フラッシュナックル（溜め）→ アベンジャー → ノーチェイサー：4ヒット（公開値 2390。アベンジャーを SP ボタンで出すので最後は0.8倍＝2264）', r['combo'] == 4 and abs(r['dmg'] - 22.64) < .02, r)
     r = await C("[{w:0,b:'HP',d:2},{w:'c1',b:['K','HP'],d:4},{w:'c2',b:'K'}]"); chk('2中K → OD フラッシュナックル → DDT', 'DDT' in r['names'] and r['combo'] >= 3, r)
+    print('== やられ判定の特徴（データの collision_observations）')
+    HB = """([btn,nd,cmd,fr])=>{__L.setup(2.5,'stand');const D=CF_DEBUG,P1=D.P1;__L.go([btn],nd,cmd);let out=null;for(let t=0;t<60;t++){D.step();if(t===0){for(const k in D.IN.buf)D.IN.buf[k]=0}if(P1.atk&&P1.atk.f+1===fr){const B=D.BODY,hb=D.hurt(P1);out={top:+((hb[0][3]-P1.y)/B).toFixed(2),front:+(Math.max(...hb.map(q=>P1.facing>0?q[1]-P1.x:P1.x-q[0]))/B).toFixed(2),body:+((P1.facing>0?hb[0][1]-P1.x:P1.x-hb[0][0])/B).toFixed(2),n:hb.length};break}}__L.clear();return out}"""
+    r = await pg.evaluate(HB, ['LK', 1, None, 13]); chk('アウトローキック：持続中は頭が消える（体の上 0.80）', r and r['top'] == .8, r)
+    r = await pg.evaluate(HB, ['LK', 1, None, 5]); chk('アウトローキック：出る前は頭がある（1.00）', r and r['top'] == 1.0, r)
+    r = await pg.evaluate(HB, ['P', 5, [2, 1, 4], 10]); chk('弱フラッシュナックル：6〜17F は頭が消える', r and r['top'] == .8, r)
+    r = await pg.evaluate(HB, ['HP', 5, None, 5]); chk('立ち中P：3〜8F は体の前の端が後ろへ（0.02）', r and r['body'] == .02, r)
+    r = await pg.evaluate(HB, ['P', 5, None, 5]); chk('立ち弱P：発生の前（5F）に腕のやられ判定が前へ出る（0.62）', r and r['front'] == .62 and r['n'] >= 2, r)
     print('== 投げ')
     for lab, back, want in [('前投げ（スウィーパー）ダウン+19', False, 19), ('後ろ投げ（スクラッパー）ダウン+14', True, 14)]:
       r = await pg.evaluate("""(back)=>{__L.setup(.6,'stand');const D=CF_DEBUG,P1=D.P1,P2=D.P2;if(back){const f=P1.facing>0;D.IN.touch[f?'l':'r']=1}D.IN.buf.T=5;let f1=0,f2=0;for(let t=0;t<200;t++){D.step();if(t===0)D.IN.buf.T=0;if(t>2){D.IN.touch.l=D.IN.touch.r=0}if(t>10&&!f1&&P1.free())f1=t+1;if(t>10&&!f2&&P2.free())f2=t+1;if(f1&&f2)break}__L.clear();return f2-f1}""", back)

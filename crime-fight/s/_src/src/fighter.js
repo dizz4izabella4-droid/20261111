@@ -256,7 +256,7 @@ class Fighter {
       else if (inp.u) this.jump(fw, bk, G ? 5.8 : 4.4);
       else if (TK && inp.dashB) { this.state = 'sback'; this.sf = 0; this.vx = -TFM.backD / (TFM.backF / 60) * F2; } // T：バックダッシュ
       else if (SF && inp.dashB) { this.state = 'sback'; this.sf = 0; this.vx = -SFM.backD / (SFM.backF / 60) * F2; this.thrInv = SFM.backThrowInv; }
-      else if (SF && inp.dashF) { this.state = 'sdash'; this.sf = 0; this.vx = SFM.dashD / (SFM.dashF / 60) * F2; }
+      else if (SF && inp.dashF) { this.state = 'sdash'; this.sf = 0; this.vx = SFM.dashD / (SFM.dashF / 60) * F2; FX && FX.luke && FX.luke('dust', this.x - this.facing * .3, 0, .9, this.facing); } // 前ステップ：低く踏み込む（参考図）。足元に土煙
       else if ((G || SF) && inp.dashB) { this.state = 'backdash'; this.sf = 0; this.vx = -(G ? 4.6 : 3.8) * F2; this.vy = 2.4; this.y = .01; this.inv = G ? 10 : 0; }
       else if (inp.dashF) { this.state = 'dash'; this.sf = 0; }
       else if (inp.d) { if (this.state !== 'crouch') this.sf = 0; this.state = 'crouch'; this.vx = 0; }
@@ -385,7 +385,7 @@ class Fighter {
   }
   /* 表示 */
   targetPose() {
-    let s = this.state; const T = this.tmp; if (s === 'sdash') s = 'dash'; if (s === 'attack' && this.atk && this.atk.def.run) s = 'dash'; // アベンジャーは走る if (s === 'sback') s = 'backdash'; if (s === 'prejump') s = 'crouch';
+    let s = this.state; const T = this.tmp; if (s === 'sdash') s = 'dash'; if (s === 'attack' && this.atk && this.atk.def.run) s = 'dash'; if (s === 'sback') s = 'backdash'; if (s === 'prejump') s = 'crouch'; // アベンジャーは走る（2026-12-05 直し：前の版で後ろの2つがコメントに入っていた）
     const k = i => PK.indexOf(i);
     if (s === 'idle' && this.pg) return lerpA(T, POSES.guard, POSES.guard, 0); // 近接ガードの構え
     if (s === 'idle' || s === 'getup' || s === 'land') { lerpA(T, STANCE, STANCE, 0); const b = Math.sin(this.sf * .09) * .06; T[k('lK')] += b; T[k('rK')] += b; if (s === 'getup') lerpA(T, POSES.crouch, STANCE, ease(1 - this.stun / 20)); if (s === 'land') lerpA(T, POSES.crouch, STANCE, ease(this.sf / 5)); return T; }
