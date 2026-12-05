@@ -214,6 +214,7 @@ FX = {
     hitstop = 8; shake = .09; sfx('heavy'); spark(d.x, d.y + .6, false, true); fx('shock_ring', d.x, .02, LANE_Z, { floor: 1, s: 1.4 });
     if (d.hp <= 0 && game.mode === 'fight') { game.finish = 'V'; d.state = 'ko'; d.sf = 0; d.vx = dir * 2.6; d.vy = 2.4; d.y = Math.max(d.y, .01); hitstop = 16; endRound(a, 'ko'); return; }
     if (d.hp <= 0) d.hp = 1;
+    if (C && C.vfx && FX.solFx) { if (C.vfx === 'big') { FX.solFx('smash', d.x, d.y + .9, 2.8, a.facing); FX.solFx('burst', d.x, 0, 3, a.facing); FX.solFx('ring', d.x, 0, 1.4, a.facing); } else FX.solFx(C.vfx, d.x, d.y + .6, 1.3, a.facing); }
     if (C) { d.sf = 0; d.thrownBy = null; d.x = Math.max(STAGE_L, Math.min(STAGE_R, d.x)); solKD(a, d, {}, dir, C.hold[1] - C.hold[0], C.kd, C.kdAir); d.vx = dir * 1.2; if (a === P1) d.kdC = -1; if (game.lastHit) game.lastHit.adv = 'ダウン（+' + C.kd + 'F）'; banner(a, C.name, ''); d.punishThrow = false; return; } // 投げのあとも浮いている間は追撃できる（資料のコンボ「投げ > RRC」）。P2 はこのフレームにまだ動くので1つ戻す
     d.state = 'down'; d.sf = 0; d.stun = G ? 34 : MODE === 'S' ? (back ? THROW_S.stunB : THROW_S.stunF) : 50; d.air = true; d.vx = dir * 2.2; d.vy = MODE === 'S' ? THROW_S.vy : 2.4; d.y = Math.max(d.y, .01); if ((DEV || game.mode === 'training') && game.lastHit) game.lastHit.adv = 'ダウン（起き上がりまで +' + (MODE === 'S' ? (back ? 11 : 18) : d.stun + 20 - 16) + 'F）'; banner(a, d.punishThrow ? 'PUNISH COUNTER' : back ? '後ろ投げ' : '投げ', d.punishThrow ? 'ct' : ''); d.punishThrow = false;
   },
@@ -227,6 +228,16 @@ FX = {
   },
   superFlash: (f, label) => { sfx('super'); superT = 40; superWho = f; hitstop = 0; const r = $('flash'); r.className = ''; void r.offsetWidth; r.className = 'super'; cutin(f, label || '覚醒'); fxv('ko_star', f.x, f.y + 1.2, { s: 2.2, col: 0xffe08a }); fxv(fxPick('heat_flame_1', 'heat_flame_2'), f.x, f.y + .6, { s: 1.5, life: .6 }); },
   fire: fireProj, hasProj: f => PROJ.some(q => q.owner === f),
+  solFx: (k, x, y, s, dir) => { // ソルの技の炎・爆発（sol.js の solVfx）。今ある絵を橙に
+    const O = 0xffa040, R = 0xff6a20;
+    if (k === 'flame') fxv(fxPick('heat_flame_1', 'heat_flame_2'), x, y, { s: .95 * s, col: O, vy: .9, flip: dir < 0 });
+    else if (k === 'pillar') { fxv(fxPick('heat_flame_1', 'heat_flame_2'), x, y, { s: 1.5 * s, col: O, vy: 1.6, life: .38 }); fxv(fxPick('heat_flame_1', 'heat_flame_2'), x, y + .5, { s: 1.1 * s, col: R, vy: 2.0, life: .3 }); }
+    else if (k === 'smash') { fxv('heat_smash', x, y, { s: 1.6 * s, col: O }); fxv(fxPick('heat_flame_1', 'heat_flame_2'), x, y + .2, { s: 1.2 * s, col: R, vy: 1.2 }); }
+    else if (k === 'burst') { fxv('heat_burst', x, .02, { s: 1.6 * s, col: O }); fxv(fxPick('heat_flame_1', 'heat_flame_2'), x, .4, { s: 1.0 * s, col: R, vy: 1.4 }); }
+    else if (k === 'ring') fxv('shock_ring', x, .02, { floor: 1, s: 1.8 * s, col: 0xffd080 });
+    else if (k === 'screw') fxv('screw', x, y, { s: 1.2 * s, col: O });
+    else if (k === 'dust') fxv(fxPick('dust_1', 'dust_2'), x, .25, { s: .9 * s });
+  },
   di: f => { banner(f, 'ドライブインパクト', 'di'); spark(f.x, 1.0, false, true, 0x9cff6a); fxv('ink_green', f.x + f.facing * .3, 1.0, { s: 1.3 }); sfx('rc'); },
   land: f => fxv(fxPick('dust_1', 'dust_2'), f.x, .3, { s: 1.3 }), // 倒れた体が床に落ちた（fighter.js の land）
   cost: (f, n) => { const v = $(f === P1 ? 'v1' : 'v2'); if (!v) return; const e = document.createElement('b'); e.className = 'cost'; e.textContent = '−' + n; v.parentNode.appendChild(e); setTimeout(() => e.remove(), 900); },
@@ -491,6 +502,7 @@ function clearProj() { while (PROJ.length) { const q = PROJ.pop(); S.remove(q.m)
 function stepProj() {
   for (let i = PROJ.length - 1; i >= 0; i--) {
     const q = PROJ[i]; q.x += q.dir * q.p.speed * DT; q.life--;
+    if (q.p.pillar && ((q.p.life || 0) - q.life) % q.p.pillar === 1 && FX.solFx) FX.solFx('pillar', q.x, .45, 1, q.dir); // ガンフレイム：走る火柱
     const d = q.owner === P1 ? P2 : P1; let gone = q.life <= 0 || q.x < STAGE_L - .3 || q.x > STAGE_R + .3;
     const other = PROJ.find(r => r !== q && r.owner !== q.owner && Math.abs(r.x - q.x) < .35);
     if (other) { spark((q.x + other.x) / 2, q.y, true, true); other.life = 0; gone = true; }

@@ -56,6 +56,7 @@ function solDef(id, o) {
   if (o.push) hits.forEach((h, i) => { h.push = Array.isArray(o.push) ? o.push[i] : o.push; });
   const LOWT = { low_profile: .40, below_crouching_hurtbox: .55, gradually_lowered_hurtbox: .62 }; // 資料の states_by_frame → 体の食らい判定の高さ（体格比。値は仮）
   for (const w of m.states_by_frame || []) for (const st of w.states) { if (LOWT[st]) (d.lowF || (d.lowF = [])).push([w.start_f, w.end_f != null ? w.end_f : startup - 1, LOWT[st]]); if (st === 'full_invulnerability' && w.start_f === 1 && w.end_f) d.invuln = w.end_f; }
+  if (o.vfx) d.vfx = o.vfx;
   if (o.limb) d.limb = o.limb; if (o.wpn) { d.wpn = true; d.pose = o.wpn; }
   if (R && R.until_event === 'landing') d.landRec = R.additional_f;
   return Object.assign(d, o.extra || {});
@@ -68,28 +69,29 @@ function solCancels(d) {
   d.cSp = ty.includes('special'); d.cOD = ty.includes('overdrive'); d.jc = ty.includes('jump'); d.dc = ty.includes('forward_dash'); d.adc = ty.includes('forward_air_dash');
   return d;
 }
-/* 通常技。判定の箱は今までの G の値（体格比、[前の端, 先の端, 下, 上]）。6P・6S・6H・溜めダストは新しく足した（仮） */
+/* 通常技。判定の箱は体格比 [前の端, 先の端, 下, 上]。2026-12-05：利用者がくれた参考図（Dustloop の判定図の画像。他者の画像なのでリポジトリには入れていない）と見比べ、
+   剣を使うのは 近S・6H・jH だけ（遠S・5H・6S・2H は拳、2S・jS は足）にし、5K・遠S・5H・2S・2H・6H の箱の高さ・長さを図に寄せた（数値は図からの目分量で仮） */
 NORMALS.GV = (() => {
   const T = {}, W = 'wpn';
   const add = (id, k, o) => { const d = solCancels(solDef(id, o)); d.k = k; T[k] = d; return d; };
   add('5P', 'P', { pose: 'jab', box: [.15, .50, .70, .90], limb: [.15, .45], lunge: .3, push: .1 });
-  add('5K', 'K', { pose: 'fkick', box: [.15, .62, .35, .70], limb: [.15, .58], lunge: .4, push: [.05, .15] });
+  add('5K', 'K', { pose: 'fkick', box: [.15, .62, .45, .95], limb: [.15, .58], lunge: .4, push: [.05, .15] });
   add('c.S', 'cS', { wpn: 'upper', box: [.10, .80, .40, 1.45], limb: [.15, .40], lunge: .3, push: .12 });
-  add('f.S', 'fS', { wpn: 'cross', box: [.30, 1.15, .55, .95], limb: [.15, .40], lunge: .3, push: .2 });
-  add('5H', 'H', { wpn: 'cross', box: [.25, 1.20, .35, 1.25], limb: [.15, .40], lunge: .3, push: .4 });
+  add('f.S', 'fS', { pose: 'cross', box: [.30, .98, .50, .85], limb: [.15, .85], lunge: .3, push: .2 });
+  add('5H', 'H', { pose: 'cross', box: [.30, 1.05, .35, .85], limb: [.15, .95], lunge: .4, push: .4, vfx: [{ at: 'act', k: 'flame', n: 2 }] });
   add('2P', 'dP', { pose: 'cpunch', box: [.15, .48, .35, .60], limb: [.15, .45], crouch: true, push: .1 });
   add('2K', 'dK', { pose: 'ckick', box: [.15, .62, .00, .20], limb: [.15, .58], crouch: true, push: .15 });
-  add('2S', 'dS', { wpn: 'cpunch', box: [.25, 1.05, .05, .40], limb: [.15, .40], crouch: true, push: .2 });
-  add('2H', 'dH', { wpn: 'upper', box: [.00, .75, .60, 1.80], limb: [.15, .40], crouch: true, push: .1 });
+  add('2S', 'dS', { pose: 'ckick', box: [.25, 1.05, .15, .50], limb: [.15, 1.0], crouch: true, push: .2 });
+  add('2H', 'dH', { pose: 'upper', box: [.05, .65, .55, 1.55], limb: [.10, .55], crouch: true, push: .1 });
   add('6P', '6P', { pose: 'upper', box: [.05, .55, .55, 1.55], limb: [.10, .40], lunge: .4, push: .15 });
-  add('6S', '6S', { wpn: 'cross', box: [.30, 1.30, .45, 1.00], limb: [.15, .40], lunge: 1.2, push: .3, extra: { kara: 3 } });
-  add('6H', '6H', { wpn: 'upper', box: [.20, 1.10, .30, 1.50], limb: [.15, .40], lunge: .5, push: .3, kdAir: 24 });
+  add('6S', '6S', { pose: 'cross', box: [.30, 1.30, .45, 1.00], limb: [.15, .70], lunge: 1.2, vfx: [{ at: 'act', k: 'flame', n: 3, s: 1.3 }], push: .3, extra: { kara: 3 } });
+  add('6H', '6H', { wpn: 'cpunch', vfx: [{ at: 'hit0', k: 'burst', y: 0 }], box: [.25, 1.10, .00, .50], limb: [.15, .40], lunge: .5, push: .3, kdAir: 24 });
   add('2D', 'dD', { pose: 'sweep', box: [.15, .85, .00, .15], limb: [.15, .80], crouch: true, push: .3, kdAir: 20 });
   add('5D', 'D', { pose: 'upper', box: [.15, .60, .55, 1.00], limb: [.15, .55], push: .1, extra: { charge: { at: 18, to: 'cD', btn: 'D' } } });
   add('5[D]', 'cD', { pose: 'upper', box: [.15, .66, .55, 1.10], limb: [.15, .60], push: .1, kdAir: 60, extra: { homing: true } });
   add('j.P', 'jP', { pose: 'jpunch', box: [.05, .45, -.05, .30], air: true, lvlStun: true, push: .12 });
   add('j.K', 'jK', { pose: 'jkick', box: [.05, .55, -.25, .15], air: true, lvlStun: true, push: .2 });
-  add('j.S', 'jS', { wpn: 'jpunch', box: [.05, .95, -.20, .55], air: true, lvlStun: true, push: .2 });
+  add('j.S', 'jS', { pose: 'jkick', box: [.05, .85, -.40, .40], air: true, lvlStun: true, push: .2 });
   add('j.H', 'jH', { wpn: 'jpunch', box: [.00, 1.00, -.45, .50], air: true, lvlStun: true, push: [.05, .25] });
   add('j.D', 'jD', { pose: 'jkick', box: [.05, .60, -.30, .10], air: true, lvlStun: true, push: .3, kdAir: 26 });
   T.sP = NORMALS.G.sP; // 覚醒（BASIC_ONLY のあいだは使わない）
@@ -106,61 +108,61 @@ const SOL_SP = (() => {
   const sp = (k, id, o) => { const d = solDef(id, o); d.sp = true; d.key = k; d.k = k; S[k] = d; return d; };
   // ガンフレイム：地面を走る火柱（5本）。当たった火柱でダメージが変わる。密着でガード −12
   { const m = SM['236P'], dt = m.frame.recovery_f.total_move_f, st = m.frame.startup_f - 1, P = m.damage.pillars, L = SLV[String(m.attack_level)];
-    S.gunflame = { name: m.name_ja, sol: '236P', key: 'gunflame', k: 'gunflame', sp: true, pose: 'cpunch', lvl: 3, total: dt - 1, dt, startup: st + 1, hits: [], anim: { st, act: 6 },
+    S.gunflame = { name: m.name_ja, sol: '236P', key: 'gunflame', k: 'gunflame', sp: true, pose: 'cpunch', vfx: [{ at: st + 1, k: 'burst', y: 0, dx: .5, s: 1.6 }], lvl: 3, total: dt - 1, dt, startup: st + 1, hits: [], anim: { st, act: 6 },
       proj: { at: st, speed: 7.5, life: P.length * 7, name: m.name_ja, dmg: sdmg(P[0]), dmgSeq: P.map(sdmg), step: 7, h: 'mid', hs: L.standing_hitstun_f, bs: sNum(m.advantage.on_block) + dt - (st + 1), push: .25, ground: true,
-        box: { spawn: .45, w: .45, y0: 0, y1: 1.0 }, sol: '236P', alv: m.attack_level, stop: L.hitstop_f, ch: chOf(m.counter_hit_category), riscG: m.risc.gain / 128, riscL: m.risc.loss / 128, ipr: m.proration.percent / 100, kd: sNum(m.advantage.on_hit), kdAir: 26 } }; } // 火柱の速さ・間隔は仮
-  { const m = SM['214P'], dt = m.frame.recovery_f.total_move_f; S.feint = { name: m.name_ja, sol: '214P', key: 'feint', k: 'feint', sp: true, pose: 'cpunch', total: dt - 1, dt, hits: [], anim: { st: 10, act: 4 }, move: [.5, 8, 14] }; } // 途中で少し前進（距離は仮）
+        box: { spawn: .45, w: .45, y0: 0, y1: 1.0 }, pillar: 4, sol: '236P', alv: m.attack_level, stop: L.hitstop_f, ch: chOf(m.counter_hit_category), riscG: m.risc.gain / 128, riscL: m.risc.loss / 128, ipr: m.proration.percent / 100, kd: sNum(m.advantage.on_hit), kdAir: 26 } }; } // 火柱の速さ・間隔は仮
+  { const m = SM['214P'], dt = m.frame.recovery_f.total_move_f; S.feint = { name: m.name_ja, sol: '214P', key: 'feint', k: 'feint', sp: true, pose: 'cpunch', vfx: [{ at: 10, k: 'flame', dx: .45, y: .15, s: .9 }], total: dt - 1, dt, hits: [], anim: { st: 10, act: 4 }, move: [.5, 8, 14] }; } // 途中で少し前進（距離は仮）
   // ヴォルカニックヴァイパー（S）：1〜11F 完全無敵、12〜40F 空中。着地硬直22F（公式）。RC 不可・カウンターの効果なし
-  sp('vvS', '623S', { wpn: 'upper', box: [.00, .70, .30, 1.70], limb: [.15, .40], kdAir: 36, extra: { arc: { s: 12, e: 40, h: 1.05 }, noRC: true } });
+  sp('vvS', '623S', { wpn: 'upper', vfx: [{ at: 'hit0', k: 'smash', s: 1.6 }, { at: [9, 30], k: 'flame', every: 2, s: 1.2 }], box: [.00, .70, .30, 1.70], limb: [.15, .40], kdAir: 36, extra: { arc: { s: 12, e: 40, h: 1.05 }, noRC: true } });
   // ヴォルカニックヴァイパー（HS）：2段。15〜47F 空中。19F 以降に 6H でサイドワインダー
-  sp('vvH', '623H', { wpn: 'upper', box: [[.05, .75, .30, 1.40], [.00, .70, .60, 1.90]], limb: [.15, .40], kdAir: 40, hit: [{ launch: true }], extra: { arc: { s: 15, e: 47, h: 1.25 }, fu: { k: 'sw', btn: 'H', fwd: true, from: 19, to: 44 } } });
+  sp('vvH', '623H', { wpn: 'upper', vfx: [{ at: 'hit0', k: 'smash', s: 1.6 }, { at: [14, 40], k: 'flame', every: 2, s: 1.4 }], box: [[.05, .75, .30, 1.40], [.00, .70, .60, 1.90]], limb: [.15, .40], kdAir: 40, hit: [{ launch: true }], extra: { arc: { s: 15, e: 47, h: 1.25 }, fu: { k: 'sw', btn: 'H', fwd: true, from: 19, to: 44 } } });
   // サイドワインダー・イグナイテッド：急降下の蹴り。資料は「着地まで＋8」。最低の高さでガード −10 になるよう、着地を32F目・全体40Fにした（ガード硬直は攻撃レベル4の標準 18）
   { const m = SM['623H~6H'], L = SLV['4'], st = m.frame.startup_f - 1, act = m.frame.active_f, dt = 32 + m.frame.recovery_f.additional_f;
-    S.sw = { name: m.name_ja, sol: '623H~6H', key: 'sw', k: 'sw', sp: true, pose: 'jkick', total: dt - 1, dt, startup: st + 1, arc: { s: 1, e: 32, h: .12, fromY: true }, move: [1.6, 1, 30],
+    S.sw = { name: m.name_ja, sol: '623H~6H', key: 'sw', k: 'sw', sp: true, pose: 'jkick', vfx: [{ at: [1, 32], k: 'flame', every: 2, s: 1.3, y: .3 }, { at: 'hit0', k: 'smash', s: 2.4 }, { at: 33, k: 'burst', y: 0, s: 2.2 }], total: dt - 1, dt, startup: st + 1, arc: { s: 1, e: 32, h: .12, fromY: true }, move: [1.6, 1, 30],
       hits: [{ st, act, h: 'mid', dmg: sdmg(m.damage.base), hs: L.standing_hitstun_f, bs: sNum(m.advantage.on_block) + dt - (st + 1), push: .3, box: [.05, .80, -.20, .55], reach: .9, sol: '623H~6H', alv: 4, stop: L.hitstop_f, ch: chOf(m.counter_hit_category),
         kd: sNum(m.advantage.on_hit.base), kdAir: 30, clean: { dmg: sdmg(m.damage.variant.value), kd: sNum(m.advantage.on_hit.variant.value), wallBounce: true }, cleanTip: .45 }] }; }
   // バンディットリヴォルヴァー：6〜26F 空中（着地硬直13F＝公式と合う）。12〜24F に K で2段目
-  sp('br1', '236K', { pose: 'hkick', box: [.10, .75, .35, 1.10], limb: [.15, .70], extra: { arc: { s: 6, e: 26, h: .55 }, move: [1.9, 4, 24], fu: { k: 'br2', btn: 'K', from: 12, to: 24 } } });
-  sp('br2', '236KK', { pose: 'jkick', box: [.05, .80, -.05, .75], limb: null, kdAir: 26, extra: { arc: { s: 1, e: 14, h: .30, fromY: true }, move: [.6, 1, 12] } });
+  sp('br1', '236K', { pose: 'hkick', vfx: [{ at: 'act', k: 'flame', n: 2 }], box: [.10, .75, .35, 1.10], limb: [.15, .70], extra: { arc: { s: 6, e: 26, h: .55 }, move: [1.9, 4, 24], fu: { k: 'br2', btn: 'K', from: 12, to: 24 } } });
+  sp('br2', '236KK', { pose: 'jkick', vfx: [{ at: 'act', k: 'flame', n: 2, s: 1.3 }, { at: 'hit0', k: 'screw' }], box: [.05, .80, -.05, .75], limb: null, kdAir: 26, extra: { arc: { s: 1, e: 14, h: .30, fromY: true }, move: [.6, 1, 12] } });
   // バンディットブリンガー：跳び上がって叩きつける中段（立ちガードのみ）
-  sp('bb', '214K', { wpn: 'upper', box: [.10, .95, -.10, .90], limb: [.15, .40], kdAir: 30, extra: { arc: { s: 8, e: 36, h: 1.0 }, move: [1.4, 6, 34] } });
+  sp('bb', '214K', { wpn: 'upper', vfx: [{ at: [24, 36], k: 'flame', every: 2, s: 1.3 }, { at: 'hit0', k: 'burst', y: 0, s: 2.6 }], box: [.10, .95, -.10, .90], limb: [.15, .40], kdAir: 30, extra: { arc: { s: 8, e: 36, h: 1.0 }, move: [1.4, 6, 34] } });
   // ぶっきらぼうに投げる：コマンド投げ（投げ抜け不可・左右入れ替え）
   { const m = SM['623K'], s = m.frame.startup_f, a = m.frame.active_f, dt = s - 1 + a + m.frame.recovery_f;
-    S.wild = { name: m.name_ja, sol: '623K', key: 'wild', k: 'wild', sp: true, pose: 'grab', total: dt - 1, dt, hits: [], cthrow: { name: m.name_ja, w: [s - 1, s - 1 + a - 1], end: dt - 1, range: .80, dmg: sdmg(m.damage), kd: sNum(m.advantage.on_hit), pr: m.proration.percent / 100, riscL: m.risc.loss / 128, noTech: true, swap: true, hold: [22, 38], kdAir: 20 } }; }
+    S.wild = { name: m.name_ja, sol: '623K', key: 'wild', k: 'wild', sp: true, pose: 'grab', total: dt - 1, dt, hits: [], cthrow: { name: m.name_ja, w: [s - 1, s - 1 + a - 1], end: dt - 1, range: .80, dmg: sdmg(m.damage), kd: sNum(m.advantage.on_hit), pr: m.proration.percent / 100, riscL: m.risc.loss / 128, noTech: true, swap: true, hold: [22, 38], kdAir: 20, vfx: 'dust' } }; }
   // ナイトレイドヴォルテックス：S を押し続けると発生が遅れ（15〜29F）、30F で最大溜め。出だしで姿勢が下がる（3〜6F 段階的、7F〜発生の前のフレーム 低姿勢）
-  const nrvO = { wpn: 'cpunch', box: [.10, .95, .00, .55], limb: [.15, .40], crouch: true, kdAir: 44, extra: { move: [1.8, 6, 16], charge: { at: 13, max: 15, to: 'nrvM', btn: 'LK', pause: true } } };
+  const nrvO = { pose: 'hkick', vfx: [{ at: [6, 14], k: 'dust', every: 3, y: 0 }, { at: 'act', k: 'flame', n: 3, s: 1.3 }], box: [.10, .95, .00, 1.10], limb: [.15, .40], crouch: true, kdAir: 44, extra: { move: [1.8, 6, 16], charge: { at: 13, max: 15, to: 'nrvM', btn: 'LK', pause: true } } };
   sp('nrv', '214S', nrvO);
   { const m = SM['214S'], d = sp('nrvM', '214S', Object.assign({}, nrvO, { kdAir: 50, extra: Object.assign({}, nrvO.extra, { charge: null }), over: { onBlock: sNum(m.advantage.on_block.variant.value), onHit: sNum(m.advantage.on_hit.variant.value), kd: sNum(m.advantage.on_hit.variant.value), dmg: [m.damage.variant.value], lvl: [m.attack_level.variant.value] } }));
     d.name = m.name_ja + '（最大溜め）'; d.hits[0].riscG = m.risc.gain.variant.value / 128; }
   // ファフニール：先端で当てるとクリーンヒット（転がりやられ）。境目は仮（箱の先 45%）
-  { const m = SM['41236H']; sp('faf', '41236H', { pose: 'cross', box: [.15, .95, .45, 1.05], limb: [.15, .70], lunge: 1.6, kdAir: 26, hit: [{ clean: { dmg: sdmg(m.damage.variant.value), tumble: 44 }, cleanTip: .45 }] }); }
+  { const m = SM['41236H']; sp('faf', '41236H', { pose: 'cross', vfx: [{ at: [14, 19], k: 'flame', every: 2 }, { at: 'hit0', k: 'smash', s: 1.8 }], box: [.15, .95, .45, 1.05], limb: [.15, .70], lunge: 1.6, kdAir: 26, hit: [{ clean: { dmg: sdmg(m.damage.variant.value), tumble: 44 }, cleanTip: .45 }] }); }
   // タイランレイブ（テンション50%）：7F 目に暗転、1〜11F 完全無敵。2段。コンボの途中で当てるとクリーンヒット（始動では不可）。RC 不可・最後までカウンターを食らう
   { const m = SM['632146H'], dv = m.damage.variant.value.hits;
-    const d = sp('tr', '632146H', { wpn: 'upper', box: [[.10, .80, .40, 1.40], [.10, 1.30, .00, 1.80]], limb: [.15, .45], lunge: 1.2, kdAir: 44, hold1: 6,
+    const d = sp('tr', '632146H', { wpn: 'upper', vfx: [{ at: 'hit0', k: 'flame', n: 3, s: 1.4 }, { at: [31, 50], k: 'smash', every: 4, s: 2.6, hit: 1 }, { at: 32, k: 'burst', y: 0, s: 3.2 }], box: [[.10, .80, .40, 1.40], [.10, 1.30, .00, 1.80]], limb: [.15, .45], lunge: 1.2, kdAir: 44, hold1: 6,
       hit: [{ launch: true, clean: { dmg: sdmg(dv[0]) } }, { clean: { dmg: sdmg(dv[1]), kd: sNum(m.advantage.on_hit.variant.value) } }],
       extra: { flash: m.frame.startup_f.pre_flash_f, cost: 50, od: true, noRC: true, chAll: true, cleanInCombo: true } });
     d.move = [1.0, 30, 34]; }
   // ヘヴィモブセメタリー（テンション100%）：13F 目に暗転、遠くまで届くコマンド投げ。14〜35F は投げ無敵・ガードポイント
   { const m = SM['214214H'], fr = m.frame, s = fr.startup_f.pre_flash_f + fr.startup_f.post_flash_f, a = fr.active_f, dt = s - 1 + a + fr.recovery_f, w = m.states_by_frame[0];
     S.hmc = { name: m.name_ja, sol: '214214H', key: 'hmc', k: 'hmc', sp: true, od: true, cost: 100, pose: 'grab', total: dt - 1, dt, hits: [],
-      cthrow: { name: m.name_ja, w: [s - 1, s - 1 + a - 1], end: dt - 1, range: 2.0, lunge: 3.2, dmg: sdmg(m.damage.hits.reduce((p, q) => p + q, 0)), kd: sNum(m.advantage.on_hit), pr: 1, noTech: true, flash: fr.startup_f.pre_flash_f, gp: [w.start_f, w.end_f], tinv: [w.start_f, w.end_f], hold: [30, 46], kdAir: 22 } }; }
+      cthrow: { name: m.name_ja, w: [s - 1, s - 1 + a - 1], end: dt - 1, range: 2.0, lunge: 3.2, dmg: sdmg(m.damage.hits.reduce((p, q) => p + q, 0)), kd: sNum(m.advantage.on_hit), pr: 1, noTech: true, flash: fr.startup_f.pre_flash_f, gp: [w.start_f, w.end_f], tinv: [w.start_f, w.end_f], hold: [30, 46], kdAir: 22, vfx: 'big' } }; }
   // フィニッシュブロー（ホーミングジャンプ中の j.D のあと、もう一度 D：資料のコンボの「j.DD」）。発生11F・HKD+23・80 は資料。持続3F・叩きつけの弧・着地の硬直10F は仮
   { const m = SM['j.XX (Homing Jump)'], st = m.frame.startup_f - 1, L = SLV['4'], dt = st + 6 + 10;
-    S.fin = { name: m.name_ja, sol: 'j.XX (Homing Jump)', key: 'fin', k: 'fin', sp: true, pose: 'jkick', total: dt - 1, dt, startup: st + 1, arc: { s: st + 1, e: st + 6, h: .1, fromY: true },
+    S.fin = { name: m.name_ja, sol: 'j.XX (Homing Jump)', key: 'fin', k: 'fin', sp: true, pose: 'jkick', vfx: [{ at: 'act', k: 'flame', n: 2, s: 1.4 }, { at: 17, k: 'burst', y: 0, s: 2.4 }], total: dt - 1, dt, startup: st + 1, arc: { s: st + 1, e: st + 6, h: .1, fromY: true },
       hits: [{ st, act: 3, h: 'over', dmg: sdmg(m.damage), hs: L.standing_hitstun_f, bs: L.ground_blockstun_f, push: .3, box: [.00, .95, -.60, .60], reach: .95 * BODY + .06, sol: 'j.XX (Homing Jump)', alv: 4, stop: L.hitstop_f, ch: chOf(null),
         riscG: 0, riscL: m.risc.loss / 128, kd: sNum(m.advantage.on_hit), kdAir: 14, kdVx: 1.6 }] }; }
   // カウンターブリッツ（2.00 の共通システム）：カウンターヒットさせた技の最中に →＋D。バーストゲージ50%。全身無敵、3段（20・20・60）、HKD+65。画面端の近くなら壁割り。
   // 公式：P・K のような小技や、キャンセルできない技のカウンターからは出せない。最中は相手がサイクバーストを使えない。発生・持続・硬直は資料にないので仮
   { const m = SM['CH後 6D'], dm = m.damage.hits, L = SLV['3'], sts = [4, 12, 22], dt = 22 + 3 + 22;
-    S.blitz = { name: m.name_ja, sol: 'CH後 6D', key: 'blitz', k: 'blitz', sp: true, wpn: true, pose: 'cross', total: dt - 1, dt, startup: 5, invuln: dt + 2, noRC: true, noBurst: true, move: [1.0, 1, 10],
+    S.blitz = { name: m.name_ja, sol: 'CH後 6D', key: 'blitz', k: 'blitz', sp: true, wpn: true, pose: 'cross', vfx: [{ at: 1, k: 'ring', y: 0 }, { at: 'act', k: 'flame', n: 2 }, { at: 23, k: 'smash', s: 2.2 }], total: dt - 1, dt, startup: 5, invuln: dt + 2, noRC: true, noBurst: true, move: [1.0, 1, 10],
       hits: sts.map((st, i) => ({ st, act: 3, h: 'mid', dmg: sdmg(dm[i]), hs: i < 2 ? 26 : L.standing_hitstun_f, bs: L.ground_blockstun_f, push: i < 2 ? .02 : .4, box: [.10, 1.10, .20, 1.40], reach: 1.1 * BODY + .06, sol: 'CH後 6D', alv: i < 2 ? 3 : 4, stop: L.hitstop_f, ch: null,
         riscG: 0, riscL: 0, kd: i === 2 ? sNum(m.advantage.on_hit) : null, kdAir: 30, wallBreak: i === 2 })) }; }
   // 空中版
-  sp('jvvS', 'j.623S', { wpn: 'upper', box: [.00, .70, .30, 1.70], limb: [.15, .40], air: true, kdAir: 30, extra: { hop: 5.2, noRC: true } });
-  sp('jvvH', 'j.623H', { wpn: 'upper', box: [[.05, .75, .30, 1.40], [.00, .70, .60, 1.90]], limb: [.15, .40], air: true, kdAir: 36, hit: [{ launch: true }], extra: { hop: 5.6, fu: { k: 'sw', btn: 'H', fwd: true, from: 18, to: 40 } } });
-  sp('jbr1', 'j.236K', { pose: 'hkick', box: [.10, .75, .35, 1.10], limb: [.15, .70], air: true, extra: { fu: { k: 'jbr2', btn: 'K', from: 10, to: 22 } } });
-  sp('jbr2', 'j.236KK', { pose: 'jkick', box: [.05, .80, -.05, .75], air: true, kdAir: 24 });
-  sp('jbb', 'j.214K', { wpn: 'upper', box: [.10, .95, -.40, .70], limb: [.15, .40], air: true, kdAir: 30, over: { acts: [60], rec: 0 }, extra: { landRec: 16, slam: -7.5 } }); // 持続は「着地まで」
+  sp('jvvS', 'j.623S', { wpn: 'upper', vfx: [{ at: 'hit0', k: 'smash', s: 1.5 }, { at: [9, 24], k: 'flame', every: 2 }], box: [.00, .70, .30, 1.70], limb: [.15, .40], air: true, kdAir: 30, extra: { hop: 5.2, noRC: true } });
+  sp('jvvH', 'j.623H', { wpn: 'upper', vfx: [{ at: 'hit0', k: 'smash', s: 1.5 }, { at: [13, 34], k: 'flame', every: 2 }], box: [[.05, .75, .30, 1.40], [.00, .70, .60, 1.90]], limb: [.15, .40], air: true, kdAir: 36, hit: [{ launch: true }], extra: { hop: 5.6, fu: { k: 'sw', btn: 'H', fwd: true, from: 18, to: 40 } } });
+  sp('jbr1', 'j.236K', { pose: 'hkick', vfx: [{ at: 'act', k: 'flame', n: 2 }], box: [.10, .75, .35, 1.10], limb: [.15, .70], air: true, extra: { fu: { k: 'jbr2', btn: 'K', from: 10, to: 22 } } });
+  sp('jbr2', 'j.236KK', { pose: 'jkick', vfx: [{ at: 'act', k: 'flame', n: 2, s: 1.3 }], box: [.05, .80, -.05, .75], air: true, kdAir: 24 });
+  sp('jbb', 'j.214K', { wpn: 'upper', vfx: [{ at: [22, 60], k: 'flame', every: 2, s: 1.3 }], box: [.10, .95, -.40, .70], limb: [.15, .40], air: true, kdAir: 30, over: { acts: [60], rec: 0 }, extra: { landRec: 16, slam: -7.5 } }); // 持続は「着地まで」
   return S;
 })();
 // 必殺技のキャンセル先（通常技 → 必殺技は資料の types に special があるときだけ。覚醒必殺技は overdrive）
@@ -205,6 +207,7 @@ Object.assign(Fighter.prototype, {
   solMove(inp, canAct) { // a.f を進めたあと。前進・弧・暗転・派生
     const a = this.atk, d = a.def, f = this.facing, df = a.f + 1;
     if (d.flash && df === d.flash && FX) FX.superFlash(this, d.name);
+    if (d.vfx && FX && FX.solFx) solVfx(this, d, a, df);
     if (d.arc) { this.y = solArcY(this, d, a); this.vy = 0; }
     if (d.slam && df === d.hits[0].st + 1) this.vy = d.slam;
     if (d.move) { const [dist, s, e] = d.move; if (df >= s && df <= e) this.vx = dist / ((e - s + 1) * DT) * f; else if (df > e && this.grounded) this.vx *= .6; } // 決まった距離だけ進む（距離は仮）
@@ -249,4 +252,20 @@ function solMoveList(row) {
   const X = [['j.XX (Homing Jump)', 'ホーミングジャンプ中 jD のあと D'], ['CH後 6D', 'カウンターヒットさせた技の最中に →D（バースト50%）']];
   const S = [['236P', '↓↘→P（必殺ボタンは0.8倍）'], ['214P', '↓↙←P'], ['623S', '→↓↘S（空中でも）'], ['623H', '→↓↘HS（空中でも）'], ['623H~6H', 'HSヴァイパー中に →HS'], ['236K', '↓↘→K（空中でも）'], ['236KK', 'そのあと K'], ['214K', '↓↙←K（空中でも）'], ['623K', '→↓↘K'], ['214S', '↓↙←S（押し続けると溜め）'], ['41236H', '←↙↓↘→HS'], ['632146H', '→↘↓↙←→HS（テンション50%）'], ['214214H', '↓↙←↓↙←HS（テンション100%）']];
   return '<h3>通常技（ソル。数値は元ネタの表：ダメージは体力420のとき）</h3><table>' + N.map(([i, k]) => L(i, k)).join('') + '</table><h3>必殺技・覚醒必殺技</h3><table>' + S.map(([i, k]) => L(i, k)).join('') + '</table><h3>共通の技</h3><table>' + X.map(([i, k]) => L(i, k)).join('') + '</table>';
+}
+
+/* 技のエフェクト（簡易）：参考図の炎・爆発に寄せる。今ある絵（heat_flame・heat_smash・heat_burst・shock_ring・screw・dust）を色を変えて出す。
+   vfx: { at: フレーム | [から, まで] | 'act'（持続の間）| 'hit0'（最初の持続の1F目）, k: 種類, every: 何Fごと, n: 'act' のときの回数, s: 大きさ, dx・y: 体格比の位置（省略で判定の箱の先） } */
+function solVfx(f, d, a, df) {
+  for (const v of d.vfx) {
+    const h = d.hits[v.hit || 0] || d.hits[0], st = h ? h.st + 1 : 1, act = h ? h.act : 1;
+    let on = false;
+    if (v.at === 'hit0') on = df === st;
+    else if (v.at === 'act') { const n = v.n || 1, step = Math.max(1, Math.floor(act / n)); on = df >= st && df < st + act && (df - st) % step === 0; }
+    else if (Array.isArray(v.at)) on = df >= v.at[0] && df <= v.at[1] && (df - v.at[0]) % (v.every || 1) === 0;
+    else on = df === v.at;
+    if (!on) continue;
+    const b = h && h.box, x = f.x + f.facing * BODY * (v.dx != null ? v.dx : b ? b[1] * .85 : .5), y = (d.boxAbs ? 0 : f.y) + BODY * (v.y != null ? v.y : b ? (b[2] + b[3]) / 2 : .6);
+    FX.solFx(v.k, x, y, v.s || 1, f.facing);
+  }
 }

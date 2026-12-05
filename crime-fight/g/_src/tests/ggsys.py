@@ -103,14 +103,14 @@ async def main():
     r = await E("""(()=>{const S=__G,D=CF_DEBUG,P1=D.P1;S.setup(2,'stand');S.hold('b',1);for(let i=0;i<170;i++)D.step();S.hold('b',0);return P1.negT>0})()""")
     chk('下がり続けるとネガティブペナルティ', r, r)
     print('== 武器（S・HS）：持続中、剣先が判定の箱の中／武器は食らい判定にならない（腕だけ）')
-    for key in ['cS', 'fS', 'H', 'dS', 'dH', 'jS', 'jH']:
+    for key in ['cS', '6H', 'jH']:  # 剣はソルの参考図どおり 近S・6H・jH だけ（2026-12-05）
       r = await E("""(key)=>{const S=__G,D=CF_DEBUG,P1=D.P1,P2=D.P2;S.setup(3,'stand');const d=P1.normals()[key];if(d.air){P1.y=1.0;}P1.startAtk(d);P1.atk.f=d.hits[0].st;P1.render();P1.render();
         const W=P1.wpn,v=new THREE.Vector3(0,1,0);W.bl.updateWorldMatrix(true,false);W.bl.localToWorld(v);const b=d.hits[0].box,base=d.boxAbs?0:P1.y,fx=(v.x-P1.x)*P1.facing/D.BODY,fy=(v.y-base)/D.BODY;
         const hb=D.hurt(P1),far=Math.max(...hb.map(q=>Math.max(Math.abs(q[0]-P1.x),Math.abs(q[1]-P1.x))))/D.BODY;P1.atk=null;P1.state='idle';P1.y=0;
         return{name:d.name,tip:[+fx.toFixed(2),+fy.toFixed(2)],box:b,inside:fx>=b[0]-.05&&fx<=b[1]+.05&&fy>=b[2]-.05&&fy<=b[3]+.05,hurtFar:+far.toFixed(2)}}""", key)
       chk(f"{r['name']}：剣先が箱の中・食らい判定は 0.45 まで（箱の先は {r['box'][1]}）", r['inside'] and r['hurtFar'] <= .46, r)
     print('== 素手（P・K・D）は手足の先が判定の箱の中')
-    for key in ['P', 'K', 'dK', 'dD', 'D']:
+    for key in ['P', 'K', 'dK', 'dD', 'D', 'fS', 'H', 'dS', 'dH', '6S', '6P']:
       r = await E("""(key)=>{const S=__G,D=CF_DEBUG,P1=D.P1;S.setup(3,'stand');const d=P1.normals()[key];P1.startAtk(d);P1.atk.f=d.hits[0].st;P1.render();const t=P1.tipInBox();P1.atk=null;P1.state='idle';return t}""", key)
       chk(f"{r and r['name']}：手足の先が箱の中", r is not None and r['inside'], r)
     print('== 同じ入力で同じ結果')
