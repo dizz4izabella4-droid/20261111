@@ -11,6 +11,11 @@
   python3 tools/build_history.py --add-stubs  # 未登録の作品フォルダを works.json に仮登録
 
 標準ライブラリだけで動く（Python 3.8 以上）。浅いclone（--depth）では日付を判定せず、エラーで止まる。
+
+2026-12-05 の分割後：台帳に "site"（例 20261111-game）がある作品は、そのリポジトリの履歴と、
+このリポジトリに残っている分割前の履歴の両方から集計する。分けたリポジトリは、このリポジトリの
+隣のフォルダ（例 ../20261111-game）に全履歴で clone しておく（場所は環境変数 HISTORY_SITES_DIR で変えられる）。
+件名が "[split]" で始まるコミット（移設・削除の作業）は数えない。
 """
 import json
 import os
@@ -26,6 +31,8 @@ HISTORY_JSON = os.path.join(SITE, "data", "history.json")
 
 # 複製（コピー）とみなす類似度の下限。音声ファイルどうし等の偶然の一致を拾わないよう高めにする
 COPY_MIN = 70
+# 移設・削除の作業コミット（公開日・更新日に数えない）
+SKIP_PREFIX = "[split]"
 
 
 def git(*args, root=None):
@@ -61,33 +68,47 @@ def main():
     works = reg["works"]
     site_dir = os.path.relpath(SITE, root).replace(os.sep, "/")
 
-    # 全コミット: hash -> (author date JST, subject)
-    meta = {}
-    for line in git("log", "--format=%H%x09%aI%x09%s", root=root).splitlines():
-        h, iso, subj = line.split("\t", 2)
-        meta[h] = (to_jst(iso), subj)
+    owner = (reg.get("repository", "") or "/").split("/")[0]
+    sites_dir = os.environ.get("HISTORY_SITES_DIR") or os.path.dirname(root)
+    roots = {"": root}  # site名 -> clone の場所（"" はこのリポジトリ）
+    for w in works:
+        s = w.get("site")
+        if s and s not in roots:
+            d = os.path.join(sites_dir, s)
+            if not os.path.isdir(os.path.join(d, ".git")):
+                raise SystemExit("%s の clone が見つかりません（%s）。全履歴で clone してから実行してください。" % (s, d))
+            if git("rev-parse", "--is-shallow-repository", root=d).strip() == "true":
+                raise SystemExit("%s が浅いcloneです。`git -C %s fetch --unshallow` してから実行してください。" % (s, d))
+            roots[s] = d
 
-    # 移動（rename）・複製（copy）の記録を全履歴から1回で拾う
-    lineage = []  # (commit, kind, similarity, src, dst)
-    cur = None
-    for line in git("log", "-M", "-C", "--find-copies-harder", "--name-status", "--format===%H", root=root).splitlines():
-        if line.startswith("=="):
-            cur = line[2:]
-            continue
-        if line[:1] in ("R", "C"):
-            parts = line.split("\t")
-            kind, sim = parts[0][0], int(parts[0][1:] or 0)
-            if kind == "C" and sim < COPY_MIN:
+    meta = {}      # (site, hash) -> (author date JST, subject)
+    lineage = []   # (site, commit, kind, similarity, src, dst)
+    for site, rdir in roots.items():
+        for line in git("log", "--format=%H%x09%aI%x09%s", root=rdir).splitlines():
+            h, iso, subj = line.split("\t", 2)
+            meta[(site, h)] = (to_jst(iso), subj)
+        # 移動（rename）・複製（copy）の記録を全履歴から1回で拾う
+        cur = None
+        for line in git("log", "-M", "-C", "--find-copies-harder", "--name-status", "--format===%H", root=rdir).splitlines():
+            if line.startswith("=="):
+                cur = line[2:]
                 continue
-            lineage.append((cur, kind, sim, parts[1], parts[2]))
+            if line[:1] in ("R", "C"):
+                parts = line.split("\t")
+                kind, sim = parts[0][0], int(parts[0][1:] or 0)
+                if kind == "C" and sim < COPY_MIN:
+                    continue
+                lineage.append((site, cur, kind, sim, parts[1], parts[2]))
 
     first_seen_cache = {}
 
-    def first_seen(path):
-        if path not in first_seen_cache:
-            out = git("log", "--format=%H", "--reverse", "--", path, root=root).split()
-            first_seen_cache[path] = meta[out[0]][0] if out else None
-        return first_seen_cache[path]
+    def first_seen(site, path):
+        key = (site, path)
+        if key not in first_seen_cache:
+            out = [h for h in git("log", "--format=%H", "--reverse", "--", path, root=roots[site]).split()
+                   if not meta[(site, h)][1].startswith(SKIP_PREFIX)]
+            first_seen_cache[key] = meta[(site, out[0])][0] if out else None
+        return first_seen_cache[key]
 
     # 台帳にない作品フォルダ（index.html を持つトップレベルのフォルダ）
     known = {w["path"].split("/")[0] for w in works}
@@ -118,11 +139,17 @@ def main():
         specs = [p if isinstance(p, dict) else {"path": p} for p in hp]
         commits = set()
         per_path = []
+        # 分割前の履歴（このリポジトリ）と、移設先リポジトリの履歴の両方を見る。rev 付きの旧パスはこのリポジトリだけ
+        sites = [""] + ([w["site"]] if w.get("site") else [])
         for s in specs:
-            rev = s.get("rev", "HEAD")
-            hs = git("log", "--format=%H", rev, "--", s["path"], root=root).split()
-            per_path.append((s, set(hs)))
-            commits |= set(hs)
+            for site in sites:
+                rev = s.get("rev", "HEAD")
+                if site and s.get("rev"):
+                    continue
+                hs = {(site, h) for h in git("log", "--format=%H", rev, "--", s["path"], root=roots[site]).split()
+                      if not meta[(site, h)][1].startswith(SKIP_PREFIX)}
+                per_path.append((s, hs))
+                commits |= hs
         entry = {"paths": [s["path"] + ("@" + s["rev"] if s.get("rev") else "") for s in specs]}
         if not commits:
             entry.update(status="none", commits=0)
@@ -131,31 +158,38 @@ def main():
         ordered = sorted(commits, key=lambda h: meta[h][0])
         f, l = ordered[0], ordered[-1]
 
-        def pack(h):
-            dt, subj = meta[h]
-            return {"date": dt.strftime("%Y-%m-%d"), "time": dt.strftime("%H:%M"), "commit": h, "subject": subj}
+        def pack(k):
+            dt, subj = meta[k]
+            p = {"date": dt.strftime("%Y-%m-%d"), "time": dt.strftime("%H:%M"), "commit": k[1], "subject": subj}
+            if k[0]:
+                p["repo"] = owner + "/" + k[0]
+            return p
 
         entry["first"] = pack(f)
         entry["last"] = pack(l)
         entry["commits"] = len(commits)
-        entry["days"] = sorted({meta[h][0].strftime("%Y-%m-%d") for h in commits})
+        entry["days"] = sorted({meta[k][0].strftime("%Y-%m-%d") for k in commits})
 
         # 移動・複製で入ってきたのに、元の履歴が台帳に書かれていないものを探す
         ignore = {norm_path(x["from"] if isinstance(x, dict) else x) for x in w.get("lineageIgnore", [])}
         flags = []
         first_dt = meta[f][0]
-        for (c, kind, sim, src, dst) in lineage:
-            inside_dst = any(c in hs and under(dst, s["path"]) for s, hs in per_path)
+        for (site, c, kind, sim, src, dst) in lineage:
+            if meta[(site, c)][1].startswith(SKIP_PREFIX):
+                continue
+            inside_dst = any((site, c) in hs and under(dst, s["path"]) for s, hs in per_path)
             if not inside_dst:
                 continue
             if any(under(src, s["path"]) for s in specs):
                 continue  # 作品の中での移動、または台帳に書いてある旧パス
             if norm_path(src) in ignore or any(under(src, i) for i in ignore):
                 continue
-            src_first = first_seen(src)
+            src_first = first_seen(site, src)
             if src_first and src_first < first_dt:
                 flags.append({"kind": "移動" if kind == "R" else "複製", "similarity": sim,
                               "from": src, "to": dst, "commit": c})
+                if site:
+                    flags[-1]["repo"] = owner + "/" + site
         entry["status"] = "unverified" if flags else "ok"
         if flags:
             entry["flags"] = flags
@@ -164,8 +198,9 @@ def main():
     work_commits = set()
     for e in result.values():
         if e.get("last"):
-            work_commits.add(e["last"]["commit"])
-    latest = max(work_commits, key=lambda h: meta[h][0]) if work_commits else None
+            r = e["last"].get("repo", "")
+            work_commits.add((r.split("/", 1)[1] if r else "", e["last"]["commit"]))
+    latest = max(work_commits, key=lambda k: meta[k][0])[1] if work_commits else None
 
     out = {
         "note": "build_history.py が自動生成。手で編集しない。",

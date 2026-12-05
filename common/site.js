@@ -6,6 +6,7 @@
   'use strict';
   var ROOT_FROM_ASSETS = '../';   // common/ から見たリポジトリの根（common/ → 20261111/）。サイトを別の階層へ移したときだけ直す
   var DATA_FROM_ASSETS = '../data/'; // common/ から見た data/
+  /* 作品台帳の "site"（例 20261111-game）がある作品は、同じドメインの別リポジトリ（ROOT の隣）にある。2026-12-05 分割 */
   var me = document.currentScript && document.currentScript.src || location.href;
   var ROOT = new URL(ROOT_FROM_ASSETS, me).href;
   var DATA = new URL(DATA_FROM_ASSETS, me).href;
@@ -78,7 +79,7 @@
             category: CATS[w.category] ? w.category : 'lab', status: w.status || 'stable', statusNote: w.statusNote || '', version: w.version || '', sticker: w.sticker || '',
             updateBadge: w.updateBadge, newBadge: w.newBadge, group: w.group || '',
             devices: w.devices || [], icon: w.icon, gallery: w.gallery !== false, gray: !!w.gray, itemCount: w.itemCount || 0, order: i,
-            url: new URL(w.path, ROOT).href, path: w.path,
+            url: new URL((w.site ? '../' + w.site + '/' : '') + w.path, ROOT).href, path: w.path, site: w.site || '',
             history: h, dateState: !h ? 'pending' : (h.status === 'ok' ? 'ok' : (h.status === 'none' ? 'none' : 'unverified')),
             first: ok ? h.first.date : null,
             last: h && h.last ? h.last.date : null

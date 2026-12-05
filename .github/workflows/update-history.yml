@@ -9,6 +9,9 @@
 # - 権限は contents: write のみ。外部サービス・有料サービスは使わない。
 # - 失敗してもサイトは前回の history.json のまま表示される。手元で
 #   python3 tools/build_history.py を実行して push すれば復旧できる。
+# - 2026-12-05 分割後：作品の実体は 20261111-game／-tool／-lab にもある。そちらへの push では
+#   このワークフローが起動しないので、1時間ごとにも集計する（変化がなければコミットしない）。
+#   3つのリポジトリは公開リポジトリなので、トークンなしで全履歴を読める。
 name: update-history
 
 on:
@@ -17,6 +20,8 @@ on:
     paths-ignore:
       - "data/history.json"
       - "data/history.json"
+  schedule:
+    - cron: "17 * * * *"
   workflow_dispatch: {}
 
 permissions:
@@ -34,10 +39,31 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          path: 20261111
+      # 分けたリポジトリ（台帳の "site"）。build_history.py は隣のフォルダから読む
+      - uses: actions/checkout@v4
+        with:
+          repository: dizz4izabella4-droid/20261111-game
+          fetch-depth: 0
+          path: 20261111-game
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: dizz4izabella4-droid/20261111-tool
+          fetch-depth: 0
+          path: 20261111-tool
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: dizz4izabella4-droid/20261111-lab
+          fetch-depth: 0
+          path: 20261111-lab
+          persist-credentials: false
       - name: 集計
-        # 採用後のパス。比較中の場所で試すなら tools/build_history.py
+        working-directory: 20261111
         run: python3 tools/build_history.py
       - name: 変わっていればコミット
+        working-directory: 20261111
         run: |
           FILE=data/history.json
           if git diff --quiet -- "$FILE"; then
