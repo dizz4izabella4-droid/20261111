@@ -508,6 +508,7 @@ function perfTick(dt, playing) {
 // 対面の画面にするか（2人対戦で対面を選び、対戦中のとき。アーケード・トレーニング・デモは通常の画面）
 function faceTick() {
   const b = document.body, f = !!(FACE && VS2 && !ARCADE && !game.demo && P1 && P1.update && b.classList.contains('scr-play') && !b.classList.contains('training'));
+  b.classList.toggle('solo', (!VS2 || b.classList.contains('training')) && b.classList.contains('scr-play'));
   if (f === FACE_ON) return; FACE_ON = f; b.classList.toggle('face', f); if (f) faceSyncLabels(); else { INS[1].touch.l = INS[1].touch.r = INS[1].touch.u = INS[1].touch.d = 0; } resize();
 }
 /* 戻るボタン：開いている画面のうち、いちばん上のものを閉じる・ひとつ前へ戻る */

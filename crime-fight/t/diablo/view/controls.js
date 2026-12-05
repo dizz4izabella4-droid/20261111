@@ -81,6 +81,11 @@ body.diablo #backBtn{display:block!important;left:50%!important;top:var(--dback)
 .dctl .dLP,.dctl .dRP{color:#ffe08a}.dctl .dLK,.dctl .dRK{color:#9fd8ff}.dctl .dSP{color:#ff8a8a}.dctl .dRC{color:#ff6ad5;font-size:10px}.dctl .dALL{color:#5ad8ff}.dctl .dCR,.dctl .dJP{color:#bbb}
 .dctl .dbtn button.dJP{grid-column:4;grid-row:1 / span 2;height:auto!important;align-self:stretch}
 .dctl .dGRD,.dctl .dCR{color:#9f9!important;background:#16241a;border-color:#3a6a46}.dctl .dGRD.on,.dctl .dCR.on{background:#9f9;color:#000!important}
+.dctl:not(.two){justify-content:space-between;gap:clamp(14px,4vw,32px);padding:8px max(12px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.dctl:not(.two) .dpad{width:min(34vw,190px,calc(var(--dctl) - 24px))}
+.dctl:not(.two) .dbtn{max-width:360px;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dctl:not(.two) .dbtn button{height:clamp(44px,calc((var(--dctl) - 44px - env(safe-area-inset-bottom,0px)) / 3),66px)}
+.dctl:not(.two) .dbtn button.dJP{grid-column:1 / -1;grid-row:3;min-height:44px}
 .dover{position:fixed;z-index:6;pointer-events:none;display:flex;align-items:flex-end;justify-content:space-between;padding:6px;box-sizing:border-box;user-select:none;-webkit-user-select:none}
 .dover button{pointer-events:auto;touch-action:none;width:56px;height:56px;border-radius:50%;border:2px solid;background:rgba(10,10,14,.5);font-weight:bold;font-size:13px;padding:0;white-space:nowrap}
 .dover .oSP{color:#ff8a8a}.dover .oALL{color:#5ad8ff;background:linear-gradient(to top,rgba(90,216,255,.35) var(--g,0%),rgba(0,0,0,.35) var(--g,0%))}.dover button.dim{opacity:.35}.dover button.on{background:#ffd400;color:#000}
