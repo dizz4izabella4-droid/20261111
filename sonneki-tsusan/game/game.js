@@ -6,6 +6,24 @@ const SK="sonneki_office_v1";
 let SAVE={done:{},fee:0};
 try{Object.assign(SAVE,JSON.parse(localStorage.getItem(SK)||"{}"))}catch(e){}
 const persist=()=>{try{localStorage.setItem(SK,JSON.stringify(SAVE))}catch(e){}};
+const GAME_SEASONS={
+  2026:{
+    filingYear:2027,
+    deadline:{month:3,day:15},
+    groups:{
+      "基本":{month:1,day:5,step:2},
+      "応用":{month:2,day:1,step:2},
+      "追加論点":{month:3,day:1,step:1}
+    }
+  }
+};
+const GAME_YEAR=2026;
+const GAME_SEASON=GAME_SEASONS[GAME_YEAR];
+const toReiwa=y=>y-2018;
+const GAME_LABEL=`令和${toReiwa(GAME_YEAR)}年分`;
+const FILING_REIWA=toReiwa(GAME_SEASON.filingYear);
+const DEADLINE_DATE=new Date(GAME_SEASON.filingYear,GAME_SEASON.deadline.month-1,GAME_SEASON.deadline.day);
+const DEADLINE_MD=`${GAME_SEASON.deadline.month}月${GAME_SEASON.deadline.day}日`;
 const KEYS=Object.keys(CASES);
 const MONTH={"基本":["1月　年明けの相談","まずは基本の案件から"],"応用":["2月　申告準備","判断の難しい案件が増える時期"],"追加論点":["3月　申告期限直前","複数の論点が重なる案件"]};
 const GR=["","B","A","S"],FIND=[0,2,1,0],RATE={"基本":15000,"応用":25000,"追加論点":40000};
@@ -22,7 +40,7 @@ const gauge=n=>`<span class="bar">所長の指摘 <b>${3-n}</b>／3件</span>`;
 
 function showBoard(){
   Q=null;let n=0;const next=KEYS.find(k=>!SAVE.done[k]);
-  let h=`<div class="win"><div class="wt"><span>受付</span><span>令和8年分 確定申告</span></div><img class="hero" src="game/img/bg_office.jpg" alt="" onload="this.style.display='block'"><div class="wb"><h2>案件ボード</h2>${status()}${curHtml()}<div class="row2" style="margin-bottom:8px"><button onclick="journal()">業務日誌</button><button onclick="manual(1)">事務所の手引き</button></div><p class="sub">新人スタッフとして、来客の依頼を順に担当します。面談で状況を聞き、所長の指示に沿って損益通算・繰越控除を処理してください。</p></div></div>`;
+  let h=`<div class="win"><div class="wt"><span>受付</span><span>${GAME_LABEL} 確定申告</span></div><img class="hero" src="game/img/bg_office.jpg" alt="" onload="this.style.display='block'"><div class="wb"><h2>案件ボード</h2>${status()}${curHtml()}<div class="row2" style="margin-bottom:8px"><button onclick="journal()">業務日誌</button><button onclick="manual(1)">事務所の手引き</button></div><p class="sub">新人スタッフとして、来客の依頼を順に担当します。面談で状況を聞き、所長の指示に沿って損益通算・繰越控除を処理してください。</p></div></div>`;
   Object.keys(MONTH).forEach(g=>{
     const ks0=KEYS.filter(k=>CASES[k].grp===g),dn=ks0.filter(k=>SAVE.done[k]);
     h+=`<div class="sec">${MONTH[g][0]}<small>${dn.length?"完了 "+dn.length+"／"+ks0.length+"　指摘計 "+dn.reduce((a,k)=>a+FIND[SAVE.done[k]],0)+"件":MONTH[g][1]}</small></div><div class="grid">`;
@@ -50,7 +68,7 @@ let AC=null,SC=null,LAST=null,PLAY=0;
 function toggleSnd(a){SAVE.mute=!SAVE.mute;persist();a.textContent="効果音: "+(SAVE.mute?"切":"入");if(SAVE.mute)amb(0);else{snd("ok");if(SAVE.amb)amb(1)}}
 let NT=null;
 function notify(h,ms){const e=$("notice");e.innerHTML=h;e.classList.add("show");clearTimeout(NT);NT=setTimeout(()=>e.classList.remove("show"),ms)}
-const rno=k=>{const d=dateObj(k);return `R9-${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}-${String(KEYS.indexOf(k)+1).padStart(2,"0")}`};
+const rno=k=>{const d=dateObj(k);return `R${FILING_REIWA}-${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}-${String(KEYS.indexOf(k)+1).padStart(2,"0")}`};
 const srcDoc=l=>/給与/.test(l)?"源泉徴収票":/事業/.test(l)?"収支内訳書／決算書":/不動産/.test(l)?"収支内訳書":/配当/.test(l)?"支払通知書":/先物/.test(l)?"取引報告書":/繰越|純損失/.test(l)?"前年の申告書（控）":/上場|株式|譲渡|口座/.test(l)?"年間取引報告書等":"";
 function scene(a,b,ms,img,x){const e=$("scene");$("sc").innerHTML=`${img?'<div class="sp">'+img+'</div>':""}<div class="s0">来客あり</div><div class="s1">${a}</div><div class="s2">${b}</div>${x||""}${ms?"":'<div class="s3">タップしてはじめる</div>'}`;e.style.display="flex";e.classList.remove("out");void e.offsetWidth;if(ms){snd("chime");clearTimeout(SC);SC=setTimeout(sceneOff,ms)}}
 function sceneOff(){const e=$("scene");if(e.style.display==="none")return;e.classList.add("out");clearTimeout(SC);if(!SAVE.intro){SAVE.intro=1;persist();snd("chime")}setTimeout(()=>{if(e.classList.contains("out"))e.style.display="none"},500)}
@@ -87,9 +105,8 @@ function toast(m,c){const e=document.createElement("div");e.className="toast "+c
 function fx(ok){if(ok){Q.combo=(Q.combo||0)+1;if(Q.combo>=2)toast(Q.combo+"問連続正解","g")}else{Q.combo=0;toast("信頼度 −1","r");try{if(!SAVE.mute&&navigator.vibrate)navigator.vibrate(70)}catch(e){}}}
 function mark(ok){const w=$("stage").querySelector(".win");if(!w)return;const m=document.createElement("div");m.className="mk "+(ok?"o":"x");m.textContent=ok?"○":"×";w.appendChild(m);w.classList.remove("fo","fx");void w.offsetWidth;w.classList.add(ok?"fo":"fx")}
 function countUp(el,to){if(!el)return;const t0=performance.now();(function f(t){const p=Math.min(1,(t-t0)/900);el.textContent=yenF(Math.round(to*p));if(p<1)requestAnimationFrame(f)})(t0)}
-const GSTART={"基本":[0,5,2],"応用":[1,1,2],"追加論点":[2,1,1]};
-function dateObj(k){const g=CASES[k].grp,j=KEYS.filter(x=>CASES[x].grp===g).indexOf(k),[m,d0,st]=GSTART[g];let d=new Date(2027,m,d0),n=j*st;while(n>0){d.setDate(d.getDate()+1);if(d.getDay()%6)n--}return d}
-const daysLeft=k=>Math.round((new Date(2027,2,15)-dateObj(k))/864e5);
+function dateObj(k){const g=CASES[k].grp,j=KEYS.filter(x=>CASES[x].grp===g).indexOf(k),{month,day,step}=GAME_SEASON.groups[g];let d=new Date(GAME_SEASON.filingYear,month-1,day),n=j*step;while(n>0){d.setDate(d.getDate()+1);if(d.getDay()%6)n--}return d}
+const daysLeft=k=>Math.round((DEADLINE_DATE-dateObj(k))/864e5);
 const FLV={"基本":["年が明けて、資料を抱えた来客が増えてきた。","暖房の効いた事務所に、コピー機の音が響いている。","窓の外は冷たい風。年始の相談が続く。"],"応用":["申告書の提出が始まった。事務所は朝から慌ただしい。","机の上の書類の山が、少しずつ高くなってきた。","電子申告の相談も増えてきた時期だ。"],"追加論点":["期限が迫り、事務所は夜まで明かりがついている。","電話もメールも鳴りやまない。もう一息だ。","提出前の最終確認が続く。気を抜けない。"]};
 const flavor=k=>{const a=FLV[CASES[k].grp];return a[KEYS.indexOf(k)%a.length]};
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
@@ -99,7 +116,7 @@ let AMB=null;
 function amb(on){try{if(on&&!AMB){AC=AC||new (window.AudioContext||window.webkitAudioContext)();const n=AC.sampleRate*2,buf=AC.createBuffer(1,n,AC.sampleRate),d=buf.getChannelData(0);let l=0;for(let i=0;i<n;i++){l=(l+.02*(Math.random()*2-1))/1.02;d[i]=l*3}const s=AC.createBufferSource();s.buffer=buf;s.loop=true;const f=AC.createBiquadFilter();f.type="lowpass";f.frequency.value=420;const g=AC.createGain();g.gain.value=.05;s.connect(f);f.connect(g);g.connect(AC.destination);s.start();AMB={s}}else if(!on&&AMB){AMB.s.stop();AMB=null}}catch(e){}}
 function toggleAmb(a){SAVE.amb=!SAVE.amb;persist();a.textContent="環境音: "+(SAVE.amb?"入":"切");amb(SAVE.amb&&!SAVE.mute)}
 document.addEventListener("click",()=>{if(SAVE.amb&&!SAVE.mute&&!AMB)amb(1)});
-function dateStr(k){const g=CASES[k].grp,j=KEYS.filter(x=>CASES[x].grp===g).indexOf(k),[m,d0,st]=GSTART[g];let d=new Date(2027,m,d0),n=j*st;while(n>0){d.setDate(d.getDate()+1);if(d.getDay()%6)n--}return `${d.getMonth()+1}月${d.getDate()}日（${"日月火水木金土"[d.getDay()]}）${["10:00","13:30","15:00"][KEYS.indexOf(k)%3]}`}
+function dateStr(k){const d=dateObj(k);return `${d.getMonth()+1}月${d.getDate()}日（${"日月火水木金土"[d.getDay()]}）${["10:00","13:30","15:00"][KEYS.indexOf(k)%3]}`}
 function rankOf(){const n=Object.keys(SAVE.done).length;return n<4?"見習いスタッフ":n<10?"アシスタント":n<17?"担当スタッフ":n<24?"ベテラン担当":"事務所の頼れる戦力"}
 function status(){const d=Object.values(SAVE.done),c=g=>d.filter(x=>x===g).length;return `<div class="form"><div class="fh">あなたの立場</div><div class="r"><span>役職</span><b>${rankOf()}</b></div><div class="r"><span>所長レビュー</span><span>指摘なし ${c(3)}　軽微 ${c(2)}　要修正 ${c(1)}</span></div>${weak()}</div>`}
 function weak(){const m=Object.entries(SAVE.miss||{}).sort((a,b)=>b[1]-a[1]).slice(0,3);return m.length?`<div class="r" style="background:#fff6e5"><b>見直しポイント</b><span style="font-size:12px;color:var(--dim)">間違えた回数</span></div>`+m.map(([k,c])=>`<div class="r"><span>${stepName(k)}</span><span>${c}回</span></div>`).join(""):""}
@@ -158,7 +175,7 @@ function manual(on){const m=$("man");if(!on){m.style.display="none";return}
  ${srcNotes()}
  <div class="sec">申告で使う書類</div><div class="form">${FORMS.map(f=>`<div class="r"><span><b>${f.i}</b></span><span style="text-align:right">${f.f}</span></div>`).join("")}</div></div></div>`;m.style.display="block"}
 function ending(){const d=Object.values(SAVE.done);if(d.length<KEYS.length)return showBoard();const c=g=>d.filter(x=>x===g).length;
- stage(`<div class="win"><div class="wt"><span>3月15日　申告期限</span><span>令和8年分</span></div><div class="wb"><h2>すべての案件を期限内に提出しました</h2><div class="rec">提出完了<small>令和9年3月15日</small></div>${bub("所長",c(3)>=18?"ほとんど直しがなかったね。来期は、もっと難しい案件も任せたい。":"全員分、無事に期限内に出せたね。指摘の多かった案件は、見直すと力がつくよ。","shocho","所",1)}<div class="form"><div class="fh">今期の成績</div><div class="r"><span>役職</span><b>${rankOf()}</b></div><div class="r"><span>所長レビュー</span><span>指摘なし ${c(3)}　軽微 ${c(2)}　要修正 ${c(1)}</span></div><div class="r"><span>報酬合計（税別）</span><span>${yenF(SAVE.fee)}</span></div></div><p class="sub" style="margin:8px 0 0">案件ごとの所長の指摘件数</p><div class="cells">${KEYS.map((k,i)=>`<span class="cl cl${SAVE.done[k]}" style="animation-delay:${.7+i*.05}s">${FIND[SAVE.done[k]]}</span>`).join("")}</div><p class="sub">指摘のあった案件は、案件ボードから何度でもやり直せます。</p><button class="pri opt" style="text-align:center" onclick="showBoard()">案件ボードへ</button></div></div>`);setTimeout(()=>snd("done"),450)}
+ stage(`<div class="win"><div class="wt"><span>${DEADLINE_MD}　申告期限</span><span>${GAME_LABEL}</span></div><div class="wb"><h2>すべての案件を期限内に提出しました</h2><div class="rec">提出完了<small>令和${FILING_REIWA}年${DEADLINE_MD}</small></div>${bub("所長",c(3)>=18?"ほとんど直しがなかったね。来期は、もっと難しい案件も任せたい。":"全員分、無事に期限内に出せたね。指摘の多かった案件は、見直すと力がつくよ。","shocho","所",1)}<div class="form"><div class="fh">今期の成績</div><div class="r"><span>役職</span><b>${rankOf()}</b></div><div class="r"><span>所長レビュー</span><span>指摘なし ${c(3)}　軽微 ${c(2)}　要修正 ${c(1)}</span></div><div class="r"><span>報酬合計（税別）</span><span>${yenF(SAVE.fee)}</span></div></div><p class="sub" style="margin:8px 0 0">案件ごとの所長の指摘件数</p><div class="cells">${KEYS.map((k,i)=>`<span class="cl cl${SAVE.done[k]}" style="animation-delay:${.7+i*.05}s">${FIND[SAVE.done[k]]}</span>`).join("")}</div><p class="sub">指摘のあった案件は、案件ボードから何度でもやり直せます。</p><button class="pri opt" style="text-align:center" onclick="showBoard()">案件ボードへ</button></div></div>`);setTimeout(()=>snd("done"),450)}
 function head(l){return `<div class="wt"><span>${l}</span>${gauge(Q.hp)}</div>`}
 function gate(){
   if(Q.i>=Q.gates.length)return boss();
