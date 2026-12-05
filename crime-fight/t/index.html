@@ -3917,7 +3917,8 @@ const safeProbeB = document.createElement('div'); safeProbeB.style.cssText = 'po
 function resizeFace() {
   const W = innerWidth, H = innerHeight, b = document.body, phone = MOBILE && Math.min(W, H) < 600;
   b.classList.add('vlay'); b.classList.remove('cab', 'portrait'); b.classList.toggle('turn', phone && W > H);
-  let mw = W, mh = Math.min(Math.round(W * 9 / 16), Math.floor((H - FACE_MID - 2 * FACE_C1) / 2));
+  // 高さが足りない横画面でも、縦横比を調べる前に正の高さにする。負の高さでは縮小処理を通らず描画が消える。
+  let mw = W, mh = Math.max(80, Math.min(Math.round(W * 9 / 16), Math.floor((H - FACE_MID - 2 * FACE_C1) / 2)));
   if (mw / mh > FACE_AMAX) { mh = Math.min(Math.round(W / FACE_AMAX), Math.floor((H - FACE_MID - 2 * FACE_C2) / 2)); mh = Math.max(80, mh); if (mw / mh > FACE_AMAX) mw = Math.round(mh * FACE_AMAX); }
   const ctl = Math.floor((H - FACE_MID - 2 * mh) / 2), mx = Math.round((W - mw) / 2), my = ctl + mh + FACE_MID;
   const k = Math.max(.5, Math.min(1, (ctl - (safeProbeB.offsetHeight || 0) - 52) / 172)); // ボタンの縮小率（上の列 40px を除いた残りに収める）
@@ -3993,9 +3994,11 @@ $('backBtn').onclick = () => { audio(); const f = backTarget(); if (f) f(); };
 let backN = 0; function backTick() { if (++backN % 6) return; $('backBtn').classList.toggle('on', !!backTarget()); }
 function frame(now) {
   requestAnimationFrame(frame);
-  const XM = extMode(); if (XM) { const rawDt = (now - last) / 1000; last = now; backTick(); XM.frame(Math.min(.1, rawDt)); if (!document.hidden && rawDt < .5) perfTick(rawDt, true); return; } // ベルトスクロール・ダンジョンの間は進行・描画を任せる
+  const XM = extMode(); if (XM) { const rawDt = (now - last) / 1000; last = now; backTick(); if (!document.hidden && rawDt < .5) perfTick(rawDt, true); XM.frame(Math.min(.1, rawDt)); return; } // ベルトスクロール・ダンジョンの間は進行・描画を任せる
   faceTick(); backTick(); const rawDt = (now - last) / 1000, dt = Math.min(.1, rawDt); last = now;
   const playing = P1 && P1.update && ['intro', 'fight', 'ko', 'training'].includes(game.mode);
+  // setLevel はキャンバスを消去するので、自動画質調整は必ずこのフレームの描画前に行う。
+  if (!document.hidden && rawDt < .5) perfTick(rawDt, playing);
   if (playing && !window.CF_FREEZE) { acc += dt * ((game.mode === 'ko' && slowT > 0) || slowMoT > 0 ? .3 : 1); while (acc >= DT) { acc -= DT; if (hitstop > 0) { hitstop--; holdStep(); continue; } if (slowT > 0) slowT--; step(); } }
   else if (P1 && P1.update) { acc += dt; while (acc >= DT) { acc -= DT; P1.sf++; if (P2.update) P2.sf++; } }
   if (P1) { P1.render(); P2.render(); }
@@ -4003,7 +4006,6 @@ function frame(now) {
   fxTick(dt); // 絵のエフェクト（game.js）
   if (viewObj && game.mode === 'weigh') viewObj.rotation.y += dt * .3;
   updateCamera(); if (P1 && P1.update && game.mode !== 'entry') drawHud(); PIX.render(); drawBoxes(); bgmTick();
-  if (!document.hidden && rawDt < .5) perfTick(rawDt, playing);
 }
 requestAnimationFrame(frame);
 
