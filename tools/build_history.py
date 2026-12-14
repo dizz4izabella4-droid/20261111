@@ -71,9 +71,8 @@ def main():
     owner = (reg.get("repository", "") or "/").split("/")[0]
     sites_dir = os.environ.get("HISTORY_SITES_DIR") or os.path.dirname(root)
     roots = {"": root}  # site名 -> clone の場所（"" はこのリポジトリ）
-    for w in works:
-        s = w.get("site")
-        if s and s not in roots:
+    for s in sorted({w.get("site") for w in works} | {p.get("site") for w in works for p in (w.get("historyPaths") or []) if isinstance(p, dict)} - {None}):
+        if s not in roots:
             d = os.path.join(sites_dir, s)
             if not os.path.isdir(os.path.join(d, ".git")):
                 raise SystemExit("%s の clone が見つかりません（%s）。全履歴で clone してから実行してください。" % (s, d))
@@ -142,7 +141,8 @@ def main():
         # 分割前の履歴（このリポジトリ）と、移設先リポジトリの履歴の両方を見る。rev 付きの旧パスはこのリポジトリだけ
         sites = [""] + ([w["site"]] if w.get("site") else [])
         for s in specs:
-            for site in sites:
+            # "site" つきの旧パス：別のリポジトリから移した作品の、移す前の履歴（例：-lab から -game へ）。このリポジトリと "site" の両方を見る
+            for site in (["", s["site"]] if s.get("site") else sites):
                 rev = s.get("rev", "HEAD")
                 if site and s.get("rev"):
                     continue
@@ -150,7 +150,7 @@ def main():
                       if not meta[(site, h)][1].startswith(SKIP_PREFIX)}
                 per_path.append((s, hs))
                 commits |= hs
-        entry = {"paths": [s["path"] + ("@" + s["rev"] if s.get("rev") else "") for s in specs]}
+        entry = {"paths": [(s["site"] + ":" if s.get("site") else "") + s["path"] + ("@" + s["rev"] if s.get("rev") else "") for s in specs]}
         if not commits:
             entry.update(status="none", commits=0)
             result[wid] = entry
