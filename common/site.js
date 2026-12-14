@@ -27,6 +27,7 @@
   /* アイコン（旧おもちゃ箱・実験室・実用の部屋のものを流用。色は currentColor） */
   var P = {
     calc: '<rect x="10" y="5" width="28" height="38" rx="5"/><rect x="15" y="10" width="18" height="7" rx="1.5" fill="currentColor" fill-opacity=".25"/><path d="M16 25h.01M24 25h.01M32 25h.01M16 32h.01M24 32h.01M32 32h.01M16 38h.01M24 38h.01M32 38h.01" stroke-width="4"/>',
+    earth: '<circle cx="24" cy="24" r="18" fill="currentColor" fill-opacity=".25"/><path d="M16 12c2 3 6 3 6 7s-5 3-5 7 4 5 3 9M30 10c-1 4 3 5 7 6M33 28c-3 1-5 4-3 8M6 24h36" stroke-width="2" fill="none"/>',
     keyboard: '<rect x="5" y="13" width="38" height="24" rx="6"/><path d="M12 21h.01M18 21h.01M24 21h.01M30 21h.01M36 21h.01M12 27h.01M36 27h.01M17 30h14" stroke-width="4"/>',
     phone: '<rect x="13" y="4" width="22" height="40" rx="6"/><path d="M21 38h6"/><text x="24" y="27" text-anchor="middle" fill="currentColor" stroke="none" font-size="14" font-weight="800" font-family="sans-serif">あ</text>',
     bird: '<path d="M8 28c0-9 7-15 16-15 6 0 10 3 12 7l6 1-5 4c0 9-7 14-16 14-7 0-13-4-13-11z" fill="currentColor" fill-opacity=".25"/><path d="M14 25c4 4 10 4 14 0"/><circle cx="31" cy="20" r="1.6" fill="currentColor"/>',
