@@ -76,6 +76,27 @@
 - 形式・大きさ・条件は、その作品の `HANDOFF.md` に従う。書かれていなければ、改修報告に「形式・大きさ・作った道具」を書く。
 - 生成AIで作った素材は、改修報告に生成元（道具の名前）を書く。
 
+### オービタル（実験リポジトリ `20261111-lab` の `roman/`）の制作補助ツール（作業のたびに使う）
+
+`20261111-lab` の `roman/tools/` に置いてあります。Node.js 18 以上、読むだけ・通信なしです。使い方と結果の見方は、各フォルダーの `README.md`。**オービタルを直すときは、下の表のときに、自分で全部読む前に、まずツールにかけてください**（AIの使用量と手間を減らすための道具です）。使ったら、改修報告の「使った補助ツール」に「ツール名：結果」を書く。使わなかったときは理由を書く。
+
+| こういうとき | 使うもの（`20261111-lab` の直下で実行） |
+|---|---|
+| `main.js` など大きいファイルを直す前（どこに何があるか知りたい） | `node roman/tools/code_outline/code_outline.mjs roman/js/main.js` |
+| 保存名（localStorage）を新しく決める・足した後 | `node roman/tools/storage_keys/storage_keys.mjs roman/js --prefix roman.` |
+| 素材（音・画像・3D）を足した後、重さが気になるとき | `node roman/tools/asset_weight/asset_weight.mjs roman --top 10 --ignore tools` |
+| 台詞や音声を足した後（抜け・余りの確認） | `node roman/tools/voice_check/voice_check.mjs <設定.json>`（設定の書き方は README） |
+| 発注書を複数出す前（同じファイルを2人が触らないか） | `node roman/tools/file_owners/file_owners.mjs <発注書のフォルダー> --repo .` |
+| 長い HANDOFF.md や引き継ぎ書を読む前 | `node roman/tools/handoff_index/handoff_index.mjs <引き継ぎ書.md> [--since YYYY-MM-DD]` |
+| 発注の進み具合をまとめるとき | `node roman/tools/order_board/order_board.mjs <記録.txt>` |
+| 新しい部品を本体につなぐ前 | `20261111-lab` の直下で `python3 -m http.server` を起動し、`/roman/tools/bench/` を開いて「全部確かめる」。新しい部品の発注書には、確認ファイル1つ（`checks/`）と `parts.js` の1行を入れる |
+| 無料素材を集めたとき（出どころ・ライセンスの記録） | Googleスプレッドシート用の素材台帳（`20261111-lab` の `orbital-dev/asset_ledger/`。ブラウザで開くページに使い方あり） |
+
+注意：
+- 保存名の一覧は、`localStorage` の呼び出しに名前が直接書かれたものだけを拾います。定数や `globalThis.localStorage` 経由の部品（`roman.comfort`・`roman.troublelog`）は出ません。新しい保存名を足すときは、`grep -rn "roman\." roman/js` も併用する。
+- 素材の重さ帳の「見つからない」は、コードや設定から名前が見つからなかった素材です（名前をプログラムで組み立てて読む素材は、実際には使われていることがあります。ツール自身も同じ注意を出します）。消す前に確認する。
+- 各ツールは ZIP の配布ページ（`20261111-lab` の `orbital-dev/`）にも残してあります。中身は同じです。
+
 ## 3. push できない環境での納品のしかた（重要）
 
 あなたが `git push` できない場合、成果物は利用者がダウンロードして、push できる別の担当に渡します。そのため**次の形で1つの zip にまとめて**出力してください。ファイル全体を会話に貼り出す必要はありません。
@@ -114,6 +135,7 @@ files/                          ← 追加・変更したファイルだけ
 - つなぎ目の変更: なし / あり（HANDOFF.md のどの項目を、どう変えたか）
 - 凍結・共有部品への変更: なし / あり（理由）
 - 確認: <何で確かめたか。例：smoke.py PASS 7 / FAIL 0、または単体でブラウザ確認のみ>
+- 使った補助ツール: <オービタルを直したときだけ。ツール名：結果。使わなかったときは理由>
 - 残っている問題・未確認: <あれば>
 - 依頼者への説明: <利用者向けに2〜3行で>
 ```
