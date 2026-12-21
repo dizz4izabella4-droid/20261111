@@ -109,7 +109,7 @@
   }
 
   // 台帳の group が同じ作品は、一覧では1枚のカードにまとめ、そのページへリンクする
-  var GROUPS = { 'tax-apps': { title: '税関係アプリ', summary: '', path: 'tax-apps/' }, 'suu': { title: '数', summary: '', path: 'suu/' }, 'tonton-group': { title: 'とんとん格ゲー関連', summary: '殴り合い系の3本。対戦・ベルトスクロール・ダンジョン', path: 'tonton-group/' }, 'puzzles-existing': { title: '既存パズル', summary: '無料１サイクルでどこまで作れるかチャレンジ作品。低品質', path: 'puzzles-existing/' }, 'lab-3d': { title: '３D制作', summary: '', path: 'lab-3d/' }, 'lab-investigation': { title: '捜査', summary: '', path: 'lab-investigation/' }, 'lab-learning-tools': { title: '学習アプリ用ツール', summary: '', path: 'lab-learning-tools/' }, 'lab-experimental': { title: '実験的作品', summary: '', path: 'lab-experimental/' }, 'lab-fight': { title: '格闘ゲーム制作', summary: '', path: 'lab-fight/' }, 'lab-orbital-dev': { title: 'オービタル開発', summary: 'オービタルの制作補助ツール', path: 'lab-orbital-dev/' }, 'lab-sansu-dev': { title: '放課後さんすう開発', summary: '放課後さんすうの制作補助ツール', path: 'lab-sansu-dev/' }, 'lab-eigo-dev': { title: '放課後えいご開発', summary: '放課後えいごの制作補助ツール', path: 'lab-eigo-dev/' } };
+  var GROUPS = { 'gyosei': { title: '行政', summary: '自治体の仕事と行政実務を学ぶための棚。', path: 'gyosei/' }, 'keiho': { title: '刑法', summary: '刑法の考え方を事例や演習で学ぶための棚。', path: 'keiho/' }, 'tax-apps': { title: '税関係アプリ', summary: '', path: 'tax-apps/' }, 'suu': { title: '数', summary: '', path: 'suu/' }, 'tonton-group': { title: 'とんとん格ゲー関連', summary: '殴り合い系の3本。対戦・ベルトスクロール・ダンジョン', path: 'tonton-group/' }, 'puzzles-existing': { title: '既存パズル', summary: '無料１サイクルでどこまで作れるかチャレンジ作品。低品質', path: 'puzzles-existing/' }, 'lab-3d': { title: '３D制作', summary: '', path: 'lab-3d/' }, 'lab-investigation': { title: '捜査', summary: '', path: 'lab-investigation/' }, 'lab-learning-tools': { title: '学習アプリ用ツール', summary: '', path: 'lab-learning-tools/' }, 'lab-experimental': { title: '実験的作品', summary: '', path: 'lab-experimental/' }, 'lab-fight': { title: '格闘ゲーム制作', summary: '', path: 'lab-fight/' }, 'lab-orbital-dev': { title: 'オービタル開発', summary: 'オービタルの制作補助ツール', path: 'lab-orbital-dev/' }, 'lab-sansu-dev': { title: '放課後さんすう開発', summary: '放課後さんすうの制作補助ツール', path: 'lab-sansu-dev/' }, 'lab-eigo-dev': { title: '放課後えいご開発', summary: '放課後えいごの制作補助ツール', path: 'lab-eigo-dev/' } };
   // 枠の中の枠（親子）を作るときはここに書く。既存パズルは実験的作品の中（格闘ゲーム制作は実験の直下）
   var PARENT = { 'puzzles-existing': 'lab-experimental' };
   function top(gid) { return PARENT[gid] || gid; }
@@ -138,6 +138,13 @@
       seen[gid] = true;
       out.push(groupCard(gid, g, list.filter(function (x) { return x.group && top(x.group) === gid; })));
     });
+    // 行政の棚は教材が未公開でも表示する。台帳へ教材を載せた後は通常のグループカードを使う。
+    if (category === 'tool' && !seen.gyosei && !all.some(function (w) { return w.group === 'gyosei'; })
+        && (!norm(state.q) || norm(GROUPS.gyosei.title + GROUPS.gyosei.summary).indexOf(norm(state.q)) >= 0)) {
+      var g = GROUPS.gyosei;
+      out.push({ id: 'group:gyosei', title: g.title, summary: g.summary, path: g.path, url: IZ.ROOT + g.path,
+        category: 'tool', devices: ['pc', 'mobile'], icon: 'ledger', status: 'stable', emptyShelf: true, order: Number.MAX_SAFE_INTEGER });
+    }
     return out;
   }
 
@@ -165,7 +172,7 @@
         '<span class="title">' + hl(w.title) + '</span>' +
         (w.summary && !half ? '<span class="sum">' + hl(w.summary) + '</span>' : '') +
         '<span class="badges">' + badges + '</span>' +
-        '<span class="dates">' + dates + '</span>' +
+        (!w.emptyShelf ? '<span class="dates">' + dates + '</span>' : '') +
       '</span><span class="go" aria-hidden="true">›</span></a>' +
       '<button type="button" class="like' + (liked ? ' on' : '') + '" data-id="' + IZ.esc(w.id) + '" aria-pressed="' + liked + '" aria-label="' + IZ.esc(w.title) + 'をお気に入りにする" title="お気に入り"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.7 7.9 3.6 5 6.7 5c1.9 0 3.5 1 5.3 3 1.8-2 3.4-3 5.3-3 3.1 0 5 2.9 3.9 6.1C19.5 15.9 12 20.5 12 20.5z"/></svg></button></li>';
   }
