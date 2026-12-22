@@ -7,6 +7,17 @@
 <title>３D制作 | izのおもちゃ箱</title>
 <meta name="description" content="ブラウザで遊べるゲーム・勉強アプリ・実験作品。">
 <link rel="stylesheet" href="../common/site.css">
+<style>
+/* 旅のカードだけ、通常の実験カードと識別する。 */ .grid>li.journey-card{grid-column:span 2;align-self:stretch}
+.journey-card .card{flex-direction:column;align-items:stretch;padding:10px;gap:7px;border:2px solid #499889;background:#edf8f5;box-shadow:none;border-radius:12px}
+.journey-card .card:hover{border-color:#2c6d69;box-shadow:0 5px 16px #21423b33}
+.journey-card.journey-hub .card{border-color:#a77524;background:#fff7e6}
+.journey-card .ico{width:30px;height:30px;background:#d7ece5;color:#215e56;display:none}.journey-hub .ico{display:flex;width:36px;height:36px;color:#805916;background:#f0dcaf}
+.journey-card .ico svg{width:20px;height:20px}.journey-card .cbody{width:100%;gap:4px}.journey-card .title{font-size:15px;font-weight:700;color:#183b38}.journey-hub .title{color:#68481c}.journey-card .sum{font-size:12px;line-height:1.5;color:#345653;margin:0}.journey-card .dates{padding-right:30px}
+.journey-preview{display:block;width:100%;aspect-ratio:16/9;border-radius:6px;border:1px solid #4d897766;background-color:#d7ece5;background-repeat:no-repeat}
+.flows .flow{min-width:0} /* 既存図表の外枠は縮め、図自体の横スクロールを維持 */
+.journey-card .go{display:none}.journey-card .like{right:7px;bottom:7px}
+</style>
 </head>
 <body>
 <header class="site">
@@ -243,7 +254,17 @@
     return out;
   }
 
+  var journeyPreviews = null;
+  var journeyBase = new URL('../../20261111-lab/fantasy-world/', location.href);
+  function journeyPreview(w){
+    var p=journeyPreviews, e=p && p.stages && p.stages[w.id === 'fantasy-world' ? 'fantasy-wakakusa' : w.id]; if(!e)return '';
+    var bg=IZ.esc(new URL(e.image || p.atlas,journeyBase).href), size=e.image?'cover':(p.columns*100)+'% '+(p.rows*100)+'%', pos=e.image?'center':(e.x/(p.columns-1)*100)+'% '+(e.y/(p.rows-1)*100)+'%';
+    return '<span class="journey-preview" role="img" aria-label="'+IZ.esc(e.label+'の実際の3D画面（'+e.version+'）')+'" style="background-image:url('+bg+');background-size:'+size+';background-position:'+pos+'"></span>';
+  }
+  fetch(new URL('preview-index.json',journeyBase)).then(function(r){return r.ok?r.json():null}).then(function(d){if(d){journeyPreviews=d;if(all.length)render();}}).catch(function(){});
+
   function card(w) {
+    var journey=w.id === 'fantasy-world' || !!(journeyPreviews && journeyPreviews.stages && journeyPreviews.stages[w.id]), journeyHub=w.id === 'fantasy-world';
     var dv = IZ.deviceText(w), cat = IZ.CATS[w.category], lab = w.category === 'lab', tool = w.category === 'tool';
     var badges = '';
     if (typeof w.updateBadge === 'string') badges += '<span class="b upd">' + IZ.esc(w.updateBadge) + '</span>';
@@ -254,18 +275,18 @@
       var st = IZ.STATUS[w.status];
       if (st && w.status !== 'wip') badges += '<span class="b ' + st.cls + '">' + st.ja + '</span>';
       if (w.statusNote) badges += '<span class="b ' + (w.status === 'paused' ? 'stop' : 'st') + '">' + IZ.esc(w.statusNote) + '</span>';
-      if (w.version) badges += '<span class="b">' + IZ.esc(w.version) + '</span>';
+      var photographed=journeyPreviews && journeyPreviews.stages && journeyPreviews.stages[w.id]; if (w.version || photographed) badges += '<span class="b">' + IZ.esc(photographed ? photographed.version : w.version) + '</span>';
     } else {
       badges += IZ.statusBadges(w) + (dv && !tool ? '<span class="b">' + dv + '</span>' : '');
     }
     var dates = '<span class="dt">' + (lab ? '実験開始' : '公開') + ' ' + IZ.dateLabel(w, 'first') + '</span> <span class="dt">' + (lab ? '最終更新' : '更新') + ' <b>' + IZ.dateLabel(w, 'last') + '</b></span>';
-    var liked = IZ.favs.has(w.id), half = w.category === 'lab';   // 実験中の作品は半分の大きさ・説明なし
-    return '<li class="wrap' + (half ? ' half' : '') + '">' + (w.sticker ? '<span class="sticker">' + IZ.esc(w.sticker) + '</span>' : '') + '<a class="card ' + cat.cls + (w.status === 'merged' || w.gray ? ' merged' : '') + '" href="' + IZ.esc(w.url) + '">' +
-      '<span class="ico">' + IZ.icon(w.icon) + '</span>' +
+    var liked = IZ.favs.has(w.id), half = w.category === 'lab' && !journey;   // 実験中の作品は半分の大きさ・説明なし
+    return '<li class="wrap' + (half ? ' half' : '') + (journey ? ' journey-card' : '') + (journeyHub ? ' journey-hub' : '') + '">' + (w.sticker ? '<span class="sticker">' + IZ.esc(w.sticker) + '</span>' : '') + '<a class="card ' + cat.cls + (w.status === 'merged' || w.gray ? ' merged' : '') + '" href="' + IZ.esc(w.url) + '">' +
+      (journey ? journeyPreview(w) : '') + '<span class="ico">' + (journeyHub ? '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="24" r="17"/><path d="m30 16-4 12-12 5 5-12Z" fill="currentColor" fill-opacity=".3"/><path d="M24 3v4M24 41v4M3 24h4M41 24h4"/></svg>' : IZ.icon(w.icon)) + '</span>' +
       '<span class="cbody">' +
         (!lab && !tool && w.titleEn && w.titleEn !== w.title ? '<span class="en" lang="en">' + hl(w.titleEn) + '</span>' : '') +
         '<span class="title">' + hl(w.title) + '</span>' +
-        (w.summary && !half ? '<span class="sum">' + hl(w.summary) + '</span>' : '') +
+        (w.summary && !half ? '<span class="sum">' + hl(journeyHub ? '実際の景色を見て、好きな3Dステージを選べる旅の入口。' : w.summary) + '</span>' : '') +
         '<span class="badges">' + badges + '</span>' +
         '<span class="dates">' + dates + '</span>' +
       '</span><span class="go" aria-hidden="true">›</span></a>' +
