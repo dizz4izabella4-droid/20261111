@@ -1,3 +1,4 @@
+/* 自作部分のみ：無許可の情報取得・抽出・分析・再現・再利用・改変・公開等は許諾しません。例外・正規制作AIの許諾範囲はRIGHTS参照。 Original portions only: unauthorized information acquisition, extraction, analysis, reproduction, reuse, modification or publication is not permitted where authorization is required. Ordinary play, existing permissions, third-party licenses, legal/GitHub rights and authorized production agents are unaffected. RIGHTS: https://github.com/dizz4izabella4-droid/20261111/blob/main/RIGHTS.md */
 /* 部屋どうしの行き来：下に小さなナビ（おもちゃ箱／実験室／実用の部屋／あそびば）と、いちばん下に小さな家のアイコン（トップへ）。
    使い方：各部屋の index.html の </body> 直前に <script src="../shared/roomnav.js"></script> */
 (function () {

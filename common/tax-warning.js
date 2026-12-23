@@ -1,3 +1,4 @@
+/* 自作部分のみ：無許可の情報取得・抽出・分析・再現・再利用・改変・公開等は許諾しません。例外・正規制作AIの許諾範囲はRIGHTS参照。 Original portions only: unauthorized information acquisition, extraction, analysis, reproduction, reuse, modification or publication is not permitted where authorization is required. Ordinary play, existing permissions, third-party licenses, legal/GitHub rights and authorized production agents are unaffected. RIGHTS: https://github.com/dizz4izabella4-droid/20261111/blob/main/RIGHTS.md */
 /* 税金関係の作品の「始まる前の警告」。同意ボタンを押すまで、作品の画面は操作できない。
    使い方：作品の index.html の <head> に <script src="../common/tax-warning.js"></script> を1行入れる。
    警告文を直すときはこのファイルだけ直す（5作品に共通）。作品側の保存データには触れない。 */
