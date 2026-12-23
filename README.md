@@ -36,3 +36,9 @@
 - 実験室・実用の部屋の「おもちゃ箱へもどる」は `../toybox/` へ（以前はBRAINトップだった）。スタッフの戻るリンクも同様。
 - 映画館：トップ（BRAIN）の窓は残し、幕を下ろしたまま（COMING SOON・入れない）。`cinema/` のページ自体は残してある。
 - 実用の部屋：背景は真っ白＋灰色の線画（うねる線・多角形）がゆっくり動く。文字・カードも明るい配色に。
+
+## 利用条件 / Rights and reuse
+
+公開作品のプレイ・利用は歓迎します。自作コード・素材の再利用条件は [RIGHTS.md](RIGHTS.md) をご確認ください。既存の第三者素材の個別ライセンスはそのまま適用されます。
+
+Normal play and use are welcome. Please see [RIGHTS.md](RIGHTS.md) for original-material reuse terms. Existing third-party licenses continue to apply.
