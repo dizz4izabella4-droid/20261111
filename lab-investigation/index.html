@@ -7,6 +7,13 @@
 <title>捜査 | izのおもちゃ箱</title>
 <meta name="description" content="ブラウザで遊べるゲーム・勉強アプリ・実験作品。">
 <link rel="stylesheet" href="../common/site.css">
+<style>
+.grid>li.preview-card{grid-column:span 2}
+.preview-card .card{align-items:center;min-height:88px}
+.preview-card .ico.preview-ico{width:112px;height:70px;overflow:hidden;background:#e9ecef}
+.preview-card .ico.preview-ico img{width:100%;height:100%;object-fit:cover;display:block}
+@media(min-width:720px){.preview-card .ico.preview-ico{width:124px;height:78px}}
+</style>
 </head>
 <body>
 <header class="site">
@@ -152,9 +159,10 @@
       badges += IZ.statusBadges(w) + (dv && !tool ? '<span class="b">' + dv + '</span>' : '');
     }
     var dates = '<span class="dt">' + (lab ? '実験開始' : '公開') + ' ' + IZ.dateLabel(w, 'first') + '</span> <span class="dt">' + (lab ? '最終更新' : '更新') + ' <b>' + IZ.dateLabel(w, 'last') + '</b></span>';
-    var liked = IZ.favs.has(w.id), half = w.category === 'lab';   // 実験中の作品は半分の大きさ・説明なし
-    return '<li class="wrap' + (half ? ' half' : '') + '">' + (w.sticker ? '<span class="sticker">' + IZ.esc(w.sticker) + '</span>' : '') + '<a class="card ' + cat.cls + (w.status === 'merged' || w.gray ? ' merged' : '') + '" href="' + IZ.esc(w.url) + '">' +
-      '<span class="ico">' + IZ.icon(w.icon) + '</span>' +
+    var liked = IZ.favs.has(w.id), half = w.category === 'lab';
+    var preview = w.thumbnail ? new URL(w.thumbnail, w.url).href : '';   // 実験中の作品は半分の大きさ・説明なし
+    return '<li class="wrap' + (half ? ' half' : '') + (preview ? ' preview-card' : '') + '">' + (w.sticker ? '<span class="sticker">' + IZ.esc(w.sticker) + '</span>' : '') + '<a class="card ' + cat.cls + (w.status === 'merged' || w.gray ? ' merged' : '') + '" href="' + IZ.esc(w.url) + '">' +
+      (preview ? '<span class="ico preview-ico"><img src="' + IZ.esc(preview) + '" alt="" loading="lazy"></span>' : '<span class="ico">' + IZ.icon(w.icon) + '</span>') +
       '<span class="cbody">' +
         (!lab && !tool && w.titleEn && w.titleEn !== w.title ? '<span class="en" lang="en">' + hl(w.titleEn) + '</span>' : '') +
         '<span class="title">' + hl(w.title) + '</span>' +
