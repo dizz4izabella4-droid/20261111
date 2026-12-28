@@ -2,7 +2,7 @@
 """作品台帳（data/works.json）とGit履歴から、公開日・最終更新日を集計して data/history.json を作る。
 
   公開日     = その作品に関係する最初のコミットの日付
-  最終更新日 = その作品に関係する最後のコミットの日付
+  最終更新日 = その作品に関係する最後の実更新コミットの日付（管理のみの変更を除外）
   日付       = コミットの author date を日本時間（UTC+09:00）に直した日付
 
 使い方（リポジトリのどこからでも可）:
@@ -15,7 +15,7 @@
 2026-12-05 の分割後：台帳に "site"（例 20261111-game）がある作品は、そのリポジトリの履歴と、
 このリポジトリに残っている分割前の履歴の両方から集計する。分けたリポジトリは、このリポジトリの
 隣のフォルダ（例 ../20261111-game）に全履歴で clone しておく（場所は環境変数 HISTORY_SITES_DIR で変えられる）。
-件名が "[split]" で始まるコミット（移設・削除の作業）は数えない。
+件名が "[split]" で始まる移設と、"[maintenance-only]" で始まる管理のみの変更、および確認済みの2026-12-23の権利告知・検索よけを数えない。実更新を含むコミットにはこの印を付けない。
 """
 import json
 import os
@@ -31,8 +31,23 @@ HISTORY_JSON = os.path.join(SITE, "data", "history.json")
 
 # 複製（コピー）とみなす類似度の下限。音声ファイルどうし等の偶然の一致を拾わないよう高めにする
 COPY_MIN = 70
-# 移設・削除の作業コミット（公開日・更新日に数えない）
-SKIP_PREFIX = "[split]"
+# 移設・管理のみの変更（公開日・実更新日に数えない）。混在コミットは除外しない。
+SKIP_PREFIXES = ("[split]", "[maintenance-only]")
+# 2026-12-23: 4リポジトリの検索よけ・権利告知だけのコミット。
+MAINTENANCE_COMMITS = {
+    "87bd36e51a034b888801e2d43d92d64c1bae9bfb",
+    "9c659e9f316ff4f066b43d47670a497fb5badef2",
+    "ef79fd485b834e09f3595d604a7e5f58614493a5",
+    "20d880e6fa89fa36cff8021feeae8f669c167013",
+    "bc187f7d3d547fbf6253500416bd00ccf5d4125c",
+    "fd140fb2796385bedccdc07ca02b08d7f5bb7ad1",
+    "961cc5f89fe49e48dddd931d6ff24e85fbedabeb",
+    "6d963b807db96dbd96cda67eb2eb190cbc2e632a",
+}
+
+
+def is_maintenance(commit, subject):
+    return commit in MAINTENANCE_COMMITS or subject.startswith(SKIP_PREFIXES)
 
 
 def git(*args, root=None):
@@ -71,7 +86,7 @@ def main():
     owner = (reg.get("repository", "") or "/").split("/")[0]
     sites_dir = os.environ.get("HISTORY_SITES_DIR") or os.path.dirname(root)
     roots = {"": root}  # site名 -> clone の場所（"" はこのリポジトリ）
-    for s in sorted({w.get("site") for w in works} | {p.get("site") for w in works for p in (w.get("historyPaths") or []) if isinstance(p, dict)} - {None}):
+    for s in sorted(({w.get("site") for w in works} | {p.get("site") for w in works for p in (w.get("historyPaths") or []) if isinstance(p, dict)}) - {None, ""}):
         if s not in roots:
             d = os.path.join(sites_dir, s)
             if not os.path.isdir(os.path.join(d, ".git")):
@@ -105,7 +120,7 @@ def main():
         key = (site, path)
         if key not in first_seen_cache:
             out = [h for h in git("log", "--format=%H", "--reverse", "--", path, root=roots[site]).split()
-                   if not meta[(site, h)][1].startswith(SKIP_PREFIX)]
+                   if not is_maintenance(h, meta[(site, h)][1])]
             first_seen_cache[key] = meta[(site, out[0])][0] if out else None
         return first_seen_cache[key]
 
@@ -147,7 +162,7 @@ def main():
                 if site and s.get("rev"):
                     continue
                 hs = {(site, h) for h in git("log", "--format=%H", rev, "--", s["path"], root=roots[site]).split()
-                      if not meta[(site, h)][1].startswith(SKIP_PREFIX)}
+                      if not is_maintenance(h, meta[(site, h)][1])}
                 per_path.append((s, hs))
                 commits |= hs
         entry = {"paths": [(s["site"] + ":" if s.get("site") else "") + s["path"] + ("@" + s["rev"] if s.get("rev") else "") for s in specs]}
@@ -175,7 +190,7 @@ def main():
         flags = []
         first_dt = meta[f][0]
         for (site, c, kind, sim, src, dst) in lineage:
-            if meta[(site, c)][1].startswith(SKIP_PREFIX):
+            if is_maintenance(c, meta[(site, c)][1]):
                 continue
             inside_dst = any((site, c) in hs and under(dst, s["path"]) for s, hs in per_path)
             if not inside_dst:
@@ -204,7 +219,7 @@ def main():
 
     out = {
         "note": "build_history.py が自動生成。手で編集しない。",
-        "rule": "公開日=作品に関係する最初のコミット、最終更新日=最後のコミット。日付はコミットのauthor dateを日本時間(UTC+09:00)に換算。",
+        "rule": "公開日=作品に関係する最初の実更新コミット、最終更新日=最後の実更新コミット。移設・権利告知・検索よけなど管理のみの変更を除外。日付はauthor dateを日本時間(UTC+09:00)に換算。",
         "timezone": "Asia/Tokyo (UTC+09:00)",
         "repository": reg.get("repository", ""),
         "latestWorkCommit": latest,
