@@ -102,7 +102,7 @@
   }
 
   // 台帳の group が同じ作品は、一覧では1枚のカードにまとめ、そのページへリンクする
-  var GROUPS = { 'gyosei': { title: '行政', summary: '自治体の仕事と行政実務を学ぶための棚。', path: 'gyosei/' }, 'keiho': { title: '刑法', summary: '刑法の考え方を事例や演習で学ぶための棚。', path: 'keiho/' }, 'tax-apps': { title: '税関係アプリ', summary: '', path: 'tax-apps/' }, 'suu': { title: '数', summary: '', path: 'suu/' }, 'tonton-group': { title: 'とんとん格ゲー関連', summary: '殴り合い系の3本。対戦・ベルトスクロール・ダンジョン', path: 'tonton-group/' }, 'puzzles-existing': { title: '既存パズル', summary: '無料１サイクルでどこまで作れるかチャレンジ作品。低品質', path: 'puzzles-existing/' }, 'lab-3d': { title: '３D制作', summary: '', path: 'lab-3d/' }, 'lab-investigation': { title: '捜査', summary: '', path: 'lab-investigation/' }, 'lab-learning-tools': { title: '学習アプリ用ツール', summary: '', path: 'lab-learning-tools/' }, 'lab-experimental': { title: '実験的作品', summary: '', path: 'lab-experimental/' }, 'lab-fight': { title: '格闘ゲーム制作', summary: '', path: 'lab-fight/' }, 'lab-orbital-dev': { title: 'オービタル開発', summary: 'オービタルの制作補助ツール', path: 'lab-orbital-dev/' }, 'lab-sansu-dev': { title: '放課後さんすう開発', summary: '放課後さんすうの制作補助ツール', path: 'lab-sansu-dev/' }, 'lab-eigo-dev': { title: '放課後えいご開発', summary: '放課後えいごの制作補助ツール', path: 'lab-eigo-dev/' } };
+  var GROUPS = { 'gyosei': { title: '行政', summary: '自治体の仕事と行政実務を学ぶための棚。', path: 'gyosei/' }, 'keiho': { title: '刑法', summary: '刑法の考え方を事例や演習で学ぶための棚。', path: 'keiho/' }, 'tax-apps': { title: '税関係アプリ', summary: '', path: 'tax-apps/' }, 'suu': { title: '数', summary: '', path: 'suu/' }, 'tonton-group': { title: 'とんとん格ゲー関連', summary: '対戦・ベルトスクロール・ダンジョン探索。とんとん相撲スタイル', path: 'tonton-group/' }, 'puzzles-existing': { title: '既存パズル', summary: '無料１サイクルでどこまで作れるかチャレンジ作品。低品質', path: 'puzzles-existing/' }, 'lab-3d': { title: '３D制作', summary: '', path: 'lab-3d/' }, 'lab-investigation': { title: '捜査', summary: '', path: 'lab-investigation/' }, 'lab-learning-tools': { title: '学習アプリ用ツール', summary: '', path: 'lab-learning-tools/' }, 'lab-experimental': { title: '実験的作品', summary: '', path: 'lab-experimental/' }, 'lab-fight': { title: '格闘ゲーム制作', summary: '', path: 'lab-fight/' }, 'lab-orbital-dev': { title: 'オービタル開発', summary: 'オービタルの制作補助ツール', path: 'lab-orbital-dev/' }, 'lab-sansu-dev': { title: '放課後さんすう開発', summary: '放課後さんすうの制作補助ツール', path: 'lab-sansu-dev/' }, 'lab-eigo-dev': { title: '放課後えいご開発', summary: '放課後えいごの制作補助ツール', path: 'lab-eigo-dev/' } };
   // 枠の中の枠（親子）を作るときはここに書く。既存パズルは実験的作品の中（格闘ゲーム制作は実験の直下）
   var PARENT = { 'puzzles-existing': 'lab-experimental' };
   function top(gid) { return PARENT[gid] || gid; }
@@ -158,7 +158,9 @@
     }
     var dates = '<span class="dt">' + (lab ? '実験開始' : '公開') + ' ' + IZ.dateLabel(w, 'first') + '</span> <span class="dt">' + (lab ? '最終更新' : '更新') + ' <b>' + IZ.dateLabel(w, 'last') + '</b></span>';
     var liked = IZ.favs.has(w.id), half = w.category === 'lab';   // 実験中の作品は半分の大きさ・説明なし
-    return '<li class="wrap' + (half ? ' half' : '') + '">' + (w.sticker ? '<span class="sticker">' + IZ.esc(w.sticker) + '</span>' : '') + '<a class="card ' + cat.cls + (w.status === 'merged' || w.gray ? ' merged' : '') + '" href="' + IZ.esc(w.url) + '">' +
+    // 実験カテゴリの一覧では現役4枠だけ通常色、その他は既存の灰色表示を使う。リンク等はそのまま。
+    var labGray = state.cat === 'lab' && lab && ['group:lab-experimental', 'group:lab-3d', 'group:lab-investigation', 'photoreal-world'].indexOf(w.id) === -1;
+    return '<li class="wrap' + (half ? ' half' : '') + '">' + (w.sticker ? '<span class="sticker">' + IZ.esc(w.sticker) + '</span>' : '') + '<a class="card ' + cat.cls + (w.status === 'merged' || w.gray || labGray ? ' merged' : '') + '" href="' + IZ.esc(w.url) + '">' +
       '<span class="ico">' + IZ.icon(w.icon) + '</span>' +
       '<span class="cbody">' +
         (!lab && !tool && w.titleEn && w.titleEn !== w.title ? '<span class="en" lang="en">' + hl(w.titleEn) + '</span>' : '') +
